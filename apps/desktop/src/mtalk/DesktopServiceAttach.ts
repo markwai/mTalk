@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Runs the app's own CLI and reads launchd's plist through native tools.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs the app's own CLI and reads launchd's plist through native tools.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeUtil from "node:util";
 import * as HostProcess from "@t3tools/shared/HostProcess";

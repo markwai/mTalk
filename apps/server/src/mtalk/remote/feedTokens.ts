@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Random tokens and hashing for fleet feed credentials.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Random tokens and hashing for fleet feed credentials.
 import * as NodeCrypto from "node:crypto";
 
 const FEED_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;

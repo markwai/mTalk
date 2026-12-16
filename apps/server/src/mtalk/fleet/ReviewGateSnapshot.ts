@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The read-only Fleet snapshot adapter uses native synchronous SQLite and path APIs.
+// oxlint-disable effecttsgo/node-builtin-import -- The read-only Fleet snapshot adapter uses native synchronous SQLite and path APIs.
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 

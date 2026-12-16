@@ -1,5 +1,5 @@
-// @effect-diagnostics globalDate:off -- Build stamps use the build machine clock outside an Effect runtime.
-// @effect-diagnostics nodeBuiltinImport:off -- Expo build configuration and local install verification run before an Effect runtime exists.
+// oxlint-disable effecttsgo/global-date -- Build stamps use the build machine clock outside an Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- Expo build configuration and local install verification run before an Effect runtime exists.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 

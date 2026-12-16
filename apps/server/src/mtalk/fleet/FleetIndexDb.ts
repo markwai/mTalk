@@ -1,7 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Pure synchronous SQLite store outside Effect runtime.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Pure synchronous SQLite store outside Effect runtime.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Pure synchronous SQLite store outside Effect runtime.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Pure synchronous SQLite store outside Effect runtime.
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 

@@ -306,14 +306,14 @@ export function reviewStatus(p: ThreadPullRequestLink): readonly ReviewStatusPar
 
 /** Weekdays between two instants in local time, so a Friday request reads as one day old on Monday. */
 export function workingDaysSince(since: string, now: number) {
-  // @effect-diagnostics-next-line globalDate:off -- the device's local calendar, outside any Effect.
+  // oxlint-disable-next-line effecttsgo/global-date -- the device's local calendar, outside any Effect.
   const start = new Date(since);
   start.setHours(0, 0, 0, 0);
-  // @effect-diagnostics-next-line globalDate:off -- the device's local calendar, outside any Effect.
+  // oxlint-disable-next-line effecttsgo/global-date -- the device's local calendar, outside any Effect.
   const end = new Date(now).setHours(0, 0, 0, 0);
   let days = 0;
   for (let t = start.getTime(); t < end;) {
-    // @effect-diagnostics-next-line globalDate:off -- the device's local calendar, outside any Effect.
+    // oxlint-disable-next-line effecttsgo/global-date -- the device's local calendar, outside any Effect.
     const day = new Date(t);
     day.setDate(day.getDate() + 1);
     t = day.getTime();
@@ -323,7 +323,7 @@ export function workingDaysSince(since: string, now: number) {
 }
 
 export function isLocalToday(since: string, now: number) {
-  // @effect-diagnostics-next-line globalDate:off -- the device's local calendar, outside any Effect.
+  // oxlint-disable-next-line effecttsgo/global-date -- the device's local calendar, outside any Effect.
   return new Date(since).toDateString() === new Date(now).toDateString();
 }
 

@@ -1,5 +1,5 @@
 // Eval runner reads its output directory and calls the configured local model proxy.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- This boundary intentionally uses native Node APIs outside the Effect runtime.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";

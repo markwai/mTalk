@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-untranslated-copy -- These labels are internal reason keys translated at the UI boundary.
 import type { WorkstreamThread } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";

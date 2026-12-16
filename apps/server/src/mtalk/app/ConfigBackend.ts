@@ -1780,13 +1780,13 @@ export const layer = Layer.effect(
           ? yield* settings
               .updateSettingsAtomic(preparePatch)
               .pipe(Effect.mapError((err) => (isMtalkConfigError(err) ? err : storageError(err))))
-          : yield* Effect.gen(function* () {
-              const currentRaw = yield* settings.getSettings.pipe(Effect.mapError(storageError));
-              const validatedPatch = yield* preparePatch(currentRaw);
-              return yield* settings
-                .updateSettings(validatedPatch)
-                .pipe(Effect.mapError(storageError));
-            });
+          : yield* settings.getSettings.pipe(
+              Effect.mapError(storageError),
+              Effect.flatMap(preparePatch),
+              Effect.flatMap((validatedPatch) =>
+                settings.updateSettings(validatedPatch).pipe(Effect.mapError(storageError)),
+              ),
+            );
       const afterSecret = yield* computeSecretState(resolved, scope, path);
       return {
         beforeSecret: capturedBefore,

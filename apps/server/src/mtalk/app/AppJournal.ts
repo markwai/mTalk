@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Fork-only synchronous SQLite journal, separate from statev2.
 import * as NodeSqlite from "node:sqlite";
 import { MtalkConfigChange, MtalkPendingChange } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";

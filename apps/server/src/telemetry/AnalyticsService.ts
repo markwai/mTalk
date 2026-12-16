@@ -4,30 +4,6 @@ import * as Layer from "effect/Layer";
 
 import type { TelemetryOwner } from "./Identify.ts";
 
-const WSL_DISTRO_FAMILIES = [
-  ["ubuntu", "Ubuntu"],
-  ["debian", "Debian"],
-  ["kali", "Kali"],
-  ["opensuse", "openSUSE"],
-  ["suse", "SUSE"],
-  ["sles", "SUSE"],
-  ["oraclelinux", "OracleLinux"],
-  ["almalinux", "AlmaLinux"],
-  ["rockylinux", "RockyLinux"],
-  ["fedora", "Fedora"],
-  ["archlinux", "Arch"],
-  ["alpine", "Alpine"],
-  ["nixos", "NixOS"],
-  ["pengwin", "Pengwin"],
-  ["docker-desktop", "docker-desktop"],
-] as const;
-
-const wslDistroFamily = (distroName: string): string | undefined => {
-  const name = distroName.trim().toLowerCase();
-  if (name === "") return undefined;
-  return WSL_DISTRO_FAMILIES.find(([prefix]) => name.startsWith(prefix))?.[1] ?? "other";
-};
-
 export class AnalyticsService extends Context.Service<
   AnalyticsService,
   {

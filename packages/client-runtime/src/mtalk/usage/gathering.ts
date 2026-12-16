@@ -75,7 +75,7 @@ export function startUsageGathering(input: {
           controller = new AbortController();
           const requestController = controller;
           const signal = requestController.signal;
-          // @effect-diagnostics-next-line globalTimers:off -- Imperative React lifecycle adapter.
+          // oxlint-disable-next-line effecttsgo/global-timers -- Imperative React lifecycle adapter.
           const timeout = setTimeout(() => requestController.abort(), 90_000);
           try {
             return await input.gather(id, signal);
@@ -94,7 +94,7 @@ export function startUsageGathering(input: {
   const unsubscribe = input.onForegroundChange(() => {
     void tick();
   });
-  // @effect-diagnostics-next-line globalTimers:off -- Imperative React lifecycle adapter.
+  // oxlint-disable-next-line effecttsgo/global-timers -- Imperative React lifecycle adapter.
   const timer = setInterval(() => {
     void tick();
   }, 30_000);

@@ -1,13 +1,13 @@
-// @effect-diagnostics globalFetch:off
-// @effect-diagnostics globalFetchInEffect:off
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Spawning detached macOS app-bundle swap helper and tar extraction.
+// oxlint-disable effecttsgo/global-fetch -- This boundary intentionally uses fetch outside the Effect runtime.
+// oxlint-disable effecttsgo/global-fetch-in-effect -- This boundary intentionally uses fetch at a cross-runtime adapter boundary.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Spawning detached macOS app-bundle swap helper and tar extraction.
 import * as NodeChildProcess from "node:child_process";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- SHA-256 verification of downloaded GitHub Release archive.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- SHA-256 verification of downloaded GitHub Release archive.
 import * as NodeCrypto from "node:crypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Reading bundled build info and staging update archive.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Reading bundled build info and staging update archive.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path joins for update staging.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path joins for update staging.
 import * as NodePath from "node:path";
 
 import {

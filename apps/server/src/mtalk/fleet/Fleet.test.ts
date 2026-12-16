@@ -1,9 +1,9 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Local git clone test fixture.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Local git clone test fixture.
 import * as NodeChildProcess from "node:child_process";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Local git clone test fixture.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Local git clone test fixture.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Local git clone test fixture.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Local git clone test fixture.
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 

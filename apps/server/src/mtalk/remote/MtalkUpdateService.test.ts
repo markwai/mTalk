@@ -1,11 +1,11 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Mocks lsappinfo preflight and swap spawn checks.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Mocks lsappinfo preflight and swap spawn checks.
 import * as NodeChildProcess from "node:child_process";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Computes SHA-256 fixtures for download verification tests.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Computes SHA-256 fixtures for download verification tests.
 import * as NodeCrypto from "node:crypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Mocks local build metadata reads without touching an installed app.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Mocks local build metadata reads without touching an installed app.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Constructs synthetic log paths in unit tests.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Constructs synthetic log paths in unit tests.
 import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";

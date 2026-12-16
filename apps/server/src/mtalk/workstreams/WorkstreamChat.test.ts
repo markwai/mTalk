@@ -1,7 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Migration proof constructs a legacy SQLite file in a temporary directory.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Migration proof constructs a legacy SQLite file in a temporary directory.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Migration proof shares the synchronous SQLite store’s filesystem path.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Migration proof shares the synchronous SQLite store’s filesystem path.
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as Effect from "effect/Effect";

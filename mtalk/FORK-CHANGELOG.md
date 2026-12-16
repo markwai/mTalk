@@ -201,6 +201,17 @@ Last synced with upstream: `3e93f059a7` (2026-12-15).
   restart was verified with an isolated throwaway job on this Mac; an actual app swap, service
   installation, GUI attach and continuing turns still need an owner-run check.
 
+### mTalk release and WSL guidance
+
+- **What it does:** Manual-update download links open mTalk's GitHub releases, and WSL recovery guidance
+  uses the `mtalk` commands and release page instead of upstream `t3` commands.
+- **Upstream files touched:** `packages/shared/src/cliRelease.ts` and
+  `apps/desktop/src/wsl/DesktopWslBackend.ts` and `apps/desktop/src/wsl/DesktopWslEnvironment.ts`.
+- **On conflict:** preserve the mTalk releases URL and `mtalk` command names in user-facing
+  recovery copy.
+- **Still works when:** `cliRelease.test.ts` and `DesktopWslBackend.test.ts` assert the release URL
+  and WSL guidance.
+
 ### Upstream compatibility version
 
 - **What it does:** mTalk reports version `0.0.1`, but upstream's provider compatibility policies

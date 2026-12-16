@@ -1,5 +1,5 @@
-// @effect-diagnostics globalDate:off -- Pure fetch client shared across Node, Web, and React Native.
-// @effect-diagnostics globalTimers:off -- Pure fetch client owns its AbortController timeout across runtimes.
+// oxlint-disable effecttsgo/global-date -- Pure fetch client shared across Node, Web, and React Native.
+// oxlint-disable effecttsgo/global-timers -- Pure fetch client owns its AbortController timeout across runtimes.
 import * as Schema from "effect/Schema";
 import {
   type AuthMcpClientAccess,

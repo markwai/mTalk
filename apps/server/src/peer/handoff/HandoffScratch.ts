@@ -1,8 +1,8 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Async fs/promises + O_NOFOLLOW for safe scratch archive packing without following symlinks.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Async fs/promises + O_NOFOLLOW for safe scratch archive packing without following symlinks.
 import * as NodeFS from "node:fs";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Async fs/promises for non-blocking scratch archive packing and extraction.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Async fs/promises for non-blocking scratch archive packing and extraction.
 import * as NodeFSP from "node:fs/promises";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path containment checks for scratch archive extraction.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path containment checks for scratch archive extraction.
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import * as NodeZlib from "node:zlib";

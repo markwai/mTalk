@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Stable command identities never include message contents.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Stable command identities never include message contents.
 import * as NodeCrypto from "node:crypto";
 import {
   CommandId,
@@ -146,136 +146,147 @@ export const make = Effect.gen(function* () {
       let why = route.why;
       const prepared =
         input.target.type !== "thread" && (route.target === "new" || route.target === "answer")
-          ? yield* Effect.gen(function* () {
-              const memberProjects = snapshot.members.filter(
-                (m) => m.environmentId === environment.environmentId && m.projectId,
-              );
-              const common = memberProjects.toSorted(
-                (a, b) =>
-                  memberProjects.filter((m) => m.projectId === b.projectId).length -
-                  memberProjects.filter((m) => m.projectId === a.projectId).length,
-              )[0]?.projectId;
-              const projectId =
-                (route.target === "answer"
-                  ? input.scratchProjectId
-                  : (input.projectId ?? common)) ??
-                input.scratchProjectId ??
-                input.projectId;
-              if (!projectId) return yield* new WorkstreamError({ stage: "project-missing" });
-              const settings = yield* (yield* ServerSettings.ServerSettingsService).getSettings;
-              const defaults = resolveProjectSettings(settings, projectId).settings;
-              const runtimeMode = input.runtimeMode ?? defaults.defaultRuntimeMode;
-              const modelSelection = input.modelSelection ?? defaults.defaultModelSelection;
-              if (!modelSelection) return yield* new WorkstreamError({ stage: "model-missing" });
-              const workspaceStrategy =
-                route.target === "new"
-                  ? yield* Effect.gen(function* () {
-                      const projects = yield* ProjectStore.ProjectStoreV2;
-                      const project = yield* projects.get(projectId);
-                      if (Option.isNone(project))
-                        return yield* new WorkstreamError({ stage: "project-missing" });
-                      const cwd = project.value.workspaceRoot;
-                      const scratch = projectId === input.scratchProjectId;
-                      const gitOption = yield* Effect.serviceOption(Git.GitVcsDriver);
-                      const sourceOption = yield* Effect.serviceOption(
-                        SourceControl.SourceControlProviderRegistry,
-                      );
-                      if (!scratch && (Option.isNone(gitOption) || Option.isNone(sourceOption)))
-                        return yield* new WorkstreamError({ stage: "git-unavailable" });
-                      return yield* Effect.gen(function* () {
-                        if (scratch) {
-                          why += "; this uses the scratch project";
-                          return { type: "root" as const };
-                        }
-                        if (Option.isNone(gitOption) || Option.isNone(sourceOption))
-                          return yield* new WorkstreamError({ stage: "git-unavailable" });
-                        const git = gitOption.value;
-                        const origin = yield* git
-                          .execute({
-                            operation: "Workstreams.defaultBranch",
-                            cwd,
-                            args: ["remote", "get-url", "origin"],
-                            allowNonZeroExit: true,
-                            timeoutMs: 5000,
-                          })
-                          .pipe(Effect.orElseSucceed(() => null));
-                        const hasOrigin = origin?.exitCode === 0;
-                        const remoteBranch = hasOrigin
-                          ? yield* git
-                              .resolveDefaultBranchName(cwd, "origin")
-                              .pipe(Effect.orElseSucceed(() => null))
-                          : null;
-                        const provider =
-                          !remoteBranch && hasOrigin
-                            ? yield* sourceOption.value
-                                .resolve({ cwd })
-                                .pipe(Effect.orElseSucceed(() => null))
-                            : null;
-                        let branch =
-                          remoteBranch ??
-                          (provider
-                            ? yield* provider
-                                .getDefaultBranch({ cwd })
-                                .pipe(Effect.orElseSucceed(() => null))
-                            : null);
-                        if (hasOrigin && !branch) {
-                          for (const candidate of ["main", "master"]) {
-                            const exists = yield* git
-                              .execute({
-                                operation: "Workstreams.defaultBranch",
-                                cwd,
-                                args: [
-                                  "show-ref",
-                                  "--verify",
-                                  "--quiet",
-                                  `refs/remotes/origin/${candidate}`,
-                                ],
-                                allowNonZeroExit: true,
-                                timeoutMs: 5000,
-                              })
-                              .pipe(Effect.orElseSucceed(() => null));
-                            if (exists?.exitCode === 0) {
-                              branch = candidate;
-                              break;
-                            }
-                          }
-                        }
-                        if (!hasOrigin) {
-                          const configured = yield* git
-                            .execute({
-                              operation: "Workstreams.defaultBranch",
-                              cwd,
-                              args: ["config", "--get", "init.defaultBranch"],
-                              allowNonZeroExit: true,
-                              timeoutMs: 5000,
-                            })
-                            .pipe(Effect.orElseSucceed(() => null));
-                          const branches = yield* git
-                            .listLocalBranchNames(cwd)
-                            .pipe(Effect.orElseSucceed((): readonly string[] => []));
-                          for (const candidate of [configured?.stdout.trim(), "main", "master"]) {
-                            if (candidate && branches.includes(candidate)) {
-                              branch = candidate;
-                              break;
-                            }
-                          }
-                        }
-                        const workspaceStrategy = branch
-                          ? {
-                              type: "worktree" as const,
-                              baseRef: hasOrigin
-                                ? `origin/${branch.replace(/^origin\//, "")}`
-                                : branch,
-                              startFromOrigin: hasOrigin,
-                            }
-                          : { type: "root" as const };
-                        if (!branch) why += "; no default branch, so this uses the project folder";
-                        return workspaceStrategy;
-                      });
-                    })
-                  : { type: "root" as const };
-              return { projectId, modelSelection, workspaceStrategy, runtimeMode };
-            })
+          ? yield* Effect.suspend(() =>
+              Effect.gen(function* () {
+                const memberProjects = snapshot.members.filter(
+                  (m) => m.environmentId === environment.environmentId && m.projectId,
+                );
+                const common = memberProjects.toSorted(
+                  (a, b) =>
+                    memberProjects.filter((m) => m.projectId === b.projectId).length -
+                    memberProjects.filter((m) => m.projectId === a.projectId).length,
+                )[0]?.projectId;
+                const projectId =
+                  (route.target === "answer"
+                    ? input.scratchProjectId
+                    : (input.projectId ?? common)) ??
+                  input.scratchProjectId ??
+                  input.projectId;
+                if (!projectId) return yield* new WorkstreamError({ stage: "project-missing" });
+                const settings = yield* (yield* ServerSettings.ServerSettingsService).getSettings;
+                const defaults = resolveProjectSettings(settings, projectId).settings;
+                const runtimeMode = input.runtimeMode ?? defaults.defaultRuntimeMode;
+                const modelSelection = input.modelSelection ?? defaults.defaultModelSelection;
+                if (!modelSelection) return yield* new WorkstreamError({ stage: "model-missing" });
+                const workspaceStrategy =
+                  route.target === "new"
+                    ? yield* Effect.suspend(() =>
+                        Effect.gen(function* () {
+                          const projects = yield* ProjectStore.ProjectStoreV2;
+                          const project = yield* projects.get(projectId);
+                          if (Option.isNone(project))
+                            return yield* new WorkstreamError({ stage: "project-missing" });
+                          const cwd = project.value.workspaceRoot;
+                          const scratch = projectId === input.scratchProjectId;
+                          const gitOption = yield* Effect.serviceOption(Git.GitVcsDriver);
+                          const sourceOption = yield* Effect.serviceOption(
+                            SourceControl.SourceControlProviderRegistry,
+                          );
+                          if (!scratch && (Option.isNone(gitOption) || Option.isNone(sourceOption)))
+                            return yield* new WorkstreamError({ stage: "git-unavailable" });
+                          return yield* Effect.suspend(() =>
+                            Effect.gen(function* () {
+                              if (scratch) {
+                                why += "; this uses the scratch project";
+                                return { type: "root" as const };
+                              }
+                              if (Option.isNone(gitOption) || Option.isNone(sourceOption))
+                                return yield* new WorkstreamError({ stage: "git-unavailable" });
+                              const git = gitOption.value;
+                              const origin = yield* git
+                                .execute({
+                                  operation: "Workstreams.defaultBranch",
+                                  cwd,
+                                  args: ["remote", "get-url", "origin"],
+                                  allowNonZeroExit: true,
+                                  timeoutMs: 5000,
+                                })
+                                .pipe(Effect.orElseSucceed(() => null));
+                              const hasOrigin = origin?.exitCode === 0;
+                              const remoteBranch = hasOrigin
+                                ? yield* git
+                                    .resolveDefaultBranchName(cwd, "origin")
+                                    .pipe(Effect.orElseSucceed(() => null))
+                                : null;
+                              const provider =
+                                !remoteBranch && hasOrigin
+                                  ? yield* sourceOption.value
+                                      .resolve({ cwd })
+                                      .pipe(Effect.orElseSucceed(() => null))
+                                  : null;
+                              let branch =
+                                remoteBranch ??
+                                (provider
+                                  ? yield* provider
+                                      .getDefaultBranch({ cwd })
+                                      .pipe(Effect.orElseSucceed(() => null))
+                                  : null);
+                              if (hasOrigin && !branch) {
+                                for (const candidate of ["main", "master"]) {
+                                  const exists = yield* git
+                                    .execute({
+                                      operation: "Workstreams.defaultBranch",
+                                      cwd,
+                                      args: [
+                                        "show-ref",
+                                        "--verify",
+                                        "--quiet",
+                                        `refs/remotes/origin/${candidate}`,
+                                      ],
+                                      allowNonZeroExit: true,
+                                      timeoutMs: 5000,
+                                    })
+                                    .pipe(Effect.orElseSucceed(() => null));
+                                  if (exists?.exitCode === 0) {
+                                    branch = candidate;
+                                    break;
+                                  }
+                                }
+                              }
+                              if (!hasOrigin) {
+                                const configured = yield* git
+                                  .execute({
+                                    operation: "Workstreams.defaultBranch",
+                                    cwd,
+                                    args: ["config", "--get", "init.defaultBranch"],
+                                    allowNonZeroExit: true,
+                                    timeoutMs: 5000,
+                                  })
+                                  .pipe(Effect.orElseSucceed(() => null));
+                                const branches = yield* git
+                                  .listLocalBranchNames(cwd)
+                                  .pipe(Effect.orElseSucceed((): readonly string[] => []));
+                                for (const candidate of [
+                                  configured?.stdout.trim(),
+                                  "main",
+                                  "master",
+                                ]) {
+                                  if (candidate && branches.includes(candidate)) {
+                                    branch = candidate;
+                                    break;
+                                  }
+                                }
+                              }
+                              const workspaceStrategy = branch
+                                ? {
+                                    type: "worktree" as const,
+                                    baseRef: hasOrigin
+                                      ? `origin/${branch.replace(/^origin\//, "")}`
+                                      : branch,
+                                    startFromOrigin: hasOrigin,
+                                  }
+                                : { type: "root" as const };
+                              if (!branch)
+                                why += "; no default branch, so this uses the project folder";
+                              return workspaceStrategy;
+                            }),
+                          );
+                        }),
+                      )
+                    : { type: "root" as const };
+                return { projectId, modelSelection, workspaceStrategy, runtimeMode };
+              }),
+            )
           : null;
       return yield* organizer.withNameLock(
         input.name,

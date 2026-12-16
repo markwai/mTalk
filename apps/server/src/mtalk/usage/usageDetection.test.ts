@@ -1,5 +1,5 @@
 import { UsageListenerOwnership } from "./listenerOwnership.ts";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- real loopback listeners verify credentials and redirects at the network boundary
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- real loopback listeners verify credentials and redirects at the network boundary
 import * as NodeHttp from "node:http";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";

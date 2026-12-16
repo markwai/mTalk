@@ -1,9 +1,9 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Random UUID for newly cloned project registration.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Random UUID for newly cloned project registration.
 import * as NodeCrypto from "node:crypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Local clone directory check.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Local clone directory check.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path resolution for SQLite & clone targets.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path resolution for SQLite & clone targets.
 import * as NodePath from "node:path";
 
 import {

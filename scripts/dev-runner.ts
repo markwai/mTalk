@@ -302,8 +302,9 @@ const isSameDirectory = Effect.fn("dev-runner.isSameDirectory")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
   const comparable = (dir: string) =>
-    process.platform === "linux" ? path.resolve(dir) : path.resolve(dir).toLowerCase();
+    platform === "linux" ? path.resolve(dir) : path.resolve(dir).toLowerCase();
   if (comparable(left) === comparable(right)) return true;
   const identity = (dir: string) =>
     fs.stat(dir).pipe(

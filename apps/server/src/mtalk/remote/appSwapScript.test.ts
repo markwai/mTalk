@@ -1,9 +1,9 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Runs the app swap shell script against a temp folder.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Runs the app swap shell script against a temp folder.
 import * as NodeChildProcess from "node:child_process";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Builds the temp folder and stub commands.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Builds the temp folder and stub commands.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Temp folder paths.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Temp folder paths.
 import * as NodePath from "node:path";
 import { expect, it } from "vite-plus/test";
 

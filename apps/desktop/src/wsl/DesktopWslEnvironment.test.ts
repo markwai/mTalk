@@ -85,6 +85,12 @@ const readField = (stdout: string, field: string) => {
 
 const SERVER_ENTRY_SOURCE = '#!/bin/sh\necho "t3code wsl runtime test server 0.0.0"\n';
 
+it("uses mTalk branding in WSL runtime errors", () => {
+  expect(buildWslRuntimeInstallScript("/tmp/runtime.tar.gz", "runtime", "sha", null)).toContain(
+    "working mTalk executable",
+  );
+});
+
 describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed)", () => {
   const fixtures: Array<string> = [];
 

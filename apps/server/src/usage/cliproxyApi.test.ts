@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The redirect fixture must exercise real HTTP transport behavior.
+// oxlint-disable effecttsgo/node-builtin-import -- The redirect fixture must exercise real HTTP transport behavior.
 import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";

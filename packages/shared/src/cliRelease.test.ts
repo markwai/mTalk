@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cliArchiveTarCommand, newestCliReleaseVersion, parseChecksums } from "./cliRelease.ts";
+import {
+  cliArchiveTarCommand,
+  desktopDownloadPage,
+  newestCliReleaseVersion,
+  parseChecksums,
+} from "./cliRelease.ts";
 
 describe("cliRelease", () => {
   it("parses sha256sum output including binary-mode markers", () => {
@@ -23,6 +28,11 @@ describe("cliRelease", () => {
       "D:\\Win\\System32\\tar.exe",
     );
     expect(cliArchiveTarCommand("win32", {})).toBe("C:\\Windows\\System32\\tar.exe");
+  });
+
+  it("opens the mTalk releases page for both desktop download channels", () => {
+    expect(desktopDownloadPage("latest")).toBe("https://github.com/markwai/mTalk/releases");
+    expect(desktopDownloadPage("nightly")).toBe("https://github.com/markwai/mTalk/releases");
   });
 
   it("picks the newest non-draft release on the requested channel", () => {

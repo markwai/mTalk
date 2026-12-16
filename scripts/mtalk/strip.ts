@@ -1,13 +1,14 @@
 #!/usr/bin/env node
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Standalone fork maintenance command runs before an Effect runtime exists and reports its filesystem actions directly.
 /**
  * Idempotent mechanical fork stripper (`scripts/mtalk/strip.ts`).
  * Safe to re-run after merging `upstream/main`: removes stripped directories,
  * upstream CI workflows, forbidden dependencies in manifests/catalog, and remote task cache.
  */
-import * as fs from "node:fs";
-import * as path from "node:path";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
+const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../..");
 
 const STRIP_PATHS = [
   ".github/scripts/asc-next-build-number.mjs",
@@ -49,35 +50,35 @@ export function runStrip(rootDir: string = REPO_ROOT): ReadonlyArray<string> {
   const actions: string[] = [];
 
   for (const rel of STRIP_PATHS) {
-    const full = path.join(rootDir, rel);
-    if (fs.existsSync(full)) {
-      fs.rmSync(full, { recursive: true, force: true });
+    const full = NodePath.join(rootDir, rel);
+    if (NodeFS.existsSync(full)) {
+      NodeFS.rmSync(full, { recursive: true, force: true });
       actions.push(`removed ${rel}`);
     }
   }
 
   // Remove empty infra/ directory if nothing remains inside.
-  const infraDir = path.join(rootDir, "infra");
-  if (fs.existsSync(infraDir) && fs.readdirSync(infraDir).length === 0) {
-    fs.rmdirSync(infraDir);
+  const infraDir = NodePath.join(rootDir, "infra");
+  if (NodeFS.existsSync(infraDir) && NodeFS.readdirSync(infraDir).length === 0) {
+    NodeFS.rmdirSync(infraDir);
     actions.push("removed empty infra/");
   }
 
   // Remove non-allowlisted upstream GitHub workflows.
-  const workflowDir = path.join(rootDir, ".github/workflows");
-  if (fs.existsSync(workflowDir)) {
-    for (const entry of fs.readdirSync(workflowDir)) {
+  const workflowDir = NodePath.join(rootDir, ".github/workflows");
+  if (NodeFS.existsSync(workflowDir)) {
+    for (const entry of NodeFS.readdirSync(workflowDir)) {
       if (!ALLOWED_WORKFLOWS.has(entry)) {
-        fs.rmSync(path.join(workflowDir, entry), { force: true });
+        NodeFS.rmSync(NodePath.join(workflowDir, entry), { force: true });
         actions.push(`removed .github/workflows/${entry}`);
       }
     }
   }
 
   // Strip forbidden deps from pnpm-workspace.yaml (and remove apps/marketing, apps/mobile-nitro or infra/* workspace globs).
-  const workspacePath = path.join(rootDir, "pnpm-workspace.yaml");
-  if (fs.existsSync(workspacePath)) {
-    const original = fs.readFileSync(workspacePath, "utf8");
+  const workspacePath = NodePath.join(rootDir, "pnpm-workspace.yaml");
+  if (NodeFS.existsSync(workspacePath)) {
+    const original = NodeFS.readFileSync(workspacePath, "utf8");
     const filtered = original
       .split("\n")
       .filter((line) => {
@@ -88,24 +89,24 @@ export function runStrip(rootDir: string = REPO_ROOT): ReadonlyArray<string> {
       })
       .join("\n");
     if (filtered !== original) {
-      fs.writeFileSync(workspacePath, filtered, "utf8");
+      NodeFS.writeFileSync(workspacePath, filtered, "utf8");
       actions.push("cleaned pnpm-workspace.yaml");
     }
   }
 
   // Strip forbidden deps from all package.json manifests under root, apps/*, packages/*.
-  const manifestPaths: string[] = [path.join(rootDir, "package.json")];
+  const manifestPaths: string[] = [NodePath.join(rootDir, "package.json")];
   for (const group of ["apps", "packages"]) {
-    const dir = path.join(rootDir, group);
-    if (!fs.existsSync(dir)) continue;
-    for (const child of fs.readdirSync(dir)) {
-      const pkg = path.join(dir, child, "package.json");
-      if (fs.existsSync(pkg)) manifestPaths.push(pkg);
+    const dir = NodePath.join(rootDir, group);
+    if (!NodeFS.existsSync(dir)) continue;
+    for (const child of NodeFS.readdirSync(dir)) {
+      const pkg = NodePath.join(dir, child, "package.json");
+      if (NodeFS.existsSync(pkg)) manifestPaths.push(pkg);
     }
   }
 
   for (const pkgPath of manifestPaths) {
-    const raw = fs.readFileSync(pkgPath, "utf8");
+    const raw = NodeFS.readFileSync(pkgPath, "utf8");
     let parsed: Record<string, unknown>;
     try {
       parsed = JSON.parse(raw) as Record<string, unknown>;
@@ -129,8 +130,8 @@ export function runStrip(rootDir: string = REPO_ROOT): ReadonlyArray<string> {
       }
     }
     if (changed) {
-      fs.writeFileSync(pkgPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
-      actions.push(`stripped forbidden deps in ${path.relative(rootDir, pkgPath)}`);
+      NodeFS.writeFileSync(pkgPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+      actions.push(`stripped forbidden deps in ${NodePath.relative(rootDir, pkgPath)}`);
     }
   }
 

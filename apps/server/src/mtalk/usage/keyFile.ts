@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- FileSystem.open lacks O_NOFOLLOW and O_NONBLOCK. Verify the open descriptor before reading any bytes.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- FileSystem.open lacks O_NOFOLLOW and O_NONBLOCK. Verify the open descriptor before reading any bytes.
 import * as NodeFS from "node:fs";
 import * as Effect from "effect/Effect";
 import * as HostProcess from "@t3tools/shared/HostProcess";

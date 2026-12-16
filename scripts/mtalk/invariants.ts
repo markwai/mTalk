@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Standalone fork invariant guard runs with native Node APIs and reports violations before an Effect runtime exists.
 /**
  * Automated mTalk fork invariant guard (`vp run check:mtalk`).
  * Exits 0 only when all privacy, zero-telemetry, and identity invariants hold.

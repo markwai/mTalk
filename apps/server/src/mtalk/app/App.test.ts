@@ -2004,7 +2004,9 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
                     },
                   } as never)
                   .pipe(
-                    Effect.mapError(() => new MtalkConfigError({ code: "storage", message: "x" })),
+                    Effect.mapError(
+                      (cause) => new MtalkConfigError({ code: "storage", message: "x", cause }),
+                    ),
                     Effect.as(new Map([[raceRef, raceSecret]])),
                   ),
             },
@@ -2055,7 +2057,9 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
                     },
                   } as never)
                   .pipe(
-                    Effect.mapError(() => new MtalkConfigError({ code: "storage", message: "x" })),
+                    Effect.mapError(
+                      (cause) => new MtalkConfigError({ code: "storage", message: "x", cause }),
+                    ),
                     Effect.as(new Map([[hubRaceRef, "never-send-to-evil"]])),
                   ),
             },
@@ -2115,7 +2119,9 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
                     },
                   } as never)
                   .pipe(
-                    Effect.mapError(() => new MtalkConfigError({ code: "storage", message: "x" })),
+                    Effect.mapError(
+                      (cause) => new MtalkConfigError({ code: "storage", message: "x", cause }),
+                    ),
                     Effect.as(new Map([[tokenSrvRef, "never-store-on-evil-token-exchange"]])),
                   ),
             },

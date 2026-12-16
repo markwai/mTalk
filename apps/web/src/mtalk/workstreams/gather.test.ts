@@ -5,13 +5,12 @@ import { gatherThreadHits, gatherIneligibleReason } from "./gather";
 import { makeThreadFixture } from "../../test-fixtures";
 import { workstreamThread } from "./model";
 const environmentId = EnvironmentId.make("machine");
+const decodeWorkstreamThread = Schema.decodeSync(WorkstreamThread);
 function thread(id: string) {
   const shell = makeThreadFixture({ environmentId, id: ThreadId.make(id) });
   return {
     shell,
-    thread: Schema.decodeSync(WorkstreamThread)(
-      workstreamThread(shell, [], [], [], 0, new Set(), [shell]),
-    ),
+    thread: decodeWorkstreamThread(workstreamThread(shell, [], [], [], 0, new Set(), [shell])),
   };
 }
 it("counts only unique movable thread hits, including fleet hits whose local shell is loaded", () => {

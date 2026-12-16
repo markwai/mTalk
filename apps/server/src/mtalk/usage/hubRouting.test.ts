@@ -1,7 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- test manages local temp auth-file and owner-marker JSON files
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- test manages local temp auth-file and owner-marker JSON files
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- test manages local temp auth-file and owner-marker JSON files
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- test manages local temp auth-file and owner-marker JSON files
 import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

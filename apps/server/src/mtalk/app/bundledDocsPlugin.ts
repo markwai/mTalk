@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Vite build hook runs outside the server Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- Vite build hook runs outside the server Effect runtime.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

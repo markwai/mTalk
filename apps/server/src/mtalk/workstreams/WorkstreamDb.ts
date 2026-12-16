@@ -1,6 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Fork-only synchronous SQLite store follows FleetIndexDb.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Fork-only synchronous SQLite store follows FleetIndexDb.
 import * as NodeFS from "node:fs";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path of the separate organizer store.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path of the separate organizer store.
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as Schema from "effect/Schema";

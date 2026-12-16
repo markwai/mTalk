@@ -1,7 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Local state dir resolution and atomic JSON persistence in ~/.mtalk/userdata/.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Local state dir resolution and atomic JSON persistence in ~/.mtalk/userdata/.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path helpers for local state dir and state file.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path helpers for local state dir and state file.
 import * as NodePath from "node:path";
 
 import {
@@ -1551,11 +1551,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     });
 
     yield* drainPokes.pipe(
-      Effect.onExit((exit) =>
-        Exit.isFailure(exit)
-          ? Ref.set(pokeStateRef, { running: false, pendingSha: undefined })
-          : Effect.void,
-      ),
+      Effect.onError(() => Ref.set(pokeStateRef, { running: false, pendingSha: undefined })),
       Effect.ignoreCause({ log: true }),
       Effect.asVoid,
       Effect.forkIn(bgScope),

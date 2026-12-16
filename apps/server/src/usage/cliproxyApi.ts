@@ -1024,6 +1024,7 @@ export const makeCliproxyApi = Effect.gen(function* () {
     const files = yield* decodeAuthFiles(
       v8 === undefined ? yield* management(hub, "auth-files", undefined, { accounts: true }) : v8,
     ).pipe(
+      Effect.tapError((cause) => Effect.logError("Could not decode hub accounts", { cause })),
       Effect.mapError(
         () => new UsageLimitSourceError({ detail: "The hub could not list accounts." }),
       ),

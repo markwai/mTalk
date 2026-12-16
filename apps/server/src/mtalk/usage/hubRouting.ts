@@ -1,9 +1,9 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Keep login identifiers out of the local ownership file.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Keep login identifiers out of the local ownership file.
 import * as NodeCrypto from "node:crypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Reads non-secret excluded_models and writes ownership marker in ~/.mtalk/userdata/.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Reads non-secret excluded_models and writes ownership marker in ~/.mtalk/userdata/.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path helpers for local state dir and ownership marker.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path helpers for local state dir and ownership marker.
 import * as NodePath from "node:path";
 
 import {
@@ -1891,6 +1891,9 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       const updated = yield* settingsService
         .updateSettings({ mtalkHubRoutingLocalPolicy: nextPolicy })
         .pipe(
+          Effect.tapError((cause) =>
+            Effect.logError("Could not save local routing policy", { cause }),
+          ),
           Effect.mapError(
             () => new HubRoutingError({ message: "Could not save local routing policy." }),
           ),

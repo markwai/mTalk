@@ -1,7 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Profile metadata cache lives in ~/.mtalk/userdata/.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Profile metadata cache lives in ~/.mtalk/userdata/.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path join for profile cache JSON.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path join for profile cache JSON.
 import * as NodePath from "node:path";
 
 import {
@@ -595,7 +595,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     (generation: number, onRequest?: (response: Response) => void): typeof fetch =>
     async (url, init) => {
       if (generation !== authGeneration) throw new Error(OWNER_AUTH_CHANGED_MESSAGE);
-      // @effect-diagnostics-next-line globalFetch:off -- Supply the cross-runtime GitHub client with a generation-guarded transport.
+      // oxlint-disable-next-line effecttsgo/global-fetch -- Supply the cross-runtime GitHub client with a generation-guarded transport.
       const response = await fetch(url, init);
       onRequest?.(response);
       if (generation !== authGeneration) throw new Error(OWNER_AUTH_CHANGED_MESSAGE);
@@ -1798,8 +1798,8 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     }),
     mintFeedCredential,
     usageHostState: SubscriptionRef.get(stateRef).pipe(
-      Effect.flatMap((state) =>
-        readStoredTokens().pipe(Effect.map((tokens) => usageHostReport(state, tokens !== null))),
+      Effect.zipWith(readStoredTokens(), (state, tokens) =>
+        usageHostReport(state, tokens !== null),
       ),
     ),
     usageHostChanges: SubscriptionRef.changes(stateRef).pipe(

@@ -1,7 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- CLI writes tunnel/profile metadata directly to ~/.mtalk/userdata/.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- CLI writes tunnel/profile metadata directly to ~/.mtalk/userdata/.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path helpers for ~/.mtalk state dir.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path helpers for ~/.mtalk state dir.
 import * as NodePath from "node:path";
 
 import { EnvironmentId, MtalkRemoteError, type MtalkConfigRepoRef } from "@t3tools/contracts";

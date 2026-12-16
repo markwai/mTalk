@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off - Media closes can outlive a WebView and run without an Effect runtime.
+// oxlint-disable effecttsgo/global-fetch -- Media closes can outlive a WebView and run without an Effect runtime.
 export interface DeviceHubAccess {
   readonly httpBase: string;
   readonly wsBase: string;

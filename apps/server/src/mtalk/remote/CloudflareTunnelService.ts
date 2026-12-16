@@ -1,10 +1,10 @@
-// @effect-diagnostics globalTimers:off
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Spawning cloudflared tunnel login for 1-click browser OAuth.
+// oxlint-disable effecttsgo/global-timers -- This boundary intentionally owns a native timer outside the Effect runtime.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Spawning cloudflared tunnel login for 1-click browser OAuth.
 import * as NodeChildProcess from "node:child_process";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Tunnel metadata JSON and ~/.cloudflared/cert.pem live on local disk.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Tunnel metadata JSON and ~/.cloudflared/cert.pem live on local disk.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path join for tunnel metadata file.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path join for tunnel metadata file.
 import * as NodePath from "node:path";
 
 import {

@@ -101,6 +101,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
   const now = Effect.map(DateTime.now, DateTime.toEpochMillis);
   const getHub = Effect.fn("HubAccounts.getHub")(function* (sourceId: UsageLimitSourceId) {
     const current = yield* settings.getSettings.pipe(
+      Effect.tapError((cause) => Effect.logError("Could not read hub settings", { cause })),
       Effect.mapError(() => new HubAccountsError({ message: "Could not read hub settings." })),
     );
     const config = current.usageLimitSources[sourceId];
@@ -340,6 +341,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
         // Cancel can lose to a save already in progress; keep observing that save to its outcome.
         const cancelled = yield* api.cancelSignIn(hub.hub, entry.state, entry.v8).pipe(
           Effect.flatMap(decodeOAuth),
+          Effect.tapError((cause) => Effect.logWarning("Could not cancel hub sign-in", { cause })),
           Effect.mapError(
             () => new HubAccountsError({ message: "The hub could not cancel the sign-in." }),
           ),

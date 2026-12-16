@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Exercises the actual Expo build config writer and local build verification.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercises the actual Expo build config writer and local build verification.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
