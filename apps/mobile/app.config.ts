@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Expo evaluates configuration before an Effect runtime exists.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Expo evaluates configuration before an Effect runtime exists.
 import * as NodePath from "node:path";
 import type { ExpoConfig } from "expo/config";
 

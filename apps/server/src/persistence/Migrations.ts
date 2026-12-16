@@ -163,6 +163,7 @@ import Migration0144 from "./Migrations/144_ScheduledTaskSendMode.ts";
 import Migration0145 from "./Migrations/145_SubagentResultTransferIndex.ts";
 import Migration0146 from "./Migrations/146_EffectOutboxPruneIndex.ts";
 import Migration0147 from "./Migrations/147_WorkflowStepThreadIndex.ts";
+import Migration0148 from "./Migrations/148_ProviderOverloadRecoveryIndex.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -313,6 +314,7 @@ const migrationEntries = [
   [145, "SubagentResultTransferIndex", Migration0145],
   [146, "EffectOutboxPruneIndex", Migration0146],
   [147, "WorkflowStepThreadIndex", Migration0147],
+  [148, "ProviderOverloadRecoveryIndex", Migration0148],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -337,12 +339,19 @@ const manifestNames = new Map<number, string>(migrationManifest);
 export const BUILD_MIGRATION_HEAD = Math.max(...migrationManifest.map(([id]) => id));
 type MigrationRow = { readonly id: number; readonly name: string };
 
+// Unreleased mTalk builds recorded 148's index as 134 before upstream claimed that id. Forget the
+// row so upstream's 134+ run; 148 then recreates the index with IF NOT EXISTS.
+const isMovedForkMigration = (row: MigrationRow) =>
+  row.id === 134 && row.name === "ProviderOverloadRecoveryIndex";
+
 // A track switch is safe only when this build knows the recorded V2 history. Older
 // databases can have site-local migrations before V2, so those remain warnings.
 export function checkMigrationHistory(
-  recorded: ReadonlyArray<MigrationRow>,
+  recordedRows: ReadonlyArray<MigrationRow>,
   throughId = BUILD_MIGRATION_HEAD,
 ) {
+  const recorded = recordedRows.filter((row) => !isMovedForkMigration(row));
+  const movedFork = recorded.length !== recordedRows.length;
   const unknown = recorded.findLast(
     ({ id }) => id >= FIRST_V2_MIGRATION_ID && !manifestNames.has(id),
   );
@@ -372,7 +381,7 @@ export function checkMigrationHistory(
       };
     }
   }
-  return { history, latest, preview: history !== recorded };
+  return { history, latest, preview: history !== recorded, movedFork };
 }
 
 export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId?: number) {
@@ -380,7 +389,7 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
   const tables = yield* sql`
     SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
   `;
-  if (tables.length === 0) return { latest: 0, preview: false };
+  if (tables.length === 0) return { latest: 0, preview: false, movedFork: false };
   const recorded = yield* sql<MigrationRow>`
     SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id
   `;
@@ -397,7 +406,7 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
       "Database migration history diverges from this build; recorded migration ids are skipped, not reconciled by name.",
     ).pipe(Effect.annotateLogs({ divergent }));
   }
-  return { latest: result.latest, preview: result.preview };
+  return { latest: result.latest, preview: result.preview, movedFork: result.movedFork };
 });
 
 export const isDatabaseBusy = (cause: unknown) =>
@@ -433,12 +442,20 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   toMigrationInclusive,
 }: RunMigrationsOptions = {}) {
   const progress = yield* Effect.serviceOption(DatabaseMigrationProgress.DatabaseMigrationProgress);
-  const { latest: latestRecordedId, preview } = yield* checkMigrations(toMigrationInclusive);
+  const {
+    latest: latestRecordedId,
+    preview,
+    movedFork,
+  } = yield* checkMigrations(toMigrationInclusive);
   // The desktop waits past its readiness budget until the finished line follows this one.
   if (preview || latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
     yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   }
   const previewMigrations = preview ? yield* reconcileV2PreviewMigration() : [];
+  if (movedFork) {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id = 134 AND name = 'ProviderOverloadRecoveryIndex'`;
+  }
   const pending = migrationEntries.filter(
     ([id]) =>
       id > latestRecordedId && (toMigrationInclusive === undefined || id <= toMigrationInclusive),

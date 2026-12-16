@@ -199,6 +199,7 @@
   "apps/web/src/components/ChatView.bootstrapThreadModel.browser.test.tsx",
   "apps/web/src/components/ChatView.browser.test.tsx",
   "apps/web/src/components/ChatView.handoffCompaction.browser.test.tsx",
+  "apps/web/src/components/ChatView.machinePick.browser.test.tsx",
   "apps/web/src/components/ChatView.modelPick.browser.test.tsx",
   "apps/web/src/components/ChatView.previewAttach.browser.test.tsx",
   "apps/web/src/components/CommandPalette.browser.test.tsx",

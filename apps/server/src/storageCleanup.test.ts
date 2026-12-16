@@ -537,10 +537,17 @@ const cleanupFixture = (
         settle: () => Effect.void,
         isPersisted: () => Effect.succeed(false),
       }),
-      Effect.provide(
-        Layer.mock(ManagedProjectFolders)({
+      Effect.provideService(
+        ManagedProjectFolders,
+        ManagedProjectFolders.of({
           scratchRoot: Effect.sync(() => Option.some(scratchRoot)),
+          subscribeScratchRootChanges: Effect.succeed(Stream.empty),
+          settledScratchRoot: Effect.sync(() => Option.some(scratchRoot)),
+          ensureScratchProject: Effect.die("unused in storage cleanup tests"),
+          isScratchProject: () => Effect.succeed(false),
+          folderForThread: () => Effect.succeedNone,
           namedProjectsRoot: "",
+          createNamedProject: () => Effect.die("unused in storage cleanup tests"),
         }),
       ),
       Effect.provideService(ServerActivation, Deferred.await(activated)),

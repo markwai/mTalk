@@ -1,7 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Isolated temp dir for test state files.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Isolated temp dir for test state files.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Temp file path construction in tests.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Temp file path construction in tests.
 import * as NodePath from "node:path";
 
 import { it } from "@effect/vitest";

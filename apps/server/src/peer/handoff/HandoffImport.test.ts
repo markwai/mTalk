@@ -1,6 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Temporary fixture setup for scratch archive tests.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Temporary fixture setup for scratch archive tests.
 import * as NodeFS from "node:fs";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path joins for scratch archive tests.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path joins for scratch archive tests.
 import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 import * as NodeServices from "@effect/platform-node/NodeServices";

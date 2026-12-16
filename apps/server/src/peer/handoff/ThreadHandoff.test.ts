@@ -13,7 +13,6 @@ import {
   MessageId,
   MTALK_APP_PROJECT_ID,
   OrchestratorMcpFailure,
-  OrchestrationV2TurnItem,
   type OrchestrationV2ThreadProjection,
   PeerLinkError,
   type Project,
@@ -36,7 +35,6 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { FetchHttpClient } from "effect/http";
 

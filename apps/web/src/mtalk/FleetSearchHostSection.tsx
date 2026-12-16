@@ -15,7 +15,8 @@ import { ITEM_ROW_CLASSNAME } from "../components/settings/itemRows";
 import { Button } from "../components/ui/button";
 import { requestConfirmDialog } from "../confirmDialog";
 import { usePrimaryEnvironmentId } from "../state/environments";
-import { useAtomCommand } from "../state/use-atom-command";
+import { type AtomCommandRunner, useAtomCommand } from "../state/use-atom-command";
+import type { FleetSearchRoute } from "@t3tools/client-runtime/mtalk/fleet";
 import { fleetSearchRouteAtom, mtalkFleetEnvironment, searchHostWriterAtom } from "./fleetState";
 import { mtalkRemoteEnvironment } from "./remoteState";
 
@@ -31,27 +32,63 @@ function formatDay(iso: string | null | undefined): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString();
 }
 
+export type FleetSearchHostCommands = {
+  readonly fetchStatus: AtomCommandRunner<typeof mtalkFleetEnvironment.statusCommand>;
+  readonly fetchProfile: AtomCommandRunner<typeof mtalkRemoteEnvironment.profileStatusCommand>;
+  readonly setHost: AtomCommandRunner<typeof mtalkFleetEnvironment.setSearchHost>;
+  readonly clearHost: AtomCommandRunner<typeof mtalkFleetEnvironment.clearSearchHost>;
+};
+
 /**
  * Settings → Environments: which Mac is the fleet's search host, a way to change or clear it, and
  * what that host has mirrored from each Mac. Only the search host mirrors other Macs.
  */
 export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: number }) {
-  const gt = useGT();
-  const messages = useMessages();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const route = useAtomValue(fleetSearchRouteAtom);
   const writerId = useAtomValue(searchHostWriterAtom);
   const canManage = useAtomValue(
     mtalkFleetEnvironment.setSearchHost.permissionAtom(writerId ?? primaryEnvironmentId),
   );
-  const fetchStatus = useAtomCommand(mtalkFleetEnvironment.statusCommand, { reportFailure: false });
-  const fetchProfile = useAtomCommand(mtalkRemoteEnvironment.profileStatusCommand, {
-    reportFailure: false,
-  });
-  const setHost = useAtomCommand(mtalkFleetEnvironment.setSearchHost, { reportFailure: false });
-  const clearHost = useAtomCommand(mtalkFleetEnvironment.clearSearchHost, {
-    reportFailure: false,
-  });
+  const commands: FleetSearchHostCommands = {
+    fetchStatus: useAtomCommand(mtalkFleetEnvironment.statusCommand, { reportFailure: false }),
+    fetchProfile: useAtomCommand(mtalkRemoteEnvironment.profileStatusCommand, {
+      reportFailure: false,
+    }),
+    setHost: useAtomCommand(mtalkFleetEnvironment.setSearchHost, { reportFailure: false }),
+    clearHost: useAtomCommand(mtalkFleetEnvironment.clearSearchHost, { reportFailure: false }),
+  };
+  if (!primaryEnvironmentId) return null;
+  return (
+    <FleetSearchHostView
+      refreshTick={refreshTick}
+      primaryEnvironmentId={primaryEnvironmentId}
+      route={route}
+      writerId={writerId}
+      canManage={canManage}
+      commands={commands}
+    />
+  );
+}
+
+export function FleetSearchHostView({
+  refreshTick,
+  primaryEnvironmentId,
+  route,
+  writerId,
+  canManage,
+  commands,
+}: {
+  readonly refreshTick: number;
+  readonly primaryEnvironmentId: EnvironmentId;
+  readonly route: FleetSearchRoute;
+  readonly writerId: EnvironmentId | null;
+  readonly canManage: boolean;
+  readonly commands: FleetSearchHostCommands;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const { fetchStatus, fetchProfile, setHost, clearHost } = commands;
 
   const [status, setStatus] = useState<FleetStatusResult | null>(null);
   const [macs, setMacs] = useState<ReadonlyArray<MtalkPublishedEnvironment>>([]);
@@ -80,8 +117,6 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
       cancelled = true;
     };
   }, [statusSource, profileSource, fetchStatus, fetchProfile, refreshTick, saved]);
-
-  if (!primaryEnvironmentId) return null;
 
   const hostId = route.host?.environmentId ?? null;
   const hostLabel = route.host?.label ?? hostId ?? "";

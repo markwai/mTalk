@@ -296,6 +296,7 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
         path,
         platform: "linux",
         arch: "x64",
+        releaseBaseUrl: "https://releases.example/download",
         httpClient: HttpClient.make((request) => {
           if (request.url.endsWith("/SHA256SUMS")) {
             return archiveHex(archive).pipe(
@@ -386,6 +387,7 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
         path,
         platform: "linux",
         arch: "x64",
+        releaseBaseUrl: "https://releases.example/download",
         httpClient: HttpClient.make((request) => {
           if (request.url.endsWith("/SHA256SUMS")) {
             return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(checksums)));
@@ -586,6 +588,7 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
         path,
         platform: "linux",
         arch: "x64",
+        releaseBaseUrl: "https://releases.example/download",
         runner: extractingRunner(fs, path),
         httpClient: releaseHttpClient(""),
         validate: () => Effect.void,

@@ -927,10 +927,11 @@ const make = Effect.gen(function* () {
           ),
         ),
         Effect.mapError(
-          () =>
+          (cause) =>
             new ThreadHandoffError({
               reason: "failed",
               message: "The conversation could not be read.",
+              cause,
             }),
         ),
       );
@@ -950,7 +951,7 @@ const make = Effect.gen(function* () {
       .readFile(file.path)
       .pipe(
         Effect.mapError(
-          () => new ThreadHandoffError({ reason: "failed", message: file.unreadable }),
+          (cause) => new ThreadHandoffError({ reason: "failed", message: file.unreadable, cause }),
         ),
       );
     const prepared = yield* forwarding
@@ -973,10 +974,11 @@ const make = Effect.gen(function* () {
       )
       .pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new ThreadHandoffError({
               reason: "failed",
               message: "The linked environment stopped answering mid-upload.",
+              cause,
             }),
         ),
       );
@@ -1126,10 +1128,11 @@ const make = Effect.gen(function* () {
       const cwd = thread.worktreePath ?? project?.workspaceRoot;
       const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-handoff-" }).pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new ThreadHandoffError({
               reason: "failed",
               message: "No temp space for the move.",
+              cause,
             }),
         ),
       );

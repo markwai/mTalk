@@ -356,19 +356,34 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
     Layer.succeed(
       UsageLimitSources.UsageLimitSources,
       UsageLimitSources.UsageLimitSources.of({
-        hubAccountsList: () => Effect.die(new Error("wireBench: hub accounts are not benchmarked")),
-        hubAccountsCommand: () =>
+        hubAccountsList: Effect.fn("wireBench.UsageLimitSources.hubAccountsList")(() =>
           Effect.die(new Error("wireBench: hub accounts are not benchmarked")),
+        ),
+        hubAccountsCommand: Effect.fn("wireBench.UsageLimitSources.hubAccountsCommand")(() =>
+          Effect.die(new Error("wireBench: hub accounts are not benchmarked")),
+        ),
         hubRoutingGet: Effect.die(new Error("wireBench: hub routing is not benchmarked")),
-        hubRoutingSave: () => Effect.die(new Error("wireBench: hub routing is not benchmarked")),
-        hubRoutingRun: () => Effect.die(new Error("wireBench: hub routing is not benchmarked")),
-        hubRoutingQuickUnkeep: () => Effect.succeed(false),
+        hubRoutingSave: Effect.fn("wireBench.UsageLimitSources.hubRoutingSave")(() =>
+          Effect.die(new Error("wireBench: hub routing is not benchmarked")),
+        ),
+        hubRoutingRun: Effect.fn("wireBench.UsageLimitSources.hubRoutingRun")(() =>
+          Effect.die(new Error("wireBench: hub routing is not benchmarked")),
+        ),
+        hubRoutingQuickUnkeep: Effect.fn("wireBench.UsageLimitSources.hubRoutingQuickUnkeep")(() =>
+          Effect.succeed(false),
+        ),
         current: Effect.succeed([]),
         streamChanges: Stream.make([]),
-        testSource: () => Effect.succeed({ accounts: 0 }),
+        testSource: Effect.fn("wireBench.UsageLimitSources.testSource")(() =>
+          Effect.succeed({ accounts: 0 }),
+        ),
         refresh: Effect.void,
-        refreshIfOlderThan: () => Effect.void,
-        cooldownResetAt: () => Effect.succeed(null),
+        refreshIfOlderThan: Effect.fn("wireBench.UsageLimitSources.refreshIfOlderThan")(
+          () => Effect.void,
+        ),
+        cooldownResetAt: Effect.fn("wireBench.UsageLimitSources.cooldownResetAt")(() =>
+          Effect.succeed(null),
+        ),
         consumeResetCredit: Effect.fn("wireBench.UsageLimitSources.consumeResetCredit")(() =>
           Effect.succeed({ outcome: "noCredit" as const }),
         ),

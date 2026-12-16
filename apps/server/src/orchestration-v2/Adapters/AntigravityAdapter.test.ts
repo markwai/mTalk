@@ -1864,7 +1864,7 @@ describe("AntigravityAdapter work after the prompt ends", () => {
         assert.equal(yield* Queue.take(agy.inactivityChecks), "retired");
         const failed = yield* Fiber.join(terminalFiber);
         assert.equal(failed.status, "failed");
-        assert.include(failed.failure?.message ?? "", "15 minutes");
+        assert.include(failed.failure?.message ?? "", "75 minutes");
       }).pipe(Effect.provide(layerSession)),
   );
 

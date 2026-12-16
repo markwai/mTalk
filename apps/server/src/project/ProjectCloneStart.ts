@@ -1,6 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Fresh commandId UUID on clone completion.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Fresh commandId UUID on clone completion.
 import * as NodeCrypto from "node:crypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Shared synchronous usable-checkout check.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Shared synchronous usable-checkout check.
 import * as NodeFS from "node:fs";
 import {
   CommandId,

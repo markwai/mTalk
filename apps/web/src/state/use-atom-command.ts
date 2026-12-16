@@ -7,6 +7,12 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { useContext } from "react";
 
+/** What `useAtomCommand` returns for `C`, for components that take their commands as props. */
+export type AtomCommandRunner<C> =
+  C extends AtomCommand<infer W, infer A, infer E>
+    ? (value: W, call?: Pick<AtomCommandOptions, "signal">) => Promise<AtomCommandResult<A, E>>
+    : never;
+
 export function useAtomCommand<A, E, W>(
   command: AtomCommand<W, A, E>,
   options?: string | Omit<AtomCommandOptions, "signal">,

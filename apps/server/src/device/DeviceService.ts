@@ -1882,6 +1882,29 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
           input.hostId,
           input.deviceId,
         ).pipe(Effect.provideService(Digest.Digest, digest));
+        const resolveTarget = Effect.gen(function* () {
+          if (ready.devices.agentEndpoint) {
+            const endpoint = yield* ready.devices.agentEndpoint(input.deviceId);
+            return {
+              configPath: yield* configureAgent(input.hostId, endpoint, input.deviceId),
+              agentDeviceId: endpoint.agentDeviceId,
+              boundSession: endpoint.session,
+              installDirectory: endpoint.installDirectory,
+            };
+          }
+          if (!ready.agentDevice)
+            return yield* new DeviceHostUnavailableError({
+              hostId: host.id,
+              hostLabel: host.label,
+              reason: "This host has no agent-device daemon.",
+            });
+          return {
+            configPath: yield* configureAgent(input.hostId, ready.agentDevice),
+            agentDeviceId: input.deviceId,
+            boundSession: undefined,
+            installDirectory: undefined,
+          };
+        });
         const { configPath, agentDeviceId, boundSession, installDirectory } =
           yield* lifecycleLock.withPermit(
             Effect.gen(function* () {
@@ -1891,29 +1914,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
                   hostLabel: host.label,
                   reason: "Host configuration changed. Retry the operation.",
                 });
-              const resolved = yield* Effect.gen(function* () {
-                if (ready.devices.agentEndpoint) {
-                  const endpoint = yield* ready.devices.agentEndpoint(input.deviceId);
-                  return {
-                    configPath: yield* configureAgent(input.hostId, endpoint, input.deviceId),
-                    agentDeviceId: endpoint.agentDeviceId,
-                    boundSession: endpoint.session,
-                    installDirectory: endpoint.installDirectory,
-                  };
-                }
-                if (!ready.agentDevice)
-                  return yield* new DeviceHostUnavailableError({
-                    hostId: host.id,
-                    hostLabel: host.label,
-                    reason: "This host has no agent-device daemon.",
-                  });
-                return {
-                  configPath: yield* configureAgent(input.hostId, ready.agentDevice),
-                  agentDeviceId: input.deviceId,
-                  boundSession: undefined,
-                  installDirectory: undefined,
-                };
-              });
+              const resolved = yield* resolveTarget;
               const { state } = yield* SynchronizedRef.get(stateRef);
               const isLive = state.sessions.some(
                 (live) =>

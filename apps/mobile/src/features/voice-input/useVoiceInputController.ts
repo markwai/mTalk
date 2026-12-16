@@ -13,7 +13,11 @@ import { selectedIssueKeyOf } from "../issues/issueParams";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useGlobalVoiceInput, voiceInputAvailableAtom } from "./VoiceInputProvider";
 import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
-import { createVoiceInputTarget, type VoiceInputTarget } from "./voiceInputSession";
+import {
+  createVoiceInputTarget,
+  voiceInputBusyElsewhere,
+  type VoiceInputTarget,
+} from "./voiceInputSession";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 
@@ -120,8 +124,7 @@ export function useVoiceInputController(input: {
   const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
   const state = owns && !globalNote ? global.state : IDLE_STATE;
   const isBusy = voiceInputBlocksSubmission(state);
-  /** Another text box is dictating: one microphone, one dictation at a time. */
-  const busyElsewhere = global.isBusy && !owns;
+  const busyElsewhere = voiceInputBusyElsewhere(global, input.ownerKey);
   const isAvailable = isBusy || global.isAvailable || !!input.recordingHandler;
   const micVisible =
     isAvailable &&

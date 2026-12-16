@@ -166,9 +166,27 @@ const makeProxyFixture = Effect.fn("makeProxyFixture")(function* (options?: {
   const hosts = new Map(
     hostIds.map((id) => [id, makeTestDeviceHost({ id, upstream: options?.upstream, screenshots })]),
   );
+  // Record simulator viewers and WebRTC peers while the real service still tracks them.
   const layerDevices = Layer.effect(
     DeviceService.DeviceService,
-    DeviceService.makeWithHosts(hosts),
+    Effect.map(DeviceService.makeWithHosts(hosts), (service) =>
+      DeviceService.DeviceService.of({
+        ...service,
+        viewSimulator: (id) =>
+          Effect.acquireRelease(
+            Effect.sync(() => {
+              viewing.add(id);
+              visits.push(id);
+            }),
+            () => Effect.sync(() => viewing.delete(id)),
+          ).pipe(Effect.andThen(service.viewSimulator(id))),
+        simulatorPeer: (id, session, open) =>
+          Effect.sync(() => {
+            if (open) peers.add(id + "/" + session);
+            else peers.delete(id + "/" + session);
+          }).pipe(Effect.andThen(service.simulatorPeer(id, session, open))),
+      }),
+    ),
   ).pipe(
     Layer.provide(ServerSettings.layerTest({ enableDeviceSupport: true })),
     Layer.provide(NodeCrypto.layer),
@@ -201,6 +219,9 @@ const makeProxyFixture = Effect.fn("makeProxyFixture")(function* (options?: {
     requests,
     screenshots,
     headers,
+    viewing,
+    visits,
+    peers,
     finalized: () => finalized,
   };
 });
@@ -235,7 +256,9 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       const stream = new ReadableStream<Uint8Array>({
         start: (controller) => controller.enqueue(new Uint8Array([1])),
       });
-      const { handler, sessions, issueBearer, finalized } = yield* makeProxyFixture({ stream });
+      const { handler, sessions, issueBearer, finalized, viewing } = yield* makeProxyFixture({
+        stream,
+      });
       const session = yield* issueBearer([AuthOrchestrationReadScope]);
       const response = yield* Effect.promise(() =>
         handler(
@@ -250,8 +273,10 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
         done: false,
         value: new Uint8Array([1]),
       });
+      expect([...viewing]).toEqual(["device"]);
       yield* sessions.revoke(session.sessionId);
       expect((yield* Effect.promise(() => reader.read())).done).toBe(true);
+      expect(viewing.size).toBe(0);
       expect(finalized()).toBe(1);
     }),
   );
@@ -305,7 +330,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
 
   it.effect("lets a viewer negotiate a WebRTC stream with read scope", () =>
     Effect.gen(function* () {
-      const { handler, issueBearer, requests, headers } = yield* makeProxyFixture();
+      const { handler, issueBearer, requests, headers, peers, viewing } = yield* makeProxyFixture();
       const session = yield* issueBearer([AuthOrchestrationReadScope]);
       const offer = yield* Effect.promise(() =>
         handler(
@@ -315,7 +340,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
               authorization: `Bearer ${session.token}`,
               "content-type": "application/json",
             },
-            body: '{"type":"offer"}',
+            body: '{"type":"offer","sessionId":"viewer"}',
           }),
         ),
       );
@@ -323,6 +348,22 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
       yield* Effect.promise(() => offer.text());
       expect(requests).toEqual(["http://hub.test/vendor/serve-sim/helper/udid-1/webrtc/offer"]);
       expect(headers[0]?.["content-type"]).toBe("application/json");
+      expect(viewing.size).toBe(0);
+      expect([...peers]).toEqual(["udid-1/viewer"]);
+      const close = yield* Effect.promise(() =>
+        handler(
+          new Request("http://t3.test/api/device-hub/vendor/serve-sim/helper/udid-1/webrtc/close", {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${session.token}`,
+              "content-type": "application/json",
+            },
+            body: '{"sessionId":"viewer"}',
+          }),
+        ),
+      );
+      yield* Effect.promise(() => close.text());
+      expect(peers.size).toBe(0);
     }),
   );
 
@@ -372,7 +413,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
 
   it.effect("sends requests a host routes itself to its upstream with its credentials", () =>
     Effect.gen(function* () {
-      const { handler, issueBearer, requests, headers } = yield* makeProxyFixture({
+      const { handler, issueBearer, requests, headers, visits } = yield* makeProxyFixture({
         upstream: (hubPath, search) =>
           Effect.succeed(
             hubPath === "/vendor/serve-sim/api"
@@ -406,6 +447,7 @@ it.layer(makeAuthLayer("t3-device-hub-proxy-"))("device hub proxy", (it) => {
         ),
       );
       expect(unrouted.status).toBe(404);
+      expect(visits).toEqual([]);
       expect(requests).toHaveLength(1);
     }),
   );

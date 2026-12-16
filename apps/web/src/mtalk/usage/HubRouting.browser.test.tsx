@@ -1,157 +1,136 @@
 import "~/index.css";
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-import { EnvironmentId, UsageLimitSourceId, type HubRoutingSnapshot } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  UsageLimitSourceId,
+  type HubRoutingSaveInput,
+  type HubRoutingSnapshot,
+} from "@t3tools/contracts";
+import { AsyncResult } from "effect/reactivity";
 import { render } from "../../../test/render";
 import { AdvancedSettings } from "../../components/settings/AdvancedSettings";
 import { FoldedSettingsSection } from "../../components/settings/FoldedSettingsSection";
-import { HubRoutingSettings } from "./HubRouting";
-import { usageSourceAtoms } from "./state";
+import { HubRoutingSettingsView, type HubRoutingConfig } from "./HubRouting";
 
 const ENV_ID = EnvironmentId.make("env-test-1");
 const SOURCE_ID = UsageLimitSourceId.make("cliproxy-127.0.0.1-8318");
 
-const mock = vi.hoisted(() => ({
-  snapshot: null as HubRoutingSnapshot | null,
-  savedInputs: [] as unknown[],
-  ranInputs: [] as unknown[],
-  markPriority: 1000,
-  onSaveInFlight: null as (() => Promise<void>) | null,
-}));
+const hubConfig = (markPriority: number): HubRoutingConfig => ({
+  mtalkHubRouting: true,
+  mtalkHubRoutingRegex: true,
+  usageLimitSources: [
+    {
+      id: SOURCE_ID,
+      kind: "cliproxy",
+      label: "Claude hub",
+      checkedAt: "2026-12-10T20:00:00.000Z",
+      accounts: [],
+      hubAccountStates: [
+        {
+          id: "mark.json",
+          driver: "claudeAgent",
+          email: "mark1@example.com",
+          disabled: false,
+          priority: markPriority,
+          unavailable: false,
+          windows: [],
+        },
+        {
+          id: "dev.json",
+          driver: "claudeAgent",
+          email: "dev1@example.com",
+          disabled: false,
+          priority: 990,
+          unavailable: false,
+          windows: [],
+        },
+      ],
+    },
+  ],
+});
 
-vi.mock("@effect/atom-react", () => ({
-  useAtomValue: (atom: unknown) => {
-    if (atom === "config") {
-      return {
-        mtalkHubRouting: true,
-        mtalkHubRoutingRegex: true,
-        usageLimitSources: [
-          {
-            id: SOURCE_ID,
-            kind: "cliproxy",
-            label: "Claude hub",
-            checkedAt: "2026-12-10T20:00:00.000Z",
-            accounts: [],
-            hubAccountStates: [
-              {
-                id: "mark.json",
-                driver: "claudeAgent",
-                email: "mark1@example.com",
-                disabled: false,
-                priority: mock.markPriority,
-                unavailable: false,
-                windows: [],
-              },
-              {
-                id: "dev.json",
-                driver: "claudeAgent",
-                email: "dev1@example.com",
-                disabled: false,
-                priority: 990,
-                unavailable: false,
-                windows: [],
-              },
-            ],
-          },
-        ],
+const fleetHub = {
+  sourceId: SOURCE_ID,
+  label: "Claude hub",
+  url: "http://127.0.0.1:8318",
+  eligible: true,
+  lastRunAt: "2026-12-10T20:01:00.000Z",
+  appliedPolicySavedAt: "2026-12-10T20:00:00.000Z",
+  warnings: [],
+  accounts: [],
+} satisfies HubRoutingSnapshot["hubs"][number];
+
+const routingSnapshot = (
+  claude: ReadonlyArray<string>,
+  overrides: Partial<HubRoutingSnapshot> = {},
+): HubRoutingSnapshot => ({
+  policy: {
+    version: 1,
+    enabled: true,
+    tiers: { claude, codex: [] },
+    fableReserve: true,
+    savedAt: "2026-12-10T20:00:00.000Z",
+  },
+  source: "fleet",
+  fleetConnected: true,
+  writable: true,
+  paused: false,
+  devServerBlocked: false,
+  hubs: [fleetHub],
+  ...overrides,
+});
+
+/** Serves one Mac's routing snapshot and records what the settings save. */
+function harness(initial: HubRoutingSnapshot) {
+  let snapshot = initial;
+  const state = {
+    savedInputs: [] as HubRoutingSaveInput[],
+    markPriority: 1000,
+    onSaveInFlight: null as (() => Promise<void>) | null,
+  };
+  const commands = {
+    load: async () => AsyncResult.success(snapshot),
+    save: async ({ input }: { readonly input: HubRoutingSaveInput }) => {
+      state.savedInputs.push(input);
+      await state.onSaveInFlight?.();
+      snapshot = {
+        ...snapshot,
+        source: "fleet",
+        policy: {
+          version: 1,
+          enabled: input.enabled,
+          tiers: input.tiers,
+          fableReserve: input.fableReserve,
+          savedAt: "2026-12-10T20:06:00.000Z",
+        },
       };
-    }
-    return true;
-  },
-}));
-
-vi.mock("../../state/entities", () => ({ useServerConfigs: () => new Map() }));
-
-vi.mock("../../state/server", () => ({
-  serverEnvironment: {
-    configValueAtom: () => "config",
-  },
-}));
-
-vi.mock("../../state/environments", () => ({
-  usePrimaryEnvironmentId: () => ENV_ID,
-  usePrimaryEnvironment: () => ({ environmentId: ENV_ID, label: "Mac" }),
-}));
-
-vi.mock("../../hooks/useSettings", () => ({
-  usePrimarySettings: () => "24-hour",
-  usePrimarySettingsAvailable: () => true,
-  useUpdateEnvironmentSettings: () => vi.fn(),
-}));
-
-vi.mock("../../hooks/useNowMinute", () => ({
-  useNowMinute: () => "2026-12-10T20:05",
-}));
-
-vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: (command: unknown) => {
-    if (command === usageSourceAtoms.hubRoutingGet) {
-      return async () => ({ _tag: "Success" as const, value: mock.snapshot! });
-    }
-    if (command === usageSourceAtoms.hubRoutingSave) {
-      return async (args: { input: unknown }) => {
-        mock.savedInputs.push(args.input);
-        if (mock.onSaveInFlight) {
-          await mock.onSaveInFlight();
-        }
-        const input = args.input as HubRoutingSnapshot["policy"];
-        mock.snapshot = {
-          ...mock.snapshot!,
-          source: "fleet",
-          policy: {
-            version: 1,
-            enabled: input.enabled,
-            tiers: input.tiers,
-            fableReserve: input.fableReserve,
-            savedAt: "2026-12-10T20:06:00.000Z",
-          },
-        };
-        return { _tag: "Success" as const, value: mock.snapshot };
-      };
-    }
-    return async (args: { input: unknown }) => {
-      mock.ranInputs.push(args.input);
-      return { _tag: "Success" as const, value: mock.snapshot! };
-    };
-  },
-}));
+      return AsyncResult.success(snapshot);
+    },
+    run: async () => AsyncResult.success(snapshot),
+  };
+  const view = (environmentId = ENV_ID) => (
+    <HubRoutingSettingsView
+      environmentId={environmentId}
+      readOnly={false}
+      config={hubConfig(state.markPriority)}
+      canManage
+      commands={commands}
+      updateSettings={() => {}}
+      timestampFormat="24-hour"
+      clockMinute="2026-12-10T20:05"
+    />
+  );
+  return { state, view };
+}
 
 it("renders tier match preview, warns on zero-match patterns, and saves routing policy", async () => {
-  mock.savedInputs = [];
-  mock.ranInputs = [];
-  mock.markPriority = 1000;
-  mock.onSaveInFlight = null;
-  mock.snapshot = {
-    policy: {
-      version: 1,
-      enabled: true,
-      tiers: { claude: ["mark*"], codex: [] },
-      fableReserve: true,
-      savedAt: "2026-12-10T20:00:00.000Z",
-    },
-    source: "fleet",
-    fleetConnected: true,
-    writable: true,
-    paused: false,
-    devServerBlocked: false,
-    hubs: [
-      {
-        sourceId: SOURCE_ID,
-        label: "Claude hub",
-        url: "http://127.0.0.1:8318",
-        eligible: true,
-        lastRunAt: "2026-12-10T20:01:00.000Z",
-        appliedPolicySavedAt: "2026-12-10T20:00:00.000Z",
-        warnings: [],
-        accounts: [],
-      },
-    ],
-  };
+  const { state, view } = harness(routingSnapshot(["mark*"]));
 
   await using _screen = await render(
     <AdvancedSettings targetIds={["usage-providers"]} keepsState>
       <FoldedSettingsSection id="usage-providers" title="Usage sources" preserveContent>
-        <HubRoutingSettings environmentId={ENV_ID} readOnly={false} />
+        {view()}
       </FoldedSettingsSection>
     </AdvancedSettings>,
   );
@@ -182,7 +161,7 @@ it("renders tier match preview, warns on zero-match patterns, and saves routing 
     .element(page.getByText("Saved to fleet config repo and applied locally."))
     .toBeVisible();
 
-  expect(mock.savedInputs).toEqual([
+  expect(state.savedInputs).toEqual([
     {
       enabled: true,
       tiers: { claude: ["mark*", "typo*"], codex: [] },
@@ -192,42 +171,14 @@ it("renders tier match preview, warns on zero-match patterns, and saves routing 
 });
 
 it("keeps Save confirmation and clears dirty when hubAccountStates updates while Save is in flight", async () => {
-  mock.savedInputs = [];
-  mock.ranInputs = [];
-  mock.markPriority = 1000;
-  mock.snapshot = {
-    policy: {
-      version: 1,
-      enabled: true,
-      tiers: { claude: ["mark*"], codex: [] },
-      fableReserve: true,
-      savedAt: "2026-12-10T20:00:00.000Z",
-    },
-    source: "fleet",
-    fleetConnected: true,
-    writable: true,
-    paused: false,
-    devServerBlocked: false,
-    hubs: [
-      {
-        sourceId: SOURCE_ID,
-        label: "Claude hub",
-        url: "http://127.0.0.1:8318",
-        eligible: true,
-        lastRunAt: "2026-12-10T20:01:00.000Z",
-        appliedPolicySavedAt: "2026-12-10T20:00:00.000Z",
-        warnings: [],
-        accounts: [],
-      },
-    ],
-  };
+  const { state, view } = harness(routingSnapshot(["mark*"]));
 
-  await using screen = await render(<HubRoutingSettings environmentId={ENV_ID} readOnly={false} />);
+  await using screen = await render(view());
 
   // Simulate the server pushing a hubAccountStates update mid-save before Save RPC resolves.
-  mock.onSaveInFlight = async () => {
-    mock.markPriority = 990;
-    await screen.rerender(<HubRoutingSettings environmentId={ENV_ID} readOnly={false} />);
+  state.onSaveInFlight = async () => {
+    state.markPriority = 990;
+    await screen.rerender(view());
   };
 
   const claudeInput = page.getByLabelText("Add Claude tiers pattern");
@@ -242,42 +193,12 @@ it("keeps Save confirmation and clears dirty when hubAccountStates updates while
     .element(page.getByText("Saved to fleet config repo and applied locally."))
     .toBeVisible();
   await expect.element(saveButton).toBeDisabled();
-  mock.onSaveInFlight = null;
 });
 
 it("previews /regex/ patterns and blocks adding invalid regexes", async () => {
-  mock.savedInputs = [];
-  mock.ranInputs = [];
-  mock.snapshot = {
-    policy: {
-      version: 1,
-      enabled: true,
-      tiers: { claude: ["/^mark1@/"], codex: [] },
-      fableReserve: true,
-      savedAt: "2026-12-10T20:00:00.000Z",
-    },
-    source: "fleet",
-    fleetConnected: true,
-    writable: true,
-    paused: false,
-    devServerBlocked: false,
-    hubs: [
-      {
-        sourceId: SOURCE_ID,
-        label: "Claude hub",
-        url: "http://127.0.0.1:8318",
-        eligible: true,
-        lastRunAt: "2026-12-10T20:01:00.000Z",
-        appliedPolicySavedAt: "2026-12-10T20:00:00.000Z",
-        warnings: [],
-        accounts: [],
-      },
-    ],
-  };
+  const { view } = harness(routingSnapshot(["/^mark1@/"]));
 
-  await using _screen = await render(
-    <HubRoutingSettings environmentId={ENV_ID} readOnly={false} />,
-  );
+  await using _screen = await render(view());
 
   await expect.element(page.getByText("Matches: mark1@example.com")).toBeVisible();
   const claudeInput = page.getByLabelText("Add Claude tiers pattern");
@@ -294,33 +215,17 @@ it("previews /regex/ patterns and blocks adding invalid regexes", async () => {
 });
 
 it("resets unsaved routing drafts when switching to another environment", async () => {
-  mock.savedInputs = [];
-  mock.ranInputs = [];
-  mock.snapshot = {
-    policy: {
-      version: 1,
-      enabled: true,
-      tiers: { claude: ["mark*"], codex: [] },
-      fableReserve: true,
-      savedAt: "2026-12-10T20:00:00.000Z",
-    },
-    source: "local",
-    fleetConnected: false,
-    writable: true,
-    paused: false,
-    devServerBlocked: false,
-    hubs: [],
-  };
+  const { view } = harness(
+    routingSnapshot(["mark*"], { source: "local", fleetConnected: false, hubs: [] }),
+  );
 
-  await using screen = await render(<HubRoutingSettings environmentId={ENV_ID} readOnly={false} />);
+  await using screen = await render(view());
   const claudeInput = page.getByLabelText("Add Claude tiers pattern");
   await claudeInput.fill("unsaved-mac-a*");
   await page.getByRole("button", { name: "Add tier" }).first().click();
   await expect.element(page.getByText("unsaved-mac-a*")).toBeVisible();
 
-  await screen.rerender(
-    <HubRoutingSettings environmentId={EnvironmentId.make("env-test-2")} readOnly={false} />,
-  );
+  await screen.rerender(view(EnvironmentId.make("env-test-2")));
   await expect.element(page.getByText("unsaved-mac-a*")).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Save routing policy" })).toBeDisabled();
 });

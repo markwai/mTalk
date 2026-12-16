@@ -48,6 +48,7 @@ export function AppRoot({ router }: { readonly router: AppRouter }) {
     <I18nProvider>
       <AppAtomRegistryProvider>
         <AppNotifications router={router} />
+        <UsageGatherer />
         <RouterProvider router={router} />
         <ElectronBrowserHost />
         <QuitHoldOverlay />

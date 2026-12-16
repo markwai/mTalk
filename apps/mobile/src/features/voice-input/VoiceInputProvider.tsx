@@ -36,13 +36,12 @@ import {
   voiceRouteAtom,
   voiceSpeechStatusAtom,
 } from "./voiceDestination";
-import type { VoiceGrant } from "./voiceGrantStorage";
 import { deviceVoiceMethod, parakeetStateAtom } from "./deviceVoiceMethod";
 import {
   resolveVoiceTranscriber,
-  type VoiceRoute,
   type VoiceTranscriberSources,
 } from "./voiceTranscriberResolution";
+import { readVoiceRoute, waitForAtom, type VoiceRouteAtoms } from "./voiceRouteWait";
 import { parakeetModel } from "../../native/parakeet";
 import { environmentCatalog } from "../../connection/catalog";
 import { environmentPresentations } from "../../state/presentation";
@@ -118,126 +117,13 @@ export const voiceInputAvailableAtom = Atom.make(
   (get) => get(dictationEnabledAtom) || getNativeShowcaseScene() !== null,
 );
 
-/** Resolves with the first value `select` accepts, re-reading the atom as it changes. */
-function waitForAtom<A, B>(
-  registry: AtomRegistry.AtomRegistry,
-  atom: Atom.Atom<A>,
-  select: (value: A) => B | undefined,
-  signal: AbortSignal,
-): Promise<B> {
-  return new Promise<B>((resolve, reject) => {
-    let done = false;
-    let unsubscribe: (() => void) | null = null;
-    const finish = () => {
-      done = true;
-      unsubscribe?.();
-      signal.removeEventListener("abort", abort);
-    };
-    const abort = () => {
-      finish();
-      reject(signal.reason);
-    };
-    signal.addEventListener("abort", abort, { once: true });
-    unsubscribe = registry.subscribe(
-      atom,
-      (value) => {
-        const selected = done ? undefined : select(value);
-        if (selected === undefined) return;
-        finish();
-        resolve(selected);
-      },
-      { immediate: true },
-    );
-    if (done) unsubscribe();
-  });
-}
-
-/** How long a tap waits for a chosen environment that is still connecting, or connected but not ready. */
-export const VOICE_ROUTE_CONNECTING_WAIT_MS = 10_000;
-export const VOICE_ROUTE_READY_WAIT_MS = 3_000;
-
-/**
- * The chosen environment's transcriber, or why it can't be used. A connection that is still
- * coming up is waited for rather than reported as broken; that wait is never a fallback (D1).
- * "changed" means the saved choice moved while waiting and the caller should read it again.
- */
-function waitForVoiceRoute(
-  registry: AtomRegistry.AtomRegistry,
-  grant: VoiceGrant,
-  signal: AbortSignal,
-): Promise<VoiceRoute | "changed"> {
-  const presentation = environmentPresentations.presentationAtom(grant.destination.environmentId);
-  return new Promise((resolve, reject) => {
-    let done = false;
-    let connecting: ReturnType<typeof setTimeout> | null = null;
-    let ready: ReturnType<typeof setTimeout> | null = null;
-    const unsubscribes: Array<() => void> = [];
-    const finish = () => {
-      done = true;
-      if (connecting) clearTimeout(connecting);
-      if (ready) clearTimeout(ready);
-      for (const unsubscribe of unsubscribes) unsubscribe();
-      signal.removeEventListener("abort", abort);
-    };
-    const settle = (route: VoiceRoute | "changed") => {
-      if (done) return;
-      finish();
-      resolve(route);
-    };
-    const abort = () => {
-      if (done) return;
-      finish();
-      reject(signal.reason);
-    };
-    const evaluate = () => {
-      if (done) return;
-      const route = registry.get(voiceRouteAtom);
-      if (registry.get(voiceGrantAtom) !== grant || !route) return settle("changed");
-      if (route.transcriber) return settle({ transcriber: route.transcriber });
-      const environment = registry.get(presentation);
-      if (!environment) {
-        // Environments load from storage at launch; "no longer paired" waits for that.
-        if (registry.get(environmentCatalog.catalogValueAtom).isReady)
-          settle({ problem: { kind: "unpaired" } });
-        return;
-      }
-      const label = environment.entry.target.label;
-      const phase = environment.connection.phase;
-      if (phase === "connected") {
-        // The connecting wait is over; a late connection still gets its full time to get ready.
-        if (connecting) clearTimeout(connecting);
-        connecting = null;
-        ready ??= setTimeout(
-          () => settle({ problem: { kind: "unable", label } }),
-          VOICE_ROUTE_READY_WAIT_MS,
-        );
-        return;
-      }
-      if (ready) clearTimeout(ready);
-      ready = null;
-      if (phase === "connecting" || phase === "reconnecting") {
-        connecting ??= setTimeout(
-          () => settle({ problem: { kind: "disconnected", label } }),
-          VOICE_ROUTE_CONNECTING_WAIT_MS,
-        );
-        return;
-      }
-      settle({ problem: { kind: "disconnected", label } });
-    };
-    if (signal.aborted) return abort();
-    signal.addEventListener("abort", abort, { once: true });
-    // Subscribing builds the atom, which can settle this wait before its unsubscribe is known.
-    const watch = (unsubscribe: () => void) => {
-      if (done) unsubscribe();
-      else unsubscribes.push(unsubscribe);
-    };
-    watch(registry.subscribe(voiceRouteAtom, evaluate));
-    watch(registry.subscribe(voiceGrantAtom, evaluate));
-    watch(registry.subscribe(presentation, evaluate));
-    watch(registry.subscribe(environmentCatalog.catalogValueAtom, evaluate));
-    evaluate();
-  });
-}
+const voiceRouteAtoms: VoiceRouteAtoms = {
+  grantLoaded: voiceGrantLoadedAtom,
+  grant: voiceGrantAtom,
+  route: voiceRouteAtom,
+  presentation: environmentPresentations.presentationAtom,
+  catalog: environmentCatalog.catalogValueAtom,
+};
 
 function voiceTranscriberSources(
   registry: AtomRegistry.AtomRegistry,
@@ -247,13 +133,7 @@ function voiceTranscriberSources(
     route: async (signal) => {
       readingRoute.count += 1;
       try {
-        await waitForAtom(registry, voiceGrantLoadedAtom, (loaded) => loaded || undefined, signal);
-        for (;;) {
-          const grant = registry.get(voiceGrantAtom);
-          if (!grant) return null;
-          const route = await waitForVoiceRoute(registry, grant, signal);
-          if (route !== "changed") return route;
-        }
+        return await readVoiceRoute(registry, voiceRouteAtoms, signal);
       } finally {
         readingRoute.count -= 1;
       }

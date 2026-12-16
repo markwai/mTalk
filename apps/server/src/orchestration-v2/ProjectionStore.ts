@@ -6578,7 +6578,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   json_extract(failure.payload_json, '$.failure.class') = 'usage_limit'
                   ELSE 0 END
               UNION
-              -- Spelled as in 134_ProviderOverloadRecoveryIndex so the partial index serves it.
+              -- Spelled as in 148_ProviderOverloadRecoveryIndex so the partial index serves it.
               SELECT overload.thread_id FROM orchestration_v2_projection_turn_items overload
               WHERE overload.type = 'error' AND overload.status = 'failed'
                 AND ${options.threadId === undefined ? sql`1` : sql`overload.thread_id = ${options.threadId}`}

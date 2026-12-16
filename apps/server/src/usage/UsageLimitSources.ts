@@ -725,6 +725,9 @@ export const make = Effect.gen(function* () {
     hubRoutingQuickUnkeep: hubRouting.runQuickUnkeep,
     testSource: Effect.fn("UsageLimitSources.testSource")(function* (id: UsageLimitSourceId) {
       const settings = yield* settingsService.getSettings.pipe(
+        Effect.tapError((cause) =>
+          Effect.logWarning("usage limit source test could not read settings", { cause }),
+        ),
         Effect.mapError(
           () => new UsageLimitSourceError({ detail: "Could not read usage settings." }),
         ),

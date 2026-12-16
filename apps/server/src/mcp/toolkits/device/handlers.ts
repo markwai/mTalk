@@ -18,7 +18,6 @@ import {
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as DeviceService from "../../../device/DeviceService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -531,11 +530,7 @@ const handlers = {
                   ),
                 ].join("\n"),
               };
-            }).pipe(
-              Effect.onExit((exit) =>
-                Exit.isFailure(exit) ? devices.abandonSession(session) : Effect.void,
-              ),
-            );
+            }).pipe(Effect.onError(() => devices.abandonSession(session)));
           }),
       );
     }).pipe(Effect.mapError(toolError)),

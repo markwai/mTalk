@@ -13,7 +13,13 @@ import {
   supportsHubRoutingRegex,
   validateHubRoutingPattern,
 } from "@t3tools/client-runtime/mtalk/usage/hubRouting";
-import type { EnvironmentId, HubRoutingProvider, HubRoutingSnapshot } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  HubRoutingProvider,
+  HubRoutingSnapshot,
+  ServerConfig,
+  TimestampFormat,
+} from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -25,7 +31,7 @@ import { usePrimarySettings, useUpdateEnvironmentSettings } from "../../hooks/us
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { serverEnvironment } from "../../state/server";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { type AtomCommandRunner, useAtomCommand } from "../../state/use-atom-command";
 import { formatDayAwareTimestamp } from "../../timestampFormat";
 import { usageSourceAtoms } from "./state";
 
@@ -190,30 +196,79 @@ function PatternTierEditor({
   );
 }
 
-export function HubRoutingSettings(props: {
+export type HubRoutingConfig = {
+  readonly mtalkHubRouting?: boolean;
+  readonly mtalkHubRoutingRegex?: boolean;
+  readonly usageLimitSources?: ServerConfig["usageLimitSources"];
+  readonly environment?: { readonly capabilities?: { readonly usageControls?: boolean } };
+} | null;
+
+export type HubRoutingCommands = {
+  readonly load: AtomCommandRunner<typeof usageSourceAtoms.hubRoutingGet>;
+  readonly save: AtomCommandRunner<typeof usageSourceAtoms.hubRoutingSave>;
+  readonly run: AtomCommandRunner<typeof usageSourceAtoms.hubRoutingRun>;
+};
+
+type HubRoutingSettingsViewProps = {
   readonly environmentId: EnvironmentId;
   readonly readOnly: boolean;
-}) {
-  return <HubRoutingSettingsBody key={props.environmentId} {...props} />;
-}
+  readonly config: HubRoutingConfig;
+  readonly canManage: boolean;
+  readonly commands: HubRoutingCommands;
+  readonly updateSettings: ReturnType<typeof useUpdateEnvironmentSettings>;
+  readonly timestampFormat: TimestampFormat;
+  readonly clockMinute: string;
+};
 
-function HubRoutingSettingsBody({
+export function HubRoutingSettings({
   environmentId,
   readOnly,
 }: {
   readonly environmentId: EnvironmentId;
   readonly readOnly: boolean;
 }) {
-  const gt = useGT();
-  const m = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const canManage = useAtomValue(usageSourceAtoms.hubRoutingSave.permissionAtom(environmentId));
-  const loadCmd = useAtomCommand(usageSourceAtoms.hubRoutingGet, { reportFailure: false });
-  const saveCmd = useAtomCommand(usageSourceAtoms.hubRoutingSave, { reportFailure: false });
-  const runCmd = useAtomCommand(usageSourceAtoms.hubRoutingRun, { reportFailure: false });
+  const commands: HubRoutingCommands = {
+    load: useAtomCommand(usageSourceAtoms.hubRoutingGet, { reportFailure: false }),
+    save: useAtomCommand(usageSourceAtoms.hubRoutingSave, { reportFailure: false }),
+    run: useAtomCommand(usageSourceAtoms.hubRoutingRun, { reportFailure: false }),
+  };
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const clockMinute = useNowMinute();
+  return (
+    <HubRoutingSettingsView
+      environmentId={environmentId}
+      readOnly={readOnly}
+      config={config}
+      canManage={canManage}
+      commands={commands}
+      updateSettings={updateSettings}
+      timestampFormat={timestampFormat}
+      clockMinute={clockMinute}
+    />
+  );
+}
+
+/** Unsaved drafts belong to one environment, so switching environments starts fresh. */
+export function HubRoutingSettingsView(props: HubRoutingSettingsViewProps) {
+  return <HubRoutingSettingsBody key={props.environmentId} {...props} />;
+}
+
+function HubRoutingSettingsBody({
+  environmentId,
+  readOnly,
+  config,
+  canManage,
+  commands,
+  updateSettings,
+  timestampFormat,
+  clockMinute,
+}: HubRoutingSettingsViewProps) {
+  const gt = useGT();
+  const m = useMessages();
+  const { load: loadCmd, save: saveCmd, run: runCmd } = commands;
   const nowMs = Date.parse(`${clockMinute}:00Z`);
 
   const [snapshot, setSnapshot] = useState<HubRoutingSnapshot | null>(null);

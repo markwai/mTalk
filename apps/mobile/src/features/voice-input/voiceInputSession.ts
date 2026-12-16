@@ -62,6 +62,14 @@ export type VoiceInputSessionDependencies = Omit<
   readonly keepAwake: () => () => void;
 };
 
+/** Another text box is dictating: one microphone, one dictation at a time. */
+export function voiceInputBusyElsewhere(
+  snapshot: Pick<VoiceInputSnapshot, "state" | "ownerKey">,
+  ownerKey: string | null,
+): boolean {
+  return snapshot.ownerKey !== ownerKey && voiceInputBlocksSubmission(snapshot.state);
+}
+
 export function createVoiceInputTarget(
   ownerKey: string,
   readText: () => string | null,

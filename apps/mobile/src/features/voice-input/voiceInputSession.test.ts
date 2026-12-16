@@ -21,6 +21,7 @@ vi.mock("expo-audio", () => ({
 import {
   createVoiceInputTarget,
   VoiceInputSession,
+  voiceInputBusyElsewhere,
   type VoiceInputSessionDependencies,
   type VoiceRecordingSample,
 } from "./voiceInputSession";
@@ -139,6 +140,31 @@ describe("global voice input", () => {
       });
     },
   );
+
+  // B4: one microphone, one dictation; other text boxes keep a dimmed mic instead of losing it.
+  it("dims the mic in other text boxes while one is dictating", async () => {
+    const preparing = Promise.withResolvers<never>();
+    const { session, prepare } = createSession();
+    prepare.mockImplementation(() => preparing.promise);
+    const busyElsewhere = () =>
+      Object.fromEntries(
+        ["thread-1", "thread-2"].map((owner) => [
+          owner,
+          voiceInputBusyElsewhere(session.getSnapshot(), owner),
+        ]),
+      );
+    expect(busyElsewhere()).toEqual({ "thread-1": false, "thread-2": false });
+
+    const start = session.start(
+      createVoiceInputTarget("thread-2", () => "", vi.fn(), { start: 0, end: 0 }),
+    );
+    expect(busyElsewhere()).toEqual({ "thread-1": true, "thread-2": false });
+
+    session.controller.cancel();
+    await start;
+    expect(busyElsewhere()).toEqual({ "thread-1": false, "thread-2": false });
+    session.dispose();
+  });
 
   it("appends to the starting draft after its screen leaves and another draft opens", async () => {
     const { session, recorder } = createSession();
