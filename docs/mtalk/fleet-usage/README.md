@@ -1,7 +1,39 @@
 # Fleet usage: one Limits view on every device
 
-Status: **Steps 1 (honest readings) and 2 (demand-driven fleet gathering) implemented.
-Multi-Mac sleep/lock and installed-client verification remain integration checks before release.**
+## Beta progress — 2026-12-15
+
+**Status: implementation complete for the beta pass.** The final routing pin is
+`9e08e0b45a5364a4358b87e8e206851e018b3cd9`, with the combined integration proof checked against
+`1f126b79ad`. Workstreams delivery is tracked separately in the [Workstreams beta record](../workstreams/README.md).
+
+- [x] Honest readings, demand-driven fleet gathering, source management, account rows, host
+      selection, and machine-scoped usage state are implemented.
+- [x] Routing safety proof covers exact endpoint ownership, IPv4/IPv6 sibling separation, legacy
+      marker upgrades, disabled and removed sources, unreadable or failing aliases, retired key/file
+      references, key rotation, badge invalidation, and omitted-login cleanup.
+- [x] Ambiguous Haiku, Opus, and Sonnet lists are preserved when mTalk has no verified ownership
+      marker. Hub routing warns instead of clearing them during upgrade or priority-script handoff.
+- [x] Targeted proof is green: 339 routing and integration tests, 18 Chromium cases, three mobile
+      handler cases, persistence coverage, seven package checks, catalogs, scoped lint/format, and
+      fork checks.
+- [x] Isolated Usage Limits capture and measured UI-XRay are recorded in
+      [the beta evidence folder](../evidence/2026-12-15-beta/). The [Usage screenshot](../evidence/2026-12-15-beta/usage-limits-empty.png)
+      shows the filters, tabs, controls, and permission gate. The [UI-XRay breakdown](../evidence/2026-12-15-beta/beta-usage-2026-12-15.html)
+      records measured layout regions and owning components. It does not claim live provider data.
+- [x] M2 iOS simulator pass covers Usage permission gating and the empty Limits state, with zero
+      accessibility findings. Evidence is in [usage-ios-m2.png](../evidence/2026-12-15-beta/usage-ios-m2.png).
+- [ ] Pre-invite gates remain: Android interaction, signed-in provider verification, real CLIProxyAPI
+      behavior, and a real multi-Mac sleep/lock, host-switch, and routing cleanup pass.
+- [ ] Follow-up integration: invalid settings reload must not publish decoded defaults over a saved
+      local policy.
+
+### Next steps
+
+1. Install the beta build on the native clients and run the signed-in, real-hub and two-Mac gates.
+2. Confirm the preserved-list warning and exact cleanup behavior with a priority-script handoff on
+   a disposable account set.
+3. Keep the current read-only fallback for ambiguous ownership until a verified marker or an
+   explicit owner action makes the list safe to change.
 
 ## Problem & Goal
 
@@ -446,9 +478,10 @@ snapshot, the RPC registration files the fleet already edits, and the translatio
 - Unit tests: hub decoding of the new fields from a recorded response; detection against a fake
   listener and key file; gatherer failover, persisted unreachable readings, request coalescing, and freshest-wins merge
   with manual overrides; fleet file write with a stale-write retry.
-- Real app, web: isolated dev server pointed at this Mac's two live hubs; screenshot every A and B
-  row, including an errored and a turned-off account.
-- Real app, mobile: simulator paired to that dev server; screenshot A2, B6, C1.
+- Real app, web: the current isolated capture covers the Usage Limits shell, filters, tabs, controls,
+  and permission gate. It uses no live provider readings. The complete live-hub row pass remains a
+  pre-invite gate.
+- Real app, mobile: native client verification remains a pre-invite gate.
 - Host switching: two isolated dev servers on this Mac standing in for two Macs, against a scratch
   config repo; change the host from each and from the simulator.
 

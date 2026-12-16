@@ -30,6 +30,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
@@ -49,7 +50,13 @@ import { NodeRuntimeUnavailableError } from "@t3tools/shared/nodeRuntime";
 
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { type CleanupHost, cleanupHost, inspectSimulator } from "../mtalk/simulatorCleanup.ts";
+import {
+  type CleanupHost,
+  cleanupHost,
+  inspectSimulator,
+  makeFileSimulatorOwnershipStore,
+  type PersistedSimulatorOwnership,
+} from "../mtalk/simulatorCleanup.ts";
 import * as DeviceService from "./DeviceService.ts";
 import {
   agentDeviceSession,
@@ -178,9 +185,13 @@ const fixture = Effect.fn("fixture")(function* (
       readonly device_udid?: string;
     }>;
     readonly launchers?: DeviceService.AgentDeviceLaunchers;
+    readonly initialSettings?: Partial<Settings>;
   } = {},
 ) {
-  const settings = yield* Ref.make(DEFAULT_SERVER_SETTINGS);
+  const settings = yield* Ref.make<Settings>({
+    ...DEFAULT_SERVER_SETTINGS,
+    ...options.initialSettings,
+  });
   const changes = yield* PubSub.unbounded<Settings>();
   const updateSettings = (patch: ServerSettingsPatch) =>
     Ref.updateAndGet(settings, (current) => applyServerSettingsPatch(current, patch)).pipe(
@@ -1358,6 +1369,265 @@ describe("idle simulator cleanup", () => {
       yield* f.service.simulatorCleanup({ ...stop, idleSince: 10000 });
       expect(f.stopped()).toBe(true);
     }),
+  );
+
+  it.effect(
+    "persists boot ownership across restarts, prunes changed boots offline, and wakes readiness to stop live idle boots",
+    () =>
+      Effect.gen(function* () {
+        let saved: ReadonlyArray<PersistedSimulatorOwnership> = [];
+        let offlineBootId: string | null = "123-Mon Dec 14 16:30:26 2026";
+        const ownership = {
+          load: Effect.sync(() => saved),
+          save: (entries: ReadonlyArray<PersistedSimulatorOwnership>) =>
+            Effect.sync(() => {
+              saved = entries;
+            }),
+        };
+
+        // First boot records ownership and persists keepRunning toggles.
+        const first = yield* fixture(undefined, undefined, false, undefined, false, undefined, {
+          cleanup: {
+            pressure: Effect.succeed(null),
+            threadIdle: () => Effect.succeed(true),
+            inspect: inspectSimulator,
+            inspectOffline: () => Effect.succeed({ bootId: offlineBootId, busy: false }),
+            ownership,
+          },
+          processes: () =>
+            `123 1 Mon Dec 14 16:30:26 2026 launchd_sim /Users/test/Devices/${deviceId.toLowerCase()}/data/var/run/launchd_bootstrap.plist\n`,
+        });
+        first.devices.push({
+          id: deviceId,
+          name: "iPhone",
+          platform: "ios",
+          version: "iOS 26",
+          physical: false,
+          booted: false,
+        });
+        yield* first.service.configure({ enabled: true, agentAccessEnabled: true });
+        yield* first.service.open({ ...input, hostId: LOCAL_DEVICE_HOST_ID }, { agentClaim: true });
+        expect(saved).toEqual([
+          {
+            deviceId,
+            name: "iPhone",
+            bootId: "123-Mon Dec 14 16:30:26 2026",
+            keepRunning: false,
+          },
+        ]);
+
+        // Keep-running toggle updates persisted ownership, and disabling device support clears it.
+        yield* first.service.simulatorCleanup({
+          deviceId,
+          bootId: "123-Mon Dec 14 16:30:26 2026",
+          action: "keep",
+        });
+        expect(saved[0]?.keepRunning).toBe(true);
+        yield* first.service.configure({ enabled: false });
+        expect(saved).toEqual([]);
+
+        // Restart when the saved boot is gone: offline inspect prunes it without starting the hub.
+        saved = [
+          {
+            deviceId,
+            name: "iPhone",
+            bootId: "123-Mon Dec 14 16:30:26 2026",
+            keepRunning: false,
+          },
+        ];
+        const restartedPruned = yield* fixture(
+          undefined,
+          undefined,
+          false,
+          undefined,
+          false,
+          undefined,
+          {
+            cleanup: {
+              pressure: Effect.succeed(null),
+              threadIdle: () => Effect.succeed(true),
+              inspect: inspectSimulator,
+              inspectOffline: () => Effect.succeed({ bootId: null, busy: false }),
+              ownership,
+            },
+            initialSettings: {
+              enableDeviceSupport: true,
+              enableAgentDeviceAccess: true,
+              simulatorIdleMinutes: 30,
+            },
+          },
+        );
+        restartedPruned.connection.online = false;
+        expect((yield* restartedPruned.service.state).simulatorCleanup).toHaveLength(1);
+        yield* restartedPruned.service.sweepSimulators;
+        expect((yield* restartedPruned.service.state).simulatorCleanup).toEqual([]);
+        expect(saved).toEqual([]);
+        expect(restartedPruned.agentStarts).toEqual([]);
+
+        // Restart when the saved boot is kept running or auto-stop is off: never wakes readiness.
+        saved = [
+          {
+            deviceId,
+            name: "iPhone",
+            bootId: "123-Mon Dec 14 16:30:26 2026",
+            keepRunning: true,
+          },
+        ];
+        const restartedKept = yield* fixture(
+          undefined,
+          undefined,
+          false,
+          undefined,
+          false,
+          undefined,
+          {
+            cleanup: {
+              pressure: Effect.succeed(null),
+              threadIdle: () => Effect.succeed(true),
+              inspect: inspectSimulator,
+              inspectOffline: () =>
+                Effect.succeed({ bootId: "123-Mon Dec 14 16:30:26 2026", busy: false }),
+              ownership,
+            },
+            initialSettings: {
+              enableDeviceSupport: true,
+              enableAgentDeviceAccess: true,
+              simulatorIdleMinutes: 30,
+            },
+          },
+        );
+        yield* restartedKept.service.sweepSimulators;
+        yield* TestClock.adjust(30 * 60_000);
+        yield* restartedKept.service.sweepSimulators;
+        expect(restartedKept.agentStarts).toEqual([]);
+
+        // Restart when the saved boot IS still alive and our own hub is running without agent daemon:
+        // uses ready.hubPid so our own hub is not treated as busy, tracks deadline offline, then stops.
+        saved = [
+          {
+            deviceId,
+            name: "iPhone",
+            bootId: "123-Mon Dec 14 16:30:26 2026",
+            keepRunning: false,
+          },
+        ];
+        const restartedLive = yield* fixture(
+          undefined,
+          undefined,
+          false,
+          undefined,
+          false,
+          undefined,
+          {
+            cleanup: {
+              pressure: Effect.succeed(null),
+              threadIdle: () => Effect.succeed(true),
+              inspect: inspectSimulator,
+              inspectOffline: () =>
+                Effect.succeed({ bootId: "123-Mon Dec 14 16:30:26 2026", busy: true }),
+              ownership,
+            },
+            initialSettings: {
+              enableDeviceSupport: true,
+              enableAgentDeviceAccess: true,
+              simulatorIdleMinutes: 30,
+            },
+            hubs: () => [
+              "410 node /Users/test/.mtalk/tools/expo-device-hub/0.26.1/node_modules/expo-device-hub/dist/server/cli.mjs --port 53018",
+            ],
+            processes: () =>
+              `123 1 Mon Dec 14 16:30:26 2026 launchd_sim /Users/test/Devices/${deviceId.toLowerCase()}/data/var/run/launchd_bootstrap.plist\n`,
+          },
+        );
+        yield* restartedLive.service.sweepSimulators;
+        expect(restartedLive.agentStarts).toEqual([]);
+        expect((yield* restartedLive.service.state).simulatorCleanup?.[0]?.stopAt).toBe(
+          60 * 60_000,
+        );
+        yield* TestClock.adjust(30 * 60_000);
+        yield* restartedLive.service.sweepSimulators;
+        expect(restartedLive.agentStarts.length).toBe(1);
+        expect(restartedLive.requests.some((url) => url.endsWith("/shutdown"))).toBe(true);
+        expect(saved).toEqual([]);
+
+        // Failed readiness wake backs off for that bootId and clears the past stopAt deadline.
+        saved = [
+          {
+            deviceId,
+            name: "iPhone",
+            bootId: "123-Mon Dec 14 16:30:26 2026",
+            keepRunning: false,
+          },
+        ];
+        const restartedWakeFail = yield* fixture(
+          undefined,
+          undefined,
+          false,
+          new DeviceHost.AgentDeviceStartError({
+            hostId: LOCAL_DEVICE_HOST_ID,
+            stateDir: "/tmp/mtalk-sim-fail",
+            exitCode: 1,
+            reason: "command_failed",
+            cause: new Error("daemon missing"),
+          }),
+          false,
+          undefined,
+          {
+            cleanup: {
+              pressure: Effect.succeed(null),
+              threadIdle: () => Effect.succeed(true),
+              inspect: inspectSimulator,
+              inspectOffline: () =>
+                Effect.succeed({ bootId: "123-Mon Dec 14 16:30:26 2026", busy: false }),
+              ownership,
+            },
+            initialSettings: {
+              enableDeviceSupport: true,
+              enableAgentDeviceAccess: true,
+              simulatorIdleMinutes: 30,
+            },
+            processes: () =>
+              `123 1 Mon Dec 14 16:30:26 2026 launchd_sim /Users/test/Devices/${deviceId.toLowerCase()}/data/var/run/launchd_bootstrap.plist\n`,
+          },
+        );
+        const statusSub = yield* restartedWakeFail.service.subscribe;
+        yield* restartedWakeFail.service.sweepSimulators;
+        yield* TestClock.adjust(30 * 60_000);
+        yield* restartedWakeFail.service.sweepSimulators;
+        const firstWakeUpdates = yield* PubSub.takeAll(statusSub);
+        expect(
+          firstWakeUpdates.some(
+            (update) => update.hostStatuses[LOCAL_DEVICE_HOST_ID]?.status === "failed",
+          ),
+        ).toBe(true);
+        expect((yield* restartedWakeFail.service.state).simulatorCleanup?.[0]?.stopAt).toBeNull();
+        // Subsequent sweep backs off cleanly: no retry, no new status/state publish.
+        yield* restartedWakeFail.service.sweepSimulators;
+        expect(yield* PubSub.takeUpTo(statusSub, 10)).toEqual([]);
+        expect(restartedWakeFail.agentStarts).toEqual([]);
+      }),
+  );
+
+  it.effect("file ownership store round-trips valid entries and ignores malformed JSON", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "mtalk-sim-ownership-" });
+        const store = yield* makeFileSimulatorOwnershipStore(fs, path, dir);
+        expect(yield* store.load).toEqual([]);
+        const entry: PersistedSimulatorOwnership = {
+          deviceId,
+          name: "iPhone 17 Pro",
+          bootId: "456-Tue Dec 15 10:00:00 2026",
+          keepRunning: true,
+        };
+        yield* store.save([entry]);
+        expect(yield* store.load).toEqual([entry]);
+        yield* fs.writeFileString(path.join(dir, "simulator-cleanup-ownership.json"), "{bad json");
+        expect(yield* store.load).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 

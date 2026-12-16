@@ -31,7 +31,7 @@ The iOS boot route in expo-device-hub 0.26.1 runs `xcrun simctl boot <udid>` wit
 
 ## Restart behavior
 
-Ownership stays in the server process. Restarting mTalk, disabling device support or turning off agent access clears ownership. Simulators already running when mTalk comes back stay outside cleanup until an agent starts a fresh boot. The normal shutdown command preserves installed apps and stored data. Any unsaved work in memory can still be lost on shutdown.
+Ownership (`deviceId`, `name`, `bootId`, `keepRunning`) is persisted to `simulator-cleanup-ownership.json` under `~/.mtalk/userdata` (never touching `statev2.sqlite`). On restart, mTalk reloads those entries when device support and agent access remain enabled, verifies each simulator offline against its saved `bootId` before starting any device hub, prunes simulators that were shut down or rebooted while mTalk was stopped, and resumes cleanup for any boot that is still running. Disabling device support or turning off agent access clears both in-memory and persisted ownership. Manually booted simulators remain outside cleanup. The normal shutdown command preserves installed apps and stored data. Any unsaved work in memory can still be lost on shutdown.
 
 ## Surfaces
 

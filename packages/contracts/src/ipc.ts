@@ -1376,10 +1376,17 @@ export const DesktopPreviewPickElementInputSchema = Schema.Struct({
   voice: Schema.optional(DesktopPreviewAnnotationVoiceConfigSchema),
 });
 
+export const DesktopPreviewSuspendTabResultSchema = Schema.Struct({
+  suspended: Schema.Boolean,
+  resumeUrl: Schema.NullOr(Schema.String),
+});
+export type DesktopPreviewSuspendTabResult = typeof DesktopPreviewSuspendTabResultSchema.Type;
+
 export interface DesktopPreviewBridge {
   setForwardedShortcuts: (shortcuts: ReadonlyArray<PreviewForwardedShortcut>) => Promise<void>;
   createTab: (tabId: string, defaults?: DesktopPreviewTabDefaults) => Promise<void>;
   closeTab: (tabId: string) => Promise<void>;
+  suspendTab: (tabId: string) => Promise<DesktopPreviewSuspendTabResult>;
   registerWebview: (tabId: string, webContentsId: number) => Promise<void>;
   navigate: (tabId: string, url: string) => Promise<void>;
   goBack: (tabId: string) => Promise<void>;

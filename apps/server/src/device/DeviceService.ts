@@ -70,7 +70,13 @@ import * as Stream from "effect/Stream";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as HttpClient from "effect/http/HttpClient";
 
-import { cleanupHost, makeSimulatorCleanup, type CleanupHost } from "../mtalk/simulatorCleanup.ts";
+import {
+  cleanupHost,
+  inspectSimulatorOffline,
+  makeFileSimulatorOwnershipStore,
+  makeSimulatorCleanup,
+  type CleanupHost,
+} from "../mtalk/simulatorCleanup.ts";
 import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
 import { NativeTelemetryClient } from "../resourceTelemetry/NativeTelemetryClient.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -1116,6 +1122,12 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
   const simulator = yield* makeSimulatorCleanup({
     host: cleanup,
     current: currentReadiness(LOCAL_DEVICE_HOST_ID),
+    ensureReady: agentReadinessIfSupported(LOCAL_DEVICE_HOST_ID).pipe(
+      Effect.flatMap((ready) =>
+        ready ? currentReadiness(LOCAL_DEVICE_HOST_ID) : Effect.succeed(null),
+      ),
+      Effect.orElseSucceed(() => null),
+    ),
     settings: simulatorSettings,
     state: SynchronizedRef.get(stateRef).pipe(Effect.map(({ state }) => state)),
     publish: (simulatorCleanup) =>
@@ -2481,10 +2493,19 @@ export const layer = Layer.effect(
     if ((yield* HostProcess.Platform) !== "darwin") return yield* make;
     const projections = yield* ProjectionStoreV2;
     const telemetry = yield* NativeTelemetryClient;
+    const config = yield* ServerConfig.ServerConfig;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const runner = yield* ProcessRunner.ProcessRunner;
+    const ownership = yield* makeFileSimulatorOwnershipStore(fs, path, config.stateDir);
     return yield* makeService(
       cleanupHost(
         projections,
         telemetry.memoryPressureLevel.pipe(Effect.orElseSucceed(() => null)),
+        {
+          ownership,
+          inspectOffline: (deviceId) => inspectSimulatorOffline(runner, deviceId),
+        },
       ),
     );
   }),

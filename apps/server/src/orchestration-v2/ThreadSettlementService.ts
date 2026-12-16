@@ -33,6 +33,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as GitManager from "../git/GitManager.ts";
+import * as PreviewManager from "../preview/Manager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -380,9 +381,11 @@ export const make = Effect.gen(function* () {
     quietOpenReadAt.clear();
   });
   const terminals = yield* TerminalManager.TerminalManager;
+  const previews = yield* PreviewManager.PreviewManager;
   const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   // Repeated thread.settled retains settledAt; run the action only once per settlement.
   const settleActionRunAt = new Map<ThreadId, number>();
+  const previewCloseRunAt = new Map<ThreadId, number>();
   const noPullRequestRechecks = makeNoPullRequestRechecks();
   // A run seen completing, kept only until the thread's next targeted sweep. A quiet check settles
   // its thread then or never, so a guard lifted later or a restart does not settle it.
@@ -838,6 +841,7 @@ export const make = Effect.gen(function* () {
   // Settle scripts run one at a time: a script may clean up across the repository, and a burst of
   // settlements (a restart sweep, a bulk settle) would otherwise start one shell per thread at once.
   const settleScriptRuns = yield* FiberSet.make<void>();
+  const previewCloseRuns = yield* FiberSet.make<void>();
   const settleScriptSlot = yield* Semaphore.make(1);
   const pendingSettleScripts = yield* PendingSettleScripts.PendingSettleScripts;
   // Scripts waiting for the last open thread in their worktree, bound to that worktree.
@@ -987,19 +991,54 @@ export const make = Effect.gen(function* () {
       ),
   );
 
+  const closeSettledPreviews = Effect.fn("ThreadSettlementServiceV2.closeSettledPreviews")(
+    function* (threadId: ThreadId, expectedSettledAtMs: number | null) {
+      // Recheck right before closing: an unsettle or pin could arrive before this fiber runs.
+      const latest = yield* projections.getThread(threadId);
+      if (
+        latest.deletedAt !== null ||
+        latest.settledOverride !== "settled" ||
+        (expectedSettledAtMs !== null && toMillis(latest.settledAt) !== expectedSettledAtMs)
+      ) {
+        return;
+      }
+      const closed = yield* previews.close({ threadId }).pipe(Effect.timeoutOption("15 seconds"));
+      if (Option.isNone(closed)) {
+        yield* Effect.logWarning("closing previews for a settled thread timed out", { threadId });
+      }
+    },
+    (effect, threadId) =>
+      effect.pipe(
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterruptsOnly(cause),
+          (cause) =>
+            Effect.logWarning("closing previews for a settled thread failed", {
+              threadId,
+              cause: Cause.pretty(cause),
+            }),
+        ),
+      ),
+  );
+
   const cleanUpSettledThread = Effect.fn("ThreadSettlementServiceV2.cleanUpSettledThread")(
     function* (threadId: ThreadId) {
       const settled = yield* projections.getThread(threadId);
       if (settled.deletedAt !== null || settled.settledOverride !== "settled") return;
+      const settledAtMs = toMillis(settled.settledAt);
       const settledAt =
         settled.worktreePath !== null &&
         settled.settledAt !== null &&
-        settleActionRunAt.get(threadId) !== toMillis(settled.settledAt) &&
+        settleActionRunAt.get(threadId) !== settledAtMs &&
         // Marking it here keeps storage cleanup off the worktree while its terminals close.
         (yield* pendingSettleScripts.enqueue(threadId, settled.settledAt))
           ? settled.settledAt
           : null;
       yield* terminals.closeOnSettle({ threadId });
+      // Fork preview teardown once per settlement so slow unloads never stall settlement or close reopened tabs.
+      if (settledAtMs === null || previewCloseRunAt.get(threadId) !== settledAtMs) {
+        if (settledAtMs !== null) previewCloseRunAt.set(threadId, settledAtMs);
+        yield* closeSettledPreviews(threadId, settledAtMs).pipe(FiberSet.run(previewCloseRuns));
+      }
       if (settledAt === null) return;
       yield* runSettleScript(threadId, settledAt).pipe(FiberSet.run(settleScriptRuns));
     },

@@ -23,6 +23,7 @@ import type {
   DesktopPreviewRecordingFrame,
   DesktopPreviewRecordingInputEvent,
   DesktopPreviewScreenshotArtifact,
+  DesktopPreviewSuspendTabResult,
   DesktopPreviewTabDefaults,
   PreviewForwardedShortcut,
   PreviewAutomationLoadError,
@@ -579,6 +580,7 @@ const isPreviewInputSignal = (value: unknown): value is PreviewInputSignal => {
 const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function* (
   artifactDirectory: string,
   pictureInPicturePreloadPath: string,
+  hasActiveDownload: (webContentsId: number) => boolean = () => false,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const rendererHistory = yield* DesktopRendererHistory.DesktopRendererHistory;
@@ -664,6 +666,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   let currentMainWindow: BrowserWindow | undefined;
   /** Guests this window's toolbar, shortcut or mouse buttons are leaving, until the navigation starts or the page blocks it. */
   const leavingGuests = new Set<number>();
+  const openPopupCounts = new Map<number, number>();
   let mainWindowCleanupFiber: Fiber.Fiber<void, never> | undefined;
   const tabLifecycleLocks = new Map<
     string,
@@ -1647,6 +1650,12 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     };
     // Popups inherit Electron's unrestricted window handler; block nested popups to bound the chain.
     const windowCreated = (window: Electron.BrowserWindow): void => {
+      openPopupCounts.set(wc.id, (openPopupCounts.get(wc.id) ?? 0) + 1);
+      window.once("closed", () => {
+        const remaining = (openPopupCounts.get(wc.id) ?? 1) - 1;
+        if (remaining <= 0) openPopupCounts.delete(wc.id);
+        else openPopupCounts.set(wc.id, remaining);
+      });
       window.webContents.setIgnoreMenuShortcuts(true);
       window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       window.webContents.on("before-input-event", (_event, input) => {
@@ -1741,6 +1750,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       attempt({ operation: "detachListeners", tabId, webContentsId: wc.id }, () => {
         cancelFaviconCapture();
         leavingGuests.delete(wc.id);
+        openPopupCounts.delete(wc.id);
         wc.off("did-start-navigation", navigationStarted);
         wc.off("will-prevent-unload", unloadBlocked);
         wc.off("did-navigate", syncNavigation);
@@ -1994,6 +2004,94 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     );
   });
 
+  // Releases an idle human-opened guest while preserving tab settings so revisiting reloads cleanly.
+  const suspendTabUnlocked = Effect.fn("PreviewManager.suspendTabUnlocked")(function* (
+    tabId: string,
+  ): Effect.fn.Return<DesktopPreviewSuspendTabResult, PreviewManagerError> {
+    if ((yield* Ref.get(closingTabIdsRef)).has(tabId)) {
+      return { suspended: false, resumeUrl: null };
+    }
+    const tab = (yield* SynchronizedRef.get(tabsRef)).get(tabId);
+    if (
+      !tab ||
+      tab.serverTab !== undefined ||
+      tab.webContentsId == null ||
+      tab.pictureInPicture ||
+      tab.audible ||
+      tab.capturing ||
+      pendingRecording?.tabId === tabId ||
+      (yield* Ref.get(pickSessionsRef)).has(tabId) ||
+      (yield* SynchronizedRef.get(frameCaptureSessionsRef)).has(tabId) ||
+      (yield* SynchronizedRef.get(pictureInPictureSessionsRef)).has(tabId)
+    ) {
+      return { suspended: false, resumeUrl: null };
+    }
+    const webContentsId = tab.webContentsId;
+    if ((openPopupCounts.get(webContentsId) ?? 0) > 0 || hasActiveDownload(webContentsId)) {
+      return { suspended: false, resumeUrl: null };
+    }
+    const wc = webContents.fromId(webContentsId);
+    if (!wc || wc.isDestroyed()) {
+      return { suspended: false, resumeUrl: null };
+    }
+    const busy = yield* attempt({ operation: "suspendTab.checkBusy", tabId, webContentsId }, () =>
+      Boolean(
+        wc.isCurrentlyAudible?.() ||
+        wc.isDevToolsOpened?.() ||
+        wc.isLoading?.() ||
+        leavingGuests.has(webContentsId),
+      ),
+    ).pipe(Effect.orElseSucceed(() => true));
+    if (busy) {
+      return { suspended: false, resumeUrl: null };
+    }
+    const liveUrl = yield* attempt({ operation: "suspendTab.getURL", tabId, webContentsId }, () =>
+      wc.getURL(),
+    ).pipe(Effect.orElseSucceed(() => ""));
+    const navUrl = tab.navStatus.kind === "Idle" ? null : tab.navStatus.url;
+    const resumeUrl =
+      tab.navStatus.kind === "LoadFailed"
+        ? navUrl
+        : liveUrl && liveUrl !== "about:blank" && !liveUrl.startsWith("chrome-error://")
+          ? liveUrl
+          : navUrl;
+    yield* Effect.all([detachControlSession(webContentsId), detachListeners(webContentsId)], {
+      concurrency: 2,
+      discard: true,
+    });
+    const updatedAt = yield* currentIso;
+    const suspendedState = yield* SynchronizedRef.modify(tabsRef, (tabs) => {
+      const current = tabs.get(tabId);
+      if (current?.webContentsId !== webContentsId) {
+        return [Option.none<PreviewTabState>(), tabs] as const;
+      }
+      const next: PreviewTabState = {
+        ...current,
+        webContentsId: null,
+        canGoBack: false,
+        canGoForward: false,
+        audible: false,
+        controller: "none",
+        updatedAt,
+      };
+      return [
+        Option.some(next),
+        replaceMap(tabs, (copy) => {
+          copy.set(tabId, next);
+        }),
+      ] as const;
+    });
+    if (Option.isNone(suspendedState)) {
+      return { suspended: false, resumeUrl: null };
+    }
+    yield* emitIfCurrent(tabId, suspendedState.value);
+    return { suspended: true, resumeUrl };
+  });
+
+  const suspendTab = Effect.fn("PreviewManager.suspendTab")(function* (tabId: string) {
+    return yield* withTabLifecycleLock(tabId, suspendTabUnlocked(tabId));
+  });
+
   const registerWebviewUnlocked = Effect.fn("PreviewManager.registerWebviewUnlocked")(function* (
     tabId: string,
     webContentsId: number,
@@ -2091,7 +2189,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           navStatus:
             failure && (pendingUrl === null || pendingUrl === failure.url)
               ? { kind: "LoadFailed", title: wc.getTitle(), ...failure }
-              : pendingUrl === null
+              : pendingUrl === null || wc.getURL() === pendingUrl
                 ? computeNavStatus(wc)
                 : current.navStatus,
           canGoBack: wc.navigationHistory.canGoBack(),
@@ -2359,10 +2457,22 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
       else leavingGuests.delete(wc.id);
     });
-  const refresh = (tabId: string) => leavePage("refresh", tabId, (wc) => wc.reload());
+  const reloadOrWake = Effect.fn("PreviewManager.reloadOrWake")(function* (
+    operation: "refresh" | "hardReload",
+    tabId: string,
+    use: (wc: Electron.WebContents) => void,
+  ) {
+    const tab = (yield* SynchronizedRef.get(tabsRef)).get(tabId);
+    if (tab && tab.webContentsId == null && tab.navStatus.kind !== "Idle") {
+      yield* navigate(tabId, tab.navStatus.url);
+      return;
+    }
+    yield* leavePage(operation, tabId, use);
+  });
+  const refresh = (tabId: string) => reloadOrWake("refresh", tabId, (wc) => wc.reload());
   const stopLoading = (tabId: string) => withWebContents("stopLoading", tabId, (wc) => wc.stop());
   const hardReload = (tabId: string) =>
-    leavePage("hardReload", tabId, (wc) => wc.reloadIgnoringCache());
+    reloadOrWake("hardReload", tabId, (wc) => wc.reloadIgnoringCache());
   const findInPage = (
     tabId: string,
     text: string,
@@ -3925,6 +4035,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     cancelPickElement,
     captureScreenshot,
     closeTab,
+    suspendTab,
     copyArtifactToClipboard,
     createTab,
     findInPage,
@@ -4154,6 +4265,9 @@ export class PreviewManager extends Context.Service<
       defaults?: DesktopPreviewTabDefaults,
     ) => Effect.Effect<PreviewTabState, PreviewManagerError>;
     readonly closeTab: (tabId: string) => Effect.Effect<void, PreviewManagerError>;
+    readonly suspendTab: (
+      tabId: string,
+    ) => Effect.Effect<DesktopPreviewSuspendTabResult, PreviewManagerError>;
     readonly registerWebview: (
       tabId: string,
       webContentsId: number,
@@ -4260,6 +4374,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
   const browserHost = yield* DesktopBrowserHost.DesktopBrowserHost;
   const passkeys = yield* PreviewPasskeys.PreviewPasskeys;
   const downloadSessions = new WeakSet<Electron.Session>();
+  const activeDownloadCounts = new Map<number, number>();
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const copyToDownloads = Effect.fn("PreviewManager.copyToDownloads")(function* (
@@ -4295,6 +4410,20 @@ export const make = Effect.gen(function* PreviewManagerMake() {
     if (downloadSessions.has(session)) return;
     downloadSessions.add(session);
     session.on("will-download", (_event, item, source) => {
+      const sourceId = source.id;
+      activeDownloadCounts.set(sourceId, (activeDownloadCounts.get(sourceId) ?? 0) + 1);
+      let completed = false;
+      const finishDownload = () => {
+        if (completed) return;
+        completed = true;
+        item.off?.("done", finishDownload);
+        if (!source.isDestroyed?.()) source.off?.("destroyed", finishDownload);
+        const remaining = (activeDownloadCounts.get(sourceId) ?? 1) - 1;
+        if (remaining <= 0) activeDownloadCounts.delete(sourceId);
+        else activeDownloadCounts.set(sourceId, remaining);
+      };
+      item.once("done", finishDownload);
+      source.once("destroyed", finishDownload);
       browserHost.placeDownload(
         source,
         item,
@@ -4313,6 +4442,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
   const operations = yield* makeNativeOperations(
     environment.browserArtifactsDir,
     environment.path.join(environment.dirname, "preview-pip-preload.cjs"),
+    (webContentsId) => (activeDownloadCounts.get(webContentsId) ?? 0) > 0,
   );
 
   return PreviewManager.of({
@@ -4335,6 +4465,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
     isBrowserPartition: browserSession.isPartition,
     createTab: operations.createTab,
     closeTab: operations.closeTab,
+    suspendTab: operations.suspendTab,
     registerWebview: operations.registerWebview,
     prepareWebview: operations.prepareWebview,
     navigate: operations.navigate,

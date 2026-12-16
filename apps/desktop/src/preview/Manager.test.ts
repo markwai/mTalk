@@ -2592,4 +2592,231 @@ describe("PreviewManager", () => {
       }),
     ),
   );
+
+  describe("suspendTab", () => {
+    effectIt.effect(
+      "detaches an idle human-opened webview while preserving zoom, mute, color scheme, and resume URL",
+      () =>
+        withManager((manager) =>
+          Effect.gen(function* () {
+            const wc1 = Object.assign(makeTestStillImageWebContents(vi.fn()), {
+              id: 501,
+              getURL: () => "https://example.com/dashboard",
+              getTitle: () => "Dashboard",
+              isLoading: () => false,
+            });
+            const wc2 = Object.assign(makeTestStillImageWebContents(vi.fn()), {
+              id: 502,
+              getURL: () => "https://example.com/dashboard",
+              getTitle: () => "Dashboard",
+              isLoading: () => false,
+            });
+            fromId.mockImplementation((id) => (id === 501 ? wc1 : id === 502 ? wc2 : null));
+
+            const updates: Array<PreviewManager.PreviewTabState> = [];
+            yield* manager.subscribeStateChanges((tabId, state) =>
+              Effect.sync(() => {
+                if (tabId === "tab_suspend") updates.push(state);
+              }),
+            );
+            yield* manager.createTab("tab_suspend", { zoomFactor: 1.25, colorScheme: "dark" });
+            yield* manager.registerWebview("tab_suspend", 501);
+            yield* manager.setAudioMuted("tab_suspend", true);
+
+            const result = yield* manager.suspendTab("tab_suspend");
+            expect(result).toEqual({
+              suspended: true,
+              resumeUrl: "https://example.com/dashboard",
+            });
+            const suspendedState = updates.at(-1);
+            expect(suspendedState).toMatchObject({
+              tabId: "tab_suspend",
+              webContentsId: null,
+              zoomFactor: 1.25,
+              colorScheme: "dark",
+              audioMuted: true,
+              navStatus: { kind: "Success", url: "https://example.com/dashboard" },
+            });
+
+            // Re-registering a fresh guest restores zoom and mute without recreating the tab.
+            yield* manager.registerWebview("tab_suspend", 502);
+            expect(wc2.setZoomFactor).toHaveBeenCalledWith(1.25);
+            expect(wc2.setAudioMuted).toHaveBeenCalledWith(true);
+            expect(updates.at(-1)?.webContentsId).toBe(502);
+          }),
+        ),
+    );
+
+    effectIt.effect(
+      "refuses to suspend server-driven, audible, DevTools, loading, popup, or downloading tabs",
+      () =>
+        withManager((manager) =>
+          Effect.gen(function* () {
+            let audible = false;
+            let devTools = false;
+            let loading = false;
+            const wc = Object.assign(makeTestStillImageWebContents(vi.fn()), {
+              id: 601,
+              getURL: () => "https://example.com/app",
+              isCurrentlyAudible: () => audible,
+              isDevToolsOpened: () => devTools,
+              isLoading: () => loading,
+              once: vi.fn(),
+              off: vi.fn(),
+            });
+            const serverWc = Object.assign(makeTestStillImageWebContents(vi.fn()), {
+              id: 602,
+              getURL: () => "https://example.com/agent",
+              isLoading: () => false,
+            });
+            fromId.mockImplementation((id) => (id === 601 ? wc : id === 602 ? serverWc : null));
+
+            yield* manager.createTab("tab_server", {
+              serverTab: { threadId: "thread-1", tabId: "tab-1" },
+            });
+            yield* manager.registerWebview("tab_server", 602);
+            expect(yield* manager.suspendTab("tab_server")).toEqual({
+              suspended: false,
+              resumeUrl: null,
+            });
+
+            yield* manager.createTab("tab_busy");
+            yield* manager.registerWebview("tab_busy", 601);
+
+            audible = true;
+            expect(yield* manager.suspendTab("tab_busy")).toEqual({
+              suspended: false,
+              resumeUrl: null,
+            });
+            audible = false;
+
+            devTools = true;
+            expect(yield* manager.suspendTab("tab_busy")).toEqual({
+              suspended: false,
+              resumeUrl: null,
+            });
+            devTools = false;
+
+            loading = true;
+            expect(yield* manager.suspendTab("tab_busy")).toEqual({
+              suspended: false,
+              resumeUrl: null,
+            });
+            loading = false;
+
+            // Open popup blocks suspension until the popup closes.
+            const popup = new NodeEvents.EventEmitter();
+            Object.assign(popup, {
+              webContents: {
+                setIgnoreMenuShortcuts: vi.fn(),
+                setWindowOpenHandler: vi.fn(),
+                on: vi.fn(),
+              },
+            });
+            const didCreateWindow = (
+              vi.mocked(wc.on).mock.calls as ReadonlyArray<ReadonlyArray<unknown>>
+            ).find(([event]) => event === "did-create-window")?.[1] as
+              | ((window: unknown) => void)
+              | undefined;
+            didCreateWindow?.(popup);
+            expect(yield* manager.suspendTab("tab_busy")).toEqual({
+              suspended: false,
+              resumeUrl: null,
+            });
+            popup.emit("closed");
+
+            // Active download on the session blocks suspension until done.
+            let willDownloadHandler:
+              | ((event: unknown, item: NodeEvents.EventEmitter, source: typeof wc) => void)
+              | undefined;
+            previewSession.on.mockImplementation((event: string, handler: never) => {
+              if (event === "will-download") willDownloadHandler = handler;
+            });
+            yield* manager.getBrowserSession();
+            const downloadItem = new NodeEvents.EventEmitter();
+            willDownloadHandler?.({}, downloadItem, wc);
+            expect(yield* manager.suspendTab("tab_busy")).toEqual({
+              suspended: false,
+              resumeUrl: null,
+            });
+            downloadItem.emit("done");
+            expect(wc.off).toHaveBeenCalledWith("destroyed", expect.any(Function));
+
+            expect(yield* manager.suspendTab("tab_busy")).toEqual({
+              suspended: true,
+              resumeUrl: "https://example.com/app",
+            });
+          }),
+        ),
+    );
+
+    effectIt.effect(
+      "ignores chrome-error URLs on suspended LoadFailed tabs and wakes them on refresh or hardReload",
+      () =>
+        withManager((manager) =>
+          Effect.gen(function* () {
+            const wc = Object.assign(makeTestStillImageWebContents(vi.fn()), {
+              id: 701,
+              getURL: () => "chrome-error://chromewebdata/",
+              getTitle: () => "",
+              isLoading: () => false,
+            });
+            fromId.mockImplementation((id) => (id === 701 ? wc : null));
+            const updates: Array<PreviewManager.PreviewTabState> = [];
+            yield* manager.subscribeStateChanges((tabId, state) =>
+              Effect.sync(() => {
+                if (tabId === "tab_failed") updates.push(state);
+              }),
+            );
+            yield* manager.createTab("tab_failed");
+            yield* manager.registerWebview("tab_failed", 701);
+            const didFailLoad = (
+              vi.mocked(wc.on).mock.calls as ReadonlyArray<ReadonlyArray<unknown>>
+            ).find(([event]) => event === "did-fail-load")?.[1] as
+              | ((
+                  event: unknown,
+                  code: number,
+                  description: string,
+                  url: string,
+                  isMainFrame: boolean,
+                ) => void)
+              | undefined;
+            didFailLoad?.({}, -102, "ERR_CONNECTION_REFUSED", "http://localhost:3000/", true);
+
+            const result = yield* manager.suspendTab("tab_failed");
+            expect(result).toEqual({
+              suspended: true,
+              resumeUrl: "http://localhost:3000/",
+            });
+
+            yield* manager.refresh("tab_failed");
+            expect(updates.at(-1)?.navStatus).toMatchObject({
+              kind: "Loading",
+              url: "http://localhost:3000/",
+            });
+
+            yield* manager.hardReload("tab_failed");
+            expect(updates.at(-1)?.navStatus).toMatchObject({
+              kind: "Loading",
+              url: "http://localhost:3000/",
+            });
+
+            // A fast woken guest that finishes loading before registerWebview attaches settles to Success.
+            const wokenWc = Object.assign(makeTestStillImageWebContents(vi.fn()), {
+              id: 702,
+              getURL: () => "http://localhost:3000/",
+              getTitle: () => "Recovered",
+              isLoadingMainFrame: () => false,
+            });
+            fromId.mockImplementation((id) => (id === 702 ? wokenWc : null));
+            yield* manager.registerWebview("tab_failed", 702);
+            expect(updates.at(-1)?.navStatus).toEqual({
+              kind: "Success",
+              url: "http://localhost:3000/",
+              title: "Recovered",
+            });
+          }),
+        ),
+    );
+  });
 });
