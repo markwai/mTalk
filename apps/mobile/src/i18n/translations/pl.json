@@ -12138,8 +12138,6 @@
   "2c1b72057929c0eb": ["Usuń: ", ["item"]],
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
-  "2f50aa20dc2b1bf0": "Grupy wątków",
-  "dd365615bcfed0ae": "Keep related threads together in the thread list, with threads from other projects and machines. Agents can read and change groups. Create and edit groups on web or desktop.",
   "eaa192350a5a77de": "Szybki checkout worktree",
   "2647dcfe9ba03e6e": "Na Macu klonuj nowe worktree z checkoutu zapisanego w pamięci podręcznej w folderze domowym mTalk zamiast zapisywać każdy plik. Używa normalnego checkoutu Gita, gdy się nie da. Wyłączenie usuwa pamięć podręczną.",
   "0b9bf3c26e587da8": "Wznawiaj po limitach użycia",

@@ -842,7 +842,7 @@ function isOptimisticDropReleased(input: {
     return true;
   }
   // The group write goes last, so the drop holds its place until that write lands.
-  // With thread groups off the shells list no group, so the write could never show here.
+  // Older servers may hide groups from the shell, so the write could never show here.
   if (
     optimisticDrop.group &&
     (thread.group?.id ?? null) === optimisticDrop.group.from &&

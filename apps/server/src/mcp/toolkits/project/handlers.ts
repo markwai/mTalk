@@ -590,7 +590,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           input.workflowRun !== undefined
         )
           return launched;
-        // The machine there refuses while its Thread groups is off, and an older one has no such tool.
+        // An older machine may refuse while it has no Thread groups support.
         yield* SpawnGroup.groupSpawnedThread(
           scope,
           threads,
@@ -824,7 +824,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                     }),
                   )
                 : undefined;
-        // A moved thread keeps its group only where Thread groups is on.
+        // A moved thread keeps its group only where Thread groups are supported.
         const { group, ...moved } = input;
         return yield* imports
           .importThread({

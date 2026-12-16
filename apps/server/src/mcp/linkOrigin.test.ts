@@ -416,7 +416,7 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
     }),
   );
 
-  it.effect("thread groups reach agents only while the Labs setting is on", () =>
+  it.effect("thread groups reach agents only while the environment enables them", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const orchestrator = yield* Orchestrator.OrchestratorV2;
