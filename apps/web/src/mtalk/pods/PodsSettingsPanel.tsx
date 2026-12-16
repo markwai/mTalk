@@ -3,7 +3,7 @@ import { podOrganizerOptions } from "@t3tools/client-runtime/mtalk/pods";
 import type { EnvironmentId, PodOrganizerStatus } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { Loader2Icon, SparklesIcon } from "lucide-react";
+import { LayersIcon, Loader2Icon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -114,7 +114,7 @@ export function PodsSettingsPanel() {
                 {organizing ? (
                   <Loader2Icon className="size-3.5 animate-spin" />
                 ) : (
-                  <SparklesIcon className="size-3.5" />
+                  <LayersIcon className="size-3.5" />
                 )}
                 <span>{organizing ? gt`Grouping…` : gt`Auto-group now`}</span>
               </Button>
@@ -177,6 +177,9 @@ function MachinePodOrganizerRow({
     });
     setSaving(false);
     setFailed(result._tag !== "Success");
+    if (result._tag === "Success") {
+      void usePodsStore.getState().refreshStatuses?.();
+    }
   };
 
   const label = active
@@ -212,7 +215,7 @@ function MachinePodOrganizerRow({
           <span className="shrink-0 text-xs">{gt`Read-only access`}</span>
         )}
       </div>
-      {canEdit ? <p className="text-[11px]">{warning}</p> : null}
+      {canEdit ? <p className="text-2xs">{warning}</p> : null}
       {failed ? (
         <p role="status" className="text-destructive">
           {gt`Could not save. Check the connection and permissions.`}

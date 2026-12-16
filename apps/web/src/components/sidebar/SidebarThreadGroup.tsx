@@ -387,6 +387,7 @@ export function SidebarThreadGroup(props: {
           data-sidebar-parent={
             section === "active" || section === "pinned" ? undefined : `shelf:${section}`
           }
+          aria-expanded={!collapsed}
           aria-current={props.isOrchestratorActive ? "page" : undefined}
           onClick={() => {
             if (props.onOpenOrchestrator) {

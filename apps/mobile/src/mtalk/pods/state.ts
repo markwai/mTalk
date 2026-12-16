@@ -106,7 +106,7 @@ export async function recordMobilePodOptOut(
 
 export async function triggerMobilePodAutoGroup(): Promise<{
   readonly placedCount: number;
-  readonly error?: string;
+  readonly error?: "no-organizer" | "failed";
 }> {
   if (appAtomRegistry.get(mobilePodsOrganizingAtom)) return { placedCount: 0 };
   appAtomRegistry.set(mobilePodsOrganizingAtom, true);
@@ -115,7 +115,7 @@ export async function triggerMobilePodAutoGroup(): Promise<{
     const connected = readConnectedPodEnvironmentIds();
     const operable = readOperablePodEnvironmentIds(connected);
     const organizerId = resolveMobilePodOrganizer();
-    if (!organizerId) return { placedCount: 0, error: "No connected organizer machine." };
+    if (!organizerId) return { placedCount: 0, error: "no-organizer" };
 
     const threads = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
     const projects = appAtomRegistry.get(environmentProjects.projectsAtom);
@@ -195,7 +195,7 @@ export async function triggerMobilePodAutoGroup(): Promise<{
       },
       { reportFailure: false },
     );
-    if (result._tag !== "Success") return { placedCount: 0, error: "Could not auto-group Pods." };
+    if (result._tag !== "Success") return { placedCount: 0, error: "failed" };
 
     let placedCount = 0;
     await Promise.all(

@@ -25,7 +25,7 @@ function memberStatus(shell: OrchestrationV2ThreadShell): string {
 }
 
 function formatThreadLink(environmentId: EnvironmentId, threadId: string, title: string): string {
-  const safeTitle = title.replace(/[\[\]]/g, (ch) => `\\${ch}`);
+  const safeTitle = title.replace(/[[\]]/g, (ch) => `\\${ch}`);
   return `[${safeTitle}](t3-thread://v2/${environmentId}/${threadId})`;
 }
 

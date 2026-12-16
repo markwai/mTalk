@@ -52,8 +52,10 @@ export function SettingsPodsRouteScreen() {
 
   const onAutoGroupNow = async () => {
     const res = await triggerMobilePodAutoGroup();
-    if (res.error) {
-      Dialog.alert(gt`Could not auto-group Pods`, res.error);
+    if (res.error === "no-organizer") {
+      Dialog.alert(gt`Could not auto-group Pods`, gt`No connected organizer machine.`);
+    } else if (res.error) {
+      Dialog.alert(gt`Could not auto-group Pods`, gt`Check your connection and try again.`);
     } else if (res.placedCount > 0) {
       Dialog.alert(gt`Pods updated`, gt`Grouped ${{ count: res.placedCount }} threads into Pods.`);
     } else {
@@ -72,7 +74,7 @@ export function SettingsPodsRouteScreen() {
       >
         <SettingsSection title={gt`Pods`}>
           <SettingsSwitchRow
-            icon="square.3.layers.3d"
+            icon="square.grid.2x2"
             label={gt`Enable Pods`}
             subtitle={gt`Show the Threads / Pods toggle at the top of Chats with automatic topic grouping and a top-level orchestrator chat per Pod.`}
             value={enabled}

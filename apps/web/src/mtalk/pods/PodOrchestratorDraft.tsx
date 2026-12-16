@@ -18,11 +18,12 @@ import {
 } from "@t3tools/shared/mtalk/pods";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ArrowUpIcon, Loader2Icon, SparklesIcon } from "lucide-react";
+import { ArrowUpIcon, LayersIcon, Loader2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { ThreadGroupIcon } from "../../components/ProjectFavicon";
 import { Button } from "../../components/ui/button";
+import { SidebarInset } from "../../components/ui/sidebar";
 import {
   Select,
   SelectItem,
@@ -133,17 +134,19 @@ export function PodOrchestratorDraft({ groupId }: { readonly groupId: string }) 
 
   if (!group) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-        <p className="text-sm font-medium text-foreground">
-          <T>Pod not found</T>
-        </p>
-        <p className="max-w-sm text-xs text-muted-foreground">
-          <T>This Pod has no active threads right now.</T>
-        </p>
-        <Button variant="outline" size="sm" onClick={() => void navigate({ to: "/" })}>
-          <T>Back to threads</T>
-        </Button>
-      </div>
+      <SidebarInset className="h-dvh min-h-0 flex-1 flex-col">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+          <p className="text-sm font-medium text-foreground">
+            <T>Pod not found</T>
+          </p>
+          <p className="max-w-sm text-xs text-muted-foreground">
+            <T>This Pod has no active threads right now.</T>
+          </p>
+          <Button variant="outline" size="sm" onClick={() => void navigate({ to: "/" })}>
+            <T>Back to threads</T>
+          </Button>
+        </div>
+      </SidebarInset>
     );
   }
 
@@ -227,7 +230,7 @@ export function PodOrchestratorDraft({ groupId }: { readonly groupId: string }) 
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
+    <SidebarInset className="h-dvh min-h-0 flex-1 flex-col">
       <PodOrchestratorStrip group={group} />
 
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-6 py-10">
@@ -236,7 +239,7 @@ export function PodOrchestratorDraft({ groupId }: { readonly groupId: string }) 
             {group.icon ? (
               <ThreadGroupIcon icon={group.icon} className="size-5" />
             ) : (
-              <SparklesIcon className="size-5" />
+              <LayersIcon className="size-5" />
             )}
           </div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground">{group.name}</h1>
@@ -277,7 +280,7 @@ export function PodOrchestratorDraft({ groupId }: { readonly groupId: string }) 
                   value={`${activeSelection.instanceId}::${activeSelection.model}`}
                   onValueChange={(value) => setChosenModelKey(value)}
                 >
-                  <SelectTrigger size="sm" className="h-7 max-w-60 text-xs">
+                  <SelectTrigger size="sm" className="h-7 max-w-60">
                     <SelectValue>
                       {modelChoices.find(
                         (c) =>
@@ -301,7 +304,7 @@ export function PodOrchestratorDraft({ groupId }: { readonly groupId: string }) 
                   value={targetEnvId}
                   onValueChange={(value) => setSelectedEnvId(value as EnvironmentId)}
                 >
-                  <SelectTrigger size="sm" className="h-7 max-w-44 text-xs">
+                  <SelectTrigger size="sm" className="h-7 max-w-44">
                     <SelectValue>
                       {environments.presentationById.get(targetEnvId)?.entry.target.label ??
                         targetEnvId}
@@ -333,6 +336,6 @@ export function PodOrchestratorDraft({ groupId }: { readonly groupId: string }) 
           </div>
         </form>
       </div>
-    </div>
+    </SidebarInset>
   );
 }

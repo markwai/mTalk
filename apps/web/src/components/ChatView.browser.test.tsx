@@ -5,7 +5,6 @@ import {
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
 import {
-  EnvironmentId,
   ORCHESTRATION_V2_WS_METHODS,
   ThreadId,
   WS_METHODS,
@@ -19,17 +18,6 @@ import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
-import {
-  BearerConnectionTarget,
-  BearerConnectionRegistration,
-  BearerConnectionProfile,
-  BearerConnectionCredential,
-} from "@t3tools/client-runtime/connection";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { readThreadShell } from "~/state/entities";
-import { environmentCatalog } from "~/connection/catalog";
-import { attachmentEnvironment } from "~/state/attachments";
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
@@ -52,7 +40,6 @@ import {
   installFakeEnvironment,
   rejectPendingCommand,
   threadWithHistory,
-  updateShellThread,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";

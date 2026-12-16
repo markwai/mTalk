@@ -11,7 +11,7 @@ export interface PodOrganizeFeedback {
   readonly placedCount: number;
   readonly ran: boolean;
   readonly at: number;
-  readonly error?: string;
+  readonly error?: boolean;
 }
 
 interface PodsStoreState {
@@ -20,6 +20,7 @@ interface PodsStoreState {
   readonly organizing: boolean;
   readonly lastFeedback: PodOrganizeFeedback | null;
   readonly runOrganizeNow: ((force?: boolean) => Promise<PodOrganizeFeedback | null>) | null;
+  readonly refreshStatuses: (() => Promise<void>) | null;
   readonly recordOptOut:
     | ((threads: readonly PodThreadRef[], optedOut: boolean) => Promise<void>)
     | null;
@@ -31,6 +32,7 @@ export const usePodsStore = create<PodsStoreState>(() => ({
   organizing: false,
   lastFeedback: null,
   runOrganizeNow: null,
+  refreshStatuses: null,
   recordOptOut: null,
 }));
 

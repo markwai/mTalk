@@ -221,11 +221,8 @@ export function isPodAutoGroupEligible(thread: PodCandidateThread, nowMs: number
 }
 
 /**
- * Deterministic Tier-1 rule matching ($0, zero model calls).
- * Joins ungrouped eligible threads to an existing Pod via:
- * 1. Shared owned PR
- * 2. Shared repo + non-default branch or same worktreePath
- * Never merges two existing Pods and never moves an already-grouped thread.
+ * Deterministic Tier-1 rule matching ($0): joins ungrouped eligible threads to an existing Pod
+ * via shared owned PR or shared repo + non-default branch/worktree. Never merges or moves Pods.
  */
 export function computeRulePodPlacements(input: {
   readonly threads: ReadonlyArray<PodCandidateThread>;
@@ -241,7 +238,8 @@ export function computeRulePodPlacements(input: {
   // Index existing grouped threads (newest updatedAt first so active group wins any tie).
   const grouped = input.threads
     .filter((t) => t.group != null && !t.excluded)
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    .slice()
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   for (const thread of grouped) {
     const group = thread.group!;

@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react";
-import { Loader2Icon, SparklesIcon } from "lucide-react";
+import { Loader2Icon, LayersIcon } from "lucide-react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import { persistState, useUiStateStore } from "../../uiStateStore";
@@ -86,7 +86,7 @@ export function PodSwitch() {
             {organizing ? (
               <Loader2Icon className="size-3.5 animate-spin" />
             ) : (
-              <SparklesIcon className="size-3.5" />
+              <LayersIcon className="size-3.5" />
             )}
           </SharedTooltipTrigger>
         ) : null}

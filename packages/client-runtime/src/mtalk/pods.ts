@@ -7,7 +7,8 @@ export function choosePodOrganizer(
 ) {
   const ordered = machines
     .filter((m) => m.status.mode !== undefined && operable.has(m.id))
-    .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    .slice()
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return (
     ordered.find((m) => m.status.mode === "pinned") ??
     ordered.find((m) => m.status.mode === "auto" && m.status.selection) ??

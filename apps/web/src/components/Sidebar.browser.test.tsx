@@ -1397,6 +1397,9 @@ describe("sidebar thread group collapse", () => {
   // regression: #51884 toggling a group in Snoozed collapsed the same group in Active above it
   it("expands a group in Snoozed without collapsing it in Active", async () => {
     using stack = new DisposableStack();
+    const previousSidebarView = useUiStateStore.getState().sidebarView;
+    useUiStateStore.setState({ sidebarView: "pods" });
+    stack.defer(() => useUiStateStore.setState({ sidebarView: previousSidebarView }));
     for (const key of ["t3code:sidebar:collapsed-groups", "t3code:sidebar:snoozed-expanded"]) {
       const previous = window.localStorage.getItem(key);
       stack.defer(() =>
@@ -1493,94 +1496,126 @@ describe("sidebar thread hover card", () => {
   });
 });
 
-it.each([true, false])(
-  "shows Workstream leads only with Workstreams off (enabled=%s)",
-  async (enabled) => {
-    const previous = getClientSettings();
-    using _settings = { [Symbol.dispose]: () => __setClientSettingsForTests(previous) };
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workstreamsEnabled: enabled });
-    const p = project("lead-visibility");
-    const ordinary = threadShell(p.id, 0);
-    const lead = threadShell(p.id, 1);
-    const tagged = { ...lead, source: { ...lead.source, tags: ["ws-lead:Goal"] } };
-    vi.mocked(useProjects).mockReturnValue([p]);
-    vi.mocked(useQuietThreadShells).mockReturnValue([ordinary, tagged]);
-    vi.mocked(useThreadRouteTarget).mockReturnValue({
-      kind: "server",
-      threadRef: scopeThreadRef(p.environmentId, ordinary.id),
-    });
-    vi.mocked(useHandleNewThread).mockReturnValue({
-      activeDraftThread: null,
-      activeThread: null,
-      defaultProjectRef: scopeProjectRef(p.environmentId, p.id),
-      defaultProjectFallbackReady: true,
-      handleNewThread: vi.fn(),
-      routeDraftId: null,
-      routeThreadRef: null,
-    });
-    await using screen = await render(
-      <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-      </SidebarProvider>,
-    );
-    await expect
-      .element(screen.getByRole("button", { name: new RegExp(ordinary.title) }))
-      .toBeVisible();
-    if (enabled)
-      await expect
-        .element(screen.getByRole("button", { name: new RegExp(tagged.title) }))
-        .not.toBeInTheDocument();
-    else
-      await expect
-        .element(screen.getByRole("button", { name: new RegExp(tagged.title) }))
-        .toBeVisible();
-  },
-);
+describe("Pods sidebar tab", () => {
+  it("renders Threads flat by default and shows Pod groups when switching to the Pods tab", async () => {
+    const previousSettings = getClientSettings();
+    const previousSidebarView = useUiStateStore.getState().sidebarView;
+    using _cleanup = {
+      [Symbol.dispose]: () => {
+        __setClientSettingsForTests(previousSettings);
+        useUiStateStore.setState({ sidebarView: previousSidebarView });
+      },
+    };
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workstreamsEnabled: true });
+    useUiStateStore.setState({ sidebarView: "threads" });
 
-it.each([true, false])(
-  "names a thread's workstream as a linked icon and on hover (enabled=%s)",
-  async (enabled) => {
-    const previous = getClientSettings();
-    using _settings = { [Symbol.dispose]: () => __setClientSettingsForTests(previous) };
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workstreamsEnabled: enabled });
-    const p = project("workstream-icon");
-    const loose = threadShell(p.id, 0);
-    const member = threadShell(p.id, 1);
-    const tagged = { ...member, source: { ...member.source, tags: ["ws:Lance Live"] } };
+    const p = project("pods-tab");
+    const group = { id: "pod-alpha", name: "Pod Alpha" };
+    const member = makeThreadFixture({
+      environmentId: p.environmentId,
+      id: ThreadId.make("pod-member-1"),
+      projectId: p.id,
+      title: "Member Thread",
+      group,
+    });
     vi.mocked(useProjects).mockReturnValue([p]);
-    vi.mocked(useQuietThreadShells).mockReturnValue([loose, tagged]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([member]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: scopeProjectRef(p.environmentId, p.id),
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>,
+    );
+
+    // Threads tab is flat (no thread group headers).
+    await expect.element(screen.getByText("Member Thread")).toBeVisible();
+    expect(
+      screen.container.querySelector('button[data-sidebar-row="group:active:pod-alpha"]'),
+    ).toBeNull();
+
+    // Switching to Pods tab reveals the Pod group header.
+    await userEvent.click(screen.getByRole("tab", { name: "Pods" }));
+    await expect
+      .element(
+        screen.container.querySelector<HTMLButtonElement>(
+          'button[data-sidebar-row="group:active:pod-alpha"]',
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it("hides active Pod orchestrator rows in the Pods tab and keeps them visible in Threads", async () => {
+    const previousSettings = getClientSettings();
+    const previousSidebarView = useUiStateStore.getState().sidebarView;
+    using _cleanup = {
+      [Symbol.dispose]: () => {
+        __setClientSettingsForTests(previousSettings);
+        useUiStateStore.setState({ sidebarView: previousSidebarView });
+      },
+    };
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workstreamsEnabled: true });
+    useUiStateStore.setState({ sidebarView: "pods" });
+
+    const p = project("pod-orch-visibility");
+    const group = { id: "pod-beta", name: "Pod Beta" };
+    const member = makeThreadFixture({
+      environmentId: p.environmentId,
+      id: ThreadId.make("pod-beta-member"),
+      projectId: p.id,
+      title: "Beta Worker",
+      group,
+    });
+    const orchestrator = makeThreadFixture({
+      environmentId: p.environmentId,
+      id: ThreadId.make("pod-orch:pod-beta"),
+      projectId: p.id,
+      title: "Beta Orchestrator",
+      group,
+    });
+    vi.mocked(useProjects).mockReturnValue([p]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([member, orchestrator]);
     vi.mocked(useThreadRouteTarget).mockReturnValue({
       kind: "server",
-      threadRef: scopeThreadRef(p.environmentId, loose.id),
+      threadRef: scopeThreadRef(p.environmentId, member.id),
     });
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
       defaultProjectRef: scopeProjectRef(p.environmentId, p.id),
       defaultProjectFallbackReady: true,
-      handleNewThread: vi.fn(),
+      handleNewThread: vi.fn().mockResolvedValue(null),
       routeDraftId: null,
       routeThreadRef: null,
     });
+
     await using screen = await render(
       <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
       </SidebarProvider>,
     );
-    await expect
-      .element(screen.getByRole("button", { name: new RegExp(tagged.title) }))
-      .toBeVisible();
-    const link = screen.getByRole("link", { name: "Workstream: Lance Live" });
-    if (!enabled) {
-      await expect.element(link).not.toBeInTheDocument();
-      return;
-    }
-    await expect.element(link).toHaveAttribute("href", "/workstreams/Lance%20Live");
-    await userEvent.hover(screen.getByText(loose.title, { exact: true }).first());
-    // The hover card renders in a portal outside the render container.
-    await expect.element(page.getByText("Workstream: None")).toBeVisible();
-  },
-);
+
+    await expect.element(screen.getByText("Beta Worker")).toBeVisible();
+    await expect.element(screen.getByText("Beta Orchestrator")).not.toBeInTheDocument();
+
+    // Switching back to Threads reveals the orchestrator thread chronologically.
+    await userEvent.click(screen.getByRole("tab", { name: "Threads" }));
+    await expect.element(screen.getByText("Beta Orchestrator")).toBeVisible();
+  });
+});
 
 describe("sidebar thread project name", () => {
   // regression: #57096 a thread in a repository's subfolder project showed the repository's name

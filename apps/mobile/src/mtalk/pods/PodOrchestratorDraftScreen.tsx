@@ -6,7 +6,9 @@ import {
   DEFAULT_SERVER_SETTINGS,
   MessageId,
   ThreadId,
+  type EnvironmentId,
   type ModelSelection,
+  type ServerSettings,
   type ThreadGroup,
 } from "@t3tools/contracts";
 import {
@@ -15,7 +17,7 @@ import {
   podOrchestratorCommandId,
   podOrchestratorThreadId,
 } from "@t3tools/shared/mtalk/pods";
-import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import type { StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
@@ -23,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
+import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useEnvironments } from "../../state/environments";
@@ -35,11 +38,103 @@ export type PodOrchestratorDraftScreenProps = StaticScreenProps<{
   readonly groupId: string;
 }>;
 
+type StartDraftOutcome =
+  | { readonly ok: true; readonly environmentId: EnvironmentId; readonly threadId: ThreadId }
+  | { readonly ok: false; readonly reason: "scratch" | "no-model" | "failed" };
+
+function resolveFallbackModel(
+  targetEnvId: EnvironmentId,
+  settings: ServerSettings,
+): ModelSelection | null {
+  if (settings.defaultModelSelection) return settings.defaultModelSelection;
+  const providers = appAtomRegistry.get(serverEnvironment.providersValueAtom(targetEnvId)) ?? [];
+  for (const provider of providers) {
+    const first = provider.models.find((m) => !m.isLegacy);
+    if (provider.enabled && provider.installed && first) {
+      return { instanceId: provider.instanceId, model: first.slug };
+    }
+  }
+  return null;
+}
+
+async function startMobilePodOrchestrator(input: {
+  readonly group: ThreadGroup;
+  readonly text: string;
+  readonly targetEnvId: EnvironmentId;
+  readonly settings: ServerSettings;
+  readonly hasArchivedBase: boolean;
+}): Promise<StartDraftOutcome> {
+  try {
+    const scratchResult = await runAtomCommand(
+      appAtomRegistry,
+      projectEnvironment.openScratch,
+      { environmentId: input.targetEnvId, input: {} },
+      { reportFailure: false },
+    );
+    if (scratchResult._tag !== "Success") return { ok: false, reason: "scratch" };
+
+    const settings = input.settings;
+    const fallbackModel = resolveFallbackModel(input.targetEnvId, settings);
+    if (!fallbackModel) return { ok: false, reason: "no-model" };
+
+    const baseId = podOrchestratorThreadId(input.group.id);
+    const threadId = ThreadId.make(
+      input.hasArchivedBase ? `${baseId}:${uuidv4().slice(0, 8)}` : baseId,
+    );
+    const commandId = CommandId.make(
+      input.hasArchivedBase
+        ? `pod-orch:create:${input.group.id}:${uuidv4().slice(0, 8)}`
+        : podOrchestratorCommandId(input.group.id),
+    );
+
+    const started = await runAtomCommand(
+      appAtomRegistry,
+      threadEnvironment.startTurn,
+      {
+        environmentId: input.targetEnvId,
+        input: {
+          commandId,
+          threadId,
+          creationSource: "mobile",
+          runtimeMode: settings.defaultRuntimeMode,
+          interactionMode: "default",
+          modelSelection: fallbackModel,
+          bootstrap: {
+            createThread: {
+              projectId: scratchResult.value.id,
+              title: input.group.name,
+              modelSelection: fallbackModel,
+              runtimeMode: settings.defaultRuntimeMode,
+              interactionMode: "default",
+              branch: null,
+              worktreePath: null,
+              createdAt: new Date().toISOString(),
+              group: input.group,
+            },
+          },
+          message: {
+            messageId: MessageId.make(uuidv4()),
+            role: "user",
+            text: input.text,
+            attachments: [],
+          },
+        },
+      },
+      { reportFailure: false },
+    );
+
+    if (started._tag !== "Success") return { ok: false, reason: "failed" };
+    return { ok: true, environmentId: input.targetEnvId, threadId };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
 export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProps) {
   const { groupId } = props.route.params;
   const gt = useGT();
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
+  const selectDetail = useSelectWorkspaceDetail();
   const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
   const { environments, presentationById } = useEnvironments();
 
@@ -48,11 +143,14 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the live orchestrator thread immediately once created
   useEffect(() => {
     if (!existing) return;
-    navigation.navigate("Thread", {
-      environmentId: String(existing.environmentId),
-      threadId: String(existing.id),
+    selectDetail({
+      name: "Thread",
+      params: {
+        environmentId: String(existing.environmentId),
+        threadId: String(existing.id),
+      },
     });
-  }, [existing, navigation]);
+  }, [existing, selectDetail]);
 
   const members = threads.filter(
     (t) => t.archivedAt === null && t.group?.id === groupId && !isPodOrchestratorThread(t),
@@ -75,103 +173,36 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
     const text = prompt.trim();
     if (!text || sending || !group || !targetEnvId) return;
     setSending(true);
-    try {
-      const scratchResult = await runAtomCommand(
-        appAtomRegistry,
-        projectEnvironment.openScratch,
-        { environmentId: targetEnvId, input: {} },
-        { reportFailure: false },
-      );
-      if (scratchResult._tag !== "Success") {
+    const baseId = podOrchestratorThreadId(group.id);
+    const hasArchivedBase = threads.some(
+      (t) => t.environmentId === targetEnvId && t.id === baseId && t.archivedAt !== null,
+    );
+    const outcome = await startMobilePodOrchestrator({
+      group,
+      text,
+      targetEnvId,
+      settings:
+        presentationById.get(targetEnvId)?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS,
+      hasArchivedBase,
+    });
+    if (!outcome.ok) {
+      if (outcome.reason === "scratch") {
         Dialog.alert(gt`Could not start Pod chat`, gt`Unable to open scratch workspace.`);
-        setSending(false);
-        return;
-      }
-
-      const env = presentationById.get(targetEnvId);
-      const settings = env?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS;
-      const providers =
-        appAtomRegistry.get(serverEnvironment.providersValueAtom(targetEnvId)) ?? [];
-      const fallbackModel: ModelSelection | null = (() => {
-        if (settings.defaultModelSelection) return settings.defaultModelSelection;
-        for (const p of providers) {
-          const first = p.models.find((m) => !m.isLegacy);
-          if (p.enabled && p.installed && first) {
-            return { instanceId: p.instanceId, model: first.slug };
-          }
-        }
-        return null;
-      })();
-
-      if (!fallbackModel) {
+      } else if (outcome.reason === "no-model") {
         Dialog.alert(gt`No model available`, gt`Configure a provider in Settings first.`);
-        setSending(false);
-        return;
-      }
-
-      const baseId = podOrchestratorThreadId(group.id);
-      const hasArchivedBase = threads.some(
-        (t) => t.environmentId === targetEnvId && t.id === baseId && t.archivedAt !== null,
-      );
-      const threadId = ThreadId.make(
-        hasArchivedBase ? `${baseId}:${uuidv4().slice(0, 8)}` : baseId,
-      );
-      const commandId = CommandId.make(
-        hasArchivedBase
-          ? `pod-orch:create:${group.id}:${uuidv4().slice(0, 8)}`
-          : podOrchestratorCommandId(group.id),
-      );
-
-      const started = await runAtomCommand(
-        appAtomRegistry,
-        threadEnvironment.startTurn,
-        {
-          environmentId: targetEnvId,
-          input: {
-            commandId,
-            threadId,
-            creationSource: "mobile",
-            runtimeMode: settings.defaultRuntimeMode,
-            interactionMode: "default",
-            modelSelection: fallbackModel,
-            bootstrap: {
-              createThread: {
-                projectId: scratchResult.value.id,
-                title: group.name,
-                modelSelection: fallbackModel,
-                runtimeMode: settings.defaultRuntimeMode,
-                interactionMode: "default",
-                branch: null,
-                worktreePath: null,
-                createdAt: new Date().toISOString(),
-                group,
-              },
-            },
-            message: {
-              messageId: MessageId.make(uuidv4()),
-              role: "user",
-              text,
-              attachments: [],
-            },
-          },
-        },
-        { reportFailure: false },
-      );
-
-      if (started._tag !== "Success") {
+      } else {
         Dialog.alert(gt`Could not start Pod chat`, gt`Check your connection and try again.`);
-        setSending(false);
-        return;
       }
-
-      navigation.navigate("Thread", {
-        environmentId: String(targetEnvId),
-        threadId: String(threadId),
-      });
-    } catch {
-      Dialog.alert(gt`Could not start Pod chat`, gt`Check your connection and try again.`);
       setSending(false);
+      return;
     }
+    selectDetail({
+      name: "Thread",
+      params: {
+        environmentId: String(outcome.environmentId),
+        threadId: String(outcome.threadId),
+      },
+    });
   };
 
   if (existing) return null;
@@ -198,9 +229,12 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
               <Pressable
                 key={`${member.environmentId}:${member.id}`}
                 onPress={() =>
-                  navigation.navigate("Thread", {
-                    environmentId: String(member.environmentId),
-                    threadId: String(member.id),
+                  selectDetail({
+                    name: "Thread",
+                    params: {
+                      environmentId: String(member.environmentId),
+                      threadId: String(member.id),
+                    },
                   })
                 }
                 className="rounded-xl bg-surface-subtle px-3 py-2.5"

@@ -10,6 +10,7 @@ import { PlusIcon } from "lucide-react";
 
 import { ThreadGroupIcon } from "../../components/ProjectFavicon";
 import { PullRequestGlyph } from "../../components/pullRequest/pullRequestIcons";
+import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useProjects } from "../../state/entities";
@@ -106,7 +107,7 @@ export function PodOrchestratorStrip({
       <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
         {group.icon ? <ThreadGroupIcon icon={group.icon} className="size-3.5 shrink-0" /> : null}
         <span>{group.name}</span>
-        <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+        <span className="rounded-full bg-secondary px-1.5 py-0.5 text-3xs font-medium text-muted-foreground">
           <T>Pod</T>
         </span>
       </span>
@@ -117,47 +118,50 @@ export function PodOrchestratorStrip({
         <span className="text-muted-foreground">
           <T>No member threads yet</T>
         </span>
-      ) : (
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-          {members.map((member) => {
-            const prs = visibleThreadPullRequests(member.pullRequests);
-            return (
-              <button
-                key={`${member.environmentId}:${member.id}`}
-                type="button"
-                title={
-                  orchestratorRef ? gt`Open in right panel (Cmd-click for main view)` : member.title
-                }
-                onClick={(event) => openMember(member, event)}
-                className="inline-flex max-w-52 cursor-pointer items-center gap-1.5 rounded-md border border-border/70 bg-secondary/60 px-2 py-0.5 text-left text-xs text-foreground transition-colors hover:bg-accent"
-              >
-                <span
-                  aria-hidden
-                  className={`inline-block size-1.5 shrink-0 rounded-full ${memberDotClass(member)}`}
-                />
-                <span className="min-w-0 truncate">{member.title}</span>
-                {prs.length > 0 ? (
-                  <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] text-muted-foreground tabular-nums">
-                    <PullRequestGlyph.pullRequest aria-hidden className="size-2.5" />#
-                    {prs[0]!.number}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {projects.length > 0 ? (
-        <button
-          type="button"
-          onClick={startNewInPod}
-          className="ms-auto inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border/70 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <PlusIcon className="size-3" />
-          <T>New thread</T>
-        </button>
       ) : null}
+
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        {members.map((member) => {
+          const prs = visibleThreadPullRequests(member.pullRequests);
+          return (
+            <SharedTooltipTrigger
+              key={`${member.environmentId}:${member.id}`}
+              label={
+                orchestratorRef ? gt`Open in right panel (Cmd-click for main view)` : member.title
+              }
+              render={
+                <button
+                  type="button"
+                  onClick={(event) => openMember(member, event)}
+                  className="inline-flex max-w-52 cursor-pointer items-center gap-1.5 rounded-md border border-border/70 bg-secondary/60 px-2 py-0.5 text-left text-xs text-foreground transition-colors hover:bg-accent"
+                />
+              }
+            >
+              <span
+                aria-hidden
+                className={`inline-block size-1.5 shrink-0 rounded-full ${memberDotClass(member)}`}
+              />
+              <span className="min-w-0 truncate">{member.title}</span>
+              {prs.length > 0 ? (
+                <span className="inline-flex shrink-0 items-center gap-0.5 text-3xs text-muted-foreground tabular-nums">
+                  <PullRequestGlyph.pullRequest aria-hidden className="size-2.5" />#{prs[0]!.number}
+                </span>
+              ) : null}
+            </SharedTooltipTrigger>
+          );
+        })}
+
+        {projects.length > 0 ? (
+          <button
+            type="button"
+            onClick={startNewInPod}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border/70 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <PlusIcon className="size-3" />
+            <T>New thread</T>
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

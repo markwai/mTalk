@@ -3,7 +3,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { findPodOrchestrator } from "@t3tools/shared/mtalk/pods";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { LayersIcon, SparklesIcon } from "lucide-react";
+import { LayersIcon } from "lucide-react";
 
 import type {
   CommandPaletteActionItem,
@@ -44,7 +44,7 @@ export function usePodPaletteGroups(query: string): ReadonlyArray<CommandPalette
         kind: "action",
         title: label,
         searchTerms: ["pods", "group", "organize", "auto-group"],
-        icon: <SparklesIcon className="size-4" />,
+        icon: <LayersIcon className="size-4" />,
         run: async () => {
           setSidebarView("pods");
           const feedback = await runOrganizeNow(true);
