@@ -238,6 +238,8 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   | "lastErrorClass"
   | "latestRunId"
   | "usageLimitResetAt"
+  | "providerRecoveryAt"
+  | "providerRecoveryKind"
   | "archivedAt"
   | "settledOverride"
   | "pendingRuntimeRequest"
@@ -882,6 +884,8 @@ export interface ProjectionStoreV2Shape {
     readonly now: DateTime.Utc;
     readonly autoResume: boolean;
     readonly snooze: boolean;
+    readonly overloadAutoResume?: boolean;
+    readonly overloadRetryWindow?: import("@t3tools/contracts").OverloadRetryWindow;
   }) => Effect.Effect<ReadonlyArray<ProjectionLimitRecoveryCandidate>, ProjectionStoreV2Error>;
   /** Epoch ms of the next armed reset or snooze end after `now`, when a waiting thread becomes a candidate. */
   readonly getLimitRecoveryWakeAt: (
@@ -2570,6 +2574,8 @@ type ShellThreadState = {
   readonly lastErrorClass: OrchestrationV2ThreadShell["lastErrorClass"];
   readonly lastErrorCode: OrchestrationV2ThreadShell["lastErrorCode"];
   readonly usageLimitResetAt: OrchestrationV2ThreadShell["usageLimitResetAt"];
+  readonly providerRecoveryAt: OrchestrationV2ThreadShell["providerRecoveryAt"];
+  readonly providerRecoveryKind: OrchestrationV2ThreadShell["providerRecoveryKind"];
   readonly pendingRuntimeRequest: OrchestrationV2PendingRuntimeRequestSummary | null;
   readonly latestUserMessageAt: DateTime.Utc | null;
   readonly latestUserAuthoredMessageAt: DateTime.Utc | null;
@@ -2666,6 +2672,8 @@ function shellFromState(input: {
     lastErrorClass: input.state.lastErrorClass,
     lastErrorCode: input.state.lastErrorCode,
     usageLimitResetAt: input.state.usageLimitResetAt,
+    providerRecoveryAt: input.state.providerRecoveryAt,
+    providerRecoveryKind: input.state.providerRecoveryKind,
     pendingRuntimeRequest: input.state.pendingRuntimeRequest,
     pendingGuestMessageCount: pendingGuestMessageCount(input.state.thread.guestShare),
     latestVisibleMessage: null,
@@ -6569,22 +6577,34 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 AND CASE WHEN json_valid(failure.payload_json) THEN
                   json_extract(failure.payload_json, '$.failure.class') = 'usage_limit'
                   ELSE 0 END
+              UNION
+              -- Spelled as in 134_ProviderOverloadRecoveryIndex so the partial index serves it.
+              SELECT overload.thread_id FROM orchestration_v2_projection_turn_items overload
+              WHERE overload.type = 'error' AND overload.status = 'failed'
+                AND ${options.threadId === undefined ? sql`1` : sql`overload.thread_id = ${options.threadId}`}
+                AND CASE WHEN json_valid(overload.payload_json) THEN
+                  json_extract(overload.payload_json, '$.failure.recoveryKind') = 'provider_overload'
+                  ELSE 0 END
             )
             AND t.archived_at IS NULL
             AND json_extract(t.payload_json, '$.settledOverride') IS NOT 'settled'
             AND json_valid(item.payload_json)
-            AND json_extract(item.payload_json, '$.failure.class') = 'usage_limit'
+            AND (json_extract(item.payload_json, '$.failure.class') = 'usage_limit' OR json_extract(item.payload_json, '$.failure.recoveryKind') = 'provider_overload')
             AND json_extract(item.payload_json, '$.failure.resetAt') IS NOT NULL
             AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt')))
             AND (
               (
                 json_extract(t.payload_json, '$.limitRecovery.runId') IS r.run_id
-                AND json_extract(t.payload_json, '$.limitRecovery.resetAt') IS json_extract(item.payload_json, '$.failure.resetAt')
+                AND (
+                  json_extract(t.payload_json, '$.limitRecovery.resetAt') IS json_extract(item.payload_json, '$.failure.resetAt')
+                  OR json_extract(item.payload_json, '$.failure.recoveryKind') = 'provider_overload'
+                )
                 AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
                 AND (
                   ${booleanInt(options.includePendingResumes === true)}
                   OR (
-                    julianday(json_extract(item.payload_json, '$.failure.resetAt')) <= julianday(${DateTime.formatIso(options.now)})
+                    -- An overload retry can move past the failure's reset into the retry window.
+                    julianday(json_extract(t.payload_json, '$.limitRecovery.resetAt')) <= julianday(${DateTime.formatIso(options.now)})
                     AND (
                       json_extract(t.payload_json, '$.snoozedUntil') IS NULL
                       OR julianday(json_extract(t.payload_json, '$.snoozedUntil')) <= julianday(${DateTime.formatIso(options.now)})
@@ -6597,9 +6617,28 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   json_extract(t.payload_json, '$.limitRecovery.runId') IS NOT r.run_id
                   OR json_extract(t.payload_json, '$.limitRecovery.resetAt') IS NOT json_extract(item.payload_json, '$.failure.resetAt')
                 )
+                AND NOT (
+                  json_extract(item.payload_json, '$.failure.recoveryKind') = 'provider_overload'
+                  AND json_extract(t.payload_json, '$.limitRecovery.runId') IS r.run_id
+                  AND json_extract(t.payload_json, '$.limitRecovery.kind') = 'provider_overload'
+                  AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
+                )
                 AND (
-                  ${booleanInt(options.autoResume)}
-                  OR (${booleanInt(options.snooze)} AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(${DateTime.formatIso(options.now)}))
+                  CASE WHEN json_extract(item.payload_json, '$.failure.recoveryKind') = 'provider_overload'
+                    THEN ${booleanInt(options.overloadAutoResume ?? false)}
+                    ELSE ${booleanInt(options.autoResume)} END
+                  OR (json_extract(item.payload_json, '$.failure.recoveryKind') IS NOT 'provider_overload'
+                    AND ${booleanInt(options.snooze)}
+                    AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(${DateTime.formatIso(options.now)}))
+                )
+                AND (
+                  json_extract(item.payload_json, '$.failure.recoveryKind') IS NOT 'provider_overload'
+                  OR json_extract(t.payload_json, '$.limitRecovery.runId') IS NOT r.run_id
+                  OR json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
+                  OR (
+                    json_extract(t.payload_json, '$.limitRecovery.requestId') LIKE 'limit-disarm:%'
+                    AND ${booleanInt(options.overloadAutoResume ?? false)}
+                  )
                 )
                 -- A subagent of a settled, archived or deleted parent is abandoned work.
                 AND NOT EXISTS (
@@ -6612,6 +6651,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                       OR parent.deleted_at IS NOT NULL
                     )
                 )
+              )
+              OR (
+                json_extract(item.payload_json, '$.failure.recoveryKind') = 'provider_overload'
+                AND json_extract(t.payload_json, '$.limitRecovery.runId') IS r.run_id
+                AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 1
+                AND NOT ${booleanInt(options.overloadAutoResume ?? false)}
+              )
+              OR (
+                json_extract(item.payload_json, '$.failure.recoveryKind') = 'provider_overload'
+                AND json_extract(t.payload_json, '$.limitRecovery.runId') IS r.run_id
+                AND json_extract(t.payload_json, '$.limitRecovery.kind') = 'provider_overload'
+                AND json_extract(t.payload_json, '$.limitRecovery.autoResume') = 0
+                AND json_extract(t.payload_json, '$.limitRecovery.requestId') LIKE 'limit-disarm:%'
+                AND ${booleanInt(options.overloadAutoResume ?? false)}
               )
             )
             AND NOT EXISTS (
@@ -6628,12 +6681,22 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             item.type === "error" ? item.failure : null,
             row.last_error,
           );
-          if (summary.lastErrorClass !== "usage_limit") continue;
+          if (
+            summary.lastErrorClass !== "usage_limit" &&
+            summary.providerRecoveryKind !== "provider_overload"
+          )
+            continue;
           candidates.push({
             id: thread.id,
             status: "failed",
             lastErrorClass: summary.lastErrorClass,
             usageLimitResetAt: summary.usageLimitResetAt,
+            ...(summary.providerRecoveryAt === null
+              ? {}
+              : { providerRecoveryAt: summary.providerRecoveryAt }),
+            ...(summary.providerRecoveryKind === null
+              ? {}
+              : { providerRecoveryKind: summary.providerRecoveryKind }),
             latestRunId: RunId.make(row.run_id),
             latestRunCompletedAt:
               row.completed_at === null ? null : DateTime.makeUnsafe(row.completed_at),

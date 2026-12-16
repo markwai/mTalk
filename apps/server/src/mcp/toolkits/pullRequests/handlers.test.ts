@@ -1404,26 +1404,42 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       }),
     );
 
-    describe("in a thread whose adapter shows the request to the person", () => {
-      const UNCONFIRMED =
-        "mTalk has no approval from the person for this repository's push hooks. Nothing was pushed and no PR was opened. Call again to ask.";
-      const question = (branch = "tools") =>
-        `Push ${branch} and run this repository's hook file .husky/pre-push (contents digest-1)?`;
-      /** The thread's requests, kept for an adapter that passes on what the person answered. */
-      const shown = Effect.gen(function* () {
-        const sessions = yield* McpProviderSessions.McpProviderSessions;
-        yield* sessions.showsApprovalRequests(ProviderInstanceId.make("codex"));
-        const provide =
-          (client: ReturnType<typeof asClient>) =>
-          <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-            effect.pipe(
-              Effect.provideService(McpClientInput.McpClientInput, {
-                request: client.request,
-                sessions,
-              }),
-              client.provide,
-            );
-        return { sessions, provide };
+    describe("pull_request_create and the repository's push hooks", () => {
+      const opened = (title: string) => ({
+        status: "created" as const,
+        url: "https://github.com/t3tools/t3code/pull/43",
+        number: 43,
+        baseBranch: "main",
+        headBranch: "tools",
+        title,
+      });
+      type PushHooks = Parameters<
+        GitManager.GitManager["Service"]["createPullRequest"]
+      >[0]["pushHooks"];
+      const unapproved = (digest: string) =>
+        new GitManager.GitPushHooksUnapprovedError({
+          branch: "tools",
+          files: ["/workspace/worktree/.husky/pre-push"],
+          commands: [],
+          digest,
+        });
+      /** A checkout whose push would run one hook holding `digest()`; records each attempt. */
+      const hooked = (digest: () => string) => {
+        const attempts: Array<PushHooks> = [];
+        const createPullRequest: GitManager.GitManager["Service"]["createPullRequest"] = (input) =>
+          Effect.suspend(() => {
+            attempts.push(input.pushHooks);
+            const hooks = input.pushHooks;
+            return hooks === undefined || hooks === "off" || hooks.approvedDigest === digest()
+              ? Effect.succeed(opened(input.title))
+              : Effect.fail(unapproved(digest()));
+          });
+        return { attempts, createPullRequest };
+      };
+      const lowerThread = (runtimeMode: RuntimeMode = "auto-accept-edits") => ({
+        ...makeThread([]),
+        runtimeMode,
+        worktreePath: "/workspace/worktree",
       });
       const args = { title: "Add tools", body: "Adds tools." };
       /** A sessionless client: it is asked by the call's answer and calls again with the reply. */

@@ -27,6 +27,7 @@ import * as DeviceService from "../device/DeviceService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
+import * as NativeTelemetryClient from "../resourceTelemetry/NativeTelemetryClient.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
 
@@ -222,6 +223,7 @@ const makeToolkitLayer = <SeedError = never>(
       DeviceService.layer.pipe(
         Layer.provide(NetService.layer),
         Layer.provide(FetchHttpClient.layer),
+        Layer.provide(NativeTelemetryClient.layerTest()),
       ),
     ),
   );

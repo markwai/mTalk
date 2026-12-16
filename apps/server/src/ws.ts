@@ -1,5 +1,23 @@
+import { appWorkspaceRoot } from "./mtalk/app/workspace.ts";
+import {
+  AuthSourceControlWriteScope,
+  MtalkConfigError,
+  MTALK_APP_PROJECT_ID,
+  MTALK_APP_PROJECT_TITLE,
+} from "@t3tools/contracts";
+import * as MtalkAppConfig from "./mtalk/app/MtalkConfigService.ts";
+import * as WorkstreamOrganizer from "./mtalk/workstreams/WorkstreamOrganizer.ts";
+import * as WorkstreamRpc from "./mtalk/workstreams/rpc.ts";
+import { readAboutBuildInfo } from "./mtalk/remote/MtalkUpdateService.ts";
+import * as UsageGathering from "./mtalk/usage/UsageGathering.ts";
+import { usageHostConfigUpdates } from "./mtalk/usage/hostConfigStream.ts";
+import { makeUsageDetection } from "./mtalk/usage/usageDetection.ts";
 import {
   AgentToolsListError,
+  FleetError,
+  FleetSettingsError,
+  type FleetSettingsSnapshot,
+  MtalkRemoteError,
   GitCommandError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
@@ -23,6 +41,11 @@ import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
+import * as FleetService from "./mtalk/fleet/FleetService.ts";
+import * as FleetSettingsService from "./mtalk/fleetSettings/FleetSettingsService.ts";
+import * as CloudflareTunnelService from "./mtalk/remote/CloudflareTunnelService.ts";
+import * as FleetProfileService from "./mtalk/remote/FleetProfileService.ts";
+import * as MtalkUpdateService from "./mtalk/remote/MtalkUpdateService.ts";
 
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -287,6 +310,7 @@ import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
 import { mutateProjectWithClone } from "./project/ProjectMutation.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
+import * as ProjectCloneStart from "./project/ProjectCloneStart.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
@@ -351,6 +375,13 @@ import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 
+const mtalkBuild = readAboutBuildInfo();
+const mtalkNoUsageHost = {
+  mtalkUsageHost: null,
+  mtalkUsageHostWritable: false,
+  mtalkSearchHost: null,
+} as const;
+
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
 const isOrchestratorThreadAlreadyExistsError = Schema.is(
@@ -406,6 +437,7 @@ const withLateConfigDiscovery = <E, R>(
   environmentLabel: Effect.Effect<string>,
   scratchRoot: Effect.Effect<Option.Option<string>>,
   options?: { readonly discoveryDeltas?: boolean },
+  scratchRootChanges: Stream.Stream<string> = Stream.empty,
 ) => {
   const discoveryDeltas = options?.discoveryDeltas === true;
   // A settings change can rename the environment; its label rides along to the accumulator.
@@ -474,8 +506,13 @@ const withLateConfigDiscovery = <E, R>(
   return Stream.merge(
     labelledUpdates,
     Stream.merge(
-      lateEditorConfig,
-      Stream.merge(lateRemoteOpenTargets, Stream.merge(lateDirectEndpoints, lateScratchRoot)),
+      scratchRootChanges.pipe(
+        Stream.map((root) => ({ type: "scratchRootResolved" as const, root })),
+      ),
+      Stream.merge(
+        lateEditorConfig,
+        Stream.merge(lateRemoteOpenTargets, Stream.merge(lateDirectEndpoints, lateScratchRoot)),
+      ),
     ),
   ).pipe(
     Stream.mapAccum(
@@ -533,6 +570,7 @@ const withLateConfigDiscovery = <E, R>(
             ];
           }
           case "scratchRootResolved": {
+            if (current.scratchWorkspaceRoot === event.root) return [current, []];
             const next = { ...current, scratchWorkspaceRoot: event.root };
             return [next, [{ version: 1, type: "snapshot", config: next }]];
           }
@@ -540,8 +578,10 @@ const withLateConfigDiscovery = <E, R>(
             return [{ ...current, ...event.payload }, [event]];
           case "providerStatuses":
             return [{ ...current, providers: event.payload.providers }, [event]];
+          case "mtalkFleetUsageUpdated":
+            return [{ ...current, mtalkFleetUsage: event.payload }, [event]];
           case "settingsUpdatedWithLabel": {
-            const updated = { ...current, settings: event.event.payload.settings };
+            const updated = { ...current, ...event.event.payload };
             if (event.label === current.environment.label) return [updated, [event.event]];
             // Clients read the environment's label from snapshots, so a rename resends one.
             const next = {
@@ -1316,14 +1356,18 @@ type SplitWsRpc = Extract<
   RemainingWsRpc,
   { readonly _tag: `${(typeof SPLIT_WS_RPC_PREFIXES)[number]}.${string}` }
 >;
+type MtalkWsRpc = Extract<RemainingWsRpc, { readonly _tag: `mtalk.${string}` }>;
+type OtherWsRpc = Exclude<RemainingWsRpc, SplitWsRpc | MtalkWsRpc>;
 const isRemainingWsRpc = (rpc: ServerWsRpc): rpc is RemainingWsRpc =>
   !EXTRACTED_WS_RPC_TAGS.has(rpc._tag);
 const isSplitWsRpc = (rpc: RemainingWsRpc): rpc is SplitWsRpc =>
   SPLIT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
-const isOtherWsRpc = (rpc: RemainingWsRpc): rpc is Exclude<RemainingWsRpc, SplitWsRpc> =>
-  !isSplitWsRpc(rpc);
+const isMtalkWsRpc = (rpc: RemainingWsRpc): rpc is MtalkWsRpc => rpc._tag.startsWith("mtalk.");
+const isOtherWsRpc = (rpc: RemainingWsRpc): rpc is OtherWsRpc =>
+  !isSplitWsRpc(rpc) && !isMtalkWsRpc(rpc);
 const remainingWsRpcs = serverWsRpcs.filter(isRemainingWsRpc);
 const SplitWsRpcGroup = RpcGroup.make(...remainingWsRpcs.filter(isSplitWsRpc));
+const MtalkWsRpcGroup = RpcGroup.make(...remainingWsRpcs.filter(isMtalkWsRpc));
 const OtherWsRpcGroup = RpcGroup.make(...remainingWsRpcs.filter(isOtherWsRpc));
 const RemainingWsRpcGroup = RpcGroup.make(...remainingWsRpcs);
 function toAuthAccessStreamEvent(
@@ -1375,7 +1419,6 @@ const isClientConnectionMethod = Schema.is(ClientConnectionMethod);
 const isClientDeviceType = Schema.is(ClientDeviceType);
 const isClientOs = Schema.is(ClientOs);
 const isClientWebDeployment = Schema.is(ClientWebDeployment);
-const MAX_CLIENT_APP_VERSION_LENGTH = 64;
 const MAX_CLIENT_BROWSER_LENGTH = 64;
 const MAX_CLIENT_DEVICE_MODEL_LENGTH = 80;
 
@@ -1426,7 +1469,7 @@ function readClientAnalyticsProps(request: HttpServerRequest.HttpServerRequest) 
 
   return {
     ...(isClientSurface(surface) ? { surface } : {}),
-    ...(appVersion !== "" && appVersion.length <= MAX_CLIENT_APP_VERSION_LENGTH
+    ...(appVersion !== "" && appVersion.length <= SessionStore.MAX_CLIENT_APP_VERSION_LENGTH
       ? { appVersion, clientAppVersion: appVersion }
       : {}),
     ...(isClientOs(os)
@@ -2260,6 +2303,13 @@ export const layerServerConfigWsRpc = (options: {
       const secretResolver = yield* SecretResolver.SecretResolver;
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const usageGathering = yield* Effect.serviceOption(UsageGathering.UsageGathering);
+      const profileServiceOption = yield* Effect.serviceOption(
+        FleetProfileService.FleetProfileService,
+      );
+      const fleetSettingsServiceOption = yield* Effect.serviceOption(
+        FleetSettingsService.FleetSettingsService,
+      );
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -2421,6 +2471,30 @@ export const layerServerConfigWsRpc = (options: {
           secretProviderSettings: true,
           secretReferences: true,
           secretRequestReferences: true,
+          mtalkBuild,
+          mtalkUsageDetection: true,
+          mtalkUsageGathering: Option.isSome(usageGathering),
+          // An explicit undefined fails the RPC encoder's JSON check, so omit the key instead.
+          ...(Option.isSome(usageGathering)
+            ? { mtalkFleetUsage: yield* usageGathering.value.current }
+            : {}),
+          mtalkHubAccounts: true,
+          mtalkHubCapabilityProbe: true,
+          mtalkCodexFleetAccounts: Option.isSome(profileServiceOption),
+          mtalkHubRouting: true,
+          mtalkHubRoutingRegex: true,
+          mtalkFleetSettings: Option.isSome(fleetSettingsServiceOption),
+          ...(Option.isSome(fleetSettingsServiceOption)
+            ? yield* fleetSettingsServiceOption.value.getSnapshot().pipe(
+                Effect.map((mtalkFleetSettingsSnapshot) => ({ mtalkFleetSettingsSnapshot })),
+                Effect.orElseSucceed(() => ({})),
+              )
+            : {}),
+          ...(Option.isSome(profileServiceOption)
+            ? yield* profileServiceOption.value.usageHostState.pipe(
+                Effect.orElseSucceed(() => mtalkNoUsageHost),
+              )
+            : mtalkNoUsageHost),
           featureFlags: {
             secretProviders: featureFlags.secretProviders,
           },
@@ -2488,7 +2562,11 @@ export const layerServerConfigWsRpc = (options: {
             if (input.limitsOnly === true) {
               yield* Effect.all(
                 [
-                  input.instanceId === undefined ? usageLimitSources.refresh : Effect.void,
+                  input.instanceId === undefined
+                    ? input.fresh === true
+                      ? usageLimitSources.refresh
+                      : usageLimitSources.refreshIfOlderThan(5 * 60_000)
+                    : Effect.void,
                   providerRegistry.refreshUsageLimits(input.instanceId, {
                     fresh: input.fresh === true,
                   }),
@@ -2622,6 +2700,7 @@ export const layerServerConfigWsRpc = (options: {
                 ? Stream.empty
                 : yield* keybindings.subscribeChanges;
               const settingsChanges = yield* serverSettings.subscribeChanges;
+              const scratchRoots = yield* managedFolders.subscribeScratchRootChanges;
               const remoteTargets = yield* Effect.forkScoped(remoteOpenTargets.resolveTargets(), {
                 startImmediately: true,
               });
@@ -2740,8 +2819,71 @@ export const layerServerConfigWsRpc = (options: {
                 })),
               );
 
+              const usageGatheringUpdates =
+                Option.isNone(usageGathering) || input.mtalkFleetUsage !== true
+                  ? Stream.empty
+                  : Stream.concat(
+                      Stream.succeed(serverConfig.mtalkFleetUsage),
+                      usageGathering.value.changes,
+                    ).pipe(
+                      Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+                      Stream.drop(1),
+                      Stream.map((snapshot) => ({
+                        version: 1 as const,
+                        type: "mtalkFleetUsageUpdated" as const,
+                        payload: snapshot,
+                      })),
+                    );
+              const hostUpdates = Option.match(profileServiceOption, {
+                onNone: () => Stream.empty,
+                onSome: (profile) =>
+                  usageHostConfigUpdates(
+                    profile.usageHostChanges,
+                    serverConfig,
+                    serverSettings.getSettings.pipe(
+                      Effect.map((settings) =>
+                        ServerSettings.redactServerSettingsForClient(settings, settingsClient),
+                      ),
+                    ),
+                  ),
+              });
+              const loadedConfig: ClientServerConfig = serverConfig;
+              const initialFleetSettingsSnapshot = loadedConfig.mtalkFleetSettingsSnapshot;
+              const fleetSettingsUpdates = Option.match(fleetSettingsServiceOption, {
+                onNone: () => Stream.empty,
+                onSome: (fleetSettings) =>
+                  Stream.concat(
+                    Stream.succeed<FleetSettingsSnapshot | undefined>(initialFleetSettingsSnapshot),
+                    fleetSettings.snapshotChanges,
+                  ).pipe(
+                    Stream.changesWith(
+                      (previous, next) => JSON.stringify(previous) === JSON.stringify(next),
+                    ),
+                    Stream.drop(1),
+                    Stream.mapEffect((mtalkFleetSettingsSnapshot) =>
+                      serverSettings.getSettings.pipe(
+                        Effect.map((settings) => ({
+                          version: 1 as const,
+                          type: "settingsUpdated" as const,
+                          payload: {
+                            settings: ServerSettings.redactServerSettingsForClient(
+                              settings,
+                              settingsClient,
+                            ),
+                            ...(mtalkFleetSettingsSnapshot === undefined
+                              ? {}
+                              : { mtalkFleetSettingsSnapshot }),
+                          },
+                        })),
+                      ),
+                    ),
+                  ),
+              });
               const liveUpdates = Stream.merge(
-                keybindingsUpdates,
+                Stream.merge(
+                  Stream.merge(Stream.merge(keybindingsUpdates, hostUpdates), fleetSettingsUpdates),
+                  usageGatheringUpdates,
+                ),
                 Stream.merge(
                   providerStatuses,
                   Stream.merge(
@@ -2777,6 +2919,7 @@ export const layerServerConfigWsRpc = (options: {
                 serverEnvironment.getDescriptor.pipe(Effect.map((descriptor) => descriptor.label)),
                 managedFolders.settledScratchRoot,
                 { discoveryDeltas: input.discoveryDeltas === true },
+                scratchRoots,
               );
               const events = Stream.concat(
                 rpcInitialItems([
@@ -3380,8 +3523,11 @@ const layerWsRpc = (
                 Effect.orElseSucceed(() => null),
               );
         const usage = yield* UsageService.UsageService;
+        const usageGathering = yield* Effect.serviceOption(UsageGathering.UsageGathering);
+        const usageDetection = yield* makeUsageDetection;
         const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
         const projectCloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
+        const startProjectClone = yield* ProjectCloneStart.makeStart;
         const repositoryIdentityResolver =
           yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
         const agentSessionScanner = yield* AgentSessionScanner.AgentSessionScanner;
@@ -3412,6 +3558,98 @@ const layerWsRpc = (
         const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
         const serverSettings = yield* ServerSettings.ServerSettingsService;
         const peerLinks = yield* PeerLinks.PeerLinks;
+        const appConfigOption = yield* Effect.serviceOption(MtalkAppConfig.MtalkConfigService);
+        const configCaller = MtalkAppConfig.configSessionCaller(currentSession);
+        const appWorkspace = appWorkspaceRoot(config.stateDir, yield* Path.Path);
+        const withAppConfig = <A>(
+          fn: (
+            service: MtalkAppConfig.MtalkConfigService["Service"],
+          ) => Effect.Effect<A, MtalkConfigError>,
+        ): Effect.Effect<A, MtalkConfigError> =>
+          Option.match(appConfigOption, {
+            onNone: () =>
+              Effect.fail(
+                new MtalkConfigError({
+                  code: "unavailable",
+                  message: "mTalk config service is unavailable.",
+                }),
+              ),
+            onSome: fn,
+          });
+        const workstreamHandlers = yield* WorkstreamRpc.handlers;
+        const fleetServiceOption = yield* Effect.serviceOption(FleetService.FleetService);
+        const withFleet = <A>(
+          fn: (fleet: FleetService.FleetServiceShape) => Effect.Effect<A, FleetError>,
+        ): Effect.Effect<A, FleetError> =>
+          Option.match(fleetServiceOption, {
+            onNone: () =>
+              Effect.fail(new FleetError({ message: "mTalk fleet service is unavailable." })),
+            onSome: fn,
+          });
+        const tunnelServiceOption = yield* Effect.serviceOption(
+          CloudflareTunnelService.CloudflareTunnelService,
+        );
+        const withTunnel = <A>(
+          fn: (
+            tunnel: CloudflareTunnelService.CloudflareTunnelServiceShape,
+          ) => Effect.Effect<A, MtalkRemoteError>,
+        ): Effect.Effect<A, MtalkRemoteError> =>
+          Option.match(tunnelServiceOption, {
+            onNone: () =>
+              Effect.fail(
+                new MtalkRemoteError({
+                  message: "mTalk Cloudflare tunnel service is unavailable.",
+                }),
+              ),
+            onSome: fn,
+          });
+        const profileServiceOption = yield* Effect.serviceOption(
+          FleetProfileService.FleetProfileService,
+        );
+        const fleetSettingsServiceOption = yield* Effect.serviceOption(
+          FleetSettingsService.FleetSettingsService,
+        );
+        const withFleetSettings = <A>(
+          fn: (
+            service: FleetSettingsService.FleetSettingsServiceShape,
+          ) => Effect.Effect<A, FleetSettingsError>,
+        ): Effect.Effect<A, FleetSettingsError> =>
+          Option.match(fleetSettingsServiceOption, {
+            onNone: () =>
+              Effect.fail(
+                new FleetSettingsError({
+                  message: "mTalk fleet settings service is unavailable.",
+                }),
+              ),
+            onSome: fn,
+          });
+        const withProfile = <A>(
+          fn: (
+            profile: FleetProfileService.FleetProfileServiceShape,
+          ) => Effect.Effect<A, MtalkRemoteError>,
+        ): Effect.Effect<A, MtalkRemoteError> =>
+          Option.match(profileServiceOption, {
+            onNone: () =>
+              Effect.fail(
+                new MtalkRemoteError({ message: "mTalk fleet profile service is unavailable." }),
+              ),
+            onSome: fn,
+          });
+        const updateServiceOption = yield* Effect.serviceOption(
+          MtalkUpdateService.MtalkUpdateService,
+        );
+        const withUpdate = <A>(
+          fn: (
+            updater: MtalkUpdateService.MtalkUpdateServiceShape,
+          ) => Effect.Effect<A, MtalkRemoteError>,
+        ): Effect.Effect<A, MtalkRemoteError> =>
+          Option.match(updateServiceOption, {
+            onNone: () =>
+              Effect.fail(
+                new MtalkRemoteError({ message: "mTalk update service is unavailable." }),
+              ),
+            onSome: fn,
+          });
         const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
         const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
         const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
@@ -4220,8 +4458,14 @@ const layerWsRpc = (
             peerLinks.list.pipe(Effect.map((links) => ({ links }))),
           [WS_METHODS.peerLinksNames]: (_input) =>
             peerLinks.names.pipe(Effect.map((links) => ({ links }))),
-          [WS_METHODS.peerLinksLink]: (input) => peerLinks.link(input),
-          [WS_METHODS.peerLinksUnlink]: ({ environmentId }) => peerLinks.unlink(environmentId),
+          [WS_METHODS.peerLinksLink]: (input) =>
+            input.unlessLinked === true
+              ? peerLinks
+                  .linkUnlessLinked(input)
+                  .pipe(Effect.map(({ link, alreadyLinked }) => ({ ...link, alreadyLinked })))
+              : peerLinks.link(input),
+          [WS_METHODS.peerLinksUnlink]: ({ environmentId, linkedAt }) =>
+            peerLinks.unlink(environmentId, linkedAt === undefined ? undefined : { linkedAt }),
           [WS_METHODS.peerLinksSubscribeThread]: (input) => peerThreadRelay.subscribe(input),
           [WS_METHODS.peerLinksThreadHistoryPage]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
@@ -4239,6 +4483,113 @@ const layerWsRpc = (
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(peerLinkRequests.answer(input)),
             ),
+          [WS_METHODS.mtalkHubAccountsList]: (input) => usageLimitSources.hubAccountsList(input),
+          [WS_METHODS.mtalkHubAccountsCommand]: (input) =>
+            usageLimitSources.hubAccountsCommand(input),
+          [WS_METHODS.mtalkHubRoutingGet]: () => usageLimitSources.hubRoutingGet,
+          [WS_METHODS.mtalkHubRoutingSave]: (input) => usageLimitSources.hubRoutingSave(input),
+          [WS_METHODS.mtalkHubRoutingRun]: (input) => usageLimitSources.hubRoutingRun(input),
+          [WS_METHODS.mtalkCodexFleetAccountsGet]: () =>
+            withProfile((profile) => profile.codexAccounts()),
+          [WS_METHODS.mtalkCodexFleetAccountsSave]: (input) =>
+            withProfile((profile) =>
+              profile.codexAccounts(input, usageLimitSources.hubAccountsList),
+            ),
+          [WS_METHODS.mtalkFleetSettingsGet]: () => withFleetSettings((s) => s.getSnapshot()),
+          [WS_METHODS.mtalkFleetSettingsSyncNow]: () => withFleetSettings((s) => s.syncNow()),
+          [WS_METHODS.mtalkFleetSettingsSetOverride]: (input) =>
+            withFleetSettings((s) => s.setOverride(input)),
+          [WS_METHODS.mtalkFleetSettingsReset]: (input) => withFleetSettings((s) => s.reset(input)),
+          [WS_METHODS.mtalkFleetSettingsResolveJoin]: (input) =>
+            withFleetSettings((s) => s.resolveJoin(input)),
+          [WS_METHODS.mtalkUsageTest]: ({ sourceId }) => usageLimitSources.testSource(sourceId),
+          [WS_METHODS.mtalkUsageDetect]: (input) => usageDetection.detect(input),
+          [WS_METHODS.mtalkUsageAddDetected]: (input) => usageDetection.addDetected(input),
+          [WS_METHODS.mtalkConfigRead]: (input) => withAppConfig((s) => s.read(input)),
+          [WS_METHODS.mtalkConfigSchema]: (input) =>
+            withAppConfig((s) => s.schema(input.scope, input.path)),
+          [WS_METHODS.mtalkConfigUpdate]: (input) =>
+            withAppConfig((s) => s.update(input, configCaller)),
+          [WS_METHODS.mtalkConfigConfirm]: (input) =>
+            withAppConfig((s) => s.confirm(input, configCaller)),
+          [WS_METHODS.mtalkConfigChanges]: (input) =>
+            withAppConfig((s) =>
+              s.changes({
+                includeTokens: configCaller.human,
+                ...(input.limit === undefined ? {} : { limit: input.limit }),
+              }),
+            ),
+          [WS_METHODS.mtalkConfigRevert]: (input) =>
+            withAppConfig((s) => s.revert(input.changeId, configCaller)),
+          [WS_METHODS.mtalkDocsSearch]: (input) => withAppConfig((s) => s.docsSearch(input.query)),
+          [WS_METHODS.mtalkAppProject]: () =>
+            Effect.succeed({
+              projectId: MTALK_APP_PROJECT_ID,
+              title: MTALK_APP_PROJECT_TITLE,
+              workspaceRoot: appWorkspace,
+            }),
+          ...workstreamHandlers,
+          [WS_METHODS.mtalkFleetSearch]: (input) => withFleet((fleet) => fleet.search(input)),
+          [WS_METHODS.mtalkFleetStatus]: () => withFleet((fleet) => fleet.status()),
+          [WS_METHODS.mtalkFleetUpdateConfig]: (input) =>
+            withFleet((fleet) => fleet.updateConfig(input)),
+          [WS_METHODS.mtalkUsageGather]: () =>
+            Option.isSome(usageGathering)
+              ? usageGathering.value.gather
+              : Effect.fail(new FleetError({ message: "Usage gathering unavailable." })),
+          [WS_METHODS.mtalkFleetSyncNow]: () => withFleet((fleet) => fleet.syncNow()),
+          [WS_METHODS.mtalkFleetListRepos]: () => withFleet((fleet) => fleet.listRepos()),
+          [WS_METHODS.mtalkFleetUpsertRepo]: (input) =>
+            withFleet((fleet) => fleet.upsertRepo(input)),
+          [WS_METHODS.mtalkFleetImportReposJson]: (input) =>
+            withFleet((fleet) => fleet.importReposJson(input)),
+          [WS_METHODS.mtalkFleetEnsureRepo]: (input) =>
+            withFleet((fleet) => fleet.ensureRepo(input)),
+          [WS_METHODS.mtalkFleetPreviewClone]: (input) =>
+            withFleet((fleet) => fleet.previewCloneDestination(input)),
+          [WS_METHODS.mtalkTunnelStatus]: () => withTunnel((tunnel) => tunnel.status()),
+          [WS_METHODS.mtalkTunnelConfigure]: (input) =>
+            withTunnel((tunnel) => tunnel.configure(input)).pipe(
+              Effect.tap(() =>
+                Option.isSome(profileServiceOption)
+                  ? profileServiceOption.value.syncNow().pipe(Effect.ignore)
+                  : Effect.void,
+              ),
+            ),
+          [WS_METHODS.mtalkTunnelDisconnect]: () =>
+            withTunnel((tunnel) => tunnel.disconnect()).pipe(
+              Effect.tap(() =>
+                Option.isSome(profileServiceOption)
+                  ? profileServiceOption.value.syncNow().pipe(Effect.ignore)
+                  : Effect.void,
+              ),
+            ),
+          [WS_METHODS.mtalkUsageHostSet]: (input) =>
+            withProfile((profile) => profile.setUsageHost(input.environmentId)),
+          [WS_METHODS.mtalkUsageHostClear]: () =>
+            withProfile((profile) => profile.setUsageHost(null)),
+          [WS_METHODS.mtalkSearchHostSet]: (input) =>
+            withProfile((profile) => profile.setSearchHost(input.environmentId)),
+          [WS_METHODS.mtalkSearchHostClear]: () =>
+            withProfile((profile) => profile.setSearchHost(null)),
+          [WS_METHODS.mtalkProfileStatus]: () => withProfile((profile) => profile.status()),
+          [WS_METHODS.mtalkProfileStartDeviceAuth]: (input) =>
+            withProfile((profile) => profile.startDeviceAuth(input)),
+          [WS_METHODS.mtalkProfilePollDeviceAuth]: (input) =>
+            withProfile((profile) => profile.pollDeviceAuth(input)),
+          [WS_METHODS.mtalkProfileConfigure]: (input) =>
+            withProfile((profile) => profile.configure(input)),
+          [WS_METHODS.mtalkProfileSyncNow]: () => withProfile((profile) => profile.syncNow()),
+          [WS_METHODS.mtalkProfileSignOut]: () => withProfile((profile) => profile.signOut()),
+          [WS_METHODS.mtalkProfileRemoveEnvironment]: (input) =>
+            withProfile((profile) => profile.removeEnvironment(input.environmentId)),
+          [WS_METHODS.mtalkProfileRejoinFleet]: () =>
+            withProfile((profile) => profile.rejoinFleet()),
+          [WS_METHODS.mtalkProfileMintRemotePairing]: (input) =>
+            withProfile((profile) => profile.mintRemotePairing(input)),
+          [WS_METHODS.mtalkUpdateCheck]: () => withUpdate((updater) => updater.check()),
+          [WS_METHODS.mtalkUpdateApply]: (input) => withUpdate((updater) => updater.apply(input)),
+          [WS_METHODS.mtalkUpdateLog]: () => withUpdate((updater) => updater.getLog()),
           [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
           [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
             const thread =
@@ -4290,12 +4641,27 @@ const layerWsRpc = (
           }),
           [WS_METHODS.threadHandoffOptions]: ({ threadId }) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
-              Effect.andThen(threadHandoff.options(threadId)),
-              Effect.map((options) => ({ options })),
+              Effect.andThen(
+                threadHandoff.optionsWithContext(threadId, {
+                  canAutoClone: currentSession.scopes.includes(AuthSourceControlWriteScope),
+                }),
+              ),
             ),
           [WS_METHODS.threadHandoffStart]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
-              Effect.andThen(threadHandoff.start(input)),
+              Effect.andThen(
+                threadHandoff.start(input, {
+                  canAutoClone: currentSession.scopes.includes(AuthSourceControlWriteScope),
+                }),
+              ),
+            ),
+          [WS_METHODS.threadHandoffRetry]: (input) =>
+            Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+              Effect.andThen(
+                threadHandoff.retry(input, {
+                  canAutoClone: currentSession.scopes.includes(AuthSourceControlWriteScope),
+                }),
+              ),
             ),
           [WS_METHODS.threadHandoffAdopt]: ({ threadId }) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
@@ -4455,34 +4821,7 @@ const layerWsRpc = (
           [WS_METHODS.sourceControlAppAccess]: (input) => sourceControlSignIn.access(input),
           [WS_METHODS.sourceControlStarred]: (input) => sourceControlSignIn.starred(input),
           [WS_METHODS.sourceControlStar]: (input) => sourceControlSignIn.star(input),
-          [WS_METHODS.projectCloneStart]: (input) =>
-            projectCloneTracker.start(input, {
-              createProject: (project) =>
-                projectService
-                  .create({
-                    commandId: CommandId.make(`project-clone-create:${project.projectId}`),
-                    projectId: project.projectId,
-                    title: project.title,
-                    workspaceRoot: project.workspaceRoot,
-                    createWorkspaceRootIfMissing: true,
-                  })
-                  .pipe(
-                    Effect.asVoid,
-                    Effect.mapError((cause) =>
-                      cause._tag === "ProjectConflictError"
-                        ? cause
-                        : new OrchestrationDispatchCommandError({
-                            message: "Failed to create clone project.",
-                            cause,
-                          }),
-                    ),
-                  ),
-              onCloned: (clone) =>
-                projectService.finishClone(clone).pipe(
-                  Effect.flatMap((project) => refreshStatusForCwd(project.workspaceRoot)),
-                  Effect.ignoreCause({ log: true }),
-                ),
-            }),
+          [WS_METHODS.projectCloneStart]: (input) => startProjectClone(input),
           [WS_METHODS.projectsEnsureScratch]: () =>
             managedFolders.ensureScratchProject.pipe(
               Effect.mapError(
@@ -4912,6 +5251,7 @@ const layerWsRpc = (
               Effect.flatMap((workspaceRoot) => deviceService.open(input, { workspaceRoot })),
             ),
           [WS_METHODS.deviceClose]: (input) => deviceService.close(input),
+          [WS_METHODS.simulatorCleanup]: (input) => deviceService.simulatorCleanup(input),
           [WS_METHODS.deviceShutdown]: (input) => deviceService.shutdown(input),
           [WS_METHODS.deviceDetail]: (input) => deviceService.detail(input),
           [WS_METHODS.deviceAction]: (input) => deviceService.action(input),
@@ -4945,10 +5285,13 @@ const layerWsRpc = (
             ),
         });
         const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
-        const otherHandlers: Pick<typeof handlers, Exclude<RemainingWsRpc, SplitWsRpc>["_tag"]> =
-          handlers;
+        const mtalkHandlers: Pick<typeof handlers, MtalkWsRpc["_tag"]> = handlers;
+        const otherHandlers: Pick<typeof handlers, OtherWsRpc["_tag"]> = handlers;
         return Context.merge(
-          yield* SplitWsRpcGroup.toHandlers(splitHandlers),
+          Context.merge(
+            yield* SplitWsRpcGroup.toHandlers(splitHandlers),
+            yield* MtalkWsRpcGroup.toHandlers(mtalkHandlers),
+          ),
           yield* OtherWsRpcGroup.toHandlers(otherHandlers),
         );
       }),
@@ -5075,7 +5418,10 @@ export const makeWsRoute = <E, R>(
         ),
       );
       return yield* Effect.acquireUseRelease(
-        sessions.markConnected(session.sessionId),
+        sessions.markConnected(
+          session.sessionId,
+          url.value.searchParams.get("clientAppVersion") ?? undefined,
+        ),
         () =>
           Effect.raceFirst(
             framedRpcWebSocketHttpEffect,
@@ -5113,6 +5459,51 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const appConfigOption = yield* Effect.serviceOption(MtalkAppConfig.MtalkConfigService);
+    const fleetServiceOption = yield* Effect.serviceOption(FleetService.FleetService);
+    const tunnelServiceOption = yield* Effect.serviceOption(
+      CloudflareTunnelService.CloudflareTunnelService,
+    );
+    const profileServiceOption = yield* Effect.serviceOption(
+      FleetProfileService.FleetProfileService,
+    );
+    const fleetSettingsOption = yield* Effect.serviceOption(
+      FleetSettingsService.FleetSettingsService,
+    );
+    const updateServiceOption = yield* Effect.serviceOption(MtalkUpdateService.MtalkUpdateService);
+    const workstreamOption = yield* Effect.serviceOption(WorkstreamOrganizer.WorkstreamOrganizer);
+    const usageGatheringOption = yield* Effect.serviceOption(UsageGathering.UsageGathering);
+    // layerWsRpc is built per connection, so every optional service it reads with
+    // serviceOption must be forwarded here or it silently disappears.
+    const mtalkCoreServicesLayer = Layer.mergeAll(
+      Option.isSome(usageGatheringOption)
+        ? Layer.succeed(UsageGathering.UsageGathering, usageGatheringOption.value)
+        : Layer.empty,
+      Option.isSome(appConfigOption)
+        ? Layer.succeed(MtalkAppConfig.MtalkConfigService, appConfigOption.value)
+        : Layer.empty,
+      Option.isSome(workstreamOption)
+        ? Layer.succeed(WorkstreamOrganizer.WorkstreamOrganizer, workstreamOption.value)
+        : Layer.empty,
+      Option.isSome(fleetServiceOption)
+        ? Layer.succeed(FleetService.FleetService, fleetServiceOption.value)
+        : Layer.empty,
+    );
+    const mtalkRemoteServicesLayer = Layer.mergeAll(
+      Option.isSome(tunnelServiceOption)
+        ? Layer.succeed(CloudflareTunnelService.CloudflareTunnelService, tunnelServiceOption.value)
+        : Layer.empty,
+      Option.isSome(profileServiceOption)
+        ? Layer.succeed(FleetProfileService.FleetProfileService, profileServiceOption.value)
+        : Layer.empty,
+      Option.isSome(fleetSettingsOption)
+        ? Layer.succeed(FleetSettingsService.FleetSettingsService, fleetSettingsOption.value)
+        : Layer.empty,
+      Option.isSome(updateServiceOption)
+        ? Layer.succeed(MtalkUpdateService.MtalkUpdateService, updateServiceOption.value)
+        : Layer.empty,
+    );
+    const mtalkServicesLayer = Layer.merge(mtalkCoreServicesLayer, mtalkRemoteServicesLayer);
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -5163,6 +5554,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              Layer.provide(mtalkServicesLayer),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

@@ -634,8 +634,8 @@ describe("ssh tunnel scripts", () => {
         assert.equal(outcome, replaced ? "replaced the forward" : result.success.httpBaseUrl);
         if (serverGone) {
           assert.deepEqual(forwardPorts, [
-            "41773:127.0.0.1:3773",
-            `${portTaken ? 41774 : 41773}:127.0.0.1:3773`,
+            "41773:127.0.0.1:4773",
+            `${portTaken ? 41774 : 41773}:127.0.0.1:4773`,
           ]);
           yield* TestClock.adjust(Duration.seconds(60));
           const restored = yield* Fiber.join(reconnect);
@@ -786,7 +786,7 @@ describe("ssh tunnel scripts", () => {
       });
       const layer = Layer.mergeAll(
         NodeServices.layer,
-        NodeCrypto.layer,
+        NodeCryptoPlatform.layer,
         Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Layer.succeed(HttpClient.HttpClient, testHttpClient),
         Layer.succeed(
@@ -1300,7 +1300,7 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
       assert.equal(result.remoteServerKind, "external");
       assert.equal(result.remotePort, externalPort);
       assert.equal(result.remoteHost, "::1");
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCryptoPlatform.layer))),
   );
 
   it.live(

@@ -771,7 +771,7 @@ describe("AgentAwarenessRelay", () => {
         type: "thread.settled",
         threadId: THREAD_ID,
         occurredAt: now,
-        payload: settled,
+        payload: { ...settled, handoff: undefined },
       });
       yield* Queue.take(pulls);
       yield* relay.drain;

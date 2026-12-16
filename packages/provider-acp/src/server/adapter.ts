@@ -2242,6 +2242,8 @@ interface ActiveAcpTurn {
   nativePromptId: string | undefined;
   /** Clock millis of the prompt's last progress, for `promptInactivityTimeout`. */
   lastProgressAt: number;
+  /** Like `lastProgressAt`, but a paused inactivity watchdog re-arming leaves it alone. */
+  lastHeardAt: number;
   lastBackgroundProgressTokens: ReadonlyArray<string> | undefined;
   inactivityWatchdog: Fiber.Fiber<void> | undefined;
   inactivityOutcomeCheck: AcpPromptOutcomeCheck | undefined;
@@ -11871,6 +11873,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           // agy keeps session/prompt open while a background command runs, so a command that
           // never returns would otherwise hold the turn forever.
           const hold = flavor.postSettleCommandHold;
+          const now = yield* Clock.currentTimeMillis;
           const commandHoldSpent =
             hold !== undefined && now - context.lastHeardAt >= Duration.toMillis(hold.timeout);
           for (const tool of context.tools.values()) {
@@ -11950,7 +11953,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 return "retired" as const;
               }
               const failed = recorded === "completed" ? undefined : recorded;
-              const minutes = Math.max(1, Math.round(timeoutMillis / 60_000));
+              const silentMillis = Math.max(timeoutMillis, now - context.lastHeardAt);
+              const minutes = Math.max(1, Math.round(silentMillis / 60_000));
               yield* finalizeTurn(
                 context,
                 "failed",
@@ -12842,6 +12846,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               replyOpen: false,
               nativePromptId: undefined,
               lastProgressAt: 0,
+              lastHeardAt: 0,
               lastBackgroundProgressTokens: undefined,
               inactivityWatchdog: undefined,
               inactivityOutcomeCheck: undefined,

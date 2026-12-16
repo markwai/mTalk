@@ -1,4 +1,4 @@
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 import { carriesLinkCredentials } from "@t3tools/shared/hostClassification";
@@ -198,7 +198,7 @@ export const linkOnSendUndo = (
 /** Why an existing link between the two machines keeps them from linking on send. */
 const restrictedLinkBackReason = (
   names: { readonly source: string; readonly machine: string },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) =>
   resolve(
     msg`${{ machine: names.machine }} links to ${{ source: names.source }} with limited access. Give it full access in Settings → Connections on ${{ machine: names.machine }}.`,
@@ -314,7 +314,7 @@ export function machinePickRows(input: {
   };
   readonly resolve?: M;
 }): ReadonlyArray<MachinePickRow> {
-  const resolve = input.resolve ?? mFallback;
+  const resolve = input.resolve ?? mSource;
   const sourceTooOld = input.source.movesWithMessage
     ? null
     : resolve(msg`Update mTalk on ${{ machine: input.source.label }}`);
@@ -514,7 +514,7 @@ export function machinePickRows(input: {
 export function heldMachinePickBlockReason(
   pick: HeldMachinePick,
   rows: ReadonlyArray<MachinePickRow> | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   // Still asking the machines: the send waits for an answer rather than guessing.
   if (rows === null) return resolve(msg`Checking ${{ machine: pick.label }}…`);
@@ -766,7 +766,7 @@ export function heldPickUnavailableReason(
     /** The thread's machine, and whether it offers links. */
     readonly source: { readonly label: string; readonly offersLinks: boolean } | null;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   const handoff = input.handoff;
   if (input.openMoveRequest) {
@@ -819,7 +819,7 @@ export async function linkPickOnSend(input: {
   ) => Promise<AtomCommandResult<PeerLinkRemoveResult, unknown>>;
   readonly resolve?: M;
 }): Promise<string | null> {
-  const resolve = input.resolve ?? mFallback;
+  const resolve = input.resolve ?? mSource;
   const { pick, source, there } = input;
   if (pick.linksOnSend !== true) return null;
   // Linking reads and writes on both machines, so it needs this client connected to each.
@@ -891,7 +891,7 @@ export function heldPickSendBlockReason(
     readonly device?: { readonly sourceConnected: boolean; readonly outboxWaiting: boolean };
     readonly keepsFailedMessage?: boolean;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   const held = input.held;
   if (held === null) return null;
@@ -959,7 +959,7 @@ export function strandedThreadForMove(input: {
 export function strandedThreadMoveReason(
   stranded: StrandedMoveThread,
   names: { readonly pick: string; readonly owner: string | null },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   const title = stranded.thread.title;
   if (stranded.unchecked) {
@@ -1027,7 +1027,7 @@ export async function sendMoveWithMessage(input: {
   readonly read: () => Promise<MoveHandoff | null | undefined>;
   readonly resolve?: M;
 }): Promise<{ readonly outcome: MoveSendOutcome; readonly reason: string }> {
-  const resolve = input.resolve ?? mFallback;
+  const resolve = input.resolve ?? mSource;
   const couldNotMove = resolve(msg("The thread could not be moved."));
   const failureReason = (result: { readonly cause: Cause.Cause<unknown> }) => {
     const failure = squashAtomCommandFailure(result);

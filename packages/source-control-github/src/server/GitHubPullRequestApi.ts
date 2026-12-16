@@ -113,6 +113,7 @@ import {
   toPullRequestRows,
   readsOpenThreads,
   toPullRequestSummary,
+  type SummarizedPullRequest,
   toSummaryRequiredChecksState,
   toPullRequestWatchFingerprint,
   toReviewDismissalsPage,
@@ -2127,9 +2128,14 @@ export const make = Effect.gen(function* () {
       }
       const result =
         input.host.toLowerCase() === "github.com"
-          ? yield* GraphQLResolver.request(lookup, stackedSummaryResolver)
+          ? yield* readRequestedReviewers(input, 20, (requestedReviewers) =>
+              GraphQLResolver.request(
+                { ...lookup, review: requestedReviewers > 0 },
+                stackedSummaryResolver,
+              ),
+            )
           : yield* GraphQLResolver.request(lookup, summaryResolver);
-      const pullRequest = result.repository?.pullRequest;
+      const pullRequest: SummarizedPullRequest | null | undefined = result.repository?.pullRequest;
       if (pullRequest == null) {
         return yield* new GitHubRequestPolicy.GitHubApiNotFoundError({
           host: input.host,

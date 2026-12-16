@@ -9,7 +9,7 @@ import {
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import { codexSignInRef } from "@t3tools/shared/mtalk/usage/sources";
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 import {
   hubAccountConfirmation,
@@ -172,7 +172,7 @@ describe("fleet Codex accounts", () => {
     for (const rows of [codexFleetRows(local), panels.get(birch)!.rows, rosterConflict]) {
       const login = codexSignInView(intent, live(partial), rows);
       expect(login.canStart).toBe(true);
-      expect(codexSignInPrompt(login.state, mFallback)).toBe("Check workspace");
+      expect(codexSignInPrompt(login.state, mSource)).toBe("Check workspace");
       expect(codexSignInView(intent, live(codex), rows).state).toBe("present");
       expect(codexSignInView(intent, { ...live(codex), hubRevision: "r2" }, rows).state).toBe(
         "changed",

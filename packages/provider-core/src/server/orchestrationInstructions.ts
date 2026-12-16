@@ -7,7 +7,10 @@ const THEME_ROUTING = `- A user who asks by name to restyle mTalk itself means t
 `;
 
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
-export const t3CodeOrchestrationSections = (nativeSubagents = true): ReadonlyArray<string> => [
+export const t3CodeOrchestrationSections = (
+  nativeSubagents = true,
+  { themeRouting = false }: { readonly themeRouting?: boolean } = {},
+): ReadonlyArray<string> => [
   `## mTalk orchestration
 
 Ordinary coding tasks need no mTalk tools.
@@ -28,6 +31,12 @@ Ordinary coding tasks need no mTalk tools.
 - In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument. Asked only to schedule: \`schedule_task\` without running its prompt.
 - Adding or changing an MCP server for mTalk's agents: \`t3_mcp_server_update\`, never settings.json.
+${themeRouting ? THEME_ROUTING : ""}- ${
+    // Leading with the tool makes a harness that reads its description peek at mTalk's theme before a project edit.
+    themeRouting
+      ? `Asked by name to change what mTalk's own sidebar thread rows show: \`t3_theme_set\` does that too`
+      : `\`t3_theme_set\` also arranges mTalk's own sidebar thread rows. Asked by name to change what they show: use it`
+  }, never settings.json, and mTalk's source only when asked to edit it. Any other sidebar is the project's: edit its files.
 - mTalk tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview
 

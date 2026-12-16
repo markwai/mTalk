@@ -534,8 +534,17 @@ it.effect("the reset fallback refreshes its hub, and a stalled hub cannot hold t
             Layer.succeed(
               UsageLimitSources.UsageLimitSources,
               UsageLimitSources.UsageLimitSources.of({
+                hubAccountsList: () => Effect.die("unused"),
+                hubAccountsCommand: () => Effect.die("unused"),
+                hubRoutingGet: Effect.die("unused"),
+                hubRoutingSave: () => Effect.die("unused"),
+                hubRoutingRun: () => Effect.die("unused"),
+                hubRoutingQuickUnkeep: () => Effect.succeed(false),
+                testSource: () => Effect.die("unused"),
+                refreshIfOlderThan: () => Effect.void,
                 current: Effect.sync(() => current),
                 refresh: Effect.suspend(() => refresh),
+                cooldownResetAt: () => Effect.suspend(() => cooldowns),
                 streamChanges: Stream.empty,
                 consumeResetCredit: () => Effect.die("unused"),
               }),

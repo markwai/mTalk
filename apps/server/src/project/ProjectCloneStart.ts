@@ -106,28 +106,23 @@ export const makeStart = Effect.gen(function* () {
                   }),
             ),
           ),
-      onCloned: (project) =>
-        repositoryIdentityResolver.resolve(project.workspaceRoot, { refresh: true }).pipe(
-          Effect.andThen(
-            projectService.getById(project.projectId).pipe(
-              Effect.flatMap((found) =>
-                projectService.update({
-                  commandId: CommandId.make(
-                    `project-clone-done:${project.projectId}:${NodeCrypto.randomUUID()}`,
-                  ),
-                  projectId: project.projectId,
-                  ...(Option.isSome(found) && found.value.archivedAt !== null
-                    ? { archived: false }
-                    : {}),
-                }),
-              ),
-            ),
+      onCloned: (clone) =>
+        projectService.getById(clone.projectId).pipe(
+          Effect.flatMap((found) =>
+            Option.isSome(found) && found.value.archivedAt !== null
+              ? projectService
+                  .update({
+                    commandId: CommandId.make(
+                      `project-clone-unarchive:${clone.projectId}:${NodeCrypto.randomUUID()}`,
+                    ),
+                    projectId: clone.projectId,
+                    archived: false,
+                  })
+                  .pipe(Effect.asVoid)
+              : Effect.void,
           ),
-          Effect.andThen(refreshGitStatus(project.workspaceRoot)),
-          // The folder was empty when the project was created, so the cached
-          // enrichment says "no repository" and clients cannot group it yet.
-          Effect.andThen(projectEnrichment.invalidate([project.workspaceRoot])),
-          Effect.andThen(projectEnrichment.request(project.workspaceRoot)),
+          Effect.andThen(projectService.finishClone(clone)),
+          Effect.flatMap((project) => refreshGitStatus(project.workspaceRoot)),
           Effect.ignoreCause({ log: true }),
         ),
       ...(input.reuseExistingCheckout === true

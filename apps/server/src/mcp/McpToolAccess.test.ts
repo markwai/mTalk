@@ -711,6 +711,21 @@ it.effect("refuses to build a thread-bound tool that outside clients would be of
   }),
 );
 
+const leadThreadsLayer = (isLead: boolean) =>
+  Layer.effect(
+    ThreadManagement.ThreadManagementService,
+    Effect.map(ThreadManagement.ThreadManagementService, (real) =>
+      ThreadManagement.ThreadManagementService.of({
+        ...real,
+        getThreadShell: (id) =>
+          Effect.succeed({
+            ...McpToolAccessTestkit.liveThreadShell(id),
+            tags: isLead ? ["ws-lead:Goal"] : [],
+          }),
+      }),
+    ),
+  ).pipe(Layer.provide(McpToolkitSupport.makeMcpTestBaseLayer({ name: "mcp-tool-access-lead" })));
+
 it.effect(
   "denies Workstream sends before linked forwarding, and leaves ordinary callers' mode alone",
   () => {
@@ -750,12 +765,7 @@ it.effect(
             Stream.run(Sink.last()),
             Effect.flatMap(Effect.fromOption),
             Effect.provideService(McpInvocationContext.McpInvocationContext, fullAccess),
-            Effect.provide(
-              Layer.mock(ThreadManagement.ThreadManagementService)({
-                getThreadShell: (id) =>
-                  Effect.succeed({ ...liveThreadShell(id), tags: isLead ? ["ws-lead:Goal"] : [] }),
-              }),
-            ),
+            Effect.provide(leadThreadsLayer(isLead)),
           );
         if (isLead)
           expect(result).toMatchObject({
@@ -768,10 +778,17 @@ it.effect(
       Effect.provide(
         McpToolAccess.HandlersLayer.layer(layer).pipe(
           Layer.provideMerge(
-            Layer.mock(PeerForwarding.PeerForwarding)({
-              call: (_scope, _tool, _target, input) =>
-                Effect.succeed({ mode: (input as { mode: string }).mode }) as never,
-            }),
+            Layer.succeed(
+              PeerForwarding.PeerForwarding,
+              PeerForwarding.PeerForwarding.of({
+                call: (_scope, _tool, _target, input) =>
+                  Effect.succeed({ mode: (input as { mode: string }).mode }) as never,
+                readThread: () => Effect.die("unused"),
+                interruptThread: () => Effect.die("unused"),
+                waitForThread: () => Effect.die("unused"),
+                links: () => Effect.die("unused"),
+              }),
+            ),
           ),
         ),
       ),
@@ -819,14 +836,8 @@ it.effect(
         }).pipe(
           Effect.provide(McpToolAccess.HandlersLayer.layer(layer)),
           Effect.provideService(McpInvocationContext.McpInvocationContext, fullAccess),
-          Effect.provide(
-            Layer.mock(ThreadManagement.ThreadManagementService)({
-              getThreadShell: (id) =>
-                Effect.succeed({ ...liveThreadShell(id), tags: ["ws-lead:Goal"] }),
-            }),
-          ),
         );
         expect(result).toMatchObject({ code: "capability_denied" });
       }
-    }),
+    }).pipe(Effect.provide(leadThreadsLayer(true))),
 );

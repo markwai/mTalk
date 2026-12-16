@@ -13,10 +13,13 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 
 import { ClaudeOrchestratorReplayHarness } from "../src/orchestration-v2/Adapters/ClaudeAdapter.testkit.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Orchestrator from "../src/orchestration-v2/Orchestrator.ts";
+import * as ServerSettings from "../src/serverSettings.ts";
+import * as UsageLimitSources from "../src/usage/UsageLimitSources.ts";
 import { userFacingDispatchErrorMessage } from "../src/orchestration-v2/UserFacingErrors.ts";
 import { provideDeterministicTestRuntime } from "../testkit/DeterministicRuntime.ts";
 import { subagentInput } from "../testkit/fixtures/subagent/input.ts";
@@ -187,25 +190,49 @@ describe("Claude Agent SDK replay fixtures", () => {
         Effect.provide(
           UsageLimitSources.layerResetFallback.pipe(
             Layer.provide(
-              Layer.mock(UsageLimitSources.UsageLimitSources)({
-                current: Effect.succeed([
-                  hub("home", endpoint, [
-                    account("sonnet", driver.modelSelection.model, 100, "2033-05-19T07:20:00.000Z"),
-                    // regression: #30778 an account the hub does not route the model to has no say
-                    account("opus", "claude-opus-4-8", 10, "2033-05-19T05:00:00.000Z"),
+              Layer.succeed(
+                UsageLimitSources.UsageLimitSources,
+                UsageLimitSources.UsageLimitSources.of({
+                  hubAccountsList: () => Effect.die("unused"),
+                  hubAccountsCommand: () => Effect.die("unused"),
+                  hubRoutingGet: Effect.die("unused"),
+                  hubRoutingSave: () => Effect.die("unused"),
+                  hubRoutingRun: () => Effect.die("unused"),
+                  hubRoutingQuickUnkeep: () => Effect.succeed(false),
+                  testSource: () => Effect.die("unused"),
+                  refreshIfOlderThan: () => Effect.void,
+                  cooldownResetAt: () => Effect.succeed(null),
+                  streamChanges: Stream.empty,
+                  consumeResetCredit: () => Effect.die("unused"),
+                  current: Effect.succeed([
+                    hub("home", endpoint, [
+                      account(
+                        "sonnet",
+                        driver.modelSelection.model,
+                        100,
+                        "2033-05-19T07:20:00.000Z",
+                      ),
+                      // regression: #30778 an account the hub does not route the model to has no say
+                      account("opus", "claude-opus-4-8", 10, "2033-05-19T05:00:00.000Z"),
+                    ]),
+                    hub("elsewhere", "http://127.0.0.1:9999", [
+                      account(
+                        "other",
+                        driver.modelSelection.model,
+                        100,
+                        "2033-05-18T00:00:00.000Z",
+                      ),
+                    ]),
                   ]),
-                  hub("elsewhere", "http://127.0.0.1:9999", [
-                    account("other", driver.modelSelection.model, 100, "2033-05-18T00:00:00.000Z"),
-                  ]),
-                ]),
-                refresh: Effect.void,
-              }),
+                  refresh: Effect.void,
+                }),
+              ),
             ),
             Layer.provide(ServerSettings.layerTest({})),
           ),
         ),
       );
-    }),
+    }).pipe(Effect.provide(NodeCrypto.layerSecureRandom)),
   );
 
   const afterRootFixture = findReplayFixture("claude_background_subagent_after_root");

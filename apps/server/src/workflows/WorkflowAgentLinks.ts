@@ -193,6 +193,9 @@ export const make = Effect.gen(function* () {
     requestId: string,
     here: EnvironmentId,
   ) {
+    if (links.disabled !== undefined) {
+      return yield* new WorkflowAgentError({ reason: links.disabled });
+    }
     if (!(yield* links.enabled)) {
       return yield* new WorkflowAgentError({
         reason:

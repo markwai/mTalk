@@ -135,6 +135,12 @@ const withService = <A, E>(
     readonly runStatus?: "running" | "completed";
     readonly failedRecords?: number;
     readonly resolver?: Layer.Layer<SecretResolver.SecretResolver>;
+    /** Runs before each stored secret is removed, to fail or hold that removal. */
+    readonly onRemove?: (
+      name: string,
+    ) => Effect.Effect<void, ServerSecretStore.SecretStorePersistError>;
+    /** More pending requests on the same run, after the default one. */
+    readonly extraTurnItemIds?: ReadonlyArray<TurnItemId>;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -195,10 +201,23 @@ const withService = <A, E>(
       ),
     ).pipe(Layer.provide(layerRealThreads));
 
-    const layerSecretStore = ServerSecretStore.layer.pipe(
+    const layerRealSecretStore = ServerSecretStore.layer.pipe(
       Layer.provide(layerServerConfig),
       Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
     );
+    const onRemove = options.onRemove;
+    const layerSecretStore =
+      onRemove === undefined
+        ? layerRealSecretStore
+        : Layer.effect(
+            ServerSecretStore.ServerSecretStore,
+            Effect.map(ServerSecretStore.ServerSecretStore, (real) =>
+              ServerSecretStore.ServerSecretStore.of({
+                ...real,
+                remove: (name) => onRemove(name).pipe(Effect.andThen(real.remove(name))),
+              }),
+            ),
+          ).pipe(Layer.provide(layerRealSecretStore));
     const layerDeps = Layer.mergeAll(
       NodeCrypto.layer,
       NodeServices.layer,
@@ -400,6 +419,36 @@ const withService = <A, E>(
           secretStatus: "pending",
         },
       });
+      for (const [index, id] of (options.extraTurnItemIds ?? []).entries()) {
+        yield* projections.apply({
+          id: EventId.make(`seed:secret-request:${id}`),
+          type: "turn-item.updated",
+          threadId: requestThreadId,
+          runId,
+          nodeId: rootNodeId,
+          occurredAt: now,
+          payload: {
+            id,
+            threadId: requestThreadId,
+            runId,
+            nodeId: rootNodeId,
+            providerThreadId,
+            providerTurnId,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: index + 2,
+            status: "waiting",
+            title: null,
+            startedAt: now,
+            completedAt: null,
+            updatedAt: now,
+            type: "secret_request",
+            label: "Second token",
+            reason: "Used as SECOND_TOKEN.",
+            secretStatus: "pending",
+          },
+        });
+      }
 
       const service = yield* SecretRequests.SecretRequests;
       const storedValues = readStoredEntries(fs, path, secretsDir).pipe(

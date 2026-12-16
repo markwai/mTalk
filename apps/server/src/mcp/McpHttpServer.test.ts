@@ -63,6 +63,7 @@ import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
+import * as NativeTelemetryClient from "../resourceTelemetry/NativeTelemetryClient.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
@@ -1845,7 +1846,14 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
               }),
           }),
         ),
-      ).pipe(Layer.provide(DeviceService.layer.pipe(Layer.provide(NetService.layer))));
+      ).pipe(
+        Layer.provide(
+          DeviceService.layer.pipe(
+            Layer.provide(NetService.layer),
+            Layer.provide(NativeTelemetryClient.layerTest()),
+          ),
+        ),
+      );
       const serverLayer = McpHttpServer.layerMcpTransport(
         Layer.mergeAll(
           McpHttpServer.toolkitRegistration(

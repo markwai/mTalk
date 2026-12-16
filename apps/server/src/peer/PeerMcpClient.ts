@@ -139,7 +139,7 @@ const fromLinkError = (error: PeerLinkError) =>
 const linkedEnvironmentsOffThere = new OrchestratorMcpFailure({
   code: "orchestration_error",
   message:
-    "The linked environment has linked environments turned off, by its organization's policy or, on an older version, in its Settings → Labs.",
+    "The linked environment has Linked environments turned off. Turn it on in its Settings → Labs.",
 });
 
 /** The body of an MCP response: JSON, or a single server-sent event carrying JSON. */

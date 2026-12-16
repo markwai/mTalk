@@ -356,9 +356,19 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
     Layer.succeed(
       UsageLimitSources.UsageLimitSources,
       UsageLimitSources.UsageLimitSources.of({
+        hubAccountsList: () => Effect.die(new Error("wireBench: hub accounts are not benchmarked")),
+        hubAccountsCommand: () =>
+          Effect.die(new Error("wireBench: hub accounts are not benchmarked")),
+        hubRoutingGet: Effect.die(new Error("wireBench: hub routing is not benchmarked")),
+        hubRoutingSave: () => Effect.die(new Error("wireBench: hub routing is not benchmarked")),
+        hubRoutingRun: () => Effect.die(new Error("wireBench: hub routing is not benchmarked")),
+        hubRoutingQuickUnkeep: () => Effect.succeed(false),
         current: Effect.succeed([]),
         streamChanges: Stream.make([]),
+        testSource: () => Effect.succeed({ accounts: 0 }),
         refresh: Effect.void,
+        refreshIfOlderThan: () => Effect.void,
+        cooldownResetAt: () => Effect.succeed(null),
         consumeResetCredit: Effect.fn("wireBench.UsageLimitSources.consumeResetCredit")(() =>
           Effect.succeed({ outcome: "noCredit" as const }),
         ),

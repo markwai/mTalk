@@ -94,6 +94,9 @@ export interface ResolvedPeerLink {
 /** What a link's session is called in the peer's Connections, before this environment's label. */
 export const LINK_CLIENT_NAME_PREFIX = "mTalk · ";
 
+export const LINKED_ENVIRONMENTS_OFF =
+  "Linked environments is off on this machine. Turn it on in Settings → Labs.";
+
 /**
  * Links from this environment to others. Linking signs this environment in to
  * the peer's `/mcp` as an outside agent with a pairing code from the peer, the
@@ -105,7 +108,14 @@ export class PeerLinks extends Context.Service<
   {
     /** Why links are off here, when a managed policy switches them off; links stay unlinkable. */
     readonly disabled?: string | undefined;
-    readonly link: (input: PeerLinkCreateInput) => Effect.Effect<PeerLink, PeerLinkError>;
+    /** Whether links are on here: no managed policy denies them and "Fleet links on this Mac" is on. */
+    readonly enabled: Effect.Effect<boolean>;
+    /** Why links are off here right now, or undefined when they are on. */
+    readonly denial: Effect.Effect<string | undefined>;
+    readonly link: (
+      input: PeerLinkCreateInput,
+      isCurrent?: () => boolean,
+    ) => Effect.Effect<PeerLink, PeerLinkError>;
     /**
      * Links like `link`, except that a machine whose link has not expired is
      * left as it is, with its pairing code unused. Of racing calls for one
@@ -257,6 +267,15 @@ const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const isOwnLoopback = yield* LoopbackHost;
   const disabled = managedCapabilityDenial(serverSettings.managedPolicy, "linkedEnvironments");
+  const toggledOn = serverSettings.getSettings.pipe(
+    Effect.map((settings) => settings.linkedEnvironmentsEnabled),
+    Effect.orElseSucceed(() => false),
+  );
+  const enabled = disabled === undefined ? toggledOn : Effect.succeed(false);
+  const denial: Effect.Effect<string | undefined> =
+    disabled === undefined
+      ? toggledOn.pipe(Effect.map((on) => (on ? undefined : LINKED_ENVIRONMENTS_OFF)))
+      : Effect.succeed(disabled);
 
   // Linking one machine reads its row, signs in and stores in turn, so a link that keeps an
   // existing one never misses one made meanwhile.
@@ -547,8 +566,9 @@ const make = Effect.gen(function* () {
     keepLinked: boolean,
     isCurrent?: () => boolean,
   ) {
-    if (disabled !== undefined) {
-      return yield* new PeerLinkError({ reason: "disabled", message: disabled });
+    const denied = yield* denial;
+    if (denied !== undefined) {
+      return yield* new PeerLinkError({ reason: "disabled", message: denied });
     }
     const urls = [input.url, ...(input.alternateUrls ?? [])];
     // The user picked a machine: link through the addresses that answer as
@@ -911,6 +931,8 @@ const make = Effect.gen(function* () {
 
   return PeerLinks.of({
     disabled,
+    enabled,
+    denial,
     link,
     linkUnlessLinked,
     list,

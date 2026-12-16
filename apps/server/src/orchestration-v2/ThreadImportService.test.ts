@@ -16,6 +16,7 @@ import {
   threadMoveUserMessageId,
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -27,7 +28,9 @@ import { createPendingAttachmentId, resolveAttachmentPath } from "../attachmentS
 
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
+import * as EventSink from "./EventSink.ts";
 import { OrchestratorDispatchError } from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -77,7 +80,20 @@ const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
   openSession: () => Effect.die("ThreadImportService test does not run the effect worker"),
 };
 
-const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuation = false) => {
+interface Fakes {
+  /** Fails a dispatch instead of sending it. */
+  readonly rejectDispatch?: boolean;
+  /** Fails a dispatch after it recorded the message, as a reply lost after the commit. */
+  readonly failAfterRecord?: boolean;
+  /** Runs before the first dispatch, to hold it mid-flight. */
+  readonly holdFirstDispatch?: Effect.Effect<void>;
+  /** Fails the write of a message recorded as not sent. */
+  readonly failNotSentWrite?: Ref.Ref<boolean>;
+  /** Each message a dispatch recorded, with the attachments it carried. */
+  readonly recorded?: Ref.Ref<ReadonlyArray<ReadonlyArray<ChatAttachment>>>;
+}
+
+const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, fakes: Fakes = {}) => {
   const baseRuntime = ProviderReplayHarness.layerWithRegistry(
     { name: "thread-import-service" },
     ProviderAdapterRegistry.layerFromAdapters([codexAdapter]),
@@ -95,22 +111,68 @@ const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuat
     ThreadManagement.ThreadManagementService,
     Effect.gen(function* () {
       const threads = yield* ThreadManagement.ThreadManagementService;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
       return ThreadManagement.ThreadManagementService.of({
         ...threads,
         dispatch: (command) =>
-          Ref.update(dispatched, (seen) => [...seen, command.commandId]).pipe(
-            Effect.andThen(
-              rejectContinuation
-                ? Effect.fail(
-                    new OrchestratorDispatchError({
-                      commandId: command.commandId,
-                      commandType: command.type,
-                      cause: "The model is unavailable.",
-                    }),
-                  )
-                : threads.dispatch(command),
-            ),
-          ),
+          Effect.gen(function* () {
+            const seen = yield* Ref.getAndUpdate(dispatched, (before) => [
+              ...before,
+              command.commandId,
+            ]);
+            if (seen.length === 0 && fakes.holdFirstDispatch !== undefined) {
+              yield* fakes.holdFirstDispatch;
+            }
+            if (fakes.rejectDispatch === true) {
+              return yield* new OrchestratorDispatchError({
+                commandId: command.commandId,
+                commandType: command.type,
+                cause: "The model is unavailable.",
+              });
+            }
+            if (command.type === "message.dispatch" && fakes.recorded !== undefined) {
+              const recorded = yield* projections.getThreadProjection(command.threadId).pipe(
+                Effect.map((projection) =>
+                  projection.messages.some((message) => message.id === command.messageId),
+                ),
+                Effect.orDie,
+              );
+              if (!recorded) {
+                yield* Ref.update(fakes.recorded, (before) => [...before, command.attachments]);
+              }
+            }
+            const result = yield* threads.dispatch(command);
+            if (fakes.failAfterRecord === true) {
+              return yield* new OrchestratorDispatchError({
+                commandId: command.commandId,
+                commandType: command.type,
+                cause: "The reply was lost.",
+              });
+            }
+            return result;
+          }),
+      });
+    }),
+  ).pipe(Layer.provide(baseRuntime));
+  const decoratedSink = Layer.effect(
+    EventSink.EventSinkV2,
+    Effect.gen(function* () {
+      const sink = yield* EventSink.EventSinkV2;
+      return EventSink.EventSinkV2.of({
+        ...sink,
+        write: (input) =>
+          Effect.gen(function* () {
+            const failing =
+              fakes.failNotSentWrite !== undefined &&
+              (yield* Ref.get(fakes.failNotSentWrite)) &&
+              input.events.some((event) => event.id.endsWith(":not-sent"));
+            if (failing) {
+              return yield* new EventSink.EventSinkWriteError({
+                eventCount: input.events.length,
+              });
+            }
+            return yield* sink.write(input);
+          }),
       });
     }),
   ).pipe(Layer.provide(baseRuntime));
@@ -118,8 +180,12 @@ const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuat
   return Layer.mergeAll(
     baseRuntime,
     ThreadImportService.layer.pipe(
-      Layer.provide(Layer.mergeAll(baseRuntime, decoratedThreads, NodeCrypto.layer)),
+      Layer.provide(Layer.mergeAll(baseRuntime, decoratedThreads, decoratedSink, NodeCrypto.layer)),
     ),
+  ).pipe(
+    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-thread-import-" })),
+    Layer.provideMerge(DocumentText.layer),
+    Layer.provideMerge(NodeServices.layer),
   );
 };
 

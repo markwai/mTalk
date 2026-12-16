@@ -1,20 +1,20 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
   type ProjectCloneSnapshot,
   ProjectId,
-  SourceControlProviderKind,
   type RepositoryIdentity,
   type SourceControlCloneProtocol,
   SourceControlProviderKind,
   SourceControlRepositoryError,
 } from "@t3tools/contracts";
-import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -373,10 +373,11 @@ describe("ProjectCloneTracker", () => {
 
   it.effect("refuses to reuse a non-empty destination while a clone into it is running", () => {
     let reuseCalls = 0;
-    const harness = makeHarness({ clone: () => Effect.never });
+    const hanging = hangingClone();
+    const harness = makeHarness();
     const layer = ProjectCloneTracker.layer.pipe(
       Layer.provide(
-        Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
+        makeRepositoryService({
           prepareClone: (input, options) =>
             Effect.succeed({
               destinationPath: input.destinationPath,
@@ -387,8 +388,7 @@ describe("ProjectCloneTracker", () => {
                 ? { destinationNonEmpty: false }
                 : { destinationNonEmpty: true }),
             }),
-          cloneRepository: () => Effect.never,
-          discardClone: () => Effect.void,
+          cloneRepository: hanging.clone,
         }),
       ),
     );
@@ -408,7 +408,7 @@ describe("ProjectCloneTracker", () => {
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       yield* tracker.start(startInput, hooksWithReuse);
-      yield* Effect.yieldNow;
+      yield* Deferred.await(hanging.started);
       reuseCalls = 1;
       const error = yield* Effect.flip(
         tracker.start({ ...startInput, projectId: ProjectId.make("project-2") }, hooksWithReuse),
@@ -423,7 +423,7 @@ describe("ProjectCloneTracker", () => {
     const harness = makeHarness();
     const layer = ProjectCloneTracker.layer.pipe(
       Layer.provide(
-        Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
+        makeRepositoryService({
           prepareClone: (input, options) => {
             attempts += 1;
             return Effect.succeed({
@@ -444,7 +444,6 @@ describe("ProjectCloneTracker", () => {
                 detail: "fatal: early EOF",
               }),
             ),
-          discardClone: () => Effect.void,
         }),
       ),
     );
@@ -464,8 +463,7 @@ describe("ProjectCloneTracker", () => {
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       yield* tracker.start(startInput, hooksWithReuse);
-      yield* Effect.yieldNow;
-      expect((yield* tracker.get(projectId))?.phase).toBe("failed");
+      expect((yield* awaitPhase(tracker, projectId, "failed")).phase).toBe("failed");
 
       const error = yield* Effect.flip(
         tracker.start({ ...startInput, projectId: ProjectId.make("project-2") }, hooksWithReuse),
@@ -475,6 +473,22 @@ describe("ProjectCloneTracker", () => {
     }).pipe(Effect.provide(layer));
   });
 });
+
+const unusedProjectService: ProjectService.ProjectService["Service"] = {
+  create: () => Effect.die("unused in ProjectCloneStart tests"),
+  bootstrap: () => Effect.die("unused in ProjectCloneStart tests"),
+  update: () => Effect.die("unused in ProjectCloneStart tests"),
+  finishClone: () => Effect.die("unused in ProjectCloneStart tests"),
+  delete: () => Effect.die("unused in ProjectCloneStart tests"),
+  getById: () => Effect.succeed(Option.none()),
+  getByWorkspaceRoot: () => Effect.succeed(Option.none()),
+  workspaceScanDirectory: (cwd) => Effect.succeed(cwd),
+  snapshot: Effect.die("unused in ProjectCloneStart tests"),
+  listPage: () => Effect.die("unused in ProjectCloneStart tests"),
+  getShell: () => Effect.succeed(Option.none()),
+  listShells: () => Effect.succeed([]),
+  topologyRevision: Effect.succeed(0),
+};
 
 describe("ProjectCloneStart existing checkout reuse", () => {
   function makeStartHarness(options: {
@@ -497,7 +511,7 @@ describe("ProjectCloneStart existing checkout reuse", () => {
     const destinationNonEmpty = options.destinationNonEmpty ?? true;
     const trackerLayer = ProjectCloneTracker.layer.pipe(
       Layer.provide(
-        Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
+        makeRepositoryService({
           prepareClone: (input, prepareOptions) =>
             !destinationNonEmpty || prepareOptions?.allowNonEmptyDestination
               ? Effect.succeed({
@@ -546,83 +560,106 @@ describe("ProjectCloneStart existing checkout reuse", () => {
     const layer = Layer.mergeAll(
       NodeServices.layer,
       trackerLayer,
-      Layer.mock(ProjectService.ProjectService)({
-        create: (input) => {
-          created.push({
-            projectId: input.projectId,
-            workspaceRoot: input.workspaceRoot,
-            ...(input.createWorkspaceRootIfMissing === undefined
-              ? {}
-              : { createWorkspaceRootIfMissing: input.createWorkspaceRootIfMissing }),
-          });
-          if (options.existingProject) {
-            return Effect.fail(
-              new ProjectConflictError({
-                projectId: input.projectId,
-                workspaceRoot: options.existingProject.workspaceRoot,
-                conflictingProjectId: options.existingProject.id,
+      Layer.succeed(
+        ProjectService.ProjectService,
+        ProjectService.ProjectService.of({
+          ...unusedProjectService,
+          create: (input) => {
+            created.push({
+              projectId: input.projectId,
+              workspaceRoot: input.workspaceRoot,
+              ...(input.createWorkspaceRootIfMissing === undefined
+                ? {}
+                : { createWorkspaceRootIfMissing: input.createWorkspaceRootIfMissing }),
+            });
+            if (options.existingProject) {
+              return Effect.fail(
+                new ProjectConflictError({
+                  projectId: input.projectId,
+                  workspaceRoot: options.existingProject.workspaceRoot,
+                  conflictingProjectId: options.existingProject.id,
+                }),
+              );
+            }
+            return Effect.succeed(
+              mockProject({
+                id: input.projectId,
+                title: input.title,
+                workspaceRoot: input.workspaceRoot,
+                archivedAt: null,
               }),
             );
-          }
-          return Effect.succeed(
-            mockProject({
-              id: input.projectId,
-              title: input.title,
-              workspaceRoot: input.workspaceRoot,
-              archivedAt: null,
-            }),
-          );
-        },
-        getById: (id) =>
-          Effect.succeed(
-            options.existingProject && options.existingProject.id === id
-              ? Option.some(
-                  mockProject({
-                    id,
-                    title: "pkmn-sleep",
-                    workspaceRoot: options.existingProject.workspaceRoot,
-                    archivedAt: options.existingProject.archivedAt,
-                  }),
-                )
-              : Option.none(),
-          ),
-        update: (input) => {
-          if (input.archived === false) {
-            unarchived.push(input.projectId);
-            unarchiveCommandIds.push(input.commandId);
-          }
-          return Effect.succeed(
-            mockProject({
-              id: input.projectId,
-              title: "pkmn-sleep",
-              workspaceRoot: options.existingProject?.workspaceRoot ?? "/workspace/pkmn-sleep",
-              archivedAt: null,
-            }),
-          );
-        },
-      }),
+          },
+          getById: (id) =>
+            Effect.succeed(
+              options.existingProject && options.existingProject.id === id
+                ? Option.some(
+                    mockProject({
+                      id,
+                      title: "pkmn-sleep",
+                      workspaceRoot: options.existingProject.workspaceRoot,
+                      archivedAt: options.existingProject.archivedAt,
+                    }),
+                  )
+                : Option.none(),
+            ),
+          update: (input) => {
+            if (input.archived === false) {
+              unarchived.push(input.projectId);
+              unarchiveCommandIds.push(input.commandId);
+            }
+            return Effect.succeed(
+              mockProject({
+                id: input.projectId,
+                title: "pkmn-sleep",
+                workspaceRoot: options.existingProject?.workspaceRoot ?? "/workspace/pkmn-sleep",
+                archivedAt: null,
+              }),
+            );
+          },
+        }),
+      ),
       Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
         resolve: () => Effect.succeed(options.identity),
       }),
-      Layer.mock(ProjectEnrichmentService.ProjectEnrichmentService)({
-        invalidate: () => Effect.void,
-        request: () => Effect.void,
-      }),
-      Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({
-        refreshStatus: () =>
-          Effect.succeed({
-            isRepo: true,
-            hasPrimaryRemote: true,
-            isDefaultRef: true,
-            refName: "main",
-            hasWorkingTreeChanges: false,
-            workingTree: { files: [], insertions: 0, deletions: 0 },
-            hasUpstream: true,
-            aheadCount: 0,
-            behindCount: 0,
-            pr: null,
-          }),
-      }),
+      Layer.succeed(
+        ProjectEnrichmentService.ProjectEnrichmentService,
+        ProjectEnrichmentService.ProjectEnrichmentService.of({
+          peek: () => Effect.die("unused in ProjectCloneStart tests"),
+          request: () => Effect.void,
+          getAvailable: () => Effect.die("unused in ProjectCloneStart tests"),
+          readRepositoryIdentity: () => Effect.die("unused in ProjectCloneStart tests"),
+          invalidate: () => Effect.void,
+          refreshRepositoryIdentity: () => Effect.void,
+          subscribeChanges: Effect.die("unused in ProjectCloneStart tests"),
+        }),
+      ),
+      Layer.succeed(
+        VcsStatusBroadcaster.VcsStatusBroadcaster,
+        VcsStatusBroadcaster.VcsStatusBroadcaster.of({
+          streamBranchStatus: () => Stream.die("unused in ProjectCloneStart tests"),
+          refreshBranchStatus: () => Effect.die("unused in ProjectCloneStart tests"),
+          streamBranchChanges: Stream.empty,
+          getStatus: () => Effect.die("unused in ProjectCloneStart tests"),
+          refreshLocalStatus: () => Effect.die("unused in ProjectCloneStart tests"),
+          refreshAfterCheckout: () => Effect.void,
+          refreshPullRequestStatus: () => Effect.succeed(null),
+          streamStatus: () => Stream.die("unused in ProjectCloneStart tests"),
+          refreshStatus: () =>
+            Effect.succeed({
+              isRepo: true,
+              hasPrimaryRemote: true,
+              isDefaultRef: true,
+              refName: "main",
+              hasWorkingTreeChanges: false,
+              workingTree: { files: [], insertions: 0, deletions: 0 },
+              hasUpstream: true,
+              aheadCount: 0,
+              behindCount: 0,
+              pr: null,
+            }),
+        }),
+      ),
     );
     return { layer, created, unarchived, unarchiveCommandIds, cloned };
   }
@@ -1042,8 +1079,8 @@ describe("ProjectCloneStart existing checkout reuse", () => {
 
           const firstCommandId = yield* runOnce();
           const secondCommandId = yield* runOnce();
-          expect(firstCommandId).toContain(`project-clone-done:${existingId}:`);
-          expect(secondCommandId).toContain(`project-clone-done:${existingId}:`);
+          expect(firstCommandId).toContain(`project-clone-unarchive:${existingId}:`);
+          expect(secondCommandId).toContain(`project-clone-unarchive:${existingId}:`);
           expect(firstCommandId).not.toBe(secondCommandId);
         }),
       ).pipe(Effect.provide(NodeServices.layer)),

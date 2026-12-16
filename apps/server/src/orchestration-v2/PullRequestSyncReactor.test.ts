@@ -61,8 +61,6 @@ type ChecksReopenCommand = Extract<
   { readonly type: "thread.pull-request-watch.checks-reopen" }
 >;
 
-const testCrypto = SecureRandom.make((size) => new Uint8Array(size).fill(1));
-
 function makeThread(
   id: string,
   overrides: Partial<PullRequestTestThread> = {},
@@ -235,6 +233,15 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
   const stackCalls = yield* Ref.make<ReadonlyArray<PullRequestRef>>([]);
   const domainEvents = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
   const stateChanges = yield* Queue.unbounded<ThreadPullRequestKey>();
+  // Deterministic, but distinct per draw so two syncs of one link are two commands.
+  let draws = 0;
+  const testCrypto = SecureRandom.make((size) => {
+    draws += 1;
+    const bytes = new Uint8Array(size).fill(1);
+    bytes[0] = draws & 0xff;
+    bytes[1] = (draws >> 8) & 0xff;
+    return bytes;
+  });
 
   const summary: PullRequestService.PullRequestService["Service"]["summary"] = (
     input,
@@ -498,7 +505,7 @@ describe("PullRequestSyncReactor", () => {
         let nextReview: PullRequestReviewSummary | undefined = review;
         let updatedAt = "2026-08-27T00:00:00.000Z";
         const fixture = yield* makeHarness({
-          snapshot: makeSnapshot([makeThread("one", { pullRequests: [makeLink(42)] })]),
+          threads: [makeThread("one", { pullRequests: [makeLink(42)] })],
           summary: (input) =>
             Effect.succeed(
               makeSummary(input, {
@@ -513,8 +520,6 @@ describe("PullRequestSyncReactor", () => {
             (yield* Ref.get(fixture.syncCommands))[0]?.snapshot?.review,
             review,
           );
-          const recorded = yield* Ref.get(fixture.syncCommands);
-          yield* Ref.update(fixture.snapshots, (snapshot) => applySync(snapshot, recorded));
           const refresh = () =>
             reactor
               .requestSync({ host: "github.com", repository: "owner/repository", number: 42 })
@@ -540,7 +545,6 @@ describe("PullRequestSyncReactor", () => {
           const commands = yield* Ref.get(fixture.syncCommands);
           assert.strictEqual(commands.length, 2);
           assert.deepStrictEqual(commands[1]?.snapshot?.review?.commented, ["teammate"]);
-          yield* Ref.update(fixture.snapshots, (snapshot) => applySync(snapshot, commands));
           // Another field changes on a read without reviewers: the written snapshot keeps them.
           updatedAt = "2026-08-28T00:00:00.000Z";
           nextReview = undefined;
@@ -549,8 +553,6 @@ describe("PullRequestSyncReactor", () => {
             (yield* Ref.get(fixture.syncCommands)).at(-1)?.snapshot?.review?.commented,
             ["teammate"],
           );
-          const latest = yield* Ref.get(fixture.syncCommands);
-          yield* Ref.update(fixture.snapshots, (snapshot) => applySync(snapshot, latest));
           updatedAt = NOW;
           nextReview = { ...review, mergeState: "unknown" };
           yield* refresh();
@@ -824,6 +826,8 @@ describe("PullRequestSyncReactor", () => {
       });
       const fixture = yield* makeHarness({
         threads: [settledThread],
+        summary: (input) =>
+          Effect.succeed(makeSummary(input, input.number === 6 ? { state: "closed" } : {})),
       });
 
       yield* Effect.gen(function* () {

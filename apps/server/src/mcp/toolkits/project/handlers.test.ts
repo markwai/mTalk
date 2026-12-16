@@ -12,6 +12,7 @@ import {
   ThreadId,
   type ModelSelection,
   type OrchestrationV2ThreadShell,
+  type ProjectCloneSnapshot,
   type RuntimeMode,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -28,6 +29,7 @@ import * as ThreadImportService from "../../../orchestration-v2/ThreadImportServ
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
+import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as DocumentText from "../../../provider/DocumentText.ts";
 import * as ProviderRegistryMock from "../../../provider/testUtils/providerRegistryMock.ts";
@@ -61,6 +63,7 @@ const clientLaunchHarness = (input: {
   readonly isScratchProject?: (projectId: ProjectId) => boolean;
   readonly onDeleteProject?: (projectId: ProjectId) => void;
   readonly importThread?: ThreadImportService.ThreadImportService["Service"]["importThread"];
+  readonly clone?: ProjectCloneSnapshot;
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -237,6 +240,20 @@ const clientLaunchHarness = (input: {
           ),
         ).pipe(Layer.provide(layerSupport));
 
+  const layerWrappedClones =
+    input.clone === undefined
+      ? Layer.empty
+      : Layer.effect(
+          ProjectCloneTracker.ProjectCloneTracker,
+          Effect.map(ProjectCloneTracker.ProjectCloneTracker, (real) =>
+            ProjectCloneTracker.ProjectCloneTracker.of({
+              ...real,
+              get: (id) =>
+                id === input.clone?.projectId ? Effect.succeed(input.clone) : real.get(id),
+            }),
+          ),
+        ).pipe(Layer.provide(layerSupport));
+
   const layerDependencies = Layer.mergeAll(
     layerSupport,
     ProviderRegistryMock.layer(input.providers ?? []),
@@ -245,6 +262,7 @@ const clientLaunchHarness = (input: {
     layerWrappedProjects,
     layerWrappedManagedFolders,
     layerWrappedImport,
+    layerWrappedClones,
     Layer.succeed(McpInvocationContext.McpInvocationContext, {
       environmentId,
       requestNamespace: "client:session-1",
@@ -959,16 +977,6 @@ it.effect("a client that is not a linked environment cannot import a thread", ()
 
 it.effect("a moved message gets a new send's checks before any thread is imported", () =>
   Effect.gen(function* () {
-    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
-      runtimeModeCeiling: "full-access",
-      launched: [],
-      linked: true,
-    });
-    const toolkit = yield* ProjectToolkit.pipe(
-      Effect.provide(
-        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
-      ),
-    );
     const imported: Array<
       ThreadImportService.ThreadImportService["Service"]["importThread"] extends (
         input: infer Input,
@@ -976,6 +984,15 @@ it.effect("a moved message gets a new send's checks before any thread is importe
         ? Input
         : never
     > = [];
+    const { projectId, modelSelection, call } = yield* clientLaunchHarness({
+      runtimeModeCeiling: "full-access",
+      launched: [],
+      linked: true,
+      importThread: (input) => {
+        imported.push(input);
+        return Effect.die("not imported");
+      },
+    });
     const importWith = (message: {
       readonly text: string;
       readonly attachments: ReadonlyArray<{
@@ -995,35 +1012,18 @@ it.effect("a moved message gets a new send's checks before any thread is importe
         };
       };
     }) =>
-      toolkit
-        .handle("t3_thread_import", {
-          source: {
-            environmentId: EnvironmentId.make("elsewhere"),
-            threadId: ThreadId.make("thread-there"),
-            handoffId: "handoff-1",
-          },
-          projectId,
-          title: "Moved",
-          modelSelection,
-          messages: [],
-          message,
-        })
-        .pipe(
-          Stream.unwrap,
-          Stream.runCollect,
-          Effect.provide(
-            Layer.mergeAll(
-              dependencies,
-              Layer.mock(ThreadImportService.ThreadImportService)({
-                importThread: (input) => {
-                  imported.push(input);
-                  return Effect.die("not imported");
-                },
-              }),
-              Layer.mock(HandoffImport.HandoffImport)({}),
-            ),
-          ),
-        );
+      call("t3_thread_import", {
+        source: {
+          environmentId: EnvironmentId.make("elsewhere"),
+          threadId: ThreadId.make("thread-there"),
+          handoffId: "handoff-1",
+        },
+        projectId,
+        title: "Moved",
+        modelSelection,
+        messages: [],
+        message,
+      });
 
     // A restricted link could otherwise sign the provider out as the user.
     expect(
@@ -1062,7 +1062,7 @@ it.effect("a moved message gets a new send's checks before any thread is importe
     expect(imported).toHaveLength(1);
     expect(imported[0]?.message).toMatchObject({ text: "Push to main." });
     expect(imported[0]?.message?.context?.guest).toBeUndefined();
-  }),
+  }).pipe(Effect.scoped),
 );
 
 it.effect("a client launches with the fallback for an exhausted default", () =>
@@ -1153,31 +1153,43 @@ it.effect(
   "t3_thread_import rejects a fresh import into a project whose clone is running or failed",
   () =>
     Effect.gen(function* () {
+      const importInto = (
+        projectId: ProjectId,
+        modelSelection: ModelSelection,
+        handoffId: string,
+        branch?: string,
+      ) => ({
+        source: {
+          environmentId: EnvironmentId.make("elsewhere"),
+          threadId: ThreadId.make("thread-there"),
+          handoffId,
+        },
+        projectId,
+        title: "Moved",
+        ...(branch === undefined ? {} : { branch }),
+        modelSelection,
+        messages: [],
+      });
       for (const phase of ["running", "failed"] as const) {
-        const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+        const clonedProjectId = ProjectId.make("project:client-target");
+        const { projectId, modelSelection, call } = yield* clientLaunchHarness({
           runtimeModeCeiling: "full-access",
           launched: [],
           linked: true,
-        });
-        const cloneLayer = Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
-          get: () =>
-            Effect.succeed({
-              projectId,
-              remoteUrl: "https://github.com/acme/repo.git",
-              destinationPath: "/projects/client-target",
-              repository: null,
-              phase,
-              stage: "receiving" as const,
-              detail: null,
-              percent: null,
-              startedAt: "2026-01-01T00:00:00.000Z",
-              updatedAt: "2026-01-01T00:00:00.000Z",
-              endedAt: phase === "running" ? null : "2026-01-01T00:00:01.000Z",
-              error: phase === "failed" ? "auth failed" : null,
-              sequence: 1,
-            }),
-        });
-        const importServiceLayer = Layer.mock(ThreadImportService.ThreadImportService)({
+          clone: {
+            projectId: clonedProjectId,
+            remoteUrl: "https://github.com/acme/repo.git",
+            destinationPath: "/projects/client-target",
+            repository: null,
+            phase,
+            stage: "receiving",
+            detail: null,
+            percent: null,
+            startedAt: "2026-01-01T00:00:00.000Z",
+            endedAt: phase === "running" ? null : "2026-01-01T00:00:01.000Z",
+            error: phase === "failed" ? "auth failed" : null,
+            sequence: 1,
+          },
           importThread: (input) =>
             Effect.gen(function* () {
               if (input.workspace !== undefined) {
@@ -1191,30 +1203,10 @@ it.effect(
               };
             }),
         });
-        const merged = Layer.mergeAll(
-          dependencies,
-          cloneLayer,
-          importServiceLayer,
-          Layer.mock(HandoffImport.HandoffImport)({}),
+        const result = yield* call(
+          "t3_thread_import",
+          importInto(projectId, modelSelection, "handoff-clone-race"),
         );
-        const toolkit = yield* ProjectToolkit.pipe(
-          Effect.provide(
-            McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(merged)),
-          ),
-        );
-        const result = yield* toolkit
-          .handle("t3_thread_import", {
-            source: {
-              environmentId: EnvironmentId.make("elsewhere"),
-              threadId: ThreadId.make("thread-there"),
-              handoffId: "handoff-clone-race",
-            },
-            projectId,
-            title: "Moved",
-            modelSelection,
-            messages: [],
-          })
-          .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(merged));
         expect(result.at(-1)?.result, phase).toMatchObject({
           code: "invalid_request",
           message: expect.stringMatching(/still being cloned|was not cloned/i),
@@ -1222,13 +1214,11 @@ it.effect(
       }
 
       // Non-scratch, non-bundle import preserves explicit input.branch when clone is not active.
-      const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+      let resolvedBranch: string | null | undefined;
+      const { projectId, modelSelection, call } = yield* clientLaunchHarness({
         runtimeModeCeiling: "full-access",
         launched: [],
         linked: true,
-      });
-      let resolvedBranch: string | null | undefined;
-      const importServiceLayer = Layer.mock(ThreadImportService.ThreadImportService)({
         importThread: (input) =>
           Effect.gen(function* () {
             const prepared = input.workspace !== undefined ? yield* input.workspace : undefined;
@@ -1241,30 +1231,10 @@ it.effect(
             };
           }),
       });
-      const merged = Layer.mergeAll(
-        dependencies,
-        importServiceLayer,
-        Layer.mock(HandoffImport.HandoffImport)({}),
+      yield* call(
+        "t3_thread_import",
+        importInto(projectId, modelSelection, "handoff-branch", "feature/keep-me"),
       );
-      const toolkit = yield* ProjectToolkit.pipe(
-        Effect.provide(
-          McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(merged)),
-        ),
-      );
-      yield* toolkit
-        .handle("t3_thread_import", {
-          source: {
-            environmentId: EnvironmentId.make("elsewhere"),
-            threadId: ThreadId.make("thread-there"),
-            handoffId: "handoff-branch",
-          },
-          projectId,
-          title: "Moved",
-          branch: "feature/keep-me",
-          modelSelection,
-          messages: [],
-        })
-        .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(merged));
       expect(resolvedBranch).toBe("feature/keep-me");
-    }),
+    }).pipe(Effect.scoped),
 );

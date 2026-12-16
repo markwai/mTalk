@@ -540,12 +540,11 @@ const make = Effect.gen(function* () {
       ? scratchProjectRoot(probed.success).pipe(Effect.asSome)
       : Effect.succeedNone;
   const scratchRoot = scratchProbe.pipe(Effect.flatMap(rootFromProbe));
-  const settledScratchRoot = probe.pipe(
-    // oxlint-disable-next-line t3code/no-unbounded-retry -- the scratch folder can appear at any time; backs off to a minute until the scope closes
-    Effect.retry({ schedule: settledProbeRetry }),
-    Effect.orElseSucceed(() =>
-      Result.fail(new ScratchUnavailableError({ baseDir: config.baseDir })),
-    ),
+  const settledScratchRoot = scratchProbe.pipe(
+    Effect.repeat({
+      while: (result) => Result.isFailure(result) && result.failure.transientPath !== undefined,
+      schedule: settledProbeRetry,
+    }),
     Effect.onInterrupt(() => invalidate),
     Effect.flatMap(rootFromProbe),
   );

@@ -33,6 +33,7 @@ import {
   validUsageAddress,
 } from "@t3tools/shared/mtalk/usage/sources";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -226,6 +227,7 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
 export const make = Effect.gen(function* () {
   const scope = yield* Effect.scope;
   const api = yield* makeCliproxyApi;
+  const digest = yield* Digest.Digest;
   const http = yield* HttpClient.HttpClient;
   const settingsService = yield* Settings.ServerSettingsService;
   const secrets = yield* SecretResolver.SecretResolver;
@@ -374,7 +376,9 @@ export const make = Effect.gen(function* () {
     const snapshots = yield* Effect.all(
       [
         ...entries.map(([id, config]) => readSource(id as UsageLimitSourceId, config)),
-        ...(settings?.mtalkUsageOwnAgySignIn ? [readOwnAgyUsage()] : []),
+        ...(settings?.mtalkUsageOwnAgySignIn
+          ? [readOwnAgyUsage().pipe(Effect.provideService(Digest.Digest, digest))]
+          : []),
       ],
       { concurrency: "unbounded" },
     );
@@ -629,6 +633,7 @@ export const make = Effect.gen(function* () {
     Duration.toMillis(
       resolveServerBackgroundActivitySettings(settings).providerHealthRefreshInterval,
     );
+  let previousSources = new Map<string, UsageLimitSourceConfig>();
   const intervalChanges = yield* Queue.sliding<void>(1);
   const lastInterval = yield* Ref.make<number | undefined>(undefined);
   const settingsChanges = (yield* settingsService.subscribeChanges).pipe(

@@ -217,6 +217,7 @@ const makeService = (input: {
       generatePrContent: () => Effect.die("unused"),
       generateBranchName: () => Effect.die("unused"),
       generateThreadTitle: () => Effect.die("unused"),
+      generateWorkstreamJson: () => Effect.die("unused"),
       generateReviewGuide: input.generate,
     });
     const baseLayer = PullRequestReviewGuideService.layer.pipe(

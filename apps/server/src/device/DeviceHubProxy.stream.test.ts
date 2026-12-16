@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import * as NodeNet from "node:net";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -97,9 +98,25 @@ it.effect("preserves binary input and admission frames through the real socket p
     });
 
     const host = makeTestDeviceHost(`http://127.0.0.1:${address.port}`);
+    const viewing = new Set<string>();
+    const detached = yield* Deferred.make<void>();
     const layerDevices = Layer.effect(
       DeviceService.DeviceService,
-      DeviceService.makeWithHosts(new Map([[host.id, host]])),
+      Effect.map(DeviceService.makeWithHosts(new Map([[host.id, host]])), (real) =>
+        DeviceService.DeviceService.of({
+          ...real,
+          viewSimulator: (id) =>
+            Effect.acquireRelease(
+              Effect.sync(() => {
+                viewing.add(id);
+              }),
+              () =>
+                Effect.sync(() => {
+                  viewing.delete(id);
+                }).pipe(Effect.andThen(Deferred.succeed(detached, undefined))),
+            ),
+        }),
+      ),
     ).pipe(
       Layer.provide(ServerSettings.layerTest({ enableDeviceSupport: true })),
       Layer.provide(NodeCrypto.layer),

@@ -44,6 +44,8 @@ const makeSweep = Effect.gen(function* () {
       now,
       autoResume: preferences.autoResumeLimitedThreads,
       snooze: preferences.snoozeLimitedThreads,
+      overloadAutoResume: preferences.autoRetryOverloadedThreads,
+      overloadRetryWindow: preferences.overloadRetryWindow,
     });
     let acted = false;
     for (const thread of candidates) {
@@ -52,6 +54,8 @@ const makeSweep = Effect.gen(function* () {
         preferences.autoResumeLimitedThreads,
         nowMs,
         preferences.snoozeLimitedThreads,
+        preferences.autoRetryOverloadedThreads,
+        preferences.overloadRetryWindow,
       );
       if (command === null) continue;
       acted = true;
@@ -61,6 +65,7 @@ const makeSweep = Effect.gen(function* () {
             commandId: command.commandId,
             threadId: command.threadId,
             limitRecovery: command.limitRecovery,
+            expectedRequestId: thread.limitRecovery?.requestId ?? null,
           });
         } else {
           yield* threads.dispatch(command);

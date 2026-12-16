@@ -24,11 +24,15 @@ const TIMESTAMP = "2026-07-01T00:00:00.000Z";
 const unexpectedPeerLink = (method: string) => () =>
   Effect.die(new Error(`Unexpected call to PeerLinks.${method}`));
 
-const peerLinksLayer = (disabled?: string) =>
+const peerLinksLayer = (disabled?: string, toggledOn = true) =>
   Layer.succeed(
     PeerLinks.PeerLinks,
     PeerLinks.PeerLinks.of({
       disabled,
+      enabled: Effect.succeed(disabled === undefined && toggledOn),
+      denial: Effect.succeed(
+        disabled ?? (toggledOn ? undefined : PeerLinks.LINKED_ENVIRONMENTS_OFF),
+      ),
       link: unexpectedPeerLink("link"),
       linkUnlessLinked: unexpectedPeerLink("linkUnlessLinked"),
       list: Effect.die(new Error("Unexpected call to PeerLinks.list")),
@@ -45,7 +49,11 @@ const decodeAnswer = <S extends Schema.Decoder<unknown>>(schema: S, value: unkno
   Schema.decodeUnknownEffect(schema)(value).pipe(Effect.orDie);
 
 /** The other environment, played by the test: each tool answers from a list, in order. */
-const peer = (answers: Record<string, ReadonlyArray<unknown>>, disabled?: string) => {
+const peer = (
+  answers: Record<string, ReadonlyArray<unknown>>,
+  disabled?: string,
+  toggledOn = true,
+) => {
   const calls: Array<Call> = [];
   const left = new Map(Object.entries(answers).map(([tool, list]) => [tool, [...list]]));
   const layer = Layer.merge(
@@ -65,7 +73,7 @@ const peer = (answers: Record<string, ReadonlyArray<unknown>>, disabled?: string
           }),
       }),
     ),
-    peerLinksLayer(disabled),
+    peerLinksLayer(disabled, toggledOn),
   );
   return { calls, layer };
 };
@@ -267,6 +275,20 @@ it.effect("registers a folder that is not a project there yet", () =>
         ],
       );
     }
+  }),
+);
+
+it.effect("does not start anything while linked environments is off", () =>
+  Effect.gen(function* () {
+    const there = peer({}, undefined, false);
+    const error = yield* Effect.provide(
+      Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+        links.start(input, "env-b", "workflow:k", EnvironmentId.make("env-a")),
+      ),
+      there.layer,
+    ).pipe(Effect.flip);
+    assert.match(error.reason, /Linked environments is off/);
+    assert.deepStrictEqual(there.calls, []);
   }),
 );
 

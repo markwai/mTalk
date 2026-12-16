@@ -1,11 +1,13 @@
 import * as NodeSqlite from "node:sqlite";
 import { SourceControlProviderKind } from "@t3tools/contracts";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
@@ -17,17 +19,12 @@ import type {
 } from "@t3tools/contracts";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { ProjectId, PullRequestOperationError } from "@t3tools/contracts";
-
-import * as ProjectService from "../project/ProjectService.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as PullRequestFilesViewed from "../persistence/PullRequestFilesViewed.ts";
-import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
-import type { SourceControlProvider } from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
-import { fakePullRequestProvider } from "@t3tools/source-control-testing/fakeSourceControlDriver";
+
+import {
+  fakePullRequestProvider,
+  fakeSourceControlProvider,
+} from "@t3tools/source-control-testing/fakeSourceControlDriver";
 import {
   PullRequestProviderError,
   type ProviderChangeRequest,
@@ -236,105 +233,8 @@ const keyedByCanonicalKey = {
   repositoryKey: ({ canonicalKey }: { readonly canonicalKey: string }) => canonicalKey,
 };
 
-/** A host whose SSH remotes name an alias, so discovery says which server serves them. */
-const sshAliasHost = {
-  resolveRemoteWebHost: ({ cwd, context, resolveContext }) =>
-    isSshRemoteUrl(context.remoteUrl)
-      ? resolveContext({
-          cwd,
-          context: {
-            ...context,
-            provider: { kind: SourceControlProviderKind.make("unknown"), name: "", baseUrl: "" },
-          },
-        }).pipe(
-          Effect.map((resolved) =>
-            resolved === null || resolved.provider.kind === "unknown"
-              ? null
-              : new URL(resolved.provider.baseUrl).host,
-          ),
-        )
-      : Effect.succeed(null),
-} as SourceControlProvider["Service"];
-
-function makeService(input: {
-  readonly settings?: ServerSettings;
-  readonly getSettings?: () => ServerSettings;
-  readonly projects: ReadonlyArray<OrchestrationProjectShell>;
-  readonly providers: ReadonlyArray<PullRequestProviderApi>;
-  readonly resolveHandle?: SourceControlProviderRegistry.SourceControlProviderRegistry["Service"]["resolveHandle"];
-  readonly resolveRepositoryIdentity?: RepositoryIdentityResolver.RepositoryIdentityResolver["Service"]["resolve"];
-  readonly onProjectRead?: () => void;
-  readonly onListShells?: () => void;
-  readonly topologyRevision?: () => number;
-  readonly onReadCacheInvalidate?: (scope: string) => Effect.Effect<void>;
-}) {
-  // Build in the test scope; per-call Effect.provide would close the marks database on service acquisition.
-  return Effect.flatMap(
-    Layer.build(
-      Layer.mergeAll(
-        NodeCrypto.layer,
-        Layer.mock(ServerSettingsService.ServerSettingsService)({
-          getSettings: Effect.sync(
-            () => input.getSettings?.() ?? input.settings ?? DEFAULT_SERVER_SETTINGS,
-          ),
-        }),
-        Layer.succeed(
-          PullRequestProviderRegistry.PullRequestProviderRegistry,
-          PullRequestProviderRegistry.fromProviders(input.providers),
-        ),
-        Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-          resolveLink: () => Effect.undefined,
-          resolveHandle:
-            input.resolveHandle ?? (() => Effect.die("Unexpected provider refinement")),
-          get: (kind) =>
-            Effect.succeed(
-              kind === "forgejo" ? sshAliasHost : ({} as SourceControlProvider["Service"]),
-            ),
-        }),
-        Layer.mock(ProjectService.ProjectService)({
-          listShells: (options) =>
-            Effect.sync(() => {
-              input.onProjectRead?.();
-              input.onListShells?.();
-              return input.projects.filter(
-                (project) => options?.projectIds?.includes(project.id) ?? true,
-              );
-            }),
-          getShell: (projectId) =>
-            Effect.sync(() => {
-              input.onProjectRead?.();
-              return Option.fromNullishOr(input.projects.find((p) => p.id === projectId));
-            }),
-          topologyRevision: Effect.sync(() => input.topologyRevision?.() ?? 0),
-        }),
-        Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
-          resolve: input.resolveRepositoryIdentity ?? (() => Effect.succeed(null)),
-        }),
-        SourceControlRateLimit.layer,
-        PullRequestFilesViewed.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
-        Layer.effect(
-          PullRequestReadCache.PullRequestReadCache,
-          PullRequestReadCache.make.pipe(
-            Effect.map((cache) =>
-              input.onReadCacheInvalidate === undefined
-                ? cache
-                : {
-                    ...cache,
-                    invalidate: (scope) =>
-                      input.onReadCacheInvalidate!(scope).pipe(
-                        Effect.andThen(cache.invalidate(scope)),
-                      ),
-                  },
-            ),
-          ),
-        ).pipe(
-          Layer.provide(KeyValueStore.layerMemory),
-          Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-        ),
-      ),
-    ),
-    (context) => Effect.provideContext(PullRequestService.make, context),
-  );
+function makeService(input: Parameters<typeof makePullRequestServiceHarness>[0]) {
+  return makePullRequestServiceHarness(input).pipe(Effect.map((harness) => harness.service));
 }
 
 it.effect(
@@ -517,6 +417,11 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
           }),
         );
       }
+      const withFleetState = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.Environment, { XDG_STATE_HOME: state }),
+        );
       const rows = (host: string, repository: string) => {
         const row = (number: number) => ({
           ...batchedChangeRequest(number, repository, at),
@@ -571,12 +476,7 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
           }),
         ],
       });
-      const result = yield* service
-        .list({ state: "open" })
-        .pipe(
-          Effect.provideService(HostProcess.HomeDirectory, home),
-          Effect.provideService(HostProcess.Environment, { XDG_STATE_HOME: state }),
-        );
+      const result = yield* withFleetState(service.list({ state: "open" }));
       assert.deepStrictEqual(result.errors, []);
       const ready = result.entries.find((row) => row.reviewGate);
       assert.strictEqual(ready?.reviewDecision, "approved");
@@ -613,33 +513,23 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
           }),
         ],
       });
-      const disabledResult = yield* disabledService
-        .list({ state: "open" })
-        .pipe(
-          Effect.provideService(HostProcess.HomeDirectory, home),
-          Effect.provideService(HostProcess.Environment, { XDG_STATE_HOME: state }),
-        );
+      const disabledResult = yield* withFleetState(disabledService.list({ state: "open" }));
       assert.strictEqual(
         disabledResult.entries.some((row) => row.reviewGate !== undefined),
         false,
       );
 
       // Toggling mtalkReviewGateRepository off must not reuse or poison the disabled cache key.
-      let activeRepo: string | null = null;
       const seenGateRepos: Array<string | null | undefined> = [];
-      const togglingService = yield* makeService({
-        getSettings: () => ({ ...DEFAULT_SERVER_SETTINGS, mtalkReviewGateRepository: activeRepo }),
+      let enableGate: Effect.Effect<void> = Effect.void;
+      const toggling = yield* makePullRequestServiceHarness({
         projects: [
           project({ id: "target", title: "Target", workspaceRoot: "/a", repository: repo }),
         ],
         providers: [
           fakePullRequestProvider("github", {
-            getViewer: () =>
-              Effect.sync(() => {
-                // Simulate the setting changing after the cache key was chosen.
-                activeRepo = repo;
-                return "Octocat";
-              }),
+            // The setting changes after the cache key was chosen.
+            getViewer: () => Effect.suspend(() => enableGate).pipe(Effect.as("Octocat")),
             listChangeRequests: ({ host, repository, reviewGateRepository }) => {
               seenGateRepos.push(reviewGateRepository);
               return Effect.succeed({
@@ -651,23 +541,16 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
           }),
         ],
       });
-      const firstDisabled = yield* togglingService
-        .list({ state: "open" })
-        .pipe(
-          Effect.provideService(HostProcess.HomeDirectory, home),
-          Effect.provideService(HostProcess.Environment, { XDG_STATE_HOME: state }),
-        );
+      enableGate = toggling.serverSettings
+        .updateSettings({ mtalkReviewGateRepository: repo })
+        .pipe(Effect.asVoid, Effect.orDie);
+      const firstDisabled = yield* withFleetState(toggling.service.list({ state: "open" }));
       assert.deepStrictEqual(seenGateRepos, [null]);
       assert.strictEqual(
         firstDisabled.entries.some((row) => row.reviewGate !== undefined),
         false,
       );
-      const afterEnabled = yield* togglingService
-        .list({ state: "open" })
-        .pipe(
-          Effect.provideService(HostProcess.HomeDirectory, home),
-          Effect.provideService(HostProcess.Environment, { XDG_STATE_HOME: state }),
-        );
+      const afterEnabled = yield* withFleetState(toggling.service.list({ state: "open" }));
       assert.deepStrictEqual(seenGateRepos, [null, repo.toLowerCase()]);
       assert.strictEqual(
         afterEnabled.entries.some((row) => row.reviewGate?.state === "ready"),

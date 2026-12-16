@@ -10,13 +10,13 @@ import {
   validateHubRoutingPattern,
   type HubRoutingPatternError,
 } from "@t3tools/shared/mtalk/hubRouting";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 export { validateHubRoutingPattern, type HubRoutingPatternError };
 
 export function hubRoutingPatternErrorLabel(
   error: HubRoutingPatternError | null | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   switch (error) {
     case "too_long":
@@ -141,7 +141,7 @@ export function normalizeHubRoutingPatterns(patterns: readonly string[]): readon
 
 export function hubRoutingReasonLabel(
   reason: HubRoutingSourceReason | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   switch (reason) {
     case "remote":

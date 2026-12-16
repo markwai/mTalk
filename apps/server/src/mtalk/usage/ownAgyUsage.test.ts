@@ -93,5 +93,5 @@ it.effect("reports a missing own CLI without claiming another profile needs sign
       Effect.provideService(HostProcess.Environment, { PATH: home }),
     );
     expect(snapshot.error).toBe("Antigravity CLI (agy) was not found on PATH.");
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, NodeCrypto.layer])),
 );

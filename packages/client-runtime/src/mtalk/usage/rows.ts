@@ -1,4 +1,4 @@
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { selectUsageHost, STALE_READING_MS } from "@t3tools/shared/mtalk/usage/host";
 import {
@@ -482,12 +482,12 @@ export function collectUsageAccountGroups(
   });
 }
 
-export function usagePaceLabel(pace: LimitPace, resolve: M = mFallback) {
+export function usagePaceLabel(pace: LimitPace, resolve: M = mSource) {
   const labels = { ahead: msg("ahead of pace"), on: msg("on pace"), under: msg("under pace") };
   return resolve(labels[pace]);
 }
 
-export function usagePoolSummary(window: LimitPoolWindow, now: number, resolve: M = mFallback) {
+export function usagePoolSummary(window: LimitPoolWindow, now: number, resolve: M = mSource) {
   const parts = [
     resolve(msg`${{ label: window.label }}: ${{ remaining: window.remainingPercent }}% left`),
   ];
@@ -546,7 +546,7 @@ export function usageRowResetNote(
   limits: ServerProviderUsageLimits,
   now: number,
   formatTime: (iso: string) => string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   const notes = limits.windows.flatMap((window) =>
     window.resetsAt && isPastReset(window, now)
@@ -567,7 +567,7 @@ export function usageRowStaleNote(
   presentations: Presentations,
   now: number,
   formatTime: (iso: string) => string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   const old = now - Date.parse(checkedAt) > STALE_READING_MS;
   if (!old && !row.reachability?.unreachableSince) return null;

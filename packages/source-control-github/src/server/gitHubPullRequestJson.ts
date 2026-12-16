@@ -51,7 +51,8 @@ import type { ProviderChangeRequestSummary } from "@t3tools/source-control-core/
 
 import type * as GitHubSchema from "../../schema/github.graphql.ts";
 import type {
-  PullRequestSummaryFields,
+  PullRequestOpenThreads,
+  PullRequestSummaryWithStacksRepositoryPullRequestPullRequest as StackedSummary,
   PullRequestWatchFingerprintRepositoryPullRequestPullRequest as WatchedPullRequest,
 } from "./pullRequestBatches.graphql.ts";
 import {
@@ -367,6 +368,8 @@ export function buildReviewSubmission(input: {
 }
 
 export interface GitHubPullRequestListItem {
+  readonly gateOpinion?: PullRequestGateOpinion;
+  readonly headSha?: string | null;
   readonly nodeId?: string;
   readonly stack?: PullRequestStackMembership;
   readonly number: number;
@@ -978,6 +981,7 @@ function toRow(
   const node = decodedNode.value;
   const decodedStack = decodeRowStack(entry);
   const stack = Exit.isSuccess(decodedStack) ? toStackMembership(decodedStack.value) : undefined;
+  const gateOpinion = gateOpinionFor(node.latestOpinionatedReviews);
   const reviewRequests = nodesOf(node.reviewRequests).flatMap(
     (request): ReadonlyArray<ReviewRequestFields> => {
       const reviewer = request.requestedReviewer;
@@ -990,6 +994,7 @@ function toRow(
   );
   return {
     item: {
+      ...(gateOpinion ? { gateOpinion } : {}),
       nodeId: node.id,
       ...toListItem({
         ...node,
@@ -1076,9 +1081,217 @@ export interface GitHubPullRequestSummary {
   readonly stack?: PullRequestStackMembership | null;
 }
 
+export type SummarizedPullRequest = Omit<StackedSummary, "stack" | "stackEntry"> &
+  Partial<Pick<StackedSummary, "stack" | "stackEntry">>;
+
+function toMergeState(value: string): PullRequestMergeState {
+  switch (value) {
+    case "CLEAN":
+      return "clean";
+    case "UNSTABLE":
+      return "unstable";
+    case "HAS_HOOKS":
+      return "has-hooks";
+    case "BEHIND":
+      return "behind";
+    case "BLOCKED":
+      return "blocked";
+    case "DIRTY":
+      return "dirty";
+    case "DRAFT":
+      return "draft";
+    default:
+      return "unknown";
+  }
+}
+
+const compareLogins = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+
+function toReviewSummary(
+  pr: SummarizedPullRequest,
+  requiredChecksState: PullRequestChecksState | null,
+  threads: OpenThreadsRead | undefined,
+): PullRequestReviewSummary | undefined {
+  if (
+    pr.mergeStateStatus === undefined ||
+    pr.createdAt === undefined ||
+    pr.headRefOid === undefined ||
+    pr.reviewRequests == null ||
+    pr.autoMergeRequest === undefined ||
+    pr.isInMergeQueue === undefined
+  )
+    return undefined;
+  const author = trimmed(pr.author?.login)?.toLowerCase();
+  const others = new Set<string>();
+  const requested = nodesOf(pr.reviewRequests)
+    .flatMap<PullRequestReviewSummary["requested"][number]>(({ requestedReviewer: reviewer }) => {
+      if (reviewer == null) return [];
+      if (reviewer.__typename === "Team") {
+        const login = trimmed(reviewer.combinedSlug);
+        return login === null ? [] : [{ login, kind: "team" as const }];
+      }
+      if ("login" in reviewer) {
+        const login = trimmed(reviewer.login);
+        return login === null
+          ? []
+          : [
+              {
+                login,
+                kind: reviewer.__typename === "Bot" ? ("bot" as const) : ("user" as const),
+              },
+            ];
+      }
+      return [];
+    })
+    .sort((left, right) => compareLogins(left.login, right.login));
+  const verdicts = nodesOf(pr.latestOpinionatedReviews).flatMap((review) => {
+    const login = trimmed(review.author?.login);
+    if (login === null || login.toLowerCase() === author) return [];
+    if (review.author?.__typename === "Bot") {
+      others.add(login.toLowerCase());
+      return [];
+    }
+    if (review.isMinimized) return [];
+    const state =
+      review.state === "APPROVED"
+        ? ("approved" as const)
+        : review.state === "CHANGES_REQUESTED"
+          ? ("changes-requested" as const)
+          : review.state === "DISMISSED"
+            ? ("dismissed" as const)
+            : null;
+    if (state === null) return [];
+    const at = trimmed(review.submittedAt);
+    return [{ login, state, onHead: review.commit?.oid === pr.headRefOid, ...(at ? { at } : {}) }];
+  });
+  const verdictLogins = new Set(verdicts.map(({ login }) => login.toLowerCase()));
+  const commented = new Set<string>();
+  for (const review of nodesOf(pr.latestReviews)) {
+    const login = trimmed(review.author?.login);
+    if (login === null || login.toLowerCase() === author) continue;
+    const teammate =
+      review.author?.__typename !== "Bot" &&
+      ["OWNER", "MEMBER", "COLLABORATOR"].includes(review.authorAssociation ?? "");
+    if (!teammate) others.add(login.toLowerCase());
+    else if (!review.isMinimized && !verdictLogins.has(login.toLowerCase())) {
+      if (review.state === "DISMISSED") {
+        verdicts.push({ login, state: "dismissed", onHead: false });
+        verdictLogins.add(login.toLowerCase());
+        commented.delete(login);
+      } else if (review.state === "COMMENTED") commented.add(login);
+    }
+  }
+  const waitingSince =
+    nodesOf(pr.timelineItems)
+      .flatMap((event) => ("createdAt" in event ? [event.createdAt] : []))
+      .toSorted()
+      .at(-1) ?? pr.createdAt;
+  return {
+    hostDecision: toReviewDecision(pr.reviewDecision),
+    mergeState: toMergeState(pr.mergeStateStatus),
+    requested,
+    requestedCount: pr.reviewRequests.totalCount,
+    verdicts: verdicts.sort((left, right) => compareLogins(left.login, right.login)),
+    commented: [...commented].sort(compareLogins).slice(0, PULL_REQUEST_REVIEW_SUMMARY_LIMIT),
+    otherReviewerCount: others.size,
+    waitingSince,
+    requiredChecksState,
+    autoMergeEnabled: pr.autoMergeRequest !== null,
+    inMergeQueue: pr.isInMergeQueue,
+    checksSettledAt: checksSettledAt(pr),
+    ...(!readsOpenThreads(pr)
+      ? { openThreads: { count: 0, lastReplyAt: null } }
+      : threads
+        ? { openThreads: openThreads(threads, author) }
+        : {}),
+  };
+}
+
+const latestOf = (times: ReadonlyArray<string | null>) =>
+  times.reduce<string | null>(
+    (latest, at) => (at !== null && (latest === null || at > latest) ? at : latest),
+    null,
+  );
+
+// Skipped and neutral suites can settle long after the run, as when a workflow skips on merge.
+const UNTIMED_CONCLUSIONS = new Set(["SKIPPED", "NEUTRAL", "STALE"]);
+
+function checksSettledAt(pr: SummarizedPullRequest): string | null {
+  const commit = nodesOf(pr.commits)[0]?.commit;
+  const state = commit?.statusCheckRollup?.state;
+  if (!commit?.checkSuites || commit.checkSuites.pageInfo.hasNextPage) return null;
+  if (state !== "SUCCESS") return null;
+  return latestOf([
+    ...nodesOf(commit.checkSuites).map((suite) =>
+      suite.status === "COMPLETED" && !UNTIMED_CONCLUSIONS.has(suite.conclusion ?? "")
+        ? trimmed(suite.updatedAt)
+        : null,
+    ),
+    ...(commit.status?.contexts ?? []).map((context) => trimmed(context.createdAt)),
+  ]);
+}
+
+export type OpenThreadsRead = NonNullable<
+  NonNullable<PullRequestOpenThreads.Result["repository"]>["pullRequest"]
+>["reviewThreads"];
+
+const human = <A extends { readonly __typename: string }>(
+  actor: A | null | undefined,
+): actor is A => !!actor && actor.__typename !== "Bot";
+
+/**
+ * Whether an unresolved thread could be a human's. Every thread a human opens belongs to one of
+ * their reviews, so without one, or without an unresolved thread, there is nothing to read.
+ */
+export function readsOpenThreads(pr: SummarizedPullRequest) {
+  const author = trimmed(pr.author?.login)?.toLowerCase();
+  return (
+    nodesOf(pr.reviewThreads).some((thread) => !thread.isResolved) &&
+    [
+      ...nodesOf(pr.reviews),
+      ...nodesOf(pr.latestReviews),
+      ...nodesOf(pr.latestOpinionatedReviews),
+    ].some((review) => human(review.author) && review.author.login.toLowerCase() !== author)
+  );
+}
+
+function openThreads(threads: OpenThreadsRead, author: string | undefined) {
+  const open = nodesOf(threads).flatMap((thread) => {
+    const opener = nodesOf(thread.opener)[0];
+    return !thread.isResolved &&
+      human(opener?.author) &&
+      opener.author.login.toLowerCase() !== author
+      ? [{ opener, latest: nodesOf(thread.latest)[0] }]
+      : [];
+  });
+  return {
+    count: open.length,
+    lastReplyAt: latestOf(
+      open.map(({ opener, latest }) =>
+        trimmed(human(latest?.author) ? latest.createdAt : opener.createdAt),
+      ),
+    ),
+  };
+}
+
+export function toSummaryRequiredChecksState(
+  contexts: ReadonlyArray<GitHubCheckContext>,
+): PullRequestChecksState | null {
+  if (contexts.some((check) => typeof check.isRequired !== "boolean")) return null;
+  return rollupChecksState(contexts.filter((check) => check.isRequired)) ?? "passing";
+}
+
 export function toPullRequestSummary(
-  pr: PullRequestSummaryFields & Parameters<typeof toStackMembership>[0],
+  pr: SummarizedPullRequest,
+  requiredChecksState: PullRequestChecksState | null = null,
+  threads?: OpenThreadsRead,
 ): GitHubPullRequestSummary {
+  const checksState = rollupChecksState(rollupStates(pr.commits));
+  const review = toReviewSummary(
+    pr,
+    checksState === "failing" ? requiredChecksState : checksState,
+    threads,
+  );
   return {
     number: pr.number,
     title: pr.title,

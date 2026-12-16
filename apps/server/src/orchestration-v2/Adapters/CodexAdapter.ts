@@ -7513,6 +7513,19 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           }).pipe(Effect.orDie),
         );
 
+        const markOverloadRecovery = (
+          failure: OrchestrationV2ProviderFailure,
+          errorInfo: CodexErrorInfo | undefined,
+          code: string | null,
+        ) => {
+          const status = codexExhaustionHttpStatus(errorInfo);
+          return failure.class === "provider_error" &&
+            (code === "serverOverloaded" ||
+              (code === "responseTooManyFailedAttempts" && status !== null && status >= 500))
+            ? { ...failure, recoveryKind: "provider_overload" as const }
+            : failure;
+        };
+
         const makeRootTerminalEvent = Effect.fn("CodexAdapter.makeRootTerminalEvent")(
           function* (input: {
             readonly context: ActiveCodexTurnContext;
@@ -7553,6 +7566,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                       }),
                       input.failureMessage,
                     );
+              failure = markOverloadRecovery(
+                failure,
+                input.failureErrorInfo,
+                failureCode ?? failure.code,
+              );
               const retry = input.providerRetry;
               const notification = input.context.latestProviderFailure;
               // Codex 0.164 reports an exhausted stream error as `other` with the same details.
@@ -7573,7 +7591,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   (notification?.failure.class === "transport_error" &&
                     input.failureMessage === notification.nativeMessage))
               ) {
-                failure = { ...failure, class: "transport_error" };
+                const { recoveryKind: _recoveryKind, ...transportFailure } = failure;
+                failure = { ...transportFailure, class: "transport_error" };
               }
               const failureItemId = codexFailureItemId(input.context);
               return {

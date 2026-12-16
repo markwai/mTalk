@@ -371,7 +371,7 @@ describe("FleetSettingsService", () => {
       }).pipe(
         Effect.scoped,
         Effect.provide(
-          Layer.merge(
+          Layer.mergeAll(
             ServerSettingsModule.layerTest(),
             ServerConfig.layerTest(settingsDir, settingsDir),
             mockProfile.layer,

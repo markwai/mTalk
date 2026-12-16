@@ -179,7 +179,8 @@ function sameProjectWorktreePolicies(left: ServerSettings, right: ServerSettings
 type LimitRecoverySettings = Pick<
   ServerSettings,
   "autoResumeLimitedThreads" | "snoozeLimitedThreads"
->;
+> &
+  Partial<Pick<ServerSettings, "autoRetryOverloadedThreads" | "overloadRetryWindow">>;
 
 export function storageCleanupThreadIdle(
   thread: OrchestrationV2ThreadShell,
@@ -218,15 +219,21 @@ function heldForLimitRecovery(
 ): boolean {
   if (
     thread.status !== "failed" ||
-    thread.lastErrorClass !== "usage_limit" ||
-    !thread.usageLimitResetAt ||
+    (thread.lastErrorClass !== "usage_limit" &&
+      thread.providerRecoveryKind !== "provider_overload") ||
     thread.archivedAt !== null ||
     thread.settledOverride === "settled"
   )
     return false;
-  const resetMs = Date.parse(thread.usageLimitResetAt);
+  const overload = thread.providerRecoveryKind === "provider_overload";
+  const resetAt = overload ? (thread.providerRecoveryAt ?? null) : thread.usageLimitResetAt;
+  if (!resetAt) return false;
+  const resetMs = Date.parse(resetAt);
   const recovery = thread.limitRecovery;
-  if (recovery?.runId === thread.latestRunId && recovery.resetAt === thread.usageLimitResetAt)
+  if (
+    recovery?.runId === thread.latestRunId &&
+    ((overload && recovery.kind === "provider_overload") || recovery.resetAt === resetAt)
+  )
     // An auto-resume holds until its continuation replaces the failed run.
     return recovery.autoResume || (recovery.snooze === true && resetMs > now);
   // The recovery worker arms this failure on a later tick; hold it until then.
@@ -238,6 +245,9 @@ function heldForLimitRecovery(
     now - resetMs > MAX_OVERDUE_ARM_MS
   )
     return false;
+  if (overload) {
+    return settings.autoRetryOverloadedThreads === true;
+  }
   return settings.autoResumeLimitedThreads || (settings.snoozeLimitedThreads && resetMs > now);
 }
 
@@ -1857,6 +1867,11 @@ const make = Effect.gen(function* () {
           return (
             currentSettings.autoResumeLimitedThreads !== serverSettings.autoResumeLimitedThreads ||
             currentSettings.snoozeLimitedThreads !== serverSettings.snoozeLimitedThreads ||
+            currentSettings.autoRetryOverloadedThreads !==
+              serverSettings.autoRetryOverloadedThreads ||
+            currentSettings.overloadRetryWindow.start !==
+              serverSettings.overloadRetryWindow.start ||
+            currentSettings.overloadRetryWindow.end !== serverSettings.overloadRetryWindow.end ||
             Object.keys(settings).some(
               (key) =>
                 current[key as keyof typeof settings] !== settings[key as keyof typeof settings],

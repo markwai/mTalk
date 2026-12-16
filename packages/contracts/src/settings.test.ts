@@ -10,7 +10,6 @@ import {
 } from "./providerInstance.ts";
 import {
   ClientSettingsSchema,
-  ClientSettingsPatch,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
   requiredScopesForServerSettingsPatch,
@@ -23,7 +22,6 @@ import {
   withIdleCompaction,
 } from "./settings.ts";
 
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
@@ -345,17 +343,17 @@ describe("server model preferences", () => {
 });
 
 describe("chat width settings", () => {
-  it("defaults chatCustomWidthRem and accepts custom width patches within bounds", () => {
+  it("defaults chatCustomWidthRem and accepts custom widths within bounds", () => {
     expect(decodeClientSettings({ chatWidth: "wide" })).toMatchObject({
       chatWidth: "wide",
       chatCustomWidthRem: 60,
     });
-    expect(decodeClientSettingsPatch({ chatWidth: "custom", chatCustomWidthRem: 84 })).toEqual({
+    expect(decodeClientSettings({ chatWidth: "custom", chatCustomWidthRem: 84 })).toMatchObject({
       chatWidth: "custom",
       chatCustomWidthRem: 84,
     });
-    expect(() => decodeClientSettingsPatch({ chatCustomWidthRem: 38 })).toThrow();
-    expect(() => decodeClientSettingsPatch({ chatCustomWidthRem: 122 })).toThrow();
+    expect(() => decodeClientSettings({ chatCustomWidthRem: 38 })).toThrow();
+    expect(() => decodeClientSettings({ chatCustomWidthRem: 122 })).toThrow();
   });
 });
 it.each(["chatgpt", "openai"])(
@@ -386,8 +384,5 @@ describe("composer context strip default", () => {
     expect(
       decodeClientSettings({ persistComposerContextStrip: false }).persistComposerContextStrip,
     ).toBe(false);
-    expect(decodeClientSettingsPatch({ persistComposerContextStrip: false })).toEqual({
-      persistComposerContextStrip: false,
-    });
   });
 });

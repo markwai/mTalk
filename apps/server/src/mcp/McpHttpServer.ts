@@ -339,18 +339,25 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const runtimeModeCeiling = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
   const linksDisabled = managedCapabilityDenial(serverSettings.managedPolicy, "linkedEnvironments");
-  // A managed policy turns links off here: they wait until it no longer does.
+  // A managed policy or "Fleet links on this Mac" turns links off here: they wait until it no longer does.
   const linkedEnvironmentsOff = HttpServerResponse.jsonUnsafe(
-    { error: "linked_environments_off", message: linksDisabled },
+    {
+      error: "linked_environments_off",
+      message:
+        linksDisabled ??
+        'Linked environments is off on this machine. Turn on "Fleet links on this Mac" in Settings → Environments.',
+    },
     { status: 403, headers: { "cache-control": "no-store" } },
   );
   const settingsFlags = serverSettings.getSettings.pipe(
     Effect.map((settings) => ({
+      linkedEnvironments: linksDisabled === undefined && settings.linkedEnvironmentsEnabled,
       agentFeedback: settings.agentFeedback.mode,
       workflows: settings.workflowsEnabled,
       threadGroups: settings.threadGroupsEnabled,
     })),
     Effect.orElseSucceed(() => ({
+      linkedEnvironments: false,
       agentFeedback: "off" as const,
       workflows: false,
       threadGroups: false,
@@ -432,10 +439,8 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
-    const { agentFeedback, workflows, threadGroups } = yield* settingsFlags;
-    if (limited.client?.linked === true && linksDisabled !== undefined) {
-      return linkedEnvironmentsOff;
-    }
+    const { linkedEnvironments, agentFeedback, workflows, threadGroups } = yield* settingsFlags;
+    if (limited.client?.linked === true && !linkedEnvironments) return linkedEnvironmentsOff;
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
     // A hung forge CLI must not hold the request past the client's connect timeout, and an
     // abandoned wait must not interrupt the lookup, or every retry starts it over.
@@ -451,7 +456,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
     return {
       ...limited,
-      linkedEnvironments: linksDisabled === undefined,
+      linkedEnvironments,
       agentFeedback,
       workflows,
       threadGroups,

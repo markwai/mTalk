@@ -5,7 +5,7 @@ import type {
   UsageLimitSourceAccount,
 } from "@t3tools/contracts";
 import { isPastReset } from "@t3tools/shared/usageLimits";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import { hubAccountName, hubCooldownCurrent } from "./hubAccounts.ts";
 import { usageRowLimits, usageRowStatus, type UsageAccountRow } from "./rows.ts";
@@ -153,7 +153,7 @@ export function summarizeAccountCapabilities(
     readonly routedModels?: readonly string[] | undefined;
     readonly keptForFable?: boolean | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): readonly AccountFeatureBadge[] {
   const badges: AccountFeatureBadge[] = [];
   const models = new Set<string>(

@@ -1,4 +1,4 @@
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { organizerOptions } from "./workstreamEngine.ts";
 import { launchedWorkstream } from "@t3tools/shared/mtalk/workstreamChat";
@@ -325,7 +325,7 @@ it("defaults on and explains plan quota, estimates and unknown charges before ch
       unavailableUntil: null,
       models: [plan, model("unknown"), { ...model("priced"), rates: { input: 2, output: 8 } }],
     },
-    mFallback,
+    mSource,
   );
   expect(view.selected).toBe("auto");
   expect(view.summary).toContain("Uses plan quota");

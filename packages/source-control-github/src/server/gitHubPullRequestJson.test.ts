@@ -24,7 +24,7 @@ import {
 } from "./gitHubPullRequestJson.ts";
 import {
   PullRequestOpenThreads,
-  PullRequestSummary,
+  PullRequestSummaryWithStacks,
   PullRequestWatchFingerprint,
 } from "./pullRequestBatches.graphql.ts";
 import {
@@ -40,7 +40,11 @@ import {
   ReviewThreads,
 } from "./pullRequestReviews.graphql.ts";
 
-const decodeSummaryResult = Schema.decodeUnknownSync(PullRequestSummary.result);
+const decodeStackedSummaryResult = Schema.decodeUnknownSync(PullRequestSummaryWithStacks.result);
+const decodeSummaryResult = (input: { readonly repository: { readonly pullRequest: object } }) =>
+  decodeStackedSummaryResult({
+    repository: { pullRequest: { stack: null, stackEntry: null, ...input.repository.pullRequest } },
+  });
 const decodeOpenThreads = Schema.decodeUnknownSync(PullRequestOpenThreads.result);
 
 const through =

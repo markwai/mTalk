@@ -28,6 +28,7 @@ import type {
   PullRequestReactionContent,
   PullRequestReviewCommentDraft,
   PullRequestGateOpinion,
+  PullRequestReviewSummary,
   PullRequestReviewDecision,
   PullRequestThreadCommentsResult,
   PullRequestReviewVerdict,

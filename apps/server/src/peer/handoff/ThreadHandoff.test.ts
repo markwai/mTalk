@@ -356,6 +356,7 @@ const serveBox = (
       Layer.provide(
         layerProjects(projects).pipe(Layer.provideMerge(RepositoryIdentityResolver.layer)),
       ),
+      Layer.provide(layerFolders(scratch)),
       Layer.provide(layerBoxSupport),
       Layer.provide(layerCore),
       Layer.provide(layerUploads),
@@ -516,6 +517,12 @@ const makeLaptop = (
       Layer.provide(
         layerProjects(laptopProjects).pipe(Layer.provideMerge(RepositoryIdentityResolver.layer)),
       ),
+      // The stub answers ThreadHandoff before the support graph's real folders can.
+      Layer.provide(
+        layerFolders(
+          scratchProjectId === undefined ? undefined : { projectId: scratchProjectId, root: "" },
+        ),
+      ),
       Layer.provide(
         McpToolkitSupport.layerMcpToolkitSupport.pipe(
           Layer.provideMerge(
@@ -525,11 +532,6 @@ const makeLaptop = (
                 : { projectId: scratchProjectId, root: "" },
             ),
           ),
-        ),
-      ),
-      Layer.provide(
-        layerFolders(
-          scratchProjectId === undefined ? undefined : { projectId: scratchProjectId, root: "" },
         ),
       ),
       Layer.provide(seedProjects(laptopProjects)),

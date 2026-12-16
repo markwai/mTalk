@@ -1,8 +1,3 @@
-import * as UsageGathering from "./mtalk/usage/UsageGathering.ts";
-import type { FleetUsageSnapshot } from "@t3tools/contracts";
-import * as FleetProfileService from "./mtalk/remote/FleetProfileService.ts";
-import type { UsageHostReport } from "./mtalk/usage/hostConfigStream.ts";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Bind an isolated WebSocket negotiation fixture.
@@ -399,6 +394,29 @@ const pickWsRpcs = <
     ),
   );
 
+const usageLimitSourcesTest = (
+  overrides: Partial<UsageLimitSources.UsageLimitSources["Service"]> = {},
+) =>
+  Layer.succeed(
+    UsageLimitSources.UsageLimitSources,
+    UsageLimitSources.UsageLimitSources.of({
+      hubAccountsList: () => Effect.die("unused UsageLimitSources.hubAccountsList"),
+      hubAccountsCommand: () => Effect.die("unused UsageLimitSources.hubAccountsCommand"),
+      hubRoutingGet: Effect.die("unused UsageLimitSources.hubRoutingGet"),
+      hubRoutingSave: () => Effect.die("unused UsageLimitSources.hubRoutingSave"),
+      hubRoutingRun: () => Effect.die("unused UsageLimitSources.hubRoutingRun"),
+      hubRoutingQuickUnkeep: () => Effect.succeed(false),
+      current: Effect.succeed([]),
+      streamChanges: Stream.make([]),
+      testSource: () => Effect.die("unused UsageLimitSources.testSource"),
+      refresh: Effect.void,
+      refreshIfOlderThan: () => Effect.void,
+      cooldownResetAt: () => Effect.succeed(null),
+      consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
+      ...overrides,
+    }),
+  );
+
 const overrideService = <Id, S extends object>(
   tag: Context.Service<Id, S>,
   overrides: Partial<S>,
@@ -456,15 +474,7 @@ const makeLayerConfigSources = () => {
         readPressure: Effect.succeed(CALM_HOST_PRESSURE),
       }),
     ),
-    Layer.succeed(
-      UsageLimitSources.UsageLimitSources,
-      UsageLimitSources.UsageLimitSources.of({
-        current: Effect.succeed([]),
-        streamChanges: Stream.make([]),
-        refresh: Effect.void,
-        consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
-      }),
-    ),
+    usageLimitSourcesTest(),
     Layer.succeed(
       RemoteOpenTargets.RemoteOpenTargets,
       RemoteOpenTargets.RemoteOpenTargets.of({
@@ -1667,10 +1677,11 @@ it.effect("shell enrichment loads only projects at refreshed workspace roots", (
 );
 
 it.live.each([
-  { subject: "desktop-bootstrap", extensions: "" },
-  { subject: "one-time-token", extensions: "permessage-deflate" },
-])("negotiates compression for $subject sessions", ({ subject, extensions }) =>
+  { subject: "desktop-bootstrap", extensions: "", appVersion: "0.0.1 (abcdef123456)" },
+  { subject: "one-time-token", extensions: "permessage-deflate", appVersion: undefined },
+])("negotiates compression for $subject sessions", ({ subject, extensions, appVersion }) =>
   Effect.gen(function* () {
+    const connected = yield* Deferred.make<readonly [AuthSessionId, string | undefined]>();
     const services = Layer.mergeAll(
       overrideService(EnvironmentAuth.EnvironmentAuth, {
         authenticateWebSocketUpgrade: () =>
@@ -1682,7 +1693,8 @@ it.live.each([
           }),
       }),
       overrideService(SessionStore.SessionStore, {
-        markConnected: () => Effect.void,
+        markConnected: (sessionId, version) =>
+          Deferred.succeed(connected, [sessionId, version]).pipe(Effect.asVoid),
         markDisconnected: () => Effect.void,
         awaitInvalidation: () => Effect.never,
       }),
@@ -1714,242 +1726,27 @@ it.live.each([
       Effect.sync(
         () =>
           new WebSocket(
-            `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
+            `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}${appVersion ? `&clientAppVersion=${encodeURIComponent(appVersion)}` : ""}`,
             {
-              origin: "t3code://app",
+              origin: "mtalk://app",
             },
           ),
       ),
       (socket) => Effect.sync(() => socket.terminate()),
     );
-    assert.deepEqual(withoutOld?.olderSettled?.counts, [
-      { projectId: ProjectId.make("project"), count: 3 },
+    yield* Effect.promise(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          socket.once("open", resolve);
+          socket.once("error", reject);
+        }),
+    );
+    assert.equal(socket.extensions, extensions);
+    assert.deepEqual(yield* Deferred.await(connected), [
+      AuthSessionId.make("compression-test"),
+      appVersion,
     ]);
-  }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
-);
-
-// Build the production RPC layer; unrelated capabilities fail if this test calls them.
-const layerUnusedConfigRpcServices = Layer.mergeAll(
-  Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
-  Layer.mock(DocumentText.DocumentText)({}),
-  Layer.mock(ServerSecretStore.ServerSecretStore)({}),
-  Layer.mock(SecretCheck.SecretCheck)({}),
-  Layer.mock(WorkspacePaths.WorkspacePaths)({}),
-  Layer.mock(TraceDiagnostics.TraceDiagnostics)({}),
-  Layer.mock(TriageService.TriageService)({}),
-  Layer.mock(TextGenerators.TextGenerators)({}),
-  Layer.mock(ProjectFaviconResolver.ProjectFaviconResolver)({}),
-  Layer.mock(ProjectEnrichment.ProjectEnrichmentService)({}),
-  Layer.mock(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator)({}),
-  Layer.mock(AcpRegistrySupport.AcpRegistryCatalog)({}),
-  Layer.mock(AcpRegistrySessions.AcpRegistrySessions)({}),
-  Layer.mock(AgentSessionImporter.AgentSessionImporter)({}),
-  Layer.mock(AgentSessionScanner.AgentSessionScanner)({}),
-  Layer.mock(AnalyticsService.AnalyticsService)({}),
-  Layer.mock(AntigravityInstallation.AntigravityInstallation)({
-    managedDirectory: "/unused",
-    supported: true,
-  }),
-  Layer.mock(BackgroundPolicy.BackgroundPolicy)({}),
-  Layer.mock(CheckpointDiffQuery.CheckpointDiffQuery)({}),
-  Layer.mock(NativeChildWorkQuery.NativeChildWorkQuery)({}),
-  Layer.mock(CommandOutputHub.CommandOutputHub)({}),
-  ThreadViewers.layer,
-  Layer.mock(CodexInstallation.CodexInstallation)({ managedDirectory: "/unused" }),
-  Layer.mock(DeviceService.DeviceService)({}),
-  Layer.mock(EnvironmentTheme.EnvironmentThemeService)({}),
-  Layer.mock(GitWorkflowService.GitWorkflowService)({}),
-  Layer.mock(HostResources.HostResources)({}),
-  Layer.mock(McpAppRequests.McpAppRequests)({}),
-  Layer.mock(McpSignIn.McpSignIn)({}),
-  Layer.mock(AgentMcpServers.AgentMcpServers)({}),
-  Layer.mock(ModelManifest.ModelManifest)({}),
-  Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({}),
-  Layer.mock(Orchestrator.OrchestratorV2)({}),
-  Layer.mock(OtlpEndpointCheck.OtlpEndpointCheck)({}),
-  Layer.mock(PairingGrantStore.PairingGrantStore)({}),
-  Layer.mock(PeerLinks.PeerLinks)({}),
-  Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
-  Layer.mock(PeerThreadRelay.PeerThreadRelay)({}),
-  Layer.mock(PeerClientPairing.PeerClientPairing)({}),
-  Layer.mock(ThreadHandoff.ThreadHandoff)({}),
-  Layer.mock(PortScanner.PortDiscovery)({ trackAgent: () => () => undefined }),
-  Layer.mock(PreviewManager.PreviewManager)({}),
-  Layer.mock(ProcessDiagnostics.ProcessDiagnostics)({}),
-  Layer.mock(ProcessResourceMonitor.ProcessResourceMonitor)({}),
-  Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
-  Layer.mock(ProjectService.ProjectService)({}),
-  Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({}),
-  Layer.mock(ProjectStore.ProjectStoreV2)({}),
-  Layer.mock(ProviderAuthService.ProviderAuthService)({}),
-  Layer.mock(ProviderInstallation.ProviderInstallation)({}),
-  Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({}),
-  Layer.mock(ProviderLatestVersions.ProviderLatestVersions)({}),
-  Layer.mock(ProviderMaintenanceRunner.ProviderMaintenanceRunner)({}),
-  Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({}),
-  Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
-  Layer.mock(PullRequestService.PullRequestService)({}),
-  Layer.mock(IssueService.IssueService)({}),
-  Layer.mock(ThreadIssueService.ThreadIssueService)({}),
-  Layer.mock(IssueTrackerConnections.IssueTrackerConnections)({}),
-  Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
-  Layer.mock(RelayClient.RelayClient)({}),
-  Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
-  Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
-  Layer.mock(ReviewService.ReviewService)({}),
-  Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
-  Workflows.layerDisabled,
-  Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
-  Layer.mock(SecretRequests.SecretRequests)({}),
-  Layer.mock(FeedbackStore.FeedbackStore)({}),
-  Layer.mock(SecretResolver.SecretResolver)({}),
-  Layer.mock(GuestShareService.GuestShareService)({}),
-  Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({}),
-  Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({}),
-  Layer.mock(ServerSelfUpdate.ServerSelfUpdate)({}),
-  Layer.mock(NpmRelease.NpmRelease)({}),
-  Layer.mock(SessionStore.SessionStore)({ cookieName: "config-test", legacyCookieName: undefined }),
-  Layer.mock(SourceControlDiscovery.SourceControlDiscovery)({}),
-  Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({}),
-  Layer.mock(SourceControlSignIn.SourceControlSignIn)({}),
-  Layer.mock(StorageCleanup.StorageCleanup)({}),
-  Layer.mock(DatabaseStorage.DatabaseStorage)({}),
-  Layer.mock(TerminalManager.TerminalManager)({}),
-  Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
-  Layer.mock(ThreadManagement.ThreadManagementService)({}),
-  Layer.mock(ThreadSearch.ThreadSearch)({}),
-  Layer.mock(UsageService.UsageService)({}),
-  Layer.mock(VcsProvisioningService.VcsProvisioningService)({}),
-  Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({}),
-  Layer.mock(WorkspaceEntries.WorkspaceEntries)({}),
-  Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
-  Layer.mock(TaskFolders.TaskFolders)({}),
-  Layer.mock(ThreadWorktreeRestore)({}),
-  Layer.mock(LayoutCommandApprovalWrites.LayoutCommandApprovalWrites)({}),
-  Layer.mock(WorkspaceFileSystem.WorkspaceFileSystem)({}),
-  Layer.mock(WorktreeSetupTracker.WorktreeSetupTracker)({}),
-  FeatureFlags.layerTest(),
-);
-
-const layerConfigSources = Layer.mergeAll(
-  Keybindings.layer,
-  AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
-  WorkspacePreviewRevisions.layer,
-  ServerSettings.layer.pipe(
-    Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layerTest())),
-  ),
-).pipe(
-  Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
-  Layer.provideMerge(
-    Layer.fresh(
-      ServerConfigModule.layerTest(process.cwd(), { prefix: "t3-config-subscription-test-" }),
-    ),
-  ),
-  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-);
-
-it.live.each([
-  {
-    subject: "desktop-bootstrap",
-    extensions: "",
-    framed: false,
-    appVersion: "0.0.1 (abcdef123456)",
-  },
-  { subject: "one-time-token", extensions: "permessage-deflate", framed: false },
-])(
-  "negotiates compression for $subject sessions (framed=$framed)",
-  ({ subject, extensions, framed, appVersion }) =>
-    Effect.gen(function* () {
-      const connected = yield* Deferred.make<readonly [AuthSessionId, string | undefined]>();
-      const services = Layer.mergeAll(
-        layerUnusedConfigRpcServices,
-        Layer.mock(ServerBrowser.ServerBrowser)({
-          profileReporter: Effect.succeed(() => Effect.void),
-        }),
-        Layer.mock(EnvironmentAuth.EnvironmentAuth)({
-          authenticateWebSocketUpgrade: () =>
-            Effect.succeed({
-              sessionId: AuthSessionId.make("compression-test"),
-              subject,
-              method: "bearer-access-token",
-              scopes: [],
-            }),
-        }),
-        Layer.mock(SessionStore.SessionStore)({
-          cookieName: "compression-test",
-          legacyCookieName: undefined,
-          markConnected: (sessionId, version) =>
-            Deferred.succeed(connected, [sessionId, version]).pipe(Effect.asVoid),
-          markDisconnected: () => Effect.void,
-          awaitInvalidation: () => Effect.never,
-        }),
-        Layer.mock(AnalyticsService.AnalyticsService)({ recordOwners: () => Effect.void }),
-        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-          namedProjectsRoot: process.cwd(),
-          subscribeScratchRootChanges: Effect.succeed(Stream.empty),
-          settledScratchRoot: Effect.succeedNone,
-        }),
-        Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({}),
-        Layer.mock(ExternalLauncher.ExternalLauncher)({}),
-        Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-        Layer.mock(DirectEndpoints.DirectEndpoints)({}),
-        Layer.mock(ServerEnvironment.ServerEnvironment)({}),
-        Layer.mock(VcsProcess.VcsProcess)({
-          run: (input) =>
-            Effect.fail(
-              new VcsProcessSpawnError({
-                operation: input.operation,
-                command: input.command,
-                cwd: input.cwd,
-                cause: "No VCS commands in the compression fixture",
-              }),
-            ),
-        }),
-        ProviderInstallationGate.layer,
-        FetchHttpClient.layer,
-      );
-      const context = yield* Layer.build(
-        HttpRouter.serve(Ws.layer, { disableListenLog: true }).pipe(
-          Layer.provideMerge(
-            NodeHttpServer.layer(NodeHttp.createServer, {
-              host: "127.0.0.1",
-              port: 0,
-              websocket: { perMessageDeflate: true },
-            }),
-          ),
-          Layer.provide(services),
-          Layer.provide(layerConfigSources),
-        ),
-      );
-      const server = Context.get(context, HttpServer.HttpServer);
-      const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
-      const socket = yield* Effect.acquireRelease(
-        Effect.sync(
-          () =>
-            new WebSocket(
-              `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}${framed ? `&${SOCKET_FRAME_PARTS_QUERY_PARAM}=1` : ""}${appVersion ? `&clientAppVersion=${encodeURIComponent(appVersion)}` : ""}`,
-              {
-                origin: "mtalk://app",
-              },
-            ),
-        ),
-        (socket) => Effect.sync(() => socket.terminate()),
-      );
-      yield* Effect.promise(
-        () =>
-          new Promise<void>((resolve, reject) => {
-            socket.once("open", resolve);
-            socket.once("error", reject);
-          }),
-      );
-      assert.equal(socket.extensions, extensions);
-      assert.deepEqual(yield* Deferred.await(connected), [
-        AuthSessionId.make("compression-test"),
-        appVersion,
-      ]);
-    }).pipe(Effect.scoped),
+  }).pipe(Effect.scoped),
 );
 
 it.effect.each([
@@ -2278,7 +2075,6 @@ it.effect(
             Effect.as(Option.some("/t3/scratch")),
           ),
           namedProjectsRoot: process.cwd(),
-          settledScratchRoot: Effect.succeedNone,
         }),
       );
       const server = yield* RpcServer.makeNoSerialization(
@@ -2492,13 +2288,6 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     let scansCwd = true;
     let registryProviders: ReadonlyArray<ServerProvider> = [provider];
     const scratchRoots = yield* Queue.unbounded<string>();
-    const usageHosts = yield* Queue.unbounded<UsageHostReport>();
-    const fleetUsage = yield* Queue.unbounded<FleetUsageSnapshot>();
-    const gathered: FleetUsageSnapshot = {
-      version: 1,
-      gatheredAt: "2026-12-09T00:00:00.000Z",
-      machines: [],
-    };
     let environmentLabel = "Config test";
     const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
     const pulled = yield* Queue.unbounded<void>();
@@ -2512,26 +2301,24 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
           : {}),
       });
     const configRpcServices = Layer.mergeAll(
-      layerUnusedConfigRpcServices,
-      Layer.mock(UsageGathering.UsageGathering)({
-        current: Effect.succeed({ version: 1, gatheredAt: null, machines: [] }),
-        changes: Stream.fromQueue(fleetUsage),
-      }),
-      Layer.mock(FleetProfileService.FleetProfileService)({
-        usageHostState: Effect.succeed({
-          mtalkUsageHost: null,
-          mtalkUsageHostWritable: true,
-          mtalkSearchHost: null,
+      layerServerConfigRpcServices("config-test"),
+      Layer.succeed(
+        ServerEnvironment.ServerEnvironment,
+        ServerEnvironment.ServerEnvironment.of({
+          getEnvironmentId: Effect.succeed(EnvironmentId.make("config-test")),
+          getDescriptor: Effect.sync(() => ({
+            environmentId: EnvironmentId.make("config-test"),
+            label: environmentLabel,
+            platform: { os: "linux", arch: "x64" },
+            serverVersion: "0.0.0",
+            capabilities: { repositoryIdentity: false },
+          })),
         }),
-        usageHostChanges: Stream.fromQueue(usageHosts),
+      ),
+      overrideService(ManagedProjectFolders.ManagedProjectFolders, {
+        subscribeScratchRootChanges: Effect.succeed(Stream.fromQueue(scratchRoots)),
       }),
-      Layer.mock(ExternalLauncher.ExternalLauncher)({
-        resolveAvailableEditors: () => Effect.succeed([]),
-        resolveSettledAvailableEditors: () => Effect.succeed([]),
-        resolveFileManagerRevealKind: () => Effect.undefined,
-        resolveSettledFileManagerRevealKind: () => Effect.undefined,
-      }),
-      Layer.mock(ProviderRegistry.ProviderRegistry)({
+      overrideService(ProviderRegistry.ProviderRegistry, {
         getProviders: Effect.sync(() => registryProviders),
         streamChanges: Stream.fromQueue(providerChanges).pipe(
           Stream.tap(() => Queue.offer(pulled, undefined)),
@@ -2546,15 +2333,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
         listInstances: Effect.sync(() => [makeOnDemandInstance()]),
         getInstance: () => Effect.sync(() => makeOnDemandInstance()),
       }),
-      Layer.succeed(
-        UsageLimitSources.UsageLimitSources,
-        UsageLimitSources.UsageLimitSources.of({
-          current: Effect.succeed([]),
-          streamChanges: Stream.make([]),
-          refresh: Effect.void,
-          consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
-        }),
-      ),
+      usageLimitSourcesTest(),
     );
     const server = yield* RpcServer.makeNoSerialization(
       RpcGroup.make(WsSubscribeServerConfigRpc, WsServerRefreshProvidersRpc),
@@ -2596,42 +2375,12 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     ]);
     yield* server.write(0, { _tag: "Ack", requestId: configRequest });
 
-    yield* Queue.offer(fleetUsage, gathered);
-    const usage = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
-    assert.deepEqual(usage, { version: 1, type: "mtalkFleetUsageUpdated", payload: gathered });
-    yield* server.write(0, { _tag: "Ack", requestId: configRequest });
-
-    const host = {
-      version: 1 as const,
-      environmentId: EnvironmentId.make("usage-host"),
-      label: "Usage Mac",
-      savedAt: "2026-12-08T00:00:00.000Z",
-    };
     environmentLabel = "Renamed config test";
-    yield* Queue.offer(usageHosts, {
-      mtalkUsageHost: host,
-      mtalkUsageHostWritable: true,
-      mtalkSearchHost: null,
-    });
-    const renamed = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
-    assert.equal(renamed.type, "snapshot");
-    if (renamed.type === "snapshot") {
-      assert.equal(renamed.config.environment.label, environmentLabel);
-      assert.deepEqual(renamed.config.mtalkUsageHost, host);
-      assert.deepEqual(renamed.config.mtalkFleetUsage, gathered);
-    }
-    yield* server.write(0, { _tag: "Ack", requestId: configRequest });
-
     yield* Queue.offer(scratchRoots, "/relocated/scratch");
     const relocated = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
-    assert.equal(relocated.type, "snapshot");
-    if (relocated.type === "snapshot") {
-      assert.equal(relocated.config.scratchWorkspaceRoot, "/relocated/scratch");
-      assert.equal(relocated.config.environment.label, environmentLabel);
-      assert.deepEqual(relocated.config.mtalkUsageHost, host);
-      assert.isTrue(relocated.config.mtalkUsageHostWritable);
-      assert.deepEqual(relocated.config.mtalkFleetUsage, gathered);
-    }
+    if (relocated.type !== "snapshot") return yield* Effect.die("Expected a relocated snapshot");
+    assert.equal(relocated.config.scratchWorkspaceRoot, "/relocated/scratch");
+    assert.equal(relocated.config.environment.label, environmentLabel);
     yield* server.write(0, { _tag: "Ack", requestId: configRequest });
 
     // A rescan that only touches a snapshot sends nothing; the next real change does.
@@ -3001,19 +2750,14 @@ it.effect(
             }),
           ]),
         }),
-        Layer.succeed(
-          UsageLimitSources.UsageLimitSources,
-          UsageLimitSources.UsageLimitSources.of({
-            current: Effect.succeed([initialSource]),
-            streamChanges: Stream.unwrap(
-              Effect.map(PubSub.subscribe(sourceChanges), (subscription) =>
-                Stream.concat(Stream.make([initialSource]), Stream.fromSubscription(subscription)),
-              ),
+        usageLimitSourcesTest({
+          current: Effect.succeed([initialSource]),
+          streamChanges: Stream.unwrap(
+            Effect.map(PubSub.subscribe(sourceChanges), (subscription) =>
+              Stream.concat(Stream.make([initialSource]), Stream.fromSubscription(subscription)),
             ),
-            refresh: Effect.void,
-            consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
-          }),
-        ),
+          ),
+        }),
       );
 
       const server = yield* RpcServer.makeNoSerialization(

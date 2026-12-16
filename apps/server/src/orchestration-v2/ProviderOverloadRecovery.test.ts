@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- This pure helper test uses local wall-clock dates.
+// oxlint-disable effecttsgo/global-date -- This pure helper test uses local wall-clock dates.
 import { assert, describe, it } from "@effect/vitest";
 import {
   OVERLOAD_RETRY_MAX_ATTEMPTS,

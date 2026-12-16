@@ -7,7 +7,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "../../state/runtime.ts";
-import { msg, mFallback, type M } from "gt-i18n";
+import { msg, mSource, type M } from "gt-i18n";
 
 type DetectionCapability = Pick<ServerConfig, "mtalkUsageDetection"> | null | undefined;
 
@@ -43,14 +43,14 @@ export function usageDetectionView(
   };
 }
 
-export function usageOwnershipNotices(found: UsageHubDetection | null, resolve: M = mFallback) {
+export function usageOwnershipNotices(found: UsageHubDetection | null, resolve: M = mSource) {
   return (found?.ownershipUnverifiedPorts ?? []).map((port) => ({
     port,
     message: resolve(msg`Could not verify who owns the listener on port ${{ port }}.`),
   }));
 }
 
-export function usagePortFeedback(found: UsageHubDetection, resolve: M = mFallback): string | null {
+export function usagePortFeedback(found: UsageHubDetection, resolve: M = mSource): string | null {
   if (found.hubs.some((hub) => hub.added)) return resolve(msg("That hub is already added"));
   return found.hubs.length === 0
     ? resolve(msg("No hub with a standard management key was found on that port."))
@@ -59,7 +59,7 @@ export function usagePortFeedback(found: UsageHubDetection, resolve: M = mFallba
 
 export function usageCommandError(
   result: AtomCommandResult<unknown, unknown>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (result._tag === "Success" || isAtomCommandInterrupted(result)) return null;
   const failure = squashAtomCommandFailure(result);

@@ -63,6 +63,7 @@ export interface PullRequestServiceHarness {
   readonly service: PullRequestService.PullRequestService["Service"];
   readonly layer: Layer.Layer<PullRequestService.PullRequestService>;
   readonly projectService: ProjectService.ProjectService["Service"];
+  readonly serverSettings: ServerSettingsService.ServerSettingsService["Service"];
   readonly seedProject: (project: OrchestrationProjectShell) => Effect.Effect<void>;
   readonly bumpProjectTopology: (project: OrchestrationProjectShell) => Effect.Effect<void>;
   readonly setProjectIdentity: (
@@ -259,6 +260,7 @@ export function makePullRequestServiceHarness(
     const enrichment = Context.get(context, ProjectEnrichmentService.ProjectEnrichmentService);
     const projectService = Context.get(context, ProjectService.ProjectService);
     const service = Context.get(context, PullRequestService.PullRequestService);
+    const serverSettings = Context.get(context, ServerSettingsService.ServerSettingsService);
     let eventCounter = 0;
 
     const seedProject = (project: OrchestrationProjectShell) =>
@@ -347,6 +349,7 @@ export function makePullRequestServiceHarness(
       service,
       layer: Layer.succeed(PullRequestService.PullRequestService, service),
       projectService,
+      serverSettings,
       seedProject,
       bumpProjectTopology,
       setProjectIdentity,

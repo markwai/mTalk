@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- Retry-window arithmetic operates on local wall-clock dates.
+// oxlint-disable effecttsgo/global-date -- Retry-window arithmetic operates on local wall-clock dates.
 import type { OrchestrationV2ProviderFailure, OverloadRetryWindow } from "@t3tools/contracts";
 
 export const OVERLOAD_RETRY_DELAYS_MS = [60_000, 120_000, 300_000, 600_000, 900_000] as const;

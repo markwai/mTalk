@@ -1,3 +1,4 @@
+import { materializeReplayIdentity } from "../../../testkit/ReplayIdentity.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Connection, type DuplexTransport } from "@muse-code/sdk";

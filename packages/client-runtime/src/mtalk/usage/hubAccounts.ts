@@ -10,7 +10,7 @@ import type {
 } from "@t3tools/contracts";
 import { normalizedUsageHubUrl, usageHubOriginsMatch } from "@t3tools/shared/mtalk/usage/sources";
 import { parseUrl } from "@t3tools/shared/url";
-import { mFallback, msg, part, plural, type M } from "gt-i18n";
+import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 type WithoutSource<T> = T extends unknown ? Omit<T, "sourceId" | "hubRevision"> : never;
 export type HubAccountAction = WithoutSource<HubAccountsCommand>;
@@ -107,7 +107,7 @@ export function providerHubSources(
 
 export type ProviderHubSource = ReturnType<typeof providerHubSources>[number];
 
-export function hubAccountSummary(sources: readonly ProviderHubSource[], resolve: M = mFallback) {
+export function hubAccountSummary(sources: readonly ProviderHubSource[], resolve: M = mSource) {
   let count = 0;
   let on = 0;
   for (const source of sources) {
@@ -184,7 +184,7 @@ export function hubAccountConfirmation(
   account: HubAccount,
   removing: boolean,
   now: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const name = hubAccountName(account);
   const hub = snapshot.label;
@@ -209,7 +209,7 @@ export function hubCooldownLabel(
   account: HubAccount,
   formatTime: (iso: string) => string,
   now: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const reset = account.state?.windows
     .filter(

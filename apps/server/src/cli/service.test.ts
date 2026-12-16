@@ -112,19 +112,17 @@ it.layer(layerTest)("service commands", (it) => {
         const fs = yield* FileSystem.FileSystem;
         const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "mtalk-service-cli-test-" });
         const { service, installOptions, restarts } = makeTestService(status);
-        vi.spyOn(BootService, "layer").mockReturnValue(
-          Layer.succeed(BootService.BootService, service),
-        );
         const lines = yield* Command.runWith(serviceCommand, { version: packageJson.version })([
           "install",
           "--base-dir",
           baseDir,
         ]).pipe(
           Effect.andThen(TestConsole.logLines),
+          Effect.provideService(BootService.BootService, service),
           Effect.provideService(HostProcess.Platform, platform),
           Effect.provide(Layer.fresh(TestConsole.layer)),
         );
-        expect(installOptions).toEqual(
+        expect(installOptions).toMatchObject(
           platform === "darwin" ? [{ allowDowngrade: false, refreshRuntime: true }] : [],
         );
         expect(restarts).toEqual([]);

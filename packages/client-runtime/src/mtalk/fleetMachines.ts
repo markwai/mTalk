@@ -12,7 +12,7 @@ import {
 import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { shellRuntime, threadRuntimeIsActive } from "../state/models.ts";
@@ -368,10 +368,7 @@ function formatMachineLoadPressureItem(item: MachineLoadPressureItem, resolve: M
   }
 }
 
-export function formatMachineLoadActivity(
-  load: MachineLoad,
-  resolve: M = mFallback,
-): string | null {
+export function formatMachineLoadActivity(load: MachineLoad, resolve: M = mSource): string | null {
   if (load.tone === "offline") return null;
   if (load.activeThreads === 0) {
     return resolve(msg({ context: "machine load when no threads are running" })`Idle`);
@@ -383,7 +380,7 @@ export function formatMachineLoadActivity(
   );
 }
 
-export function formatMachineLoadSummary(load: MachineLoad, resolve: M = mFallback): string | null {
+export function formatMachineLoadSummary(load: MachineLoad, resolve: M = mSource): string | null {
   if (load.tone === "offline") return null;
   const parts: Array<string> = [];
   if (load.activeThreads > 0) {
