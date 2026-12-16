@@ -62,6 +62,6 @@ Android artwork is instead rendered from the same Icon Composer SVG sources by
 - `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed variant
   artwork (blueprint grid and annotations; night sky and clouds)
 - `apps/mobile/assets/android-icon-foreground-prod.png` and `android-icon-background-prod.png`: the
-  production mark in its own navy color over the light gradient from `prod/app-icon.icon`
+  production mark in its own dark green over the emerald gradient from `prod/app-icon.icon`
 
 Rerun the export after changing a layer SVG.

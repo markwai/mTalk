@@ -244,7 +244,7 @@ export function settingInheritanceLayers(
     layers.push({
       key: "fleet",
       label: resolve(msg("Fleet")),
-      value: formatValue(key, rawFleetValue, resolve),
+      value: formatValue(key, pick(rawFleetValue), resolve),
       effective: source === "environment" && fleetIsEffective,
       set: true,
     });

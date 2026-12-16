@@ -92,4 +92,57 @@ describe("FleetSettingOverridePill", () => {
     );
     await expect.element(incompatScreen.getByText("Not available on this Mac")).toBeVisible();
   });
+
+  it("shows a visible Fleet indicator for synced settings in both single-Mac and multi-Mac views", async () => {
+    mocks.setFleetSettingOverride.mockReset();
+    mocks.setFleetSettingOverride.mockResolvedValue(
+      makeSnapshot({ fastWorktreeCheckout: { status: "local-override", pendingSync: false } }),
+    );
+
+    await using singleScreen = await render(
+      <FleetSettingOverridePill
+        environmentId={envId}
+        snapshot={makeSnapshot({ fastWorktreeCheckout: { status: "fleet", pendingSync: false } })}
+        settingKeys={["fastWorktreeCheckout"]}
+        serverScoped
+        canWrite
+      />,
+    );
+
+    const fleetBtn = singleScreen.getByRole("button", { name: /Fleet/i });
+    await expect.element(fleetBtn).toBeVisible();
+    await fleetBtn.click();
+    expect(mocks.setFleetSettingOverride).toHaveBeenCalledWith(envId, {
+      entryKey: "fastWorktreeCheckout",
+      override: true,
+    });
+
+    await using multiScreen = await render(
+      <FleetSettingOverridePill
+        environmentId={null}
+        snapshot={null}
+        multiEnvironments={[
+          {
+            environmentId: envId,
+            label: "M1 Mac",
+            snapshot: makeSnapshot({
+              fastWorktreeCheckout: { status: "fleet", pendingSync: false },
+            }),
+          },
+          {
+            environmentId: EnvironmentId.make("env-mac-2"),
+            label: "M2 Mac",
+            snapshot: makeSnapshot({
+              fastWorktreeCheckout: { status: "fleet", pendingSync: false },
+            }),
+          },
+        ]}
+        settingKeys={["fastWorktreeCheckout"]}
+        serverScoped
+        canWrite
+      />,
+    );
+
+    await expect.element(multiScreen.getByText("Fleet")).toBeVisible();
+  });
 });
