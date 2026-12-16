@@ -20,8 +20,10 @@
       [the beta evidence folder](../evidence/2026-12-15-beta/). The [Usage screenshot](../evidence/2026-12-15-beta/usage-limits-empty.png)
       shows the filters, tabs, controls, and permission gate. The [UI-XRay breakdown](../evidence/2026-12-15-beta/beta-usage-2026-12-15.html)
       records measured layout regions and owning components. It does not claim live provider data.
-- [ ] Pre-invite gates remain: native client interaction, signed-in provider verification, real
-      CLIProxyAPI behavior, and a real multi-Mac sleep/lock, host-switch, and routing cleanup pass.
+- [x] M2 iOS simulator pass covers Usage permission gating and the empty Limits state, with zero
+      accessibility findings. Evidence is in [usage-ios-m2.png](../evidence/2026-12-15-beta/usage-ios-m2.png).
+- [ ] Pre-invite gates remain: Android interaction, signed-in provider verification, real CLIProxyAPI
+      behavior, and a real multi-Mac sleep/lock, host-switch, and routing cleanup pass.
 - [ ] Follow-up integration: invalid settings reload must not publish decoded defaults over a saved
       local policy.
 

@@ -18,8 +18,10 @@ mobile retry identity, draft conflict protection, rename recovery, and translate
       shows the sidebar sections and no-project state. The [UI-XRay breakdown](../evidence/2026-12-15-beta/beta-workstreams-2026-12-15.html)
       records the live layout boxes and owning components. This is UI evidence, not a substitute for
       signed-in multi-device delivery proof.
-- [ ] Pre-invite gates remain: native iOS/Android interaction, signed-in provider flows, and a
-      real multi-Mac send, rename, reconnect, and durable-rejection pass.
+- [x] M2 iOS simulator pass covers Workstreams navigation, organizer empty state, and accessibility
+      audit with zero findings. Evidence is in [workstreams-ios-m2.png](../evidence/2026-12-15-beta/workstreams-ios-m2.png).
+- [ ] Pre-invite gates remain: Android interaction, signed-in provider flows, and a real multi-Mac
+      send, rename, reconnect, and durable-rejection pass.
 - [ ] Follow-up UX: add an explicit discard action for unresolved send identities after a user
       clears the draft, while keeping retry protection until that choice.
 
