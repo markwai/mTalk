@@ -359,6 +359,36 @@ describe("ProviderFallback", () => {
     assert.deepEqual(selected.modelSelection.options, [{ id: "thinking_level", value: "high" }]);
   });
 
+  it("maps 'default' effort to 'high' and preserves 'low'", () => {
+    const defaultEffort = selectFallbackModelSelection({
+      failedSelection: {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        model: "claude-opus-5-5",
+        options: [{ id: "effort", value: "default" }],
+      },
+      failedDriver: "claudeAgent",
+      triedKeys: new Set(["claudeAgent:claude-opus-5-5"]),
+      providers: PROVIDERS,
+    });
+    assert.isNotNull(defaultEffort);
+    assert.deepEqual(defaultEffort.modelSelection.options, [
+      { id: "thought_level", value: "high" },
+    ]);
+
+    const lowEffort = selectFallbackModelSelection({
+      failedSelection: {
+        instanceId: ProviderInstanceId.make("codex"),
+        model: "gpt-6.3-astra",
+        options: [{ id: "reasoningEffort", value: "low" }],
+      },
+      failedDriver: "codex",
+      triedKeys: new Set(["codex:gpt-6.3-astra"]),
+      providers: PROVIDERS,
+    });
+    assert.isNotNull(lowEffort);
+    assert.deepEqual(lowEffort.modelSelection.options, [{ id: "effort", value: "low" }]);
+  });
+
   it("never ping-pongs back to an already-failed provider instance when starting on an alias or non-flagship model", () => {
     const run1 = makeRunRecord({
       id: "run:agy-default",

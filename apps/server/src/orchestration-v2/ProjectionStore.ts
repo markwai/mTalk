@@ -6536,6 +6536,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             json_extract(t.payload_json, '$.snoozedUntil') IS NULL
             OR julianday(json_extract(t.payload_json, '$.snoozedUntil')) <= julianday(${DateTime.formatIso(options.now)})
           )
+          AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_runs queued
+            WHERE queued.thread_id = t.thread_id AND queued.status = 'queued'
+          )
           AND julianday(COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt'))) >= julianday(${DateTime.formatIso(options.now)}) - (15.0 / 1440.0)
         )`;
         const rows = yield* sql<{

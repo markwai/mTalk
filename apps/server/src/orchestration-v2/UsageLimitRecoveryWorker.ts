@@ -152,7 +152,9 @@ const makeSweep = Effect.gen(function* () {
               }
               dispatchedFallbackRuns.add(thread.latestRunId);
               rejectedFallbackTargets.delete(thread.latestRunId);
-            } else if (targetKey !== null) {
+              continue;
+            }
+            if (targetKey !== null) {
               if (rejectedFallbackTargets.size >= MAX_TRACKED_FALLBACK_RUNS) {
                 const oldest = rejectedFallbackTargets.keys().next().value;
                 if (oldest !== undefined) rejectedFallbackTargets.delete(oldest);
@@ -161,7 +163,6 @@ const makeSweep = Effect.gen(function* () {
               rejected.add(targetKey);
               rejectedFallbackTargets.set(thread.latestRunId, rejected);
             }
-            continue;
           }
         }
       }

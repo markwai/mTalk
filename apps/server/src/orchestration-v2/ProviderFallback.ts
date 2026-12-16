@@ -75,6 +75,7 @@ function effortTierFromSelection(selection: ModelSelection): EffortTier {
     normalized === "xhigh" ||
     normalized === "ultra" ||
     normalized === "ultrathink" ||
+    normalized === "ultracode" ||
     normalized === "persistent"
   ) {
     return "xhigh";

@@ -598,6 +598,7 @@ describe("limitRecoveryCommand arming", () => {
         const remoteChildId = ThreadId.make("thread:remote-delegated-overload");
         const sideChatId = ThreadId.make("thread:side-chat-overload");
         const workflowId = ThreadId.make("thread:workflow-overload");
+        const snoozedThreadId = ThreadId.make("thread:snoozed-overload");
         const staleThreadId = ThreadId.make("thread:stale-overload");
         const topRunId = RunId.make("run:top-overload-1");
         const projectId = ProjectId.make("project:fallback-worker");
@@ -695,6 +696,9 @@ describe("limitRecoveryCommand arming", () => {
                   workflowStep: true,
                 },
               }),
+              ...seedFailed(snoozedThreadId, RunId.make("run:snoozed-1"), failedAt, {
+                snoozedUntil: DateTime.makeUnsafe(startMs + 30 * 60 * 1000),
+              }),
               ...seedFailed(staleThreadId, RunId.make("run:stale-1"), staleAt),
             ],
           });
@@ -722,6 +726,95 @@ describe("limitRecoveryCommand arming", () => {
           assert.equal(fallbackRun.providerFallbackOfRunId, topRunId);
           assert.equal(fallbackRun.providerInstanceId, ProviderInstanceId.make("claudeAgent"));
           assert.equal(fallbackRun.modelSelection.model, "claude-opus-5-5");
+
+          // A thread with a held queued run must NOT be blocked from normal usage-limit arming.
+          const queuedThreadId = ThreadId.make("thread:queued-followup-limit");
+          const queuedFailedRunId = RunId.make("run:queued-failed-1");
+          const queuedFollowupRunId = RunId.make("run:queued-followup-2");
+          const futureResetIso = DateTime.formatIso(DateTime.makeUnsafe(startMs + 60 * 60 * 1000));
+          const queuedThread = makeThread(queuedThreadId, failedAt, {
+            projectId,
+            providerInstanceId: codexId,
+            modelSelection,
+          });
+          const queuedFailedRun = makeRun(queuedThreadId, queuedFailedRunId, failedAt, {
+            providerInstanceId: codexId,
+            modelSelection,
+            status: "failed",
+            completedAt: failedAt,
+          });
+          const queuedFollowupRun = makeRun(queuedThreadId, queuedFollowupRunId, failedAt, {
+            ordinal: 2,
+            providerInstanceId: codexId,
+            modelSelection,
+            status: "queued",
+            queueHeld: true,
+            startedAt: null,
+            completedAt: null,
+          });
+          yield* sink.write({
+            events: [
+              threadCreatedEvent("event:fb:queued:thread", queuedThread, failedAt),
+              runEvent("event:fb:queued:run1", "run.created", queuedFailedRun, failedAt),
+              runEvent("event:fb:queued:run2", "run.created", queuedFollowupRun, failedAt),
+              turnItemUpdatedEvent(
+                "event:fb:queued:err",
+                {
+                  id: TurnItemId.make("item:queued:err"),
+                  threadId: queuedThreadId,
+                  runId: queuedFailedRunId,
+                  nodeId: queuedFailedRun.rootNodeId,
+                  providerThreadId: null,
+                  providerTurnId: null,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  type: "error",
+                  status: "failed",
+                  title: null,
+                  ordinal: 1,
+                  startedAt: failedAt,
+                  completedAt: failedAt,
+                  updatedAt: failedAt,
+                  failure: {
+                    class: "usage_limit",
+                    code: "usage_limit_reached",
+                    message: "Out of usage.",
+                    retryable: false,
+                    resetAt: futureResetIso,
+                  },
+                },
+                failedAt,
+              ),
+            ],
+          });
+          // Direct fallback dispatch against a thread with a queued run must fail with OrchestratorDispatchError.
+          const rejected = yield* orchestrator
+            .dispatch({
+              type: "message.dispatch",
+              commandId: CommandId.make("provider-fallback:queued-test"),
+              messageId: MessageId.make("provider-fallback:queued-test"),
+              threadId: queuedThreadId,
+              modelSelection: {
+                instanceId: ProviderInstanceId.make("claudeAgent"),
+                model: "claude-opus-5-5",
+              },
+              providerFallbackOfRunId: queuedFailedRunId,
+              text: "Switched model.",
+              attachments: [],
+              dispatchMode: { type: "start_immediately" },
+              createdBy: "agent",
+              creationSource: "server",
+            })
+            .pipe(Effect.flip);
+          assert.equal(rejected._tag, "OrchestratorDispatchError");
+
+          // Enabling auto-resume still arms limitRecovery for the thread with a held queued run.
+          const serverSettings = yield* ServerSettings.ServerSettingsService;
+          yield* serverSettings.updateSettings({ autoResumeLimitedThreads: true });
+          yield* sweep;
+          const queuedAfter = yield* orchestrator.getThreadProjection(queuedThreadId);
+          assert.equal(queuedAfter.thread.limitRecovery?.autoResume, true);
+          assert.equal(queuedAfter.thread.limitRecovery?.runId, queuedFailedRunId);
         }).pipe(
           Effect.provide(
             Layer.merge(workerDeps, UsageLimitRecoveryWorker.layer.pipe(Layer.provide(workerDeps))),
