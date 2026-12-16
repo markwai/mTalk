@@ -323,6 +323,7 @@ describe("SettingsServerControlsRouteScreen", () => {
       entries: {
         defaultThreadEnvMode: { status: "local-override", pendingSync: false },
         responseStreamingMode: { status: "fleet", pendingSync: false },
+        autoResumeLimitedThreads: { status: "fleet", pendingSync: false },
       },
       joinConflicts: [],
     };
@@ -348,7 +349,27 @@ describe("SettingsServerControlsRouteScreen", () => {
     macB.serverConfig.mtalkFleetSettingsSnapshot = {
       ...fleetSnapshot,
       overrideKeys: [],
+      entries: {
+        ...fleetSnapshot.entries,
+        defaultThreadEnvMode: { status: "fleet", pendingSync: false },
+      },
+      joinConflicts: [
+        {
+          entryKey: "fastWorktreeCheckout",
+          destructive: false,
+          localValue: true,
+          fleetValue: false,
+        },
+      ],
     };
+
+    mocks.targets = [macA, macB];
+    act(() => root.render(<SettingsThreadsRouteScreen key="multi" />));
+    const multiText = container.textContent ?? "";
+    expect(multiText).toContain("1 local override");
+    expect(multiText).toContain("Fleet");
+    expect(multiText).toContain("Fast worktree checkout");
+    expect(multiText).toContain("This Mac");
     const macC = environment("mac-c", "Mac C") as typeof macA;
     macC.serverConfig.mtalkFleetSettings = true;
     macC.serverConfig.mtalkFleetSettingsSnapshot = {

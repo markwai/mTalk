@@ -230,6 +230,11 @@ export function AutoSettleSettingsRows(props: {
   const singleFleetTarget =
     !projectSelected && selectedTargets.length === 1 ? (selectedTargets[0] ?? null) : null;
   const singleFleetSnapshot = getMobileFleetSettingsSnapshot(singleFleetTarget);
+  const hasFleetConnectedTarget =
+    !projectSelected &&
+    selectedTargets.some(
+      (target) => getMobileFleetSettingsSnapshot(target)?.fleetConnected === true,
+    );
   const fleetBadge = (settingKeys: readonly string[]) => (
     <FleetSettingBadge
       environmentId={singleFleetTarget?.environmentId ?? null}
@@ -253,7 +258,7 @@ export function AutoSettleSettingsRows(props: {
             disabled={disabledFor("autoResumeLimitedThreads")}
             onValueChange={(value) => writeToAll({ autoResumeLimitedThreads: value })}
           />
-          {singleFleetSnapshot?.fleetConnected ? (
+          {hasFleetConnectedTarget ? (
             <View className="flex-row justify-end px-4 pb-2">
               {fleetBadge(["autoResumeLimitedThreads"])}
             </View>
@@ -266,7 +271,7 @@ export function AutoSettleSettingsRows(props: {
             disabled={disabledFor("snoozeLimitedThreads")}
             onValueChange={(value) => writeToAll({ snoozeLimitedThreads: value })}
           />
-          {singleFleetSnapshot?.fleetConnected ? (
+          {hasFleetConnectedTarget ? (
             <View className="flex-row justify-end px-4 pb-2">
               {fleetBadge(["snoozeLimitedThreads"])}
             </View>
@@ -330,7 +335,7 @@ export function AutoSettleSettingsRows(props: {
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => writeToAll({ sidebarAutoSettleOnMerge: value })}
         />
-        {singleFleetSnapshot?.fleetConnected ? (
+        {hasFleetConnectedTarget ? (
           <View className="flex-row justify-end px-4 pb-2">
             {fleetBadge(["sidebarAutoSettleOnMerge"])}
           </View>
@@ -357,7 +362,7 @@ export function AutoSettleSettingsRows(props: {
             />
           </View>
         ) : null}
-        {singleFleetSnapshot?.fleetConnected ? (
+        {hasFleetConnectedTarget ? (
           <View className="flex-row justify-end px-4 pb-2">
             {fleetBadge(["sidebarAutoSettleAfterDays"])}
           </View>

@@ -331,6 +331,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   const singleFleetTarget =
     !projectSelected && selectedTargets.length === 1 ? (selectedTargets[0] ?? null) : null;
   const singleFleetSnapshot = getMobileFleetSettingsSnapshot(singleFleetTarget);
+  const hasFleetConnectedTarget =
+    !projectSelected &&
+    selectedTargets.some(
+      (target) => getMobileFleetSettingsSnapshot(target)?.fleetConnected === true,
+    );
   const fleetBadge = (settingKeys: readonly string[]) => (
     <FleetSettingBadge
       environmentId={singleFleetTarget?.environmentId ?? null}
@@ -658,7 +663,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     disabled={disabledFor("enableProviderUpdateChecks")}
                     onValueChange={(value) => write({ enableProviderUpdateChecks: value })}
                   />
-                  {singleFleetSnapshot?.fleetConnected ? (
+                  {hasFleetConnectedTarget ? (
                     <View className="flex-row justify-end px-4 pb-2">
                       {fleetBadge(["enableProviderUpdateChecks"])}
                     </View>
@@ -675,7 +680,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       disabled={disabledFor("continueThreadsAfterServerUpdate")}
                       onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
                     />
-                    {singleFleetSnapshot?.fleetConnected ? (
+                    {hasFleetConnectedTarget ? (
                       <View className="flex-row justify-end px-4 pb-2">
                         {fleetBadge(["continueThreadsAfterServerUpdate"])}
                       </View>
@@ -695,7 +700,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       disabled={disabledFor("keepAwakeWhileAgentsWork")}
                       onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
                     />
-                    {singleFleetSnapshot?.fleetConnected ? (
+                    {hasFleetConnectedTarget ? (
                       <View className="flex-row justify-end px-4 pb-2">
                         {fleetBadge(["keepAwakeWhileAgentsWork"])}
                       </View>
