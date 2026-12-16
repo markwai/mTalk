@@ -516,7 +516,7 @@ Last synced with upstream: `763633210e` (2026-12-09).
 
 - **What it does:** Usage → Limits shows Claude and Codex hub status, request counts, priority order,
   credits and complete provider error messages. Row limits reuse main readings; unreadable accounts
-  fall back only to unexpired account-level hub headers and their observed time. Reading age advances on the
+  fall back to account-level hub headers and their observed time, showing windows past their reset at 0%. Reading age advances on the
   shared minute clock; the existing hidden-provider filter also applies to own-agy sources. Web, desktop and mobile can add
   detected loopback hubs without exposing their keys. Mobile adds manual sources and removal.
   Each Mac can opt into reading the owner's existing agy sign-in for Gemini limits, including
