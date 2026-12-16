@@ -119,9 +119,8 @@ function OverloadRecoveryToggle(
         title: m(msg("Could not change overload retry")),
         description: thrownErrorMessage(cause, m) ?? m(msg("An error occurred.")),
       });
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   }
   return (
     <InlineButton touchTarget="padded" disabled={pending} onClick={() => void toggle()}>

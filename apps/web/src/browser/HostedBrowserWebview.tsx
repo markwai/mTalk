@@ -195,7 +195,7 @@ export function HostedBrowserWebview(props: {
         void (async () => {
           const lease = tabLeaseRef.current;
           if (!lease) return;
-          try {
+          const suspend = async () => {
             await lease.ready;
             if (effectCancelled || unmountedRef.current || readKeepAlive()) return;
             suspendingRef.current = true;
@@ -215,11 +215,16 @@ export function HostedBrowserWebview(props: {
             }
             suspendedRef.current = true;
             setSuspended(true);
-          } catch {
-            if (!effectCancelled && !unmountedRef.current && !readKeepAlive()) schedule();
-          } finally {
-            suspendingRef.current = false;
-          }
+          };
+          await suspend().then(
+            () => {
+              suspendingRef.current = false;
+            },
+            () => {
+              suspendingRef.current = false;
+              if (!effectCancelled && !unmountedRef.current && !readKeepAlive()) schedule();
+            },
+          );
         })();
       }, IDLE_WEBVIEW_HIBERNATION_MS);
     };
