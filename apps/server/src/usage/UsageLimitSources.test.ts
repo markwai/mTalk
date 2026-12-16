@@ -64,6 +64,47 @@ const layerUsageTestEnv = (
     NodeCrypto.layer,
   ).pipe(Layer.provideMerge(ServerSettings.layerTest(overrides)));
 
+/** An open, focused client asks for provider status, so background reads may run. */
+const reportProviderStatusClient = Effect.gen(function* () {
+  const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
+  yield* backgroundPolicy.reportClientActivity(
+    AuthSessionId.make("session-1"),
+    RpcClientId.make(1),
+    {
+      clientId: "test-client",
+      clientKind: "web",
+      visible: true,
+      focused: true,
+      recentlyInteracted: true,
+      scopes: [{ type: "provider-status" }],
+      ttlMs: 120_000,
+      observedAt: yield* DateTime.now,
+    },
+  );
+});
+
+/** A sources service for reset-fallback cases: members a case does not give die when used. */
+const layerUsageLimitSources = (service: Partial<UsageLimitSources.UsageLimitSources["Service"]>) =>
+  Layer.succeed(
+    UsageLimitSources.UsageLimitSources,
+    UsageLimitSources.UsageLimitSources.of({
+      hubAccountsList: () => Effect.die("unused"),
+      hubAccountsCommand: () => Effect.die("unused"),
+      hubRoutingGet: Effect.die("unused"),
+      hubRoutingSave: () => Effect.die("unused"),
+      hubRoutingRun: () => Effect.die("unused"),
+      hubRoutingQuickUnkeep: () => Effect.die("unused"),
+      current: Effect.die("unused"),
+      streamChanges: Stream.die("unused"),
+      testSource: () => Effect.die("unused"),
+      refresh: Effect.die("unused"),
+      refreshIfOlderThan: () => Effect.die("unused"),
+      cooldownResetAt: () => Effect.die("unused"),
+      consumeResetCredit: () => Effect.die("unused"),
+      ...service,
+    }),
+  );
+
 it.effect("keeps malformed source URLs encodable for config subscribers", () =>
   Effect.gen(function* () {
     const sources = yield* UsageLimitSources.make;
@@ -223,7 +264,7 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
             [UsageLimitSourceId.make("quota")]: {
               kind: "http",
               url: "https://quota.test/v1",
-              managementKey: "test-token",
+              managementKey: "api-42",
               enabled: true,
             },
           },
@@ -259,23 +300,11 @@ const countHttpQuotaReadsAfterProfileSwitch = (
   );
   return Effect.gen(function* () {
     const settings = yield* ServerSettings.ServerSettingsService;
-    const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
-    yield* backgroundPolicy.reportClientActivity(
-      AuthSessionId.make("session-1"),
-      RpcClientId.make(1),
-      {
-        clientId: "test-client",
-        clientKind: "web",
-        visible: true,
-        focused: true,
-        recentlyInteracted: true,
-        scopes: [{ type: "provider-status" }],
-        ttlMs: 120_000,
-        observedAt: yield* DateTime.now,
-      },
-    );
-    const updates = yield* Queue.unbounded<ServerSettingsValue>();
+    yield* reportProviderStatusClient;
+    // Every subscriber sees each change, as with the real service.
+    const updates = yield* PubSub.unbounded<ServerSettingsValue>();
     const seen = yield* Queue.unbounded<void>();
+    let subscribers = 0;
     const select = (profile: "performance" | "battery-saver") =>
       settings.updateSettings({ backgroundActivity: { profile, schemaVersion: 1, overrides: {} } });
     yield* select(from);
@@ -284,19 +313,21 @@ const countHttpQuotaReadsAfterProfileSwitch = (
         ServerSettings.ServerSettingsService,
         ServerSettings.ServerSettingsService.of({
           ...settings,
-          subscribeChanges: Effect.succeed(
-            Stream.fromQueue(updates).pipe(Stream.tap(() => Queue.offer(seen, undefined))),
+          subscribeChanges: PubSub.subscribe(updates).pipe(
+            Effect.map((subscription) => {
+              subscribers += 1;
+              return Stream.fromSubscription(subscription).pipe(
+                Stream.tap(() => Queue.offer(seen, undefined)),
+              );
+            }),
           ),
         }),
       ),
     );
-    yield* sources.streamChanges.pipe(
-      Stream.filter((rows) => rows.length > 0),
-      Stream.runHead,
-    );
+    yield* sources.refresh;
     yield* TestClock.adjust("10 seconds");
-    yield* Queue.offer(updates, yield* select(to));
-    yield* Queue.take(seen);
+    yield* PubSub.publish(updates, yield* select(to));
+    for (let pulled = 0; pulled < subscribers; pulled++) yield* Queue.take(seen);
     yield* TestClock.adjust("65 seconds");
     return requests;
   }).pipe(
@@ -346,6 +377,7 @@ it.effect("reads a management key from its secret provider", () => {
     reference,
   });
   return Effect.gen(function* () {
+    yield* reportProviderStatusClient;
     const sources = yield* UsageLimitSources.make;
     yield* sources.refreshIfOlderThan(5 * 60_000);
     yield* Effect.all(
@@ -371,6 +403,7 @@ it.effect("reads a management key from its secret provider", () => {
     Effect.provide(
       layerUsageTestEnv(
         {
+          backgroundActivity: { profile: "performance", schemaVersion: 1, overrides: {} },
           usageLimitSources: {
             [UsageLimitSourceId.make("resolved-hub")]: {
               kind: "cliproxy",
@@ -411,6 +444,9 @@ it.effect("reads a management key from its secret provider", () => {
 });
 
 const NOW = Date.parse("2026-11-13T12:00:00.000Z");
+// Set before the layer starts its background loops; a later jump replays every tick up to NOW.
+const startAtNow = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.andThen(TestClock.setTime(NOW), effect);
 const at = (hours: number) => DateTime.formatIso(DateTime.makeUnsafe(NOW + hours * 3_600_000));
 const spent = (id: string, hours: number): ServerProviderUsageWindow => ({
   id,
@@ -576,7 +612,7 @@ it.effect.each([
     Effect.map((autoResume) => expect(autoResume).toBe(expected)),
     Effect.provide(
       UsageLimitSources.layerResetFallback.pipe(
-        Layer.provide(Layer.mock(UsageLimitSources.UsageLimitSources)({})),
+        Layer.provide(layerUsageLimitSources({})),
         Layer.provide(ServerSettings.layerTest({ autoResumeLimitedThreads: setting })),
       ),
     ),
@@ -705,7 +741,7 @@ it.effect("the reset fallback asks the hub's cooldowns only when usage windows n
       Effect.provide(
         UsageLimitSources.layerResetFallback.pipe(
           Layer.provide(
-            Layer.mock(UsageLimitSources.UsageLimitSources)({
+            layerUsageLimitSources({
               current: Effect.sync(() => current),
               refresh: Effect.void,
               cooldownResetAt: (_endpoint, _driver, model) =>
@@ -766,7 +802,6 @@ it.effect(
       }),
     );
     return Effect.gen(function* () {
-      yield* TestClock.setTime(NOW);
       const sources = yield* UsageLimitSources.make;
       yield* sources.refresh;
       const claude = ProviderDriverKind.make("claudeAgent");
@@ -780,34 +815,28 @@ it.effect(
       expect(yield* sources.cooldownResetAt("http://hub.test:8317", claude, "claude-x")).toBeNull();
       expect([...authorizations]).toEqual(["Bearer hub-key"]);
     }).pipe(
-      Effect.provide([
-        Layer.succeed(SecretResolver.SecretResolver, {
-          label: (provider) => Effect.succeed(provider),
-          read: (references) => Effect.succeed(references.map(() => undefined)),
-          invalidate: () => Effect.void,
-        }),
-        ServerSettings.layerTest({
-          usageLimitSources: {
-            [UsageLimitSourceId.make("hub")]: {
-              kind: "cliproxy",
-              url: "http://hub.test:8317",
-              managementKey: "hub-key",
-              enabled: true,
-            },
-            [UsageLimitSourceId.make("disabled-hub")]: {
-              kind: "cliproxy",
-              url: "http://hub.test:8317",
-              managementKey: "other-key",
-              enabled: false,
+      Effect.provide(
+        layerUsageTestEnv(
+          {
+            usageLimitSources: {
+              [UsageLimitSourceId.make("hub")]: {
+                kind: "cliproxy",
+                url: "http://hub.test:8317",
+                managementKey: "hub-key",
+                enabled: true,
+              },
+              [UsageLimitSourceId.make("disabled-hub")]: {
+                kind: "cliproxy",
+                url: "http://hub.test:8317",
+                managementKey: "other-key",
+                enabled: false,
+              },
             },
           },
-        }),
-        Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-          shouldRunScopeWork: () => Effect.succeed(false),
-        }),
-        Layer.succeed(HttpClient.HttpClient, client),
-        NodeCrypto.layer,
-      ]),
+          client,
+        ),
+      ),
+      startAtNow,
     );
   },
 );
@@ -850,7 +879,6 @@ it.effect("does not read a moved hub's cooldowns into the old hub's accounts", (
     },
   });
   return Effect.gen(function* () {
-    yield* TestClock.setTime(NOW);
     const settings = yield* ServerSettings.ServerSettingsService;
     const sources = yield* UsageLimitSources.make;
     yield* sources.refresh;
@@ -864,19 +892,8 @@ it.effect("does not read a moved hub's cooldowns into the old hub's accounts", (
     expect(yield* sources.cooldownResetAt("http://old-hub.test", claude, "claude-x")).toBeNull();
     expect(hosts.slice(before)).toEqual([]);
   }).pipe(
-    Effect.provide([
-      Layer.succeed(SecretResolver.SecretResolver, {
-        label: (provider) => Effect.succeed(provider),
-        read: (references) => Effect.succeed(references.map(() => undefined)),
-        invalidate: () => Effect.void,
-      }),
-      ServerSettings.layerTest({ usageLimitSources: hubAt("http://old-hub.test") }),
-      Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-        shouldRunScopeWork: () => Effect.succeed(false),
-      }),
-      Layer.succeed(HttpClient.HttpClient, client),
-      NodeCrypto.layer,
-    ]),
+    Effect.provide(layerUsageTestEnv({ usageLimitSources: hubAt("http://old-hub.test") }, client)),
+    startAtNow,
   );
 });
 
@@ -974,7 +991,8 @@ it.effect(
           Stream.runForEach((snapshot) => Queue.offer(emissions, snapshot)),
           Effect.forkScoped,
         );
-        // Wait for the startup refresh to settle before exercising subsequent refreshes and settings edits.
+        // Read on demand before exercising subsequent refreshes and settings edits.
+        yield* sources.refresh;
         const initial = yield* Queue.take(emissions);
         expect(initial[0]?.accounts[0]?.usageLimits.windows[0]?.usedPercent).toBe(35);
         const initialCheckedAt = initial[0]!.checkedAt;
@@ -1119,6 +1137,7 @@ it.effect(
           Effect.forkScoped,
         );
 
+        yield* sources.refresh.pipe(Effect.forkScoped);
         yield* Deferred.await(allInitialReadsStarted);
         // Publish the new source while the watcher's initial getSettings is still in flight.
         initialPhase = false;
@@ -1182,6 +1201,7 @@ it.effect(
           Stream.runForEach((snapshot) => Queue.offer(emissions, snapshot)),
           Effect.forkScoped,
         );
+        yield* sources.refresh;
         const initial = yield* Queue.take(emissions);
         expect(initial[0]?.error).toBe(
           "Could not read the management key from its secret provider.",
@@ -1286,21 +1306,7 @@ it.effect("keeps automatic lockout while allowing a bounded manual test of a ref
     expect(yield* sources.testSource(id)).toEqual({ accounts: 0 });
     expect(requests).toBe(failed + 1);
     expect(yield* sources.current).toEqual([]);
-  }).pipe(
-    Effect.provide([
-      ServerSettings.layerTest({ usageLimitSources: { [id]: config } }),
-      Layer.succeed(HttpClient.HttpClient, http),
-      NodeCrypto.layer,
-      Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-        shouldRunScopeWork: () => Effect.succeed(false),
-      }),
-      Layer.succeed(SecretResolver.SecretResolver, {
-        label: (provider) => Effect.succeed(provider),
-        read: (refs) => Effect.succeed(refs.map(() => undefined)),
-        invalidate: () => Effect.void,
-      }),
-    ]),
-  );
+  }).pipe(Effect.provide(layerUsageTestEnv({ usageLimitSources: { [id]: config } }, http)));
 });
 
 it.effect("loads a configured hub once on an unviewed Mac before finding its reset", () =>
@@ -1316,7 +1322,7 @@ it.effect("loads a configured hub once on an unviewed Mac before finding its res
         Effect.provide(
           UsageLimitSources.layerResetFallback.pipe(
             Layer.provide(
-              Layer.mock(UsageLimitSources.UsageLimitSources)({
+              layerUsageLimitSources({
                 current: Effect.sync(() => current),
                 refreshIfOlderThan: (age) =>
                   Effect.sync(() => {

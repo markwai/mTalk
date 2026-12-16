@@ -98,16 +98,16 @@
     ],
     " nie pozwala na polecenia układu worktree projektów."
   ],
-  "b13dfb8a465528df": [
-    "Przygotowuj kontekst, gdy agent pracuje z ",
+  "51ba3a8e380cc2f8": [
+    "Prepare context while the agent works with ",
     [
       "providers"
     ],
-    ". W przypadku ",
+    ". For ",
     [
       "openCode"
     ],
-    " zmiany zaczną obowiązywać przy następnym uruchomieniu serwera przez T3 Code. W testach Codex przerwy skróciły się z 7–8 sekund do około 20 ms. Codex wymaga zdalnej kompakcji v2 i stosuje zmiany od następnej tury."
+    ", changes apply the next time mTalk starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
   ],
   "5d32a2f2dc3fa825": "Użyj domyślnej",
   "9166fb07e13f1ba7": "Gdy wrócisz",
@@ -443,13 +443,13 @@
   ],
   "9438f05ee269d191": "Odrzucono",
   "d507ee6caf81d7fd": "Zamknięto",
-  "127f416f5b8ac336": "macOS może wliczać pamięć lokalnych agentów i ich narzędzi do pamięci używanej przez T3 Code.",
-  "0720c6a62e83b5b4": [
-    "Lokalni agenci i ich narzędzia używają około ",
+  "f317d79210683c5e": "macOS can include local agents and their tools in mTalk’s memory total.",
+  "cfe9b8793bc3e450": [
+    "Local agents and their tools use about ",
     [
       "usage"
     ],
-    ". macOS może wliczać tę pamięć do zużycia T3 Code."
+    ". macOS can include this in mTalk’s memory total."
   ],
   "cd1f04ec5213bc69": [
     "zamknął to jako ",
@@ -22258,6 +22258,13 @@
     },
     " "
   ],
+  "724206d8b81b0055": [
+    "Turn off ",
+    [
+      "server"
+    ],
+    " for agents in mTalk"
+  ],
   "247271111f0b1553": [
     "Zaloguj się do ",
     [
@@ -22271,22 +22278,8 @@
     ]
   ],
   "7833bb766b06f6d4": "Nie pytaj ponownie",
-  "6a8ce5846e51d3bd": [
-    "Wyłącz ",
-    [
-      "server"
-    ],
-    " dla agentów w T3 Code"
-  ],
   "34866ffe6c166212": "Wyłącz",
   "f43fa890850a3e27": "Wyłączony",
-  "2354a8fa6832f30f": [
-    "Włącz ponownie ",
-    [
-      "server"
-    ],
-    " dla agentów w T3 Code"
-  ],
   "6e033e6754f40bdd": "Włącz",
   "03266c0790a8be16": [
     "Zalogowano do ",
@@ -34850,8 +34843,6 @@
   "36cb362e5532a52c": "Wyłącz nieciekawy panel boczny",
   "2538540e3b2f58ed": "Włącz nieciekawy panel boczny",
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
-  "163de303cac06994": "Na pasku bocznym wybierz „Dodaj do grupy…” lub „Przenieś do grupy…” (w „Uporządkuj”, jeśli jest widoczne). Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno.",
-  "5e44213d3518a6cd": "beta grupa powiązane wątki panel boczny komputery dodaj do grupy przenieś do grupy organizuj uporządkuj według tematu projekty forki subagenci",
   "d15c3375b72fa1de": "Pokazuj wątki w folderach w dwóch wierszach: tytuł, a pod nim elementy, które umieścisz na karcie wątku na pasku bocznym w sekcji Wygląd.",
   "6601877529f4e924": "Wiersze folderów w dwóch liniach",
   "ce10c93218c1a0df": "Zabarwia grupę wątków i jej wątki kolorem ikony grupy.",
@@ -36130,7 +36121,6 @@
   ],
   "f3d22b20bb1626fd": "Nie udało się uruchomić polecenia aktualizacji dostawcy.",
   "bf8dc75bfb03ff52": "Nie udało się zaktualizować instancji dostawcy",
-  "16cd2351d95d9dbc": "To ustawienie nie istnieje już w wersji T3 Code działającej w tym środowisku.",
   "169deb753849aaea": [
     "Usunąć instancję dostawcy ",
     [
@@ -38522,13 +38512,6 @@
   "2cc1ee6977e4b43a": "Zatwierdź aplikację na GitHubie, aby dokończyć logowanie.",
   "7979a498bb621ce5": "Znacznie wyższy limit zapytań API GitHuba niż token osobisty lub login gh.",
   "f3884f4e29e50718": "Zaloguj się przez GitHub",
-  "edf393ff951b533a": "Witamy w T3 Code",
-  "f932a5c20cca3fa7": "Zaloguj się poniżej, aby w pełni korzystać z aplikacji",
-  "4ce0ed431793c08c": "Zaloguj się przez Google",
-  "ac1c9d60f51adb0b": "Zaloguj się przez e-mail",
-  "02b46c0369b573ca": "Zaloguj się kluczem dostępu",
-  "0bf62ec4a057e34d": "Nie udało się zalogować",
-  "32597d36fc24d5f2": "Spróbuj ponownie lub pomiń na razie.",
   "c97e21dd6897fa79": [
     "Zalogowano jako",
     {
@@ -39965,6 +39948,13 @@
       "server"
     ]
   ],
+  "08eea412097c2f43": [
+    "Remove ",
+    [
+      "server"
+    ],
+    " from mTalk"
+  ],
   "3945df5ce3096fc9": [
     "Wyloguj z ",
     [
@@ -39976,6 +39966,13 @@
     [
       "server"
     ]
+  ],
+  "be405894106c35d9": [
+    "Turn ",
+    [
+      "server"
+    ],
+    " back on for agents in mTalk"
   ],
   "68175de4e6df4d1d": [
     "Usunąć ",
@@ -40029,14 +40026,6 @@
       "provider"
     ]
   ],
-  "961326a902d7b9df": [
-    "Usuń ",
-    [
-      "server"
-    ],
-    " z T3 Code"
-  ],
-  "84f36e855a325b37": "Agenci w T3 Code przestaną wczytywać ten serwer. Oryginalna konfiguracja pozostanie bez zmian. Możesz go ponownie włączyć w sekcji „Znalezione u Twoich agentów”.",
   "ed16b7112186fcee": "Znalezione u Twoich agentów",
   "ac0e43322ffe0fa7": "Pokaż serwery z",
   "62f675cebd956a18": "Wyłączony",
@@ -40064,8 +40053,9 @@
   "1513719fec2eab1c": "Zalogowane",
   "09699211838572a5": "Wymagają logowania",
   "4cfc9c05b5b568d7": "Inne serwery",
+  "ef5810a183613235": "Agents in mTalk will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.",
+  "3dcb58d484334b26": "mTalk signs out unless another configuration uses this sign-in.",
   "ce3e67b64d87bb9c": "Wylogowywanie…",
-  "1982fcdabf3508e7": "T3 Code wyloguje Cię, chyba że inna konfiguracja korzysta z tego logowania.",
   "7d15dc75ec276b91": "Odczytywanie konfiguracji agentów…",
   "14f96c8b70800339": "Nie udało się odczytać konfiguracji agentów",
   "afa0931235ed3081": "Nie znaleziono serwerów MCP",
@@ -40789,6 +40779,7 @@
   "12036a935185b94f": "Połącz środowisko, aby zapisać to ustawienie.",
   "a13bf104e9658b64": "Połącz wybrane checkouty albo zaktualizuj ich środowiska, aby zresetować to nadpisanie.",
   "ccbf9b85953438d9": "Połącz środowiska, aby zresetować te nadpisania.",
+  "c9135c906073fd34": "This setting no longer exists in the mTalk version this environment runs.",
   "bb07d11abf370eed": "Szczegóły zasad w tle",
   "0a8e9faa011e7f80": [
     "Zresetuj ",
@@ -41793,6 +41784,13 @@
   "f2b9f0ec0a0cdd88": "Nie udało się rozpocząć pobierania aktualizacji",
   "090e7070ddac5217": "Sprawdzanie aktualizacji…",
   "8c7ca771b5379228": "Nie udało się zaktualizować wszystkiego",
+  "6781d832d0617ed8": [
+    "Update mTalk to ",
+    [
+      "version"
+    ],
+    " manually on this machine."
+  ],
   "59872434619c8cae": [
     [
       "tooltip"
@@ -43109,7 +43107,7 @@
       "v": "v"
     }
   ],
-  "2bebb2c9c65ced7b": "T3 Code nie może pokazać limitów dla połączeń ChatGPT. Sprawdź użycie w ChatGPT albo użyj logowania subskrypcją Codex CLI, aby zobaczyć limity tutaj.",
+  "7feab3b8d832372b": "mTalk cannot show limits for ChatGPT connections. View your usage in ChatGPT, or use a Codex CLI subscription login to see limits here.",
   "d57eef71f53204b9": "Koszt",
   "794c799ae95f95cd": "Bez ceny",
   "f22f04439026c7a9": "Tokeny",
@@ -45179,13 +45177,13 @@
     ],
     "."
   ],
-  "308d0f4d21435be5": [
+  "830609da99ee67f4": [
     [
       "target"
     ],
-    " nie jest online w T3 Code."
+    " is not online in mTalk."
   ],
-  "8b02d3cdb4d6ac64": "Uruchom tam T3 Code, a następnie połącz się ponownie, aby połączyć bez kodu parowania.",
+  "9c8293b1148f029a": "Start mTalk there, then reconnect to link without a pairing code.",
   "fa895ba7c209a3e5": [
     "Twoja sesja na ",
     {
@@ -45282,13 +45280,6 @@
   "50423d47fe8e463f": "Ta kopia nie może instalować aktualizacji. Uruchom plik AppImage bezpośrednio lub zainstaluj pakiet .deb w Ubuntu lub Debianie.",
   "c38ec1ad5100c82e": "Wymagana ręczna aktualizacja",
   "bfd4ecb7c3b3287e": "Otwórz stronę pobierania",
-  "f463760dbdf1e4fa": [
-    "Zaktualizuj ręcznie T3 Code do wersji ",
-    [
-      "version"
-    ],
-    " na tym komputerze."
-  ],
   "280f5129804c69ed": [
     [
       "label"
@@ -47130,7 +47121,6 @@
   "1be91bf8fec4baf0": "Wysokie obciążenie CPU",
   "9cb196053b09c2b0": "Otwórz PR",
   "b34690262b697323": "Could not connect to any Mac in your fleet",
-  "56d9341f81582ba3": "Agenci przestają go dostawać od mTalk, a mTalk się z niego wylogowuje.",
   "1fa9f39a035a2ead": "Otwórz dostawców",
   "1f51086a482dcd8c": "Repository:",
   "c09939f99b22c1b8": "Hub routing priority",
@@ -47304,6 +47294,7 @@
   "5e2b9aa7731e10fc": "Saved on this Mac only",
   "5e7296f61a244281": "Niestandardowy",
   "4e7bd9c54634315a": "Gotowe. Odśwież, jeśli lista jeszcze się nie zaktualizowała.",
+  "9c65d76ca030950f": "Waiting for approval",
   "1839ad158c94fc3b": "Pełna ścieżka pliku dostępnego tylko dla właściciela (0600)",
   "bd7afc0ebd6de26c": "Przywróć domyślne ustawienie grafiki",
   "9cc7b1367d5ae892": "Brak potwierdzenia dostarczenia. Rezygnacja z ponowienia próby nie anuluje wysłania wiadomości.",

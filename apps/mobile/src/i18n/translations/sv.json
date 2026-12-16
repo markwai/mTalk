@@ -102,13 +102,6 @@
   "d203713c8ff65b1e": "PR",
   "307416b42698c471": "Ärenden",
   "9549028c19657d3b": "Arbetsflöde",
-  "875130258f1dc96e": [
-    "Det gick inte att ladda upp ”",
-    [
-      "name"
-    ],
-    "”. Kontrollera anslutningen och försök igen."
-  ],
   "f080d6e3b4b5fd44": [
     "Ta bort bilagor tills det finns högst ",
     [
@@ -3066,12 +3059,6 @@
   "e0148ba13fb4142d": "Kommentera",
   "dc729a93802e996c": "Den här anslutningen kan inte läsa lokala diffar.",
   "5e23ec9df03ed48a": "Inga ändringar",
-  "4638e55382990dda": [
-    "Kommentera ",
-    [
-      "range"
-    ]
-  ],
   "1a81ba3d88b688b6": "Välj intervallets slut",
   "eaddaf7b04ab7acf": "Diffen är för stor för att visas i sin helhet.",
   "1adacc19d5be9bbf": "Formatet stöds inte. Diffens innehåll är inte tillgängligt.",
@@ -3163,24 +3150,6 @@
   "82d9625338708d43": "Öppna Inställningar",
   "01b45ad6a6f25940": "Ogiltig QR-kod",
   "67fd501fd7aa6a46": "Den skannade QR-koden kändes inte igen.",
-  "c7cdc09400dfe9c4": [
-    "Välkommen till ",
-    [
-      "product"
-    ]
-  ],
-  "c6dc5a0c83a29571": "Logga in en gång för att ansluta till alla dina datorer.",
-  "7359ca37864018a9": "Anslut lokalt i stället",
-  "099277a4acd415fa": "Parkoppla med QR-kod eller adress",
-  "51152091b17b1cf2": "Anslut automatiskt till alla dina datorer.",
-  "f98291ef4a631feb": [
-    "Öppna Delning och åtkomst på datorn eller kör ",
-    [
-      "command"
-    ],
-    "."
-  ],
-  "be83fe1c42b81898": "Eller ange adress och kod",
   "85a52700c61c0ced": "Adress",
   "0c883e0c85fa0dc2": "Kod",
   "1beaf4a85c14844b": "Parkopplingskod",
@@ -3190,6 +3159,8 @@
       "product"
     ]
   ],
+  "215302adde97fdc9": "Reach your machines from anywhere, no network setup.",
+  "b39cfcc77695cca9": "Or enter it",
   "80015361e96c9fa9": "System",
   "16f6b88e3730bacf": "Ljust",
   "72fcf8a60ce58eb4": "Mörkt",
@@ -4409,7 +4380,6 @@
   "bc80ec6e30170e5f": "Transkribering på enheten",
   "5d91deb6e6c5cb88": "Ready",
   "b4239818d2052662": "Inte tillgänglig på den här enheten",
-  "e88db7d860006478": "Modeller, molnleverantörer och mikrofoner",
   "514df1d43762b1f4": "Välj en miljö under Transkribera på för att hantera dess modeller och molnleverantör.",
   "5e35e364facce359": "Mikrofoner",
   "19263db00cd9f2e1": "Modeller, molnleverantörer, mikrofoner och uppläsning",
@@ -4538,48 +4508,6 @@
   "b04636a77e7686a9": "Rekommenderas",
   "703685bb1916cc7e": "Verifierar…",
   "fe5ad1d5661bd858": "Ladda ned",
-  "bb69bfede12c1c8b": "Ta bort",
-  "52326d7a70b668ee": [
-    "Ta bort ",
-    [
-      "model"
-    ],
-    "?"
-  ],
-  "601c3677eaed3bf5": [
-    "Modellen tas bort från ",
-    [
-      "environment"
-    ],
-    ". Om den är länkad finns originalfilen kvar på disken."
-  ],
-  "2d3af88fb4399ee0": [
-    [
-      "environment"
-    ],
-    " slutar använda ",
-    [
-      "path"
-    ],
-    ". Filen finns kvar på disken."
-  ],
-  "17fa7b92208c0ff6": [
-    "Det frigörs ",
-    [
-      "size"
-    ],
-    " på ",
-    [
-      "environment"
-    ],
-    ". Modellen måste hämtas igen för att kunna användas."
-  ],
-  "3a77f85dc1edd82f": [
-    "Ta bort ",
-    [
-      "model"
-    ]
-  ],
   "1fb72ef67210fc7b": "Ange ett namn för kontot.",
   "a51bc05af73b61af": [
     "Ange ",
@@ -5117,12 +5045,12 @@
   "08ace06c89b1257e": "Slutför inloggningen",
   "702686f194689cec": "Fråga inte igen",
   "688280f8a1e75025": "Stäng av",
-  "6a8ce5846e51d3bd": [
-    "Stäng av ",
+  "724206d8b81b0055": [
+    "Turn off ",
     [
       "server"
     ],
-    " för agenter i T3 Code"
+    " for agents in mTalk"
   ],
   "2f534072153fe558": "Avstängd",
   "a10f79215faceff5": [
@@ -5140,12 +5068,6 @@
   "b0869ddd3f0cf8c2": "Den här anslutningen kan inte läsa värdens filer. Parkoppla igen med en ny länk för att visa den.",
   "91d4bb5c268624f3": "Uppdatera",
   "c2c58c0234355f79": "Subagent",
-  "80495e728ff94d05": [
-    [
-      "statusLabel"
-    ],
-    ". Den körs på egen hand och kan inte ta emot meddelanden."
-  ],
   "5de8bd442d1af980": "Arbete",
   "43d4ed1d0f0b2b36": "Öppna överordnad",
   "9df6e76c54408bf3": "Återuppta kön",
@@ -5208,7 +5130,6 @@
     ],
     " Texten slutar med:"
   ],
-  "65ad422d24f5314e": "Välj alla som stämmer",
   "ae12c2b2be63ee1b": "Eller skriv ett eget svar",
   "3e6dabf84db3ba18": "Skicka svar",
   "fab1b6c87b210073": "Stäng utan att svara",
@@ -5232,8 +5153,6 @@
   "82da957e7e4f0b27": "Kunde inte stoppa arbetsflödet",
   "00dc6c25d399e444": "Kunde inte stoppa agenten",
   "c0ba1ec68e4e3faf": "Kommando",
-  "56a4f42d7088ad75": "Övervakare",
-  "51501c6c2d5a471e": "Bakgrundsuppgift",
   "52dc93a40982a2a0": "Kunde inte uppdatera tråden",
   "2ac326714c36ea39": "Stoppa",
   "c5385a5c132bc69a": "Sluta dela?",
@@ -5671,45 +5590,6 @@
   "4a026afae5f2ff86": "Inget att återställa just nu.",
   "31f9b9adac633168": "Ingen återställningskredit kvar.",
   "24b652dda26e8062": "Krediten har redan lösts in.",
-  "fb8d1b27c581abb5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "formatted"
-          ],
-          " session"
-        ],
-        "other": [
-          [
-            "formatted"
-          ],
-          " sessioner"
-        ]
-      }
-    ]
-  ],
-  "b8edb943bfbbf168": [
-    [
-      "share"
-    ],
-    " av kostnaden"
-  ],
-  "c7450e8d6a3fcc4a": [
-    [
-      "share"
-    ],
-    " av alla token"
-  ],
-  "d818fe0e2e529c56": "API-uppskattning",
-  "caba8b8c1ca63a47": [
-    [
-      "tokens"
-    ],
-    " token"
-  ],
   "95937b8d260b6a03": [
     [
       "timeLeft"
@@ -5735,8 +5615,59 @@
   "39c50a06a75ce971": "90 d",
   "7c77c69eb7aa0d05": "Anslut en miljö för att se användning.",
   "9f69134e21a5865e": "Välj en miljö för att se användning.",
+  "7b93ae1a94cbf801": "Raw token cost",
   "85cec19205032d9a": "Användning",
   "1970dd579f8318a4": "Bearbetade token",
+  "5adf08393a398d50": "* if billed at full API rate",
+  "f76787a89714a83e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Across ",
+          [
+            "sessions"
+          ],
+          " session"
+        ],
+        "other": [
+          "Across ",
+          [
+            "sessions"
+          ],
+          " sessions"
+        ]
+      }
+    ]
+  ],
+  "a9f93d88f46da966": [
+    [
+      "share"
+    ],
+    " of cost · ",
+    [
+      "tokens"
+    ],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
+  "537e46319d96bb6d": [
+    [
+      "share"
+    ],
+    " of tokens · ",
+    [
+      "cost"
+    ]
+  ],
   "09babaefe414c995": [
     [
       "tokens"
@@ -5782,6 +5713,27 @@
   "28b61d66af6934a2": "Cacheläsning",
   "8a51da6d48b38844": "Cacheskrivning",
   "df402692553d8fd4": "Övriga utdata",
+  "fa9f7f538b97854d": [
+    [
+      "share"
+    ],
+    " of tokens · no known rates"
+  ],
+  "cf2ff8847f78cd79": [
+    "no known rates · ",
+    [
+      "tokens"
+    ],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
   "06a7fffc198abffc": "Övrigt",
   "3c3cbf29e6cffcaa": "Per hastighet",
   "482bf515e244b65c": [
@@ -6464,16 +6416,16 @@
     ],
     " tillåter inte projekts layoutkommandon för worktrees."
   ],
-  "b13dfb8a465528df": [
-    "Förbered kontexten medan agenten arbetar med ",
+  "51ba3a8e380cc2f8": [
+    "Prepare context while the agent works with ",
     [
       "providers"
     ],
-    ". För ",
+    ". For ",
     [
       "openCode"
     ],
-    " börjar ändringarna gälla nästa gång T3 Code startar servern. I Codex-tester minskade pauserna från 7–8 sekunder till cirka 20 ms. Codex kräver fjärrkomprimering v2 och tillämpar ändringar nästa tur."
+    ", changes apply the next time mTalk starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
   ],
   "5d32a2f2dc3fa825": "Använd standard",
   "9166fb07e13f1ba7": "När du kommer tillbaka",
@@ -6747,13 +6699,13 @@
   ],
   "9438f05ee269d191": "Avböjd",
   "d507ee6caf81d7fd": "Stängd",
-  "127f416f5b8ac336": "macOS kan räkna in lokala agenter och deras verktyg i minnesanvändningen för T3 Code.",
-  "0720c6a62e83b5b4": [
-    "Lokala agenter och deras verktyg använder cirka ",
+  "f317d79210683c5e": "macOS can include local agents and their tools in mTalk’s memory total.",
+  "cfe9b8793bc3e450": [
+    "Local agents and their tools use about ",
     [
       "usage"
     ],
-    ". macOS kan räkna in detta i minnesanvändningen för T3 Code."
+    ". macOS can include this in mTalk’s memory total."
   ],
   "cd1f04ec5213bc69": [
     "stängde det här som ",
@@ -13754,12 +13706,6 @@
       "groups"
     ]
   ],
-  "5caab9cd43475707": [
-    "Väntar på dig · ",
-    [
-      "kind"
-    ]
-  ],
   "ece450a743ee54dc": [
     "Väntar på dig · ",
     {
@@ -18153,6 +18099,13 @@
     ]
   ],
   "7faad0b047fe4aa9": "Skanna QR-kod",
+  "fe7ed9a799b19956": [
+    "Scan the code from ",
+    [
+      "command"
+    ],
+    " or desktop Connections settings"
+  ],
   "5aecefdf7630f733": "Tryck för att skanna",
   "230a7de3117292db": "Eller använd det hanterade reläet",
   "5883004554464d02": "Stäng miljöer",
@@ -20467,6 +20420,26 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " question"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " questions"
+        ]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Fäll ihop användarindata",
   "d6b5637818cf8693": "Välj alla som stämmer",
   "545e67cafc32dc6b": "Den här anslutningen kan inte skicka svar.",
@@ -20789,6 +20762,7 @@
   "2ef0a0cae25e2ffd": "Kön är pausad",
   "62180f6d3648fd2f": "Inga meddelanden väntar i kön.",
   "d506b798402041ab": "Skicka nu",
+  "f3867dc4375508d8": "Side chats",
   "93588122692ad0be": "Öppnar tråden…",
   "9950fe1527269349": "Miljön är inte tillagd",
   "1ff116090cdf42cb": "Lägg till den för att öppna tråden.",
@@ -20885,6 +20859,8 @@
   "de533f3b7a625f7b": "Modellen är inte tillgänglig",
   "a7a253c5faa4cd0d": "Konfigurera leverantören på webben eller skrivbordet, eller välj en annan modell.",
   "645c4ef157beeaf7": "Kunde inte uppdatera modeller",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
   "8f650c2c0ab967fd": "Resonerande styrs av prompten",
   "0492d000917ad57f": "Din prompt innehåller ”ultrathink” i texten. Ta bort det för att ändra det här alternativet.",
   "cd31d4062208981f": "Alla leverantörer",
@@ -22087,8 +22063,6 @@
     "?"
   ],
   "3399ff8d8652ca56": "Trådarna stannar i sina nuvarande listor.",
-  "9f93cd2411723c4a": "Tryck länge på en tråd. Välj ”Mer” → ”Lägg till i grupp” eller ”Mer” → ”Grupp” om tråden redan ingår i en grupp. Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
-  "3842b7c563d94e76": "Tryck länge på en tråd. Öppna ”Mer” och sedan ”Organisera” om det visas. Välj ”Lägg till i grupp” eller ”Flytta till grupp”. Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "47cd1f3aafc890ef": [
     [
       "count",
@@ -22928,7 +22902,6 @@
   ],
   "d26940b4c84bc412": "Det gick inte att parkoppla direkt",
   "cf60d69dc03bf548": "Den här rutten ändrades eller togs bort under parkopplingen.",
-  "20102b1884591f73": "Inga agenter än",
   "c3a48b9bbe9004ae": "Visa förbrukad användning",
   "9fb5b0ab2b41bf4d": "Fyll gränsstaplarna från 0 % till 100 % använt i stället för att tömma den återstående kvoten.",
   "e888395725d21116": [
@@ -23073,13 +23046,6 @@
     ],
     " % använt"
   ],
-  "c7f781342da64658": [
-    "Jämn takt: ",
-    [
-      "elapsed"
-    ],
-    " % använt vid det här laget"
-  ],
   "e38451cf750023a4": [
     "Jämn takt: ",
     {
@@ -23165,13 +23131,13 @@
     ],
     "."
   ],
-  "308d0f4d21435be5": [
+  "830609da99ee67f4": [
     [
       "target"
     ],
-    " är inte online i T3 Code."
+    " is not online in mTalk."
   ],
-  "8b02d3cdb4d6ac64": "Starta T3 Code där och återanslut sedan för att länka utan parkopplingskod.",
+  "9c8293b1148f029a": "Start mTalk there, then reconnect to link without a pairing code.",
   "652e3e4292197762": "Bara när en tråd behöver dig",
   "c484a6192b725afd": "Godkännanden, frågor och fel. Avslutade turer förblir tysta.",
   "733b1f24386eec96": "Det gick inte att uppdatera aviseringar",
@@ -23183,7 +23149,6 @@
     ". Det tillämpas nästa gång du öppnar appen."
   ],
   "c582e63ceef6b938": "Kontrollskript (valfritt)",
-  "88ce790ab2ad728f": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
   "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
   "41c31c6ea26aba37": "Organisera",
   "cdba86ce40c29852": "Lämna över",
@@ -23230,7 +23195,6 @@
     "."
   ],
   "21b356f469c39669": "Oläst",
-  "32f0cde520fa2f89": "Öppna automatisering",
   "280f5129804c69ed": [
     [
       "label"

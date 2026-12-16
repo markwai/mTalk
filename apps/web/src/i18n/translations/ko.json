@@ -92,16 +92,16 @@
     ],
     "의 정책상 프로젝트의 워크트리 레이아웃 명령을 사용할 수 없습니다."
   ],
-  "b13dfb8a465528df": [
-    "에이전트가 ",
+  "51ba3a8e380cc2f8": [
+    "Prepare context while the agent works with ",
     [
       "providers"
     ],
-    " 사용 중에 컨텍스트를 준비합니다. ",
+    ". For ",
     [
       "openCode"
     ],
-    "에서는 다음에 T3 Code가 서버를 시작할 때 변경 사항이 적용됩니다. Codex 테스트에서 대기 시간이 7~8초에서 약 20ms으로 줄었습니다. Codex는 원격 압축 v2가 필요하며 다음 턴에 변경 사항을 적용합니다."
+    ", changes apply the next time mTalk starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
   ],
   "5d32a2f2dc3fa825": "기본값 사용",
   "9166fb07e13f1ba7": "돌아왔을 때",
@@ -349,13 +349,13 @@
   ],
   "9438f05ee269d191": "거부됨",
   "d507ee6caf81d7fd": "닫힘",
-  "127f416f5b8ac336": "macOS는 로컬 에이전트와 도구의 메모리 사용량을 T3 Code의 총 사용량에 포함할 수 있습니다.",
-  "0720c6a62e83b5b4": [
-    "로컬 에이전트와 도구가 약 ",
+  "f317d79210683c5e": "macOS can include local agents and their tools in mTalk’s memory total.",
+  "cfe9b8793bc3e450": [
+    "Local agents and their tools use about ",
     [
       "usage"
     ],
-    "의 메모리를 사용합니다. macOS는 이를 T3 Code의 총 사용량에 포함할 수 있습니다."
+    ". macOS can include this in mTalk’s memory total."
   ],
   "cd1f04ec5213bc69": [
     [
@@ -15158,6 +15158,13 @@
     },
     " 앱을 불러올 수 없습니다"
   ],
+  "724206d8b81b0055": [
+    "Turn off ",
+    [
+      "server"
+    ],
+    " for agents in mTalk"
+  ],
   "247271111f0b1553": [
     [
       "server"
@@ -15171,22 +15178,8 @@
     " 로그인을 다시 묻지 않기"
   ],
   "7833bb766b06f6d4": "다시 묻지 않기",
-  "6a8ce5846e51d3bd": [
-    "T3 Code 에이전트에서 ",
-    [
-      "server"
-    ],
-    " 끄기"
-  ],
   "34866ffe6c166212": "끄기",
   "f43fa890850a3e27": "꺼짐",
-  "2354a8fa6832f30f": [
-    "T3 Code 에이전트에서 ",
-    [
-      "server"
-    ],
-    " 다시 켜기"
-  ],
   "6e033e6754f40bdd": "켜기",
   "03266c0790a8be16": [
     [
@@ -25531,8 +25524,6 @@
   "36cb362e5532a52c": "단순 사이드바 끄기",
   "2538540e3b2f58ed": "단순 사이드바 켜기",
   "ccc1e5c173b087a2": "단순 사이드바(프로젝트별 그룹화)",
-  "163de303cac06994": "사이드바에서 ‘그룹에 추가…’ 또는 ‘그룹으로 이동…’을 선택하세요. ‘그룹 및 프로젝트’가 있으면 그 안에 있습니다. 포크와 에이전트가 시작한 스레드는 자동으로 추가됩니다. 서브에이전트는 별도로 유지됩니다.",
-  "5e44213d3518a6cd": "베타 그룹 관련 스레드 사이드바 머신 그룹에 추가 그룹으로 이동 분류 그룹 및 프로젝트 주제별 프로젝트 포크 서브에이전트",
   "d15c3375b72fa1de": "폴더 스레드를 두 줄로 표시합니다. 제목 아래에 모양 설정에서 사이드바 스레드 카드에 배치한 항목이 표시됩니다.",
   "6601877529f4e924": "두 줄 폴더 행",
   "ce10c93218c1a0df": "스레드 그룹과 그 스레드를 그룹 아이콘 색상으로 물들입니다.",
@@ -26700,7 +26691,6 @@
   ],
   "f3d22b20bb1626fd": "제공자 업데이트 명령을 시작할 수 없습니다.",
   "bf8dc75bfb03ff52": "제공자 인스턴스를 업데이트할 수 없습니다",
-  "16cd2351d95d9dbc": "이 설정은 이 환경에서 실행 중인 T3 Code 버전에 더 이상 없습니다.",
   "169deb753849aaea": [
     [
       "provider"
@@ -28857,13 +28847,6 @@
   "2cc1ee6977e4b43a": "로그인을 완료하려면 GitHub에서 앱을 승인하세요.",
   "7979a498bb621ce5": "개인 토큰이나 gh 로그인보다 훨씬 높은 GitHub API 속도 제한을 제공합니다.",
   "f3884f4e29e50718": "GitHub로 로그인",
-  "edf393ff951b533a": "T3 Code에 오신 것을 환영합니다",
-  "f932a5c20cca3fa7": "최상의 경험을 위해 아래에서 로그인하세요",
-  "4ce0ed431793c08c": "Google로 로그인",
-  "ac1c9d60f51adb0b": "이메일로 로그인",
-  "02b46c0369b573ca": "패스키로 로그인",
-  "0bf62ec4a057e34d": "로그인하지 못했습니다",
-  "32597d36fc24d5f2": "다시 시도하거나 나중에 하세요.",
   "c97e21dd6897fa79": [
     {
       "t": "RedactedSensitiveText",
@@ -30084,6 +30067,13 @@
     ],
     " 삭제됨"
   ],
+  "08eea412097c2f43": [
+    "Remove ",
+    [
+      "server"
+    ],
+    " from mTalk"
+  ],
   "3945df5ce3096fc9": [
     "로그아웃: ",
     [
@@ -30095,6 +30085,13 @@
       "server"
     ],
     " 다시 확인"
+  ],
+  "be405894106c35d9": [
+    "Turn ",
+    [
+      "server"
+    ],
+    " back on for agents in mTalk"
   ],
   "68175de4e6df4d1d": [
     [
@@ -30136,14 +30133,6 @@
     ],
     "에서 시작하지 못함"
   ],
-  "961326a902d7b9df": [
-    "T3 Code에서 ",
-    [
-      "server"
-    ],
-    " 삭제"
-  ],
-  "84f36e855a325b37": "T3 Code의 에이전트가 이 서버를 더 이상 불러오지 않습니다. 원래 설정은 유지됩니다. ‘에이전트에서 찾은 서버’에서 다시 켤 수 있습니다.",
   "ed16b7112186fcee": "에이전트에서 찾은 서버",
   "ac0e43322ffe0fa7": "서버 표시 출처",
   "62f675cebd956a18": "꺼짐",
@@ -30171,8 +30160,9 @@
   "1513719fec2eab1c": "로그인됨",
   "09699211838572a5": "로그인 필요",
   "4cfc9c05b5b568d7": "기타 서버",
+  "ef5810a183613235": "Agents in mTalk will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.",
+  "3dcb58d484334b26": "mTalk signs out unless another configuration uses this sign-in.",
   "ce3e67b64d87bb9c": "로그아웃하는 중…",
-  "1982fcdabf3508e7": "다른 설정에서 이 로그인을 사용하지 않으면 T3 Code에서 로그아웃합니다.",
   "7d15dc75ec276b91": "에이전트 설정을 읽는 중…",
   "14f96c8b70800339": "에이전트 설정을 읽지 못했습니다",
   "afa0931235ed3081": "MCP 서버를 찾지 못했습니다",
@@ -30830,6 +30820,7 @@
   "12036a935185b94f": "이 설정을 저장하려면 환경을 연결하세요.",
   "a13bf104e9658b64": "이 재정의를 재설정하려면 선택한 체크아웃을 연결하거나 해당 환경을 업데이트하세요.",
   "ccbf9b85953438d9": "이 재정의를 재설정하려면 환경을 연결하세요.",
+  "c9135c906073fd34": "This setting no longer exists in the mTalk version this environment runs.",
   "bb07d11abf370eed": "백그라운드 정책 세부 정보",
   "0a8e9faa011e7f80": [
     [
@@ -31540,6 +31531,13 @@
   "f2b9f0ec0a0cdd88": "업데이트 다운로드를 시작할 수 없습니다",
   "090e7070ddac5217": "업데이트 확인 중…",
   "8c7ca771b5379228": "일부 항목을 업데이트할 수 없습니다",
+  "6781d832d0617ed8": [
+    "Update mTalk to ",
+    [
+      "version"
+    ],
+    " manually on this machine."
+  ],
   "59872434619c8cae": [
     [
       "tooltip"
@@ -32395,7 +32393,7 @@
     },
     " 후"
   ],
-  "2bebb2c9c65ced7b": "T3 Code에서는 ChatGPT 연결의 한도를 표시할 수 없습니다. ChatGPT에서 사용량을 확인하거나, Codex CLI 구독 로그인을 사용하면 여기에서 한도를 볼 수 있습니다.",
+  "7feab3b8d832372b": "mTalk cannot show limits for ChatGPT connections. View your usage in ChatGPT, or use a Codex CLI subscription login to see limits here.",
   "d57eef71f53204b9": "비용",
   "794c799ae95f95cd": "가격 없음",
   "f22f04439026c7a9": "토큰",
@@ -34164,13 +34162,13 @@
     ],
     "에 연결할 수 없습니다."
   ],
-  "308d0f4d21435be5": [
+  "830609da99ee67f4": [
     [
       "target"
     ],
-    "이(가) T3 Code에서 온라인 상태가 아닙니다."
+    " is not online in mTalk."
   ],
-  "8b02d3cdb4d6ac64": "해당 기기에서 T3 Code를 시작한 뒤 다시 연결하면 페어링 코드 없이 연결할 수 있습니다.",
+  "9c8293b1148f029a": "Start mTalk there, then reconnect to link without a pairing code.",
   "fa895ba7c209a3e5": [
     {
       "i": 1,
@@ -34266,13 +34264,6 @@
   "50423d47fe8e463f": "이 복사본은 업데이트를 설치할 수 없습니다. AppImage를 직접 실행하거나 Ubuntu 또는 Debian에서 .deb 패키지를 설치하세요.",
   "c38ec1ad5100c82e": "수동 업데이트 필요",
   "bfd4ecb7c3b3287e": "다운로드 페이지 열기",
-  "f463760dbdf1e4fa": [
-    "이 컴퓨터에서 T3 Code를 ",
-    [
-      "version"
-    ],
-    " 버전으로 수동 업데이트하세요."
-  ],
   "280f5129804c69ed": [
     [
       "label"
@@ -35916,7 +35907,6 @@
   "1be91bf8fec4baf0": "CPU 사용량 높음",
   "9cb196053b09c2b0": "PR 열기",
   "b34690262b697323": "Could not connect to any Mac in your fleet",
-  "56d9341f81582ba3": "에이전트가 더 이상 mTalk에서 받지 않으며, mTalk는 로그아웃합니다.",
   "1fa9f39a035a2ead": "공급자 열기",
   "1f51086a482dcd8c": "Repository:",
   "c09939f99b22c1b8": "Hub routing priority",
@@ -36086,6 +36076,7 @@
   "5e2b9aa7731e10fc": "Saved on this Mac only",
   "5e7296f61a244281": "사용자 지정",
   "4e7bd9c54634315a": "완료되었습니다. 목록이 아직 업데이트되지 않았다면 새로 고침하세요.",
+  "9c65d76ca030950f": "Waiting for approval",
   "1839ad158c94fc3b": "소유자만 접근할 수 있는 파일의 절대 경로(0600)",
   "bd7afc0ebd6de26c": "아트워크를 기본값으로 재설정",
   "9cc7b1367d5ae892": "전달 여부를 확인할 수 없습니다. 재시도를 포기해도 메시지 전송은 취소되지 않습니다.",

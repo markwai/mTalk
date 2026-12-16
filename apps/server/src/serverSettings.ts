@@ -163,6 +163,7 @@ const normalizeServerSettings = (
 ): Effect.Effect<ServerSettings, ServerSettingsError> =>
   encodeServerSettings(settings).pipe(
     Effect.flatMap(decodeServerSettings),
+    Effect.map(forceThreadGroupsEnabled),
     Effect.map(normalizeProviderInstances),
     Effect.map((next) => withIdleCompaction(next, globalIdleCompaction(next))),
     Effect.map((next) => ({ ...next, ...deriveLegacyProjectOverrides(next) })),
@@ -175,6 +176,12 @@ const normalizeServerSettings = (
         }),
     ),
   );
+
+/** M4 owns thread grouping. Keep the wire setting for mixed-version clients, but never let the
+ * server persist or expose an off state. */
+function forceThreadGroupsEnabled(settings: ServerSettings): ServerSettings {
+  return settings.threadGroupsEnabled ? settings : { ...settings, threadGroupsEnabled: true };
+}
 
 export interface SettingsClient {
   readonly secretReferences: boolean;
@@ -442,6 +449,7 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
   const currentSettingsRef = yield* Ref.make<ServerSettings>(initialSettings);
   const localKeyRevisionsRef = yield* Ref.make<Readonly<Record<string, number>>>({});
   const persistedWritesPubSub = yield* PubSub.unbounded<PersistedSettingsWrite>();
+  const changesPubSub = yield* PubSub.unbounded<ServerSettings>();
   const writeSemaphore = yield* Semaphore.make(1);
   const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(resolveTextGenerationProvider));
 
@@ -494,7 +502,9 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
           patch: effectivePatch,
           source,
         }).pipe(Effect.asVoid);
-        return resolveTextGenerationProvider(nextSettings);
+        const resolved = resolveTextGenerationProvider(nextSettings);
+        yield* PubSub.publish(changesPubSub, resolved);
+        return resolved;
       }),
     );
 
@@ -543,8 +553,14 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
       ),
     withSettingsSnapshot: (use) =>
       writeSemaphore.withPermits(1)(getSettings.pipe(Effect.flatMap(use))),
-    streamChanges: Stream.empty,
-    subscribeChanges: Effect.succeed(Stream.empty),
+    get streamChanges() {
+      return Stream.fromPubSub(changesPubSub);
+    },
+    get subscribeChanges() {
+      return PubSub.subscribe(changesPubSub).pipe(
+        Effect.map((subscription) => Stream.fromSubscription(subscription)),
+      );
+    },
     get subscribePersistedWrites() {
       return PubSub.subscribe(persistedWritesPubSub).pipe(
         Effect.map((subscription) => Stream.fromSubscription(subscription)),
@@ -600,8 +616,10 @@ export const readServerSettingsFromDisk = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
   const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
-  return managed.applyLocks(
-    Option.isNone(raw) ? managed.defaults : decodeSettingsFile(raw.value, managed).settings,
+  return forceThreadGroupsEnabled(
+    managed.applyLocks(
+      Option.isNone(raw) ? managed.defaults : decodeSettingsFile(raw.value, managed).settings,
+    ),
   );
 }).pipe(Effect.withSpan("ServerSettings.readServerSettingsFromDisk"));
 
@@ -666,7 +684,7 @@ export const readRawPersistedSettings = Effect.gen(function* () {
   return {
     status: "ok" as const,
     rawKeys: new Set(Object.keys(parsed)),
-    settings,
+    settings: forceThreadGroupsEnabled(settings),
   } satisfies RawPersistedSettingsRead;
 }).pipe(Effect.withSpan("ServerSettings.readRawPersistedSettings"));
 
@@ -1114,9 +1132,11 @@ const make = Effect.gen(function* () {
   } = yield* ManagedPolicy.ManagedPolicy;
   // Locks are laid over every settings value that leaves this service, never persisted.
   const toEffective = (settings: ServerSettings) =>
-    resolveTextGenerationProvider(
-      managedProviders.applyLimits(managed.applyLocks(settings)),
-      managedProviders.isDriverAllowed,
+    forceThreadGroupsEnabled(
+      resolveTextGenerationProvider(
+        managedProviders.applyLimits(managed.applyLocks(settings)),
+        managedProviders.isDriverAllowed,
+      ),
     );
   const writeSemaphore = yield* Semaphore.make(1);
   const cacheKey = "settings" as const;
@@ -1353,17 +1373,18 @@ const make = Effect.gen(function* () {
     const migrated = settingsFileTrusted
       ? yield* moveInlineSettingsSecrets(sourceControlMigration.settings)
       : folded;
+    const normalized = forceThreadGroupsEnabled(migrated);
     if (
-      migrated !== loaded ||
+      (settingsFileTrusted && (normalized !== loaded || normalized !== migrated)) ||
       (settingsFileTrusted && legacyProviders !== undefined) ||
       hasLegacySourceControl
     ) {
-      yield* writeSettingsAtomically(migrated);
+      yield* writeSettingsAtomically(normalized);
       for (const move of sourceControlMigration.secretMoves) {
         yield* secretStore.remove(move.from).pipe(Effect.ignore);
       }
     }
-    return { settings: migrated, parseFailure };
+    return { settings: normalized, parseFailure };
   });
 
   const settingsCache = yield* Cache.makeWith((_key: typeof cacheKey) => loadSettingsFromDisk, {

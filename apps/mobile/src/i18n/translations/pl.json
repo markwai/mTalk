@@ -103,13 +103,6 @@
   "d203713c8ff65b1e": "PR-y",
   "307416b42698c471": "Zgłoszenia",
   "9549028c19657d3b": "Workflow",
-  "875130258f1dc96e": [
-    "Nie udało się przesłać „",
-    [
-      "name"
-    ],
-    "”. Sprawdź połączenie i spróbuj ponownie."
-  ],
   "f080d6e3b4b5fd44": [
     "Usuń załączniki, aż będzie ich co najwyżej ",
     [
@@ -3581,12 +3574,6 @@
   "e0148ba13fb4142d": "Komentarz",
   "dc729a93802e996c": "To połączenie nie może odczytać lokalnych diffów.",
   "5e23ec9df03ed48a": "Brak zmian",
-  "4638e55382990dda": [
-    "Skomentuj ",
-    [
-      "range"
-    ]
-  ],
   "1a81ba3d88b688b6": "Zaznacz koniec zakresu",
   "eaddaf7b04ab7acf": "Ten diff jest za duży, aby pokazać go w całości.",
   "1adacc19d5be9bbf": "Nieobsługiwany format. Zawartość diffu jest niedostępna.",
@@ -3690,24 +3677,6 @@
   "82d9625338708d43": "Otwórz Ustawienia",
   "01b45ad6a6f25940": "Nieprawidłowy kod QR",
   "67fd501fd7aa6a46": "Zeskanowany kod QR nie został rozpoznany.",
-  "c7cdc09400dfe9c4": [
-    "Witamy w ",
-    [
-      "product"
-    ]
-  ],
-  "c6dc5a0c83a29571": "Zaloguj się raz, aby połączyć się ze wszystkimi swoimi komputerami.",
-  "7359ca37864018a9": "Zamiast tego połącz lokalnie",
-  "099277a4acd415fa": "Sparuj za pomocą kodu QR lub adresu",
-  "51152091b17b1cf2": "Połącz się automatycznie ze wszystkimi swoimi komputerami.",
-  "f98291ef4a631feb": [
-    "Na komputerze otwórz Udostępnianie i dostęp lub uruchom ",
-    [
-      "command"
-    ],
-    "."
-  ],
-  "be83fe1c42b81898": "Lub wpisz adres i kod",
   "85a52700c61c0ced": "Adres",
   "0c883e0c85fa0dc2": "Kod",
   "1beaf4a85c14844b": "Kod parowania",
@@ -3717,6 +3686,8 @@
       "product"
     ]
   ],
+  "215302adde97fdc9": "Reach your machines from anywhere, no network setup.",
+  "b39cfcc77695cca9": "Or enter it",
   "80015361e96c9fa9": "Systemowy",
   "16f6b88e3730bacf": "Jasny",
   "72fcf8a60ce58eb4": "Ciemny",
@@ -4948,7 +4919,6 @@
   "bc80ec6e30170e5f": "Transkrypcja na urządzeniu",
   "5d91deb6e6c5cb88": "Ready",
   "b4239818d2052662": "Niedostępne na tym urządzeniu",
-  "e88db7d860006478": "Modele, dostawcy chmury i mikrofony",
   "514df1d43762b1f4": "Wybierz środowisko w sekcji Transkrybuj na, aby zarządzać jego modelami i dostawcą chmury.",
   "5e35e364facce359": "Mikrofony",
   "19263db00cd9f2e1": "Modele, dostawcy chmury, mikrofony i czytanie na głos",
@@ -5076,49 +5046,6 @@
   "b04636a77e7686a9": "Zalecane",
   "703685bb1916cc7e": "Weryfikowanie…",
   "fe5ad1d5661bd858": "Pobierz",
-  "bb69bfede12c1c8b": "Usuń",
-  "52326d7a70b668ee": [
-    "Usunąć ",
-    [
-      "model"
-    ],
-    "?"
-  ],
-  "601c3677eaed3bf5": [
-    "Model zostanie usunięty ze środowiska ",
-    [
-      "environment"
-    ],
-    ". Jeśli jest połączony z plikiem, oryginalny plik pozostanie na dysku."
-  ],
-  "2d3af88fb4399ee0": [
-    "Środowisko ",
-    [
-      "environment"
-    ],
-    " przestanie używać pliku ",
-    [
-      "path"
-    ],
-    ". Plik pozostanie na dysku."
-  ],
-  "17fa7b92208c0ff6": [
-    "W środowisku ",
-    [
-      "environment"
-    ],
-    " zwolni się ",
-    [
-      "size"
-    ],
-    " miejsca. Ponowne użycie modelu będzie wymagało ponownego pobrania."
-  ],
-  "3a77f85dc1edd82f": [
-    "Usuń ",
-    [
-      "model"
-    ]
-  ],
   "1fb72ef67210fc7b": "Wprowadź nazwę dla tego konta.",
   "a51bc05af73b61af": [
     "Wprowadź folder konfiguracji ",
@@ -5744,12 +5671,12 @@
   "08ace06c89b1257e": "Dokończ logowanie",
   "702686f194689cec": "Nie pytaj ponownie",
   "688280f8a1e75025": "Wyłącz",
-  "6a8ce5846e51d3bd": [
-    "Wyłącz ",
+  "724206d8b81b0055": [
+    "Turn off ",
     [
       "server"
     ],
-    " dla agentów w T3 Code"
+    " for agents in mTalk"
   ],
   "2f534072153fe558": "Wyłączony",
   "a10f79215faceff5": [
@@ -5767,12 +5694,6 @@
   "b0869ddd3f0cf8c2": "To połączenie nie może odczytać plików hosta. Sparuj ponownie z nowym linkiem, aby go wyświetlić.",
   "91d4bb5c268624f3": "Odśwież",
   "c2c58c0234355f79": "Subagent",
-  "80495e728ff94d05": [
-    [
-      "statusLabel"
-    ],
-    ". Działa samodzielnie i nie może odbierać wiadomości."
-  ],
   "5de8bd442d1af980": "Praca",
   "43d4ed1d0f0b2b36": "Otwórz nadrzędny",
   "9df6e76c54408bf3": "Wznów kolejkę",
@@ -5843,7 +5764,6 @@
     ],
     " Tekst kończy się na:"
   ],
-  "65ad422d24f5314e": "Zaznacz wszystkie pasujące odpowiedzi",
   "ae12c2b2be63ee1b": "Albo wpisz własną odpowiedź",
   "3e6dabf84db3ba18": "Prześlij odpowiedzi",
   "fab1b6c87b210073": "Odrzuć bez odpowiadania",
@@ -5867,8 +5787,6 @@
   "82da957e7e4f0b27": "Nie udało się zatrzymać workflow",
   "00dc6c25d399e444": "Nie udało się zatrzymać agenta",
   "c0ba1ec68e4e3faf": "Polecenie",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Zadanie w tle",
   "52dc93a40982a2a0": "Nie udało się zaktualizować wątku",
   "2ac326714c36ea39": "Zatrzymaj",
   "c5385a5c132bc69a": "Przestać udostępniać?",
@@ -6304,83 +6222,6 @@
   "4a026afae5f2ff86": "Nie ma teraz czego resetować.",
   "31f9b9adac633168": "Brak kredytów resetu.",
   "24b652dda26e8062": "Ten kredyt został już wykorzystany.",
-  "fb8d1b27c581abb5": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [
-          [
-            "formatted"
-          ],
-          " sesje"
-        ],
-        "many": [
-          [
-            "formatted"
-          ],
-          " sesji"
-        ],
-        "one": [
-          [
-            "formatted"
-          ],
-          " sesja"
-        ],
-        "other": [
-          [
-            "formatted"
-          ],
-          " sesji"
-        ]
-      }
-    ]
-  ],
-  "b8edb943bfbbf168": [
-    [
-      "share"
-    ],
-    " kosztów"
-  ],
-  "c7450e8d6a3fcc4a": [
-    [
-      "share"
-    ],
-    " tokenów"
-  ],
-  "d818fe0e2e529c56": "Szacunkowy koszt API",
-  "caba8b8c1ca63a47": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [
-          [
-            "tokens"
-          ],
-          " tokeny"
-        ],
-        "many": [
-          [
-            "tokens"
-          ],
-          " tokenów"
-        ],
-        "one": [
-          [
-            "tokens"
-          ],
-          " token"
-        ],
-        "other": [
-          [
-            "tokens"
-          ],
-          " tokena"
-        ]
-      }
-    ]
-  ],
   "95937b8d260b6a03": [
     "pozostało ",
     [
@@ -6407,8 +6248,59 @@
   "39c50a06a75ce971": "90d",
   "7c77c69eb7aa0d05": "Połącz środowisko, aby zobaczyć użycie.",
   "9f69134e21a5865e": "Wybierz środowisko, aby zobaczyć użycie.",
+  "7b93ae1a94cbf801": "Raw token cost",
   "85cec19205032d9a": "Użycie",
   "1970dd579f8318a4": "Przetworzone tokeny",
+  "5adf08393a398d50": "* if billed at full API rate",
+  "f76787a89714a83e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Across ",
+          [
+            "sessions"
+          ],
+          " session"
+        ],
+        "other": [
+          "Across ",
+          [
+            "sessions"
+          ],
+          " sessions"
+        ]
+      }
+    ]
+  ],
+  "a9f93d88f46da966": [
+    [
+      "share"
+    ],
+    " of cost · ",
+    [
+      "tokens"
+    ],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
+  "537e46319d96bb6d": [
+    [
+      "share"
+    ],
+    " of tokens · ",
+    [
+      "cost"
+    ]
+  ],
   "09babaefe414c995": [
     [
       "tokens"
@@ -6454,6 +6346,27 @@
   "28b61d66af6934a2": "Odczyt cache",
   "8a51da6d48b38844": "Zapis cache",
   "df402692553d8fd4": "Pozostałe wyjście",
+  "fa9f7f538b97854d": [
+    [
+      "share"
+    ],
+    " of tokens · no known rates"
+  ],
+  "cf2ff8847f78cd79": [
+    "no known rates · ",
+    [
+      "tokens"
+    ],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
   "06a7fffc198abffc": "Inne",
   "3c3cbf29e6cffcaa": "Wg prędkości",
   "482bf515e244b65c": [
@@ -7199,16 +7112,16 @@
     ],
     " nie pozwala na polecenia układu worktree projektów."
   ],
-  "b13dfb8a465528df": [
-    "Przygotowuj kontekst, gdy agent pracuje z ",
+  "51ba3a8e380cc2f8": [
+    "Prepare context while the agent works with ",
     [
       "providers"
     ],
-    ". W przypadku ",
+    ". For ",
     [
       "openCode"
     ],
-    " zmiany zaczną obowiązywać przy następnym uruchomieniu serwera przez T3 Code. W testach Codex przerwy skróciły się z 7–8 sekund do około 20 ms. Codex wymaga zdalnej kompakcji v2 i stosuje zmiany od następnej tury."
+    ", changes apply the next time mTalk starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
   ],
   "5d32a2f2dc3fa825": "Użyj domyślnych",
   "9166fb07e13f1ba7": "Gdy wrócisz",
@@ -7537,13 +7450,13 @@
   ],
   "9438f05ee269d191": "Odrzucono",
   "d507ee6caf81d7fd": "Zamknięto",
-  "127f416f5b8ac336": "macOS może wliczać pamięć lokalnych agentów i ich narzędzi do pamięci używanej przez T3 Code.",
-  "0720c6a62e83b5b4": [
-    "Lokalni agenci i ich narzędzia używają około ",
+  "f317d79210683c5e": "macOS can include local agents and their tools in mTalk’s memory total.",
+  "cfe9b8793bc3e450": [
+    "Local agents and their tools use about ",
     [
       "usage"
     ],
-    ". macOS może wliczać tę pamięć do zużycia T3 Code."
+    ". macOS can include this in mTalk’s memory total."
   ],
   "cd1f04ec5213bc69": [
     "zamknął to jako ",
@@ -17926,12 +17839,6 @@
       "groups"
     ]
   ],
-  "5caab9cd43475707": [
-    "Czeka na ciebie · ",
-    [
-      "kind"
-    ]
-  ],
   "ece450a743ee54dc": [
     "Czeka na ciebie · ",
     {
@@ -22829,6 +22736,13 @@
     ]
   ],
   "7faad0b047fe4aa9": "Zeskanuj kod QR",
+  "fe7ed9a799b19956": [
+    "Scan the code from ",
+    [
+      "command"
+    ],
+    " or desktop Connections settings"
+  ],
   "5aecefdf7630f733": "Dotknij, aby zeskanować",
   "230a7de3117292db": "Albo skorzystaj z zarządzanego Relay",
   "5883004554464d02": "Zamknij środowiska",
@@ -25428,6 +25342,26 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " question"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " questions"
+        ]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Zwiń dane użytkownika",
   "d6b5637818cf8693": "Zaznacz wszystkie pasujące odpowiedzi",
   "545e67cafc32dc6b": "To połączenie nie może przesłać odpowiedzi.",
@@ -25762,6 +25696,7 @@
   "2ef0a0cae25e2ffd": "Kolejka wstrzymana",
   "62180f6d3648fd2f": "Brak wiadomości czekających w tej kolejce.",
   "d506b798402041ab": "Wyślij teraz",
+  "f3867dc4375508d8": "Side chats",
   "93588122692ad0be": "Otwieranie wątku…",
   "9950fe1527269349": "Nie dodano środowiska",
   "1ff116090cdf42cb": "Dodaj je, aby otworzyć ten wątek.",
@@ -25870,6 +25805,8 @@
   "de533f3b7a625f7b": "Model niedostępny",
   "a7a253c5faa4cd0d": "Skonfiguruj tego dostawcę na webie lub desktopie albo wybierz inny model.",
   "645c4ef157beeaf7": "Nie udało się odświeżyć modeli",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
   "8f650c2c0ab967fd": "Rozumowanie sterowane przez prompt",
   "0492d000917ad57f": "Twój prompt zawiera w tekście „ultrathink”. Usuń to, aby zmienić tę opcję.",
   "cd31d4062208981f": "Wszyscy dostawcy",
@@ -27232,8 +27169,6 @@
     "?"
   ],
   "3399ff8d8652ca56": "Wątki zostaną na swoich obecnych listach.",
-  "9f93cd2411723c4a": "Przytrzymaj wątek. Wybierz „Więcej” → „Dodaj do grupy” lub „Więcej” → „Grupa”, jeśli wątek jest już w grupie. Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno.",
-  "3842b7c563d94e76": "Przytrzymaj wątek. W „Więcej” (potem „Organizuj”, jeśli jest widoczne) wybierz „Dodaj do grupy” lub „Przenieś do grupy”. Forki i wątki uruchomione przez agenta dołączają automatycznie. Subagenci pozostają osobno.",
   "47cd1f3aafc890ef": [
     [
       "count",
@@ -28322,7 +28257,6 @@
   ],
   "d26940b4c84bc412": "Nie udało się sparować bezpośrednio",
   "cf60d69dc03bf548": "Podczas parowania ta trasa została zmieniona lub usunięta.",
-  "20102b1884591f73": "Brak agentów",
   "c3a48b9bbe9004ae": "Pokaż wykorzystane limity",
   "9fb5b0ab2b41bf4d": "Wypełniaj paski limitów od 0% do 100% wykorzystania zamiast zmniejszać pozostały limit.",
   "e888395725d21116": [
@@ -28500,13 +28434,6 @@
     ],
     "%"
   ],
-  "c7f781342da64658": [
-    "Równe tempo: do tej pory wykorzystano ",
-    [
-      "elapsed"
-    ],
-    "%"
-  ],
   "e38451cf750023a4": [
     "Równe tempo: ",
     {
@@ -28605,13 +28532,13 @@
     ],
     "."
   ],
-  "308d0f4d21435be5": [
+  "830609da99ee67f4": [
     [
       "target"
     ],
-    " nie jest online w T3 Code."
+    " is not online in mTalk."
   ],
-  "8b02d3cdb4d6ac64": "Uruchom tam T3 Code, a następnie połącz się ponownie, aby połączyć bez kodu parowania.",
+  "9c8293b1148f029a": "Start mTalk there, then reconnect to link without a pairing code.",
   "652e3e4292197762": "Tylko gdy wątek Cię potrzebuje",
   "c484a6192b725afd": "Zatwierdzenia, pytania i niepowodzenia. Zakończone tury nie wysyłają powiadomień.",
   "733b1f24386eec96": "Nie udało się zaktualizować powiadomień",
@@ -28623,7 +28550,6 @@
     ". Zostanie zastosowany przy następnym otwarciu aplikacji."
   ],
   "c582e63ceef6b938": "Skrypt warunku (opcjonalnie)",
-  "88ce790ab2ad728f": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
   "b751a2090c6d9411": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
   "41c31c6ea26aba37": "Organizuj",
   "cdba86ce40c29852": "Przekaż",
@@ -28670,7 +28596,6 @@
     "."
   ],
   "21b356f469c39669": "Nieczytane",
-  "32f0cde520fa2f89": "Otwórz automatyzację",
   "280f5129804c69ed": [
     [
       "label"

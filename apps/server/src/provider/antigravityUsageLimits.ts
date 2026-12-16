@@ -206,7 +206,7 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     const token = ownSignIn ? undefined : yield* activeToken;
     // A missing unified credential must not fall through to a different terminal login.
     if (
-      (!ownSignIn && !token) ||
+      (!ownSignIn && !token && input.authMethod !== "oauth-personal") ||
       (token === unified && !(yield* fs.exists(path.join(profile, token))))
     ) {
       lastRead = undefined;
@@ -246,7 +246,7 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
           USERPROFILE: ownHome,
           AGY_CLI_DISABLE_AUTO_UPDATE: "true",
         }
-      : antigravityUsageEnvironment(probeEnvironment, usageHome, caBundlePath);
+      : antigravityUsageEnvironment(probeEnvironment, token ? usageHome : undefined, caBundlePath);
     const args = ["--log-file", logFile, "usage", "--json"];
     const resolved = yield* resolveSpawnCommand(executable.executablePath, args, { env });
     const child = yield* spawner.spawn(
@@ -339,7 +339,6 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       if (input.authMethod !== "oauth-personal" && input.authMethod !== "oauth-business")
         return undefined;
       const token = ownSignIn ? undefined : yield* activeToken;
-      if (!ownSignIn && !token) return undefined;
       const stored = token ? yield* tokenIdentity(path.join(profile, token)) : undefined;
       return lastRead && lastRead.token === token && lastRead.fingerprint === stored?.fingerprint
         ? lastRead.email

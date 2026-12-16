@@ -1353,19 +1353,108 @@ describe("FleetSettingsService", () => {
     () =>
       Effect.gen(function* () {
         const pokes: Array<{ readonly sha?: string | null }> = [];
-        const mockFleetService = Layer.mock(FleetService.FleetService)({});
-        const mockAuth = Layer.mock(EnvironmentAuth.EnvironmentAuth)({
-          authenticateMcpClient: () => Effect.die("peer-link auth must not run on feedOnly poke"),
-        });
-        const mockProfile = Layer.mock(FleetProfileService.FleetProfileService)({
-          verifyFeedToken: (token) => Effect.succeed(token === "valid-feed-token"),
-        });
-        const mockFleetSettings = Layer.mock(FleetSettingsService.FleetSettingsService)({
-          handlePoke: (payload) =>
-            Effect.sync(() => {
-              pokes.push(payload);
-            }),
-        });
+        const mockFleetService = Layer.succeed(
+          FleetService.FleetService,
+          FleetService.FleetService.of({
+            notifySettings: () => Effect.die("unused"),
+            readPeerUsage: () => Effect.die("unused"),
+            search: () => Effect.die("unused"),
+            searchLocalIndex: () => Effect.die("unused"),
+            status: () => Effect.die("unused"),
+            updateConfig: () => Effect.die("unused"),
+            syncNow: () => Effect.die("unused"),
+            getLocalFeed: () => Effect.die("unused"),
+            listRepos: () => Effect.die("unused"),
+            listLocalRepos: () => Effect.die("unused"),
+            upsertRepo: () => Effect.die("unused"),
+            importReposJson: () => Effect.die("unused"),
+            ensureRepo: () => Effect.die("unused"),
+            previewCloneDestination: () => Effect.die("unused"),
+          }),
+        );
+        const mockAuth = Layer.succeed(
+          EnvironmentAuth.EnvironmentAuth,
+          EnvironmentAuth.EnvironmentAuth.of({
+            getDescriptor: () => Effect.die("unused"),
+            getSessionState: () => Effect.die("unused"),
+            createBrowserSession: () => Effect.die("unused"),
+            exchangeBootstrapCredentialForAccessToken: () => Effect.die("unused"),
+            renewAccessToken: () => Effect.die("unused"),
+            createPairingLink: () => Effect.die("unused"),
+            issueConnectCredential: () => Effect.die("unused"),
+            approveConnectDevice: () => Effect.die("unused"),
+            connectRequestsShowingCode: () => Effect.die("unused"),
+            connectDevicesShowingCode: () => Effect.die("unused"),
+            listConnectDevices: () => Effect.die("unused"),
+            revokeConnectDevice: () => Effect.die("unused"),
+            issuePairingCredential: () => Effect.die("unused"),
+            issueStartupPairingCredential: () => Effect.die("unused"),
+            listPairingLinks: () => Effect.die("unused"),
+            revokePairingLink: () => Effect.die("unused"),
+            issueSession: () => Effect.die("unused"),
+            listSessions: () => Effect.die("unused"),
+            revokeSession: () => Effect.die("unused"),
+            listClientSessions: () => Effect.die("unused"),
+            revokeClient: () => Effect.die("unused"),
+            revokeClientSession: () => Effect.die("unused"),
+            revokeOtherClientSessions: () => Effect.die("unused"),
+            authenticateHttpRequest: () => Effect.die("unused"),
+            authenticateWebSocketUpgrade: () => Effect.die("unused"),
+            issueWebSocketTicket: () => Effect.die("unused"),
+            issueStartupPairingUrl: () => Effect.die("unused"),
+            revokeMcpClientToken: () => Effect.die("unused"),
+            otherSessionRevocationCount: Effect.die("unused"),
+            issueMcpClientSession: () => Effect.die("unused"),
+            consumeMcpApprovalCode: () => Effect.die("unused"),
+            authenticateMcpClient: () => Effect.die("peer-link auth must not run on feedOnly poke"),
+          }),
+        );
+        const mockProfile = Layer.succeed(
+          FleetProfileService.FleetProfileService,
+          FleetProfileService.FleetProfileService.of({
+            usageHostState: Effect.die("unused"),
+            usageHostChanges: Stream.die("unused"),
+            hubRoutingState: Effect.die("unused"),
+            hubRoutingChanges: Stream.die("unused"),
+            codexAccounts: () => Effect.die("unused"),
+            saveHubRoutingPolicy: () => Effect.die("unused"),
+            setUsageHost: () => Effect.die("unused"),
+            setSearchHost: () => Effect.die("unused"),
+            searchHostView: Effect.die("unused"),
+            mintFeedCredential: () => Effect.die("unused"),
+            status: () => Effect.die("unused"),
+            startDeviceAuth: () => Effect.die("unused"),
+            pollDeviceAuth: () => Effect.die("unused"),
+            configure: () => Effect.die("unused"),
+            syncNow: () => Effect.die("unused"),
+            signOut: () => Effect.die("unused"),
+            removeEnvironment: () => Effect.die("unused"),
+            rejoinFleet: () => Effect.die("unused"),
+            fleetChanges: Stream.die("unused"),
+            reportAutoLinkStatuses: () => Effect.die("unused"),
+            mintRemotePairing: () => Effect.die("unused"),
+            verifyOwnerToken: () => Effect.die("unused"),
+            checkAuthFence: () => Effect.die("unused"),
+            issueFeedToken: () => Effect.die("unused"),
+            verifyFeedToken: (token) => Effect.succeed(token === "valid-feed-token"),
+          }),
+        );
+        const mockFleetSettings = Layer.succeed(
+          FleetSettingsService.FleetSettingsService,
+          FleetSettingsService.FleetSettingsService.of({
+            getSnapshot: () => Effect.die("unused"),
+            syncNow: () => Effect.die("unused"),
+            setOverride: () => Effect.die("unused"),
+            reset: () => Effect.die("unused"),
+            resolveJoin: () => Effect.die("unused"),
+            isKeyLocallyOverridden: () => Effect.die("unused"),
+            snapshotChanges: Stream.die("unused"),
+            handlePoke: (payload) =>
+              Effect.sync(() => {
+                pokes.push(payload);
+              }),
+          }),
+        );
 
         const webHandler = HttpRouter.toWebHandler(
           FleetFeedHttp.layer.pipe(

@@ -74,10 +74,10 @@
   ],
   "542df728e6d87def": "Sprawdź dostępne aktualizacje na stronie wydań.",
   "c53bda742e62e95f": "Otwórz stronę wydań",
-  "1b72f23fba113a64": "Ta wersja T3 Code nie obsługuje historii migracji bazy danych. Użyj wersji, która ostatnio zapisała dane w tej bazie, lub zainstaluj zgodną aktualizację.",
   "2a1bb6d6e945a5e9": "Skopiuj szczegóły",
   "36376190a4b2e0fa": "Zakończ",
   "8ac85f6f6b935f15": "Serwer nie zwrócił żadnych komunikatów.",
+  "0dc79136d0e4ae48": "This version of mTalk does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "4b99117c06a10209": [
     "Wersja ",
     [
@@ -279,9 +279,6 @@
   "7b82ecc522028dbb": "Kopiuj obraz",
   "a99041bf11de0677": "Konfiguracja pulpitu",
   "4188ef53a7b02ef1": "Obrazy",
-  "c38ec1ad5100c82e": "Wymagana ręczna aktualizacja",
-  "50423d47fe8e463f": "Ta kopia nie może instalować aktualizacji. Uruchom plik AppImage bezpośrednio lub zainstaluj pakiet .deb w Ubuntu lub Debianie.",
-  "9836bb67559ddebc": "Otwórz stronę pobierania",
   "dc8e55a86badbd37": "Przechodzimy na backend Windows, aby mTalk mógł się otworzyć. Po naprawieniu dystrybucji WSL włącz ponownie backend WSL w Ustawienia > Udostępnianie i dostęp.",
   "0484898551f2854e": "Podaj główny adres URL działającego serwera deweloperskiego mTalk na tym urządzeniu, w sieci LAN lub w sieci Tailscale.",
   "6958c12e7c5bf16f": "Ponów",
@@ -296,17 +293,6 @@
     ]
   ],
   "dd1a110e37e4dbe7": "Przeciągnij mTalk do Ustawień systemowych albo kliknij, aby pokazać go w Finderze",
-  "afd2c810f5598cf5": [
-    "Pobieranie wersji ",
-    [
-      "version"
-    ],
-    " (",
-    [
-      "percent"
-    ],
-    "%). mTalk uruchomi się ponownie po zakończeniu pobierania."
-  ],
   "086a283884518d42": "macOS zablokował mTalk możliwość korzystania z kamery i mikrofonu",
   "622225fdaa63c062": "↑ Przeciągnij mTalk na powyższą listę",
   "b08d148006722102": "Przy tym uruchomieniu mTalk użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji.",
@@ -321,13 +307,6 @@
   ],
   "8550315b75873815": "Ten folder danych mTalk jest niedostępny",
   "4a30165294f99bac": "mTalk nie mógł zapisać tej zgody, więc strona pozostaje zablokowana. Sprawdź, czy dysk nie jest pełny i czy folder danych umożliwia zapis, a następnie spróbuj ponownie.",
-  "6baf8c978abf3491": [
-    "Pobieranie wersji ",
-    [
-      "version"
-    ],
-    ". mTalk uruchomi się ponownie po zakończeniu pobierania."
-  ],
   "58c0e6cf21c26f65": [
     "Inny serwer mTalk (np. `mtalk serve` lub uruchomiony przez SSH) używa tego folderu danych mTalk (PID ",
     [

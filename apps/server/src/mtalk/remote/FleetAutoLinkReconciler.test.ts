@@ -68,87 +68,120 @@ const runReconcile = Effect.fn("test.FleetAutoLinkReconciler.run")(function* (
   let reportedStatuses: ReadonlyArray<MtalkFleetAutoLinkStatus> = [];
   let nextTokenId = 0;
 
-  const peerLinksLayer = Layer.mock(PeerLinks.PeerLinks)({
-    enabled: Effect.succeed(options.enabled ?? true),
-    get: (environmentId) => Effect.succeed(Option.fromUndefinedOr(stored.get(environmentId)?.link)),
-    resolve: (environmentId) => {
-      const entry = stored.get(environmentId);
-      if (!entry) {
-        return Effect.fail(new PeerLinkError({ reason: "unknown_link", message: "Not linked." }));
-      }
-      if (DateTime.isLessThanOrEqualTo(entry.link.expiresAt, now)) {
-        return Effect.fail(new PeerLinkError({ reason: "expired", message: "Expired." }));
-      }
-      if (options.offlinePeers?.has(environmentId)) {
-        return Effect.fail(new PeerLinkError({ reason: "unreachable", message: "Offline." }));
-      }
-      return Effect.succeed({
-        link: entry.link,
-        url: entry.link.urls[0]!,
-        token: entry.token,
-        capabilities: {
-          peerLinks: true,
-          peerLinkLimits: true,
-        } as never,
-      });
-    },
-    unlink: (environmentId) =>
-      Effect.sync(() => {
-        events.push(`unlink:${environmentId}`);
-        const removed = stored.delete(environmentId);
-        return { removed, endedThere: removed };
-      }),
-    link: (input) =>
-      Effect.sync(() => {
-        const targetId = input.expectedEnvironmentId!;
-        events.push(`link:${targetId}:${input.access}`);
-        const nextLink: PeerLink = {
-          environmentId: targetId,
-          label: input.expectedLabel ?? targetId,
-          urls: [input.url, ...(input.alternateUrls ?? [])],
-          access: input.access,
-          linkedAt: now,
-          expiresAt: DateTime.add(now, { days: 30 }),
-          lastReachedAt: now,
-          lastError: null,
-        };
-        stored.set(targetId, { link: nextLink, token: `tok-${++nextTokenId}` });
-        return nextLink;
-      }),
-    recordExpiry: () => Effect.void,
-  });
-
-  const profileLayer = Layer.mock(FleetProfileService.FleetProfileService)({
-    searchHostView: Effect.succeed({
-      localEnvironmentId: selfId,
-      environments: options.environments,
-      fleetKnown: options.signedIn ?? true,
-      departed: options.removedFromFleet ?? false,
-      searchHost: null,
-      searchHostKnown: false,
+  const peerLinksLayer = Layer.succeed(
+    PeerLinks.PeerLinks,
+    PeerLinks.PeerLinks.of({
+      denial: Effect.die("unused"),
+      linkUnlessLinked: () => Effect.die("unused"),
+      list: Effect.die("unused"),
+      names: Effect.die("unused"),
+      recordOutcome: () => Effect.die("unused"),
+      enabled: Effect.succeed(options.enabled ?? true),
+      get: (environmentId) =>
+        Effect.succeed(Option.fromUndefinedOr(stored.get(environmentId)?.link)),
+      resolve: (environmentId) => {
+        const entry = stored.get(environmentId);
+        if (!entry) {
+          return Effect.fail(new PeerLinkError({ reason: "unknown_link", message: "Not linked." }));
+        }
+        if (DateTime.isLessThanOrEqualTo(entry.link.expiresAt, now)) {
+          return Effect.fail(new PeerLinkError({ reason: "expired", message: "Expired." }));
+        }
+        if (options.offlinePeers?.has(environmentId)) {
+          return Effect.fail(new PeerLinkError({ reason: "unreachable", message: "Offline." }));
+        }
+        return Effect.succeed({
+          link: entry.link,
+          url: entry.link.urls[0]!,
+          token: entry.token,
+          capabilities: {
+            peerLinks: true,
+            peerLinkLimits: true,
+          } as never,
+        });
+      },
+      unlink: (environmentId) =>
+        Effect.sync(() => {
+          events.push(`unlink:${environmentId}`);
+          const removed = stored.delete(environmentId);
+          return { removed, endedThere: removed };
+        }),
+      link: (input) =>
+        Effect.sync(() => {
+          const targetId = input.expectedEnvironmentId!;
+          events.push(`link:${targetId}:${input.access}`);
+          const nextLink: PeerLink = {
+            environmentId: targetId,
+            label: input.expectedLabel ?? targetId,
+            urls: [input.url, ...(input.alternateUrls ?? [])],
+            access: input.access,
+            linkedAt: now,
+            expiresAt: DateTime.add(now, { days: 30 }),
+            lastReachedAt: now,
+            lastError: null,
+          };
+          stored.set(targetId, { link: nextLink, token: `tok-${++nextTokenId}` });
+          return nextLink;
+        }),
+      recordExpiry: () => Effect.void,
     }),
-    fleetChanges: Stream.empty,
-    reportAutoLinkStatuses: (statuses) =>
-      Effect.sync(() => {
-        reportedStatuses = statuses;
+  );
+
+  const profileLayer = Layer.succeed(
+    FleetProfileService.FleetProfileService,
+    FleetProfileService.FleetProfileService.of({
+      usageHostState: Effect.die("unused"),
+      usageHostChanges: Stream.die("unused"),
+      hubRoutingState: Effect.die("unused"),
+      hubRoutingChanges: Stream.die("unused"),
+      codexAccounts: () => Effect.die("unused"),
+      saveHubRoutingPolicy: () => Effect.die("unused"),
+      setUsageHost: () => Effect.die("unused"),
+      setSearchHost: () => Effect.die("unused"),
+      mintFeedCredential: () => Effect.die("unused"),
+      status: () => Effect.die("unused"),
+      startDeviceAuth: () => Effect.die("unused"),
+      pollDeviceAuth: () => Effect.die("unused"),
+      configure: () => Effect.die("unused"),
+      syncNow: () => Effect.die("unused"),
+      signOut: () => Effect.die("unused"),
+      removeEnvironment: () => Effect.die("unused"),
+      rejoinFleet: () => Effect.die("unused"),
+      verifyOwnerToken: () => Effect.die("unused"),
+      checkAuthFence: () => Effect.die("unused"),
+      issueFeedToken: () => Effect.die("unused"),
+      verifyFeedToken: () => Effect.die("unused"),
+      searchHostView: Effect.succeed({
+        localEnvironmentId: selfId,
+        environments: options.environments,
+        fleetKnown: options.signedIn ?? true,
+        departed: options.removedFromFleet ?? false,
+        searchHost: null,
+        searchHostKnown: false,
       }),
-    mintRemotePairing: (input) => {
-      mintedRequests.push({
-        environmentId: input.expectedEnvironmentId,
-        access: input.access,
-        url: input.targetBaseUrl,
-      });
-      if (input.expectedEnvironmentId && options.offlinePeers?.has(input.expectedEnvironmentId)) {
-        return Effect.fail({ _tag: "MtalkRemoteError", message: "Peer offline" } as never);
-      }
-      return Effect.succeed({
-        environmentId: input.expectedEnvironmentId!,
-        label: "Peer",
-        pairingCode: `PAIR-${input.expectedEnvironmentId}-${input.access ?? "full-access"}`,
-        expiresAt: "2026-12-08T01:00:00.000Z",
-      });
-    },
-  });
+      fleetChanges: Stream.empty,
+      reportAutoLinkStatuses: (statuses) =>
+        Effect.sync(() => {
+          reportedStatuses = statuses;
+        }),
+      mintRemotePairing: (input) => {
+        mintedRequests.push({
+          environmentId: input.expectedEnvironmentId,
+          access: input.access,
+          url: input.targetBaseUrl,
+        });
+        if (input.expectedEnvironmentId && options.offlinePeers?.has(input.expectedEnvironmentId)) {
+          return Effect.fail({ _tag: "MtalkRemoteError", message: "Peer offline" } as never);
+        }
+        return Effect.succeed({
+          environmentId: input.expectedEnvironmentId!,
+          label: "Peer",
+          pairingCode: `PAIR-${input.expectedEnvironmentId}-${input.access ?? "full-access"}`,
+          expiresAt: "2026-12-08T01:00:00.000Z",
+        });
+      },
+    }),
+  );
 
   const probeCalls: Array<{ readonly url: string; readonly auth: string | null }> = [];
   const fetchFn: typeof fetch = async (request, init) => {

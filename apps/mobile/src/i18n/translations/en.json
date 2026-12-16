@@ -103,13 +103,6 @@
   "d203713c8ff65b1e": "PRs",
   "307416b42698c471": "Issues",
   "9549028c19657d3b": "Workflow",
-  "875130258f1dc96e": [
-    "Could not upload '",
-    [
-      "name"
-    ],
-    "'. Check the connection and retry."
-  ],
   "f080d6e3b4b5fd44": [
     "Remove attachments until there are at most ",
     [
@@ -3057,12 +3050,6 @@
   "e0148ba13fb4142d": "Comment",
   "dc729a93802e996c": "This connection cannot read local diffs.",
   "5e23ec9df03ed48a": "No changes",
-  "4638e55382990dda": [
-    "Comment on ",
-    [
-      "range"
-    ]
-  ],
   "1a81ba3d88b688b6": "Select range end",
   "eaddaf7b04ab7acf": "This diff is too large to show in full.",
   "1adacc19d5be9bbf": "Unsupported format. Diff contents are not available.",
@@ -3154,24 +3141,6 @@
   "82d9625338708d43": "Open Settings",
   "01b45ad6a6f25940": "Invalid QR code",
   "67fd501fd7aa6a46": "Scanned QR code was not recognized.",
-  "c7cdc09400dfe9c4": [
-    "Welcome to ",
-    [
-      "product"
-    ]
-  ],
-  "c6dc5a0c83a29571": "Sign in once to connect to all your computers.",
-  "7359ca37864018a9": "Connect locally instead",
-  "099277a4acd415fa": "Pair with a QR code or address",
-  "51152091b17b1cf2": "Connect to all your computers automatically.",
-  "f98291ef4a631feb": [
-    "On desktop, open Sharing & access or run ",
-    [
-      "command"
-    ],
-    "."
-  ],
-  "be83fe1c42b81898": "Or enter the address and code",
   "85a52700c61c0ced": "Address",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Pairing code",
@@ -3181,6 +3150,8 @@
       "product"
     ]
   ],
+  "215302adde97fdc9": "Reach your machines from anywhere, no network setup.",
+  "b39cfcc77695cca9": "Or enter it",
   "80015361e96c9fa9": "System",
   "16f6b88e3730bacf": "Light",
   "72fcf8a60ce58eb4": "Dark",
@@ -4401,7 +4372,6 @@
   "bc80ec6e30170e5f": "On-device transcription",
   "5d91deb6e6c5cb88": "Ready",
   "b4239818d2052662": "Not available on this device",
-  "e88db7d860006478": "Models, cloud providers, and microphones",
   "514df1d43762b1f4": "Choose an environment under Transcribe on to manage its models and cloud provider.",
   "5e35e364facce359": "Microphones",
   "19263db00cd9f2e1": "Models, cloud providers, microphones, and read aloud",
@@ -4530,47 +4500,6 @@
   "b04636a77e7686a9": "Recommended",
   "703685bb1916cc7e": "Verifying…",
   "fe5ad1d5661bd858": "Download",
-  "bb69bfede12c1c8b": "Delete",
-  "52326d7a70b668ee": [
-    "Delete ",
-    [
-      "model"
-    ],
-    "?"
-  ],
-  "601c3677eaed3bf5": [
-    "This removes the model from ",
-    [
-      "environment"
-    ],
-    ". If it’s linked, the original file stays on disk."
-  ],
-  "2d3af88fb4399ee0": [
-    [
-      "environment"
-    ],
-    " will stop using ",
-    [
-      "path"
-    ],
-    ". The file stays on disk."
-  ],
-  "17fa7b92208c0ff6": [
-    [
-      "environment"
-    ],
-    " will free ",
-    [
-      "size"
-    ],
-    " and need to download it again to use it."
-  ],
-  "3a77f85dc1edd82f": [
-    "Delete ",
-    [
-      "model"
-    ]
-  ],
   "1fb72ef67210fc7b": "Enter a name for this account.",
   "a51bc05af73b61af": [
     "Enter the ",
@@ -5108,12 +5037,12 @@
   "08ace06c89b1257e": "Finish sign-in",
   "702686f194689cec": "Don't ask again",
   "688280f8a1e75025": "Turn off",
-  "6a8ce5846e51d3bd": [
+  "724206d8b81b0055": [
     "Turn off ",
     [
       "server"
     ],
-    " for agents in T3 Code"
+    " for agents in mTalk"
   ],
   "2f534072153fe558": "Turned off",
   "a10f79215faceff5": [
@@ -5131,12 +5060,6 @@
   "b0869ddd3f0cf8c2": "This connection cannot read host files. Pair again with a new link to view it.",
   "91d4bb5c268624f3": "Refresh",
   "c2c58c0234355f79": "Subagent",
-  "80495e728ff94d05": [
-    [
-      "statusLabel"
-    ],
-    ". It runs on its own and cannot take messages."
-  ],
   "5de8bd442d1af980": "Work",
   "43d4ed1d0f0b2b36": "Open parent",
   "9df6e76c54408bf3": "Resume queue",
@@ -5193,7 +5116,6 @@
     ],
     " The text ends with:"
   ],
-  "65ad422d24f5314e": "Select all that apply",
   "ae12c2b2be63ee1b": "Or type a custom answer",
   "3e6dabf84db3ba18": "Submit answers",
   "fab1b6c87b210073": "Dismiss without answering",
@@ -5217,8 +5139,6 @@
   "82da957e7e4f0b27": "Could not stop workflow",
   "00dc6c25d399e444": "Could not stop agent",
   "c0ba1ec68e4e3faf": "Command",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Background task",
   "52dc93a40982a2a0": "Could not update thread",
   "2ac326714c36ea39": "Stop",
   "c5385a5c132bc69a": "Stop sharing?",
@@ -5642,59 +5562,6 @@
   "4a026afae5f2ff86": "Nothing to reset right now.",
   "31f9b9adac633168": "No reset credit left.",
   "24b652dda26e8062": "That credit was already redeemed.",
-  "fb8d1b27c581abb5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "formatted"
-          ],
-          " session"
-        ],
-        "other": [
-          [
-            "formatted"
-          ],
-          " sessions"
-        ]
-      }
-    ]
-  ],
-  "b8edb943bfbbf168": [
-    [
-      "share"
-    ],
-    " of cost"
-  ],
-  "c7450e8d6a3fcc4a": [
-    [
-      "share"
-    ],
-    " of tokens"
-  ],
-  "d818fe0e2e529c56": "API estimate",
-  "caba8b8c1ca63a47": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "tokens"
-          ],
-          " token"
-        ],
-        "other": [
-          [
-            "tokens"
-          ],
-          " tokens"
-        ]
-      }
-    ]
-  ],
   "95937b8d260b6a03": [
     [
       "timeLeft"
@@ -5720,8 +5587,59 @@
   "39c50a06a75ce971": "90d",
   "7c77c69eb7aa0d05": "Connect an environment to see usage.",
   "9f69134e21a5865e": "Select an environment to see usage.",
+  "7b93ae1a94cbf801": "Raw token cost",
   "85cec19205032d9a": "Usage",
   "1970dd579f8318a4": "Processed tokens",
+  "5adf08393a398d50": "* if billed at full API rate",
+  "f76787a89714a83e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Across ",
+          [
+            "sessions"
+          ],
+          " session"
+        ],
+        "other": [
+          "Across ",
+          [
+            "sessions"
+          ],
+          " sessions"
+        ]
+      }
+    ]
+  ],
+  "a9f93d88f46da966": [
+    [
+      "share"
+    ],
+    " of cost · ",
+    [
+      "tokens"
+    ],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
+  "537e46319d96bb6d": [
+    [
+      "share"
+    ],
+    " of tokens · ",
+    [
+      "cost"
+    ]
+  ],
   "09babaefe414c995": [
     [
       "tokens"
@@ -5767,6 +5685,27 @@
   "28b61d66af6934a2": "Cache read",
   "8a51da6d48b38844": "Cache write",
   "df402692553d8fd4": "Other output",
+  "fa9f7f538b97854d": [
+    [
+      "share"
+    ],
+    " of tokens · no known rates"
+  ],
+  "cf2ff8847f78cd79": [
+    "no known rates · ",
+    [
+      "tokens"
+    ],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
   "06a7fffc198abffc": "Other",
   "3c3cbf29e6cffcaa": "By speed",
   "482bf515e244b65c": [
@@ -6444,7 +6383,7 @@
     ],
     "'s policy does not allow project worktree layout commands."
   ],
-  "b13dfb8a465528df": [
+  "51ba3a8e380cc2f8": [
     "Prepare context while the agent works with ",
     [
       "providers"
@@ -6453,7 +6392,7 @@
     [
       "openCode"
     ],
-    ", changes apply the next time T3 Code starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+    ", changes apply the next time mTalk starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
   ],
   "5d32a2f2dc3fa825": "Use default",
   "9166fb07e13f1ba7": "When you return",
@@ -6726,13 +6665,13 @@
   ],
   "9438f05ee269d191": "Declined",
   "d507ee6caf81d7fd": "Closed",
-  "127f416f5b8ac336": "macOS can include local agents and their tools in T3 Code’s memory total.",
-  "0720c6a62e83b5b4": [
+  "f317d79210683c5e": "macOS can include local agents and their tools in mTalk’s memory total.",
+  "cfe9b8793bc3e450": [
     "Local agents and their tools use about ",
     [
       "usage"
     ],
-    ". macOS can include this in T3 Code’s memory total."
+    ". macOS can include this in mTalk’s memory total."
   ],
   "cd1f04ec5213bc69": [
     "closed this as ",
@@ -13740,12 +13679,6 @@
       "groups"
     ]
   ],
-  "5caab9cd43475707": [
-    "Waiting on you · ",
-    [
-      "kind"
-    ]
-  ],
   "ece450a743ee54dc": [
     "Waiting on you · ",
     {
@@ -18131,6 +18064,13 @@
     ]
   ],
   "7faad0b047fe4aa9": "Scan QR code",
+  "fe7ed9a799b19956": [
+    "Scan the code from ",
+    [
+      "command"
+    ],
+    " or desktop Connections settings"
+  ],
   "5aecefdf7630f733": "Tap to scan",
   "230a7de3117292db": "Or use the managed relay",
   "5883004554464d02": "Close environments",
@@ -20485,6 +20425,26 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " question"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " questions"
+        ]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Collapse user input",
   "d6b5637818cf8693": "Select all that apply",
   "545e67cafc32dc6b": "This connection cannot submit answers.",
@@ -20806,6 +20766,7 @@
   "2ef0a0cae25e2ffd": "Queue paused",
   "62180f6d3648fd2f": "No messages waiting in this queue.",
   "d506b798402041ab": "Send now",
+  "f3867dc4375508d8": "Side chats",
   "93588122692ad0be": "Opening thread…",
   "9950fe1527269349": "Environment not added",
   "1ff116090cdf42cb": "Add it to open this thread.",
@@ -20902,6 +20863,8 @@
   "de533f3b7a625f7b": "Model unavailable",
   "a7a253c5faa4cd0d": "Set up this provider on web or desktop, or select another model.",
   "645c4ef157beeaf7": "Could not refresh models",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
   "8f650c2c0ab967fd": "Reasoning controlled by prompt",
   "0492d000917ad57f": "Your prompt contains \"ultrathink\" in the text. Remove it to change this option.",
   "cd31d4062208981f": "All providers",
@@ -22101,8 +22064,6 @@
     "?"
   ],
   "3399ff8d8652ca56": "Threads stay in their current lists.",
-  "9f93cd2411723c4a": "Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.",
-  "3842b7c563d94e76": "Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.",
   "47cd1f3aafc890ef": [
     [
       "count",
@@ -22943,7 +22904,6 @@
   ],
   "d26940b4c84bc412": "Could not pair directly",
   "cf60d69dc03bf548": "This route changed or was removed while pairing.",
-  "20102b1884591f73": "No agents yet",
   "c3a48b9bbe9004ae": "Show usage consumed",
   "9fb5b0ab2b41bf4d": "Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.",
   "e888395725d21116": [
@@ -23088,13 +23048,6 @@
     ],
     "% used"
   ],
-  "c7f781342da64658": [
-    "Even pace: ",
-    [
-      "elapsed"
-    ],
-    "% used by now"
-  ],
   "e38451cf750023a4": [
     "Even pace: ",
     {
@@ -23180,13 +23133,13 @@
     ],
     "."
   ],
-  "308d0f4d21435be5": [
+  "830609da99ee67f4": [
     [
       "target"
     ],
-    " is not online in T3 Code."
+    " is not online in mTalk."
   ],
-  "8b02d3cdb4d6ac64": "Start T3 Code there, then reconnect to link without a pairing code.",
+  "9c8293b1148f029a": "Start mTalk there, then reconnect to link without a pairing code.",
   "652e3e4292197762": "Only when a thread needs you",
   "c484a6192b725afd": "Approvals, questions and failures. Finished turns stay quiet.",
   "733b1f24386eec96": "Couldn't update notifications",
@@ -23198,7 +23151,6 @@
     ". It will apply the next time you open the app."
   ],
   "c582e63ceef6b938": "Gate script (optional)",
-  "88ce790ab2ad728f": "Runs before each scheduled run. The agent starts only if it exits 0.",
   "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
   "41c31c6ea26aba37": "Organize",
   "cdba86ce40c29852": "Hand off",
@@ -23245,7 +23197,6 @@
     "."
   ],
   "21b356f469c39669": "Unread",
-  "32f0cde520fa2f89": "Open automation",
   "280f5129804c69ed": [
     [
       "label"

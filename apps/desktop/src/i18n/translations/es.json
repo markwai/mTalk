@@ -74,10 +74,10 @@
   ],
   "542df728e6d87def": "Busca actualizaciones en la página de versiones.",
   "c53bda742e62e95f": "Abrir versiones",
-  "1b72f23fba113a64": "Esta versión de T3 Code no admite el historial de migraciones de la base de datos. Usa la compilación que escribió por última vez en la base de datos o instala una actualización compatible.",
   "2a1bb6d6e945a5e9": "Copiar detalles",
   "36376190a4b2e0fa": "Salir",
   "8ac85f6f6b935f15": "El servidor no escribió ninguna salida.",
+  "0dc79136d0e4ae48": "This version of mTalk does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "4b99117c06a10209": [
     "Versión ",
     [
@@ -278,9 +278,6 @@
   "7b82ecc522028dbb": "Copiar imagen",
   "a99041bf11de0677": "Configuración de escritorio",
   "4188ef53a7b02ef1": "Imágenes",
-  "c38ec1ad5100c82e": "Se requiere una actualización manual",
-  "50423d47fe8e463f": "Esta copia no puede instalar actualizaciones. Ejecuta la AppImage directamente o instala el paquete .deb en Ubuntu o Debian.",
-  "9836bb67559ddebc": "Abrir descargas",
   "dc8e55a86badbd37": "Se usa el backend de Windows para que mTalk pueda abrirse. Vuelve a activar el backend de WSL en Ajustes > Compartir y acceso cuando la distro de WSL esté arreglada.",
   "0484898551f2854e": "Introduce la URL raíz de un servidor de desarrollo de mTalk activo en este dispositivo, en tu LAN o en tu tailnet.",
   "6958c12e7c5bf16f": "Reintentar",
@@ -295,17 +292,6 @@
     ]
   ],
   "dd1a110e37e4dbe7": "Arrastra mTalk a Ajustes del Sistema o haz clic para mostrarlo en el Finder",
-  "afd2c810f5598cf5": [
-    "Descargando ",
-    [
-      "version"
-    ],
-    " (",
-    [
-      "percent"
-    ],
-    " %). mTalk se reiniciará cuando termine la descarga."
-  ],
   "086a283884518d42": "macOS ha impedido que mTalk use tu cámara y tu micrófono",
   "622225fdaa63c062": "↑ Arrastra mTalk a la lista de arriba",
   "b08d148006722102": "mTalk usará el backend de Windows en este inicio y volverá a intentar WSL la próxima vez que se abra la app.",
@@ -320,13 +306,6 @@
   ],
   "8550315b75873815": "Esta carpeta de datos de mTalk no está disponible",
   "4a30165294f99bac": "mTalk no pudo guardar esta aprobación, así que la página sigue bloqueada. Comprueba que el disco no está lleno y que se puede escribir en su carpeta de datos y vuelve a intentarlo.",
-  "6baf8c978abf3491": [
-    "Descargando ",
-    [
-      "version"
-    ],
-    ". mTalk se reiniciará cuando termine la descarga."
-  ],
   "58c0e6cf21c26f65": [
     "Otro servidor de mTalk (por ejemplo, `mtalk serve` o uno iniciado por SSH) está usando esta carpeta de datos de mTalk (PID ",
     [

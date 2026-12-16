@@ -75,10 +75,10 @@
   ],
   "542df728e6d87def": "Auf der Releases-Seite findest du Updates.",
   "c53bda742e62e95f": "Releases öffnen",
-  "1b72f23fba113a64": "Diese Version von T3 Code unterstützt den Migrationsverlauf der Datenbank nicht. Verwende den Build, der zuletzt in die Datenbank geschrieben hat, oder installiere ein kompatibles Update.",
   "2a1bb6d6e945a5e9": "Details kopieren",
   "36376190a4b2e0fa": "Beenden",
   "8ac85f6f6b935f15": "Der Server hat keine Ausgabe geschrieben.",
+  "0dc79136d0e4ae48": "This version of mTalk does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "4b99117c06a10209": [
     "Version ",
     [
@@ -280,9 +280,6 @@
   "7b82ecc522028dbb": "Bild kopieren",
   "a99041bf11de0677": "Desktop-Konfiguration",
   "4188ef53a7b02ef1": "Bilder",
-  "c38ec1ad5100c82e": "Manuelles Update erforderlich",
-  "50423d47fe8e463f": "Diese Kopie kann keine Updates installieren. Starte das AppImage direkt oder installiere unter Ubuntu oder Debian das .deb-Paket.",
-  "9836bb67559ddebc": "Downloads öffnen",
   "dc8e55a86badbd37": "Es wird auf das Windows-Backend ausgewichen, damit mTalk sich öffnen kann. Aktiviere das WSL-Backend unter Einstellungen > Freigabe & Zugriff wieder, sobald die WSL-Distribution repariert ist.",
   "0484898551f2854e": "Gib die Basis-URL eines laufenden mTalk-Entwicklungsservers auf diesem Gerät, im LAN oder im Tailnet ein.",
   "6958c12e7c5bf16f": "Erneut versuchen",
@@ -297,16 +294,6 @@
     ]
   ],
   "dd1a110e37e4dbe7": "Ziehe mTalk in die Systemeinstellungen oder klicke, um es im Finder anzuzeigen",
-  "afd2c810f5598cf5": [
-    [
-      "version"
-    ],
-    " wird heruntergeladen (",
-    [
-      "percent"
-    ],
-    " %). mTalk startet neu, wenn der Download fertig ist."
-  ],
   "086a283884518d42": "macOS hat mTalk den Zugriff auf deine Kamera und dein Mikrofon verweigert",
   "622225fdaa63c062": "↑ Ziehe mTalk in die Liste oben",
   "b08d148006722102": "mTalk verwendet für diesen Start das Windows-Backend und versucht es beim nächsten App-Start erneut mit WSL.",
@@ -321,12 +308,6 @@
   ],
   "8550315b75873815": "Dieser mTalk-Datenordner ist nicht verfügbar",
   "4a30165294f99bac": "mTalk konnte diese Genehmigung nicht speichern, daher bleibt die Seite blockiert. Prüfe, ob die Festplatte voll ist und ob ihr Datenordner beschreibbar ist, und versuche es dann erneut.",
-  "6baf8c978abf3491": [
-    [
-      "version"
-    ],
-    " wird heruntergeladen. mTalk startet neu, wenn der Download fertig ist."
-  ],
   "58c0e6cf21c26f65": [
     "Ein anderer mTalk-Server (z. B. `mtalk serve` oder über SSH gestartet) verwendet diesen mTalk-Datenordner (PID ",
     [

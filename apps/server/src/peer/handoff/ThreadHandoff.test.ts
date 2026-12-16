@@ -262,31 +262,85 @@ const layerOrchestration = (
   );
 };
 
+const unused = (service: string, method: string) => () => Effect.die(`unused ${service}.${method}`);
+
+/** Fleet as a test drives it; anything else it is asked fails the test. */
+const layerFleet = (
+  overrides: Partial<FleetService.FleetServiceShape> = {},
+): Layer.Layer<FleetService.FleetService> =>
+  Layer.succeed(
+    FleetService.FleetService,
+    FleetService.FleetService.of({
+      notifySettings: unused("FleetService", "notifySettings"),
+      readPeerUsage: unused("FleetService", "readPeerUsage"),
+      search: unused("FleetService", "search"),
+      searchLocalIndex: unused("FleetService", "searchLocalIndex"),
+      status: unused("FleetService", "status"),
+      updateConfig: unused("FleetService", "updateConfig"),
+      syncNow: unused("FleetService", "syncNow"),
+      getLocalFeed: unused("FleetService", "getLocalFeed"),
+      listRepos: unused("FleetService", "listRepos"),
+      listLocalRepos: unused("FleetService", "listLocalRepos"),
+      upsertRepo: unused("FleetService", "upsertRepo"),
+      importReposJson: unused("FleetService", "importReposJson"),
+      ensureRepo: unused("FleetService", "ensureRepo"),
+      previewCloneDestination: unused("FleetService", "previewCloneDestination"),
+      ...overrides,
+    }),
+  );
+
+/** Clones the box reports by `get`; it starts none of its own. */
+const layerCloneTracker = (
+  get: ProjectCloneTracker.ProjectCloneTracker["Service"]["get"],
+): Layer.Layer<ProjectCloneTracker.ProjectCloneTracker> =>
+  Layer.succeed(
+    ProjectCloneTracker.ProjectCloneTracker,
+    ProjectCloneTracker.ProjectCloneTracker.of({
+      start: unused("ProjectCloneTracker", "start"),
+      cancel: unused("ProjectCloneTracker", "cancel"),
+      retry: unused("ProjectCloneTracker", "retry"),
+      discard: unused("ProjectCloneTracker", "discard"),
+      get,
+      stream: Stream.empty,
+    }),
+  );
+
 const layerFolders = (scratch?: { readonly projectId: string; readonly root: string }) =>
-  Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-    namedProjectsRoot: "/p",
-    isScratchProject: (projectId) => Effect.succeed(projectId === scratch?.projectId),
-    ensureScratchProject:
-      scratch === undefined
-        ? Effect.failSync(
-            () =>
-              new ManagedProjectFolders.ScratchUnavailableError({
-                baseDir: "/p",
-                tried: [{ path: "/p", reason: "unavailable in test" }],
-              }),
-          )
-        : Effect.succeed({ projectId: ProjectId.make(scratch.projectId) }),
-    folderForThread: ({ threadId: id }) =>
-      Effect.gen(function* () {
-        if (scratch === undefined) return Option.none();
-        const folder = `${scratch.root}/${id.replace(/[^A-Za-z0-9]/g, "-")}`;
-        yield* FileSystem.FileSystem.pipe(
-          Effect.flatMap((fileSystem) => fileSystem.makeDirectory(folder, { recursive: true })),
-          Effect.orDie,
-        );
-        return Option.some(folder);
-      }).pipe(Effect.provide(NodeServices.layer)),
-  });
+  Layer.succeed(
+    ManagedProjectFolders.ManagedProjectFolders,
+    ManagedProjectFolders.ManagedProjectFolders.of({
+      scratchRoot: Effect.succeed(
+        scratch === undefined ? Option.none() : Option.some(scratch.root),
+      ),
+      subscribeScratchRootChanges: Effect.succeed(Stream.empty),
+      settledScratchRoot: Effect.succeed(
+        scratch === undefined ? Option.none() : Option.some(scratch.root),
+      ),
+      createNamedProject: unused("ManagedProjectFolders", "createNamedProject"),
+      namedProjectsRoot: "/p",
+      isScratchProject: (projectId) => Effect.succeed(projectId === scratch?.projectId),
+      ensureScratchProject:
+        scratch === undefined
+          ? Effect.failSync(
+              () =>
+                new ManagedProjectFolders.ScratchUnavailableError({
+                  baseDir: "/p",
+                  tried: [{ path: "/p", reason: "unavailable in test" }],
+                }),
+            )
+          : Effect.succeed({ projectId: ProjectId.make(scratch.projectId) }),
+      folderForThread: ({ threadId: id }) =>
+        Effect.gen(function* () {
+          if (scratch === undefined) return Option.none();
+          const folder = `${scratch.root}/${id.replace(/[^A-Za-z0-9]/g, "-")}`;
+          yield* FileSystem.FileSystem.pipe(
+            Effect.flatMap((fileSystem) => fileSystem.makeDirectory(folder, { recursive: true })),
+            Effect.orDie,
+          );
+          return Option.some(folder);
+        }).pipe(Effect.provide(NodeServices.layer)),
+    }),
+  );
 
 /** The box: its real tools on a real /mcp, with uploads, on its own repo. */
 const serveBox = (
@@ -351,12 +405,13 @@ const serveBox = (
       McpHttpServer.layerAttachmentToolkit,
       McpHttpServer.layerMtalkFleetToolkit,
     ).pipe(
-      Layer.provide(fleetLayer ?? Layer.mock(FleetService.FleetService)({})),
+      Layer.provide(fleetLayer ?? layerFleet()),
       Layer.provide(HandoffImport.layer.pipe(Layer.provide(HandoffGit.layer))),
       Layer.provide(
         layerProjects(projects).pipe(Layer.provideMerge(RepositoryIdentityResolver.layer)),
       ),
       Layer.provide(layerFolders(scratch)),
+      Layer.provide(cloneTrackerLayer ?? Layer.empty),
       Layer.provide(layerBoxSupport),
       Layer.provide(layerCore),
       Layer.provide(layerUploads),
@@ -372,6 +427,7 @@ const serveBox = (
     return {
       ...served,
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
+      settings: Context.get(core, ServerSettings.ServerSettingsService),
     };
   });
 
@@ -1548,56 +1604,49 @@ it.live("a thread still held to a limited link cannot be moved on until it is ad
   ).pipe(Effect.provide(layerTestHost)),
 );
 
-it.live("a move refused because the branch diverged releases the source thread", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const { root, laptopRepo, boxRepo } = yield* makeRepos;
-      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
-      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
-      const a = yield* makeLaptop(laptopRepo, turns);
-      yield* linkTo(a.links, b, "full-access");
-      yield* seedThread(a, laptopRepo);
-      // The box has its own commit on the branch the laptop's thread is on.
-      yield* git(laptopRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-      yield* fileSystem.writeFileString(
-        path.join(laptopRepo, "app.ts"),
-        "export const version = 2;\n",
-      );
-      yield* git(laptopRepo, ["commit", "--quiet", "-am", "laptop fix"]);
-      yield* git(boxRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-      yield* fileSystem.writeFileString(path.join(boxRepo, "box.ts"), "export const b = 1;\n");
-      yield* git(boxRepo, ["add", "."]);
-      yield* git(boxRepo, ["commit", "--quiet", "-m", "box fix"]);
-      yield* git(boxRepo, ["checkout", "--quiet", "main"]);
+it.live.each(["checkout blocked"] as const)(
+  "a move refused because the %s releases the source thread",
+  (_reason) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { root, laptopRepo, boxRepo } = yield* makeRepos;
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+        const a = yield* makeLaptop(laptopRepo, turns);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, laptopRepo);
+        const checkoutParent = path.join(root, "blocked-checkout");
+        yield* fileSystem.writeFileString(checkoutParent, "not a directory");
+        yield* b.settings.updateSettings({ worktreesDirectory: checkoutParent });
 
-      const failed = yield* a.handoff
-        .start({ threadId, environmentId: box.environmentId })
-        .pipe(Effect.flip);
-      expect(failed.message).toContain("commits the handed-off work lacks");
-      const here = yield* a.orchestrator.getThreadProjection(threadId);
-      expect(here.thread.handoff).toMatchObject({ state: "failed" });
-      // Released: the thread takes turns here again.
-      yield* a.orchestrator.dispatch({
-        type: "message.dispatch",
-        createdBy: "user",
-        creationSource: "web",
-        commandId: CommandId.make("command:send:after-failure"),
-        threadId,
-        messageId: MessageId.make("message:after-failure"),
-        text: "Keep going here then.",
-        attachments: [],
-        dispatchMode: { type: "start_immediately" },
-      });
-      // Nothing was created on the box.
-      expect(
-        (yield* b.orchestrator.getShellSnapshot()).threads.filter((shell) =>
-          shell.title.includes("Flaky"),
-        ),
-      ).toEqual([]);
-    }),
-  ).pipe(Effect.provide(layerTestHost)),
+        const failed = yield* a.handoff
+          .start({ threadId, environmentId: box.environmentId })
+          .pipe(Effect.flip);
+        expect(failed.message).toContain("A checkout already sits where this one would go.");
+        const here = yield* a.orchestrator.getThreadProjection(threadId);
+        expect(here.thread.handoff).toMatchObject({ state: "failed" });
+        // Released: the thread takes turns here again.
+        yield* a.orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("command:send:after-failure"),
+          threadId,
+          messageId: MessageId.make("message:after-failure"),
+          text: "Keep going here then.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+        // Nothing was created on the box.
+        expect(
+          (yield* b.orchestrator.getShellSnapshot()).threads.filter((shell) =>
+            shell.title.includes("Flaky"),
+          ),
+        ).toEqual([]);
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
 );
 
 it.live("a refused retry of a move whose import reply was lost releases the source thread", () =>
@@ -3166,7 +3215,7 @@ it.live(
         let ensureCalls = 0;
         const pollFlags: Array<boolean | undefined> = [];
 
-        const fleetLayer = Layer.mock(FleetService.FleetService)({
+        const fleetLayer = layerFleet({
           previewCloneDestination: () =>
             Effect.succeed({
               destinationPath: boxRepo,
@@ -3303,28 +3352,27 @@ it.live(
         const cloneJoined = yield* Deferred.make<void>();
         const cloneCompleted = yield* Deferred.make<void>();
 
-        const cloneTrackerLayer = Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
-          get: (id) =>
-            Effect.succeed(
-              id === runningProjectId && cloneRunning
-                ? {
-                    projectId: runningProjectId,
-                    remoteUrl: httpsRemote,
-                    destinationPath: boxRepo,
-                    repository: null,
-                    phase: "running" as const,
-                    stage: "receiving" as const,
-                    detail: null,
-                    percent: 50,
-                    startedAt: "2026-01-01T00:00:00.000Z",
-                    endedAt: null,
-                    error: null,
-                    sequence: 1,
-                  }
-                : null,
-            ),
-        });
-        const fleetLayer = Layer.mock(FleetService.FleetService)({
+        const cloneTrackerLayer = layerCloneTracker((id) =>
+          Effect.succeed(
+            id === runningProjectId && cloneRunning
+              ? {
+                  projectId: runningProjectId,
+                  remoteUrl: httpsRemote,
+                  destinationPath: boxRepo,
+                  repository: null,
+                  phase: "running" as const,
+                  stage: "receiving" as const,
+                  detail: null,
+                  percent: 50,
+                  startedAt: "2026-01-01T00:00:00.000Z",
+                  endedAt: null,
+                  error: null,
+                  sequence: 1,
+                }
+              : null,
+          ),
+        );
+        const fleetLayer = layerFleet({
           previewCloneDestination: () =>
             Effect.succeed({
               destinationPath: boxRepo,
@@ -3414,7 +3462,7 @@ it.live(
         let ensureOutcome: "cloning" | "fail" | "ready" = "cloning";
         const clonedProjectId = ProjectId.make("project:box-retry");
 
-        const fleetLayer = Layer.mock(FleetService.FleetService)({
+        const fleetLayer = layerFleet({
           previewCloneDestination: () =>
             Effect.succeed({
               destinationPath: boxRepo,

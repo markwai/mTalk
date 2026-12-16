@@ -324,20 +324,48 @@ const fixture = Effect.fn("fixture")(function* (
     }),
   );
   const run = (command: string, args: ReadonlyArray<string>) =>
-    command === "emulator"
-      ? Effect.succeed({ code: 0, stdout: "Pixel_API_35\n", stderr: "" })
-      : command === "adb" && args.join(" ") === "devices"
-        ? Effect.sync(
-            () =>
-              connection.adbDevices ?? {
-                code: 0,
-                stdout: `List of devices attached\n${booted ? "emulator-5554\tdevice\n" : ""}`,
-                stderr: "",
-              },
-          )
-        : command === "adb" && args.includes("sys.boot_completed")
-          ? Effect.succeed({ code: 0, stdout: "1\n", stderr: "" })
-          : Ref.get(encoderResult);
+    command === "/usr/bin/xcrun" && options.cleanup
+      ? Effect.gen(function* () {
+          yield* onBoot;
+          const code = options.processStatus?.(command) ?? 0;
+          if (code) return { code, stdout: "", stderr: "already booted" };
+          const index = devices.findIndex((d) => d.id === args[2]);
+          const device = devices[index];
+          if (device) devices[index] = { ...device, booted: true };
+          return { code: 0, stdout: "", stderr: "" };
+        })
+      : command === "/usr/bin/pgrep"
+        ? Effect.sync(() => {
+            if (args[0] === "-fl") {
+              const pattern = new RegExp(args[1]!);
+              const stdout = (options.hubs?.() ?? [])
+                .filter((line) => pattern.test(line))
+                .join("\n");
+              const code = options.processStatus?.("pgrep -fl") || (stdout ? 0 : 1);
+              return { code, stdout, stderr: "" };
+            }
+            return { code: options.processStatus?.(command) ?? 0, stdout: "123", stderr: "" };
+          })
+        : command === "/usr/bin/env" && args[0] === "LC_ALL=C" && args[1] === "/bin/ps"
+          ? Effect.sync(() => ({
+              code: options.processStatus?.("/bin/ps") ?? 0,
+              stdout: options.processes?.() ?? "",
+              stderr: "",
+            }))
+          : command === "emulator"
+            ? Effect.succeed({ code: 0, stdout: "Pixel_API_35\n", stderr: "" })
+            : command === "adb" && args.join(" ") === "devices"
+              ? Effect.sync(
+                  () =>
+                    connection.adbDevices ?? {
+                      code: 0,
+                      stdout: `List of devices attached\n${booted ? "emulator-5554\tdevice\n" : ""}`,
+                      stderr: "",
+                    },
+                )
+              : command === "adb" && args.includes("sys.boot_completed")
+                ? Effect.succeed({ code: 0, stdout: "1\n", stderr: "" })
+                : Ref.get(encoderResult);
   const hubDevices = makeDeviceHubOperations({
     hostId: LOCAL_DEVICE_HOST_ID,
     origin: "http://device.test",

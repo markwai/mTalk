@@ -74,10 +74,10 @@
   ],
   "542df728e6d87def": "Sök efter uppdateringar på versionssidan.",
   "c53bda742e62e95f": "Öppna versioner",
-  "1b72f23fba113a64": "Den här versionen av T3 Code stöder inte databasens migreringshistorik. Använd den version som senast skrev till databasen eller installera en kompatibel uppdatering.",
   "2a1bb6d6e945a5e9": "Kopiera detaljer",
   "36376190a4b2e0fa": "Avsluta",
   "8ac85f6f6b935f15": "Servern skrev ingen utdata.",
+  "0dc79136d0e4ae48": "This version of mTalk does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "4b99117c06a10209": [
     "Version ",
     [
@@ -278,9 +278,6 @@
   "7b82ecc522028dbb": "Kopiera bild",
   "a99041bf11de0677": "Skrivbordskonfiguration",
   "4188ef53a7b02ef1": "Bilder",
-  "c38ec1ad5100c82e": "Manuell uppdatering krävs",
-  "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
-  "9836bb67559ddebc": "Öppna nedladdningssidan",
   "dc8e55a86badbd37": "Faller tillbaka på Windows-backend så att mTalk kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
   "0484898551f2854e": "Ange rotadressen till en aktiv mTalk-utvecklingsserver på den här enheten, i ditt lokala nätverk eller i ditt tailnet.",
   "6958c12e7c5bf16f": "Försök igen",
@@ -295,17 +292,6 @@
     ]
   ],
   "dd1a110e37e4dbe7": "Dra mTalk till Systeminställningar eller klicka för att visa i Finder",
-  "afd2c810f5598cf5": [
-    "Laddar ner ",
-    [
-      "version"
-    ],
-    " (",
-    [
-      "percent"
-    ],
-    " %). mTalk startar om när nedladdningen är klar."
-  ],
   "086a283884518d42": "macOS har blockerat mTalk från att använda din kamera och mikrofon",
   "622225fdaa63c062": "↑ Dra mTalk till listan ovan",
   "b08d148006722102": "mTalk använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
@@ -320,13 +306,6 @@
   ],
   "8550315b75873815": "Den här mTalk-datamappen är inte tillgänglig",
   "4a30165294f99bac": "mTalk kunde inte spara det här godkännandet, så sidan förblir blockerad. Kontrollera att disken inte är full och att datamappen är skrivbar och försök sedan igen.",
-  "6baf8c978abf3491": [
-    "Laddar ner ",
-    [
-      "version"
-    ],
-    ". mTalk startar om när nedladdningen är klar."
-  ],
   "58c0e6cf21c26f65": [
     "En annan mTalk-server (till exempel `mtalk serve` eller en som startats via SSH) använder den här mTalk-datamappen (PID ",
     [

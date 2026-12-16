@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer";
 import { HttpClient } from "effect/http";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
+import * as HostPowerMonitor from "../../background/HostPowerMonitor.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as UsageLimitSources from "../../usage/UsageLimitSources.ts";
 
@@ -52,15 +53,20 @@ it.effect(
         Effect.provideService(HostProcess.HomeDirectory, home),
         Effect.provideService(HostProcess.Environment, { PATH: `${home}:/usr/bin:/bin` }),
         Effect.provide(
-          ServerSettings.layerTest({
-            mtalkUsageOwnAgySignIn: true,
-            providerInstances: {
-              [ProviderInstanceId.make("antigravity")]: {
-                driver: ProviderDriverKind.make("antigravity"),
-                enabled: false,
-              },
-            },
-          }),
+          BackgroundPolicy.layer.pipe(
+            Layer.provide(Layer.effect(HostPowerMonitor.HostPowerMonitor, HostPowerMonitor.make())),
+            Layer.provideMerge(
+              ServerSettings.layerTest({
+                mtalkUsageOwnAgySignIn: true,
+                providerInstances: {
+                  [ProviderInstanceId.make("antigravity")]: {
+                    driver: ProviderDriverKind.make("antigravity"),
+                    enabled: false,
+                  },
+                },
+              }),
+            ),
+          ),
         ),
       );
     }).pipe(
@@ -68,9 +74,6 @@ it.effect(
       Effect.provide([
         NodeServices.layer,
         NodeCrypto.layer,
-        Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-          shouldRunScopeWork: () => Effect.succeed(false),
-        }),
         Layer.succeed(
           HttpClient.HttpClient,
           HttpClient.make(() => Effect.die("Unexpected HTTP request")),

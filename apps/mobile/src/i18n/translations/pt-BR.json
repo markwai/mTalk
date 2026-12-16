@@ -103,13 +103,6 @@
   "d203713c8ff65b1e": "PRs",
   "307416b42698c471": "Issues",
   "9549028c19657d3b": "Workflow",
-  "875130258f1dc96e": [
-    "Não foi possível enviar '",
-    [
-      "name"
-    ],
-    "'. Verifique a conexão e tente novamente."
-  ],
   "f080d6e3b4b5fd44": [
     "Remova anexos até restarem no máximo ",
     [
@@ -3073,12 +3066,6 @@
   "e0148ba13fb4142d": "Comentar",
   "dc729a93802e996c": "Esta conexão não pode ler diffs locais.",
   "5e23ec9df03ed48a": "Nenhuma alteração",
-  "4638e55382990dda": [
-    "Comentar em ",
-    [
-      "range"
-    ]
-  ],
   "1a81ba3d88b688b6": "Selecione o fim do intervalo",
   "eaddaf7b04ab7acf": "Este diff é grande demais para ser mostrado por completo.",
   "1adacc19d5be9bbf": "Formato sem suporte. O conteúdo do diff não está disponível.",
@@ -3170,24 +3157,6 @@
   "82d9625338708d43": "Abrir Ajustes",
   "01b45ad6a6f25940": "QR code inválido",
   "67fd501fd7aa6a46": "O QR code escaneado não foi reconhecido.",
-  "c7cdc09400dfe9c4": [
-    "Boas-vindas ao ",
-    [
-      "product"
-    ]
-  ],
-  "c6dc5a0c83a29571": "Entre uma vez para se conectar a todos os seus computadores.",
-  "7359ca37864018a9": "Conectar localmente",
-  "099277a4acd415fa": "Emparelhe com um código QR ou endereço",
-  "51152091b17b1cf2": "Conecte-se automaticamente a todos os seus computadores.",
-  "f98291ef4a631feb": [
-    "No computador, abra Compartilhamento e acesso ou execute ",
-    [
-      "command"
-    ],
-    "."
-  ],
-  "be83fe1c42b81898": "Ou digite o endereço e o código",
   "85a52700c61c0ced": "Endereço",
   "0c883e0c85fa0dc2": "Código",
   "1beaf4a85c14844b": "Código de pareamento",
@@ -3197,6 +3166,8 @@
       "product"
     ]
   ],
+  "215302adde97fdc9": "Reach your machines from anywhere, no network setup.",
+  "b39cfcc77695cca9": "Or enter it",
   "80015361e96c9fa9": "Sistema",
   "16f6b88e3730bacf": "Claro",
   "72fcf8a60ce58eb4": "Escuro",
@@ -4415,7 +4386,6 @@
   "bc80ec6e30170e5f": "Transcrição no dispositivo",
   "5d91deb6e6c5cb88": "Ready",
   "b4239818d2052662": "Não disponível neste dispositivo",
-  "e88db7d860006478": "Modelos, provedores na nuvem e microfones",
   "514df1d43762b1f4": "Escolha um ambiente em Transcrever em para gerenciar os modelos e o provedor na nuvem dele.",
   "5e35e364facce359": "Microfones",
   "19263db00cd9f2e1": "Modelos, provedores na nuvem, microfones e leitura em voz alta",
@@ -4538,48 +4508,6 @@
   "b04636a77e7686a9": "Recomendado",
   "703685bb1916cc7e": "Verificando…",
   "fe5ad1d5661bd858": "Baixar",
-  "bb69bfede12c1c8b": "Excluir",
-  "52326d7a70b668ee": [
-    "Excluir ",
-    [
-      "model"
-    ],
-    "?"
-  ],
-  "601c3677eaed3bf5": [
-    "O modelo será removido de ",
-    [
-      "environment"
-    ],
-    ". Se estiver vinculado, o arquivo original permanecerá no disco."
-  ],
-  "2d3af88fb4399ee0": [
-    [
-      "environment"
-    ],
-    " deixará de usar ",
-    [
-      "path"
-    ],
-    ". O arquivo permanecerá no disco."
-  ],
-  "17fa7b92208c0ff6": [
-    "A exclusão liberará ",
-    [
-      "size"
-    ],
-    " em ",
-    [
-      "environment"
-    ],
-    ". Para usar o modelo novamente, será preciso baixá-lo de novo."
-  ],
-  "3a77f85dc1edd82f": [
-    "Excluir ",
-    [
-      "model"
-    ]
-  ],
   "1fb72ef67210fc7b": "Informe um nome para esta conta.",
   "a51bc05af73b61af": [
     "Informe a pasta de configuração do ",
@@ -5117,12 +5045,12 @@
   "08ace06c89b1257e": "Concluir login",
   "702686f194689cec": "Não perguntar novamente",
   "688280f8a1e75025": "Desativar",
-  "6a8ce5846e51d3bd": [
-    "Desativar ",
+  "724206d8b81b0055": [
+    "Turn off ",
     [
       "server"
     ],
-    " para os agentes no T3 Code"
+    " for agents in mTalk"
   ],
   "2f534072153fe558": "Desativado",
   "a10f79215faceff5": [
@@ -5140,12 +5068,6 @@
   "b0869ddd3f0cf8c2": "Esta conexão não consegue ler arquivos do host. Pareie novamente com um novo link para vê-lo.",
   "91d4bb5c268624f3": "Atualizar",
   "c2c58c0234355f79": "Subagente",
-  "80495e728ff94d05": [
-    [
-      "statusLabel"
-    ],
-    ". Ele roda por conta própria e não aceita mensagens."
-  ],
   "5de8bd442d1af980": "Trabalho",
   "43d4ed1d0f0b2b36": "Abrir thread pai",
   "9df6e76c54408bf3": "Retomar fila",
@@ -5208,7 +5130,6 @@
     ],
     " O texto termina com:"
   ],
-  "65ad422d24f5314e": "Selecione todas as opções aplicáveis",
   "ae12c2b2be63ee1b": "Ou digite uma resposta personalizada",
   "3e6dabf84db3ba18": "Enviar respostas",
   "fab1b6c87b210073": "Dispensar sem responder",
@@ -5232,8 +5153,6 @@
   "82da957e7e4f0b27": "Não foi possível parar o workflow",
   "00dc6c25d399e444": "Não foi possível parar o agente",
   "c0ba1ec68e4e3faf": "Comando",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarefa em segundo plano",
   "52dc93a40982a2a0": "Não foi possível atualizar a thread",
   "2ac326714c36ea39": "Parar",
   "c5385a5c132bc69a": "Parar de compartilhar?",
@@ -5671,59 +5590,6 @@
   "4a026afae5f2ff86": "Nada para redefinir no momento.",
   "31f9b9adac633168": "Nenhum crédito de redefinição restante.",
   "24b652dda26e8062": "Esse crédito já foi resgatado.",
-  "fb8d1b27c581abb5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "formatted"
-          ],
-          " sessão"
-        ],
-        "other": [
-          [
-            "formatted"
-          ],
-          " sessões"
-        ]
-      }
-    ]
-  ],
-  "b8edb943bfbbf168": [
-    [
-      "share"
-    ],
-    " do custo"
-  ],
-  "c7450e8d6a3fcc4a": [
-    [
-      "share"
-    ],
-    " dos tokens"
-  ],
-  "d818fe0e2e529c56": "Estimativa da API",
-  "caba8b8c1ca63a47": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          [
-            "tokens"
-          ],
-          " token"
-        ],
-        "other": [
-          [
-            "tokens"
-          ],
-          " tokens"
-        ]
-      }
-    ]
-  ],
   "95937b8d260b6a03": [
     [
       "timeLeft"
@@ -5749,8 +5615,59 @@
   "39c50a06a75ce971": "90 d",
   "7c77c69eb7aa0d05": "Conecte um ambiente para ver o uso.",
   "9f69134e21a5865e": "Selecione um ambiente para ver o uso.",
+  "7b93ae1a94cbf801": "Raw token cost",
   "85cec19205032d9a": "Uso",
   "1970dd579f8318a4": "Tokens processados",
+  "5adf08393a398d50": "* if billed at full API rate",
+  "f76787a89714a83e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Across ",
+          [
+            "sessions"
+          ],
+          " session"
+        ],
+        "other": [
+          "Across ",
+          [
+            "sessions"
+          ],
+          " sessions"
+        ]
+      }
+    ]
+  ],
+  "a9f93d88f46da966": [
+    [
+      "share"
+    ],
+    " of cost · ",
+    [
+      "tokens"
+    ],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
+  "537e46319d96bb6d": [
+    [
+      "share"
+    ],
+    " of tokens · ",
+    [
+      "cost"
+    ]
+  ],
   "09babaefe414c995": [
     [
       "tokens"
@@ -5796,6 +5713,27 @@
   "28b61d66af6934a2": "Leitura de cache",
   "8a51da6d48b38844": "Gravação de cache",
   "df402692553d8fd4": "Outras saídas",
+  "fa9f7f538b97854d": [
+    [
+      "share"
+    ],
+    " of tokens · no known rates"
+  ],
+  "cf2ff8847f78cd79": [
+    "no known rates · ",
+    [
+      "tokens"
+    ],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
   "06a7fffc198abffc": "Outros",
   "3c3cbf29e6cffcaa": "Por velocidade",
   "482bf515e244b65c": [
@@ -6478,16 +6416,16 @@
     ],
     " não permite comandos de layout de worktree de projetos."
   ],
-  "b13dfb8a465528df": [
-    "Prepara o contexto enquanto o agente trabalha com ",
+  "51ba3a8e380cc2f8": [
+    "Prepare context while the agent works with ",
     [
       "providers"
     ],
-    ". No ",
+    ". For ",
     [
       "openCode"
     ],
-    ", as alterações entram em vigor na próxima vez que o T3 Code iniciar o servidor. Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
+    ", changes apply the next time mTalk starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
   ],
   "5d32a2f2dc3fa825": "Usar padrão",
   "9166fb07e13f1ba7": "Quando você voltar",
@@ -6761,13 +6699,13 @@
   ],
   "9438f05ee269d191": "Recusado",
   "d507ee6caf81d7fd": "Fechado",
-  "127f416f5b8ac336": "O macOS pode incluir os agentes locais e suas ferramentas no uso de memória do T3 Code.",
-  "0720c6a62e83b5b4": [
-    "Os agentes locais e suas ferramentas usam cerca de ",
+  "f317d79210683c5e": "macOS can include local agents and their tools in mTalk’s memory total.",
+  "cfe9b8793bc3e450": [
+    "Local agents and their tools use about ",
     [
       "usage"
     ],
-    ". O macOS pode incluir essa memória no total do T3 Code."
+    ". macOS can include this in mTalk’s memory total."
   ],
   "cd1f04ec5213bc69": [
     "fechou esta issue como ",
@@ -13764,12 +13702,6 @@
       "groups"
     ]
   ],
-  "5caab9cd43475707": [
-    "Aguardando você · ",
-    [
-      "kind"
-    ]
-  ],
   "ece450a743ee54dc": [
     "Aguardando você · ",
     {
@@ -18161,6 +18093,13 @@
     ]
   ],
   "7faad0b047fe4aa9": "Escanear QR code",
+  "fe7ed9a799b19956": [
+    "Scan the code from ",
+    [
+      "command"
+    ],
+    " or desktop Connections settings"
+  ],
   "5aecefdf7630f733": "Toque para escanear",
   "230a7de3117292db": "Ou use o relay gerenciado",
   "5883004554464d02": "Fechar ambientes",
@@ -20506,6 +20445,26 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " question"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " questions"
+        ]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Recolher entrada do usuário",
   "d6b5637818cf8693": "Selecione todas as opções aplicáveis",
   "545e67cafc32dc6b": "Esta conexão não pode enviar respostas.",
@@ -20827,6 +20786,7 @@
   "2ef0a0cae25e2ffd": "Fila pausada",
   "62180f6d3648fd2f": "Nenhuma mensagem aguardando nesta fila.",
   "d506b798402041ab": "Enviar agora",
+  "f3867dc4375508d8": "Side chats",
   "93588122692ad0be": "Abrindo thread…",
   "9950fe1527269349": "Ambiente não adicionado",
   "1ff116090cdf42cb": "Adicione-o para abrir esta thread.",
@@ -20923,6 +20883,8 @@
   "de533f3b7a625f7b": "Modelo indisponível",
   "a7a253c5faa4cd0d": "Configure este provedor pela web ou pelo desktop, ou selecione outro modelo.",
   "645c4ef157beeaf7": "Não foi possível atualizar os modelos",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
   "8f650c2c0ab967fd": "Raciocínio controlado pelo prompt",
   "0492d000917ad57f": "Seu prompt contém \"ultrathink\" no texto. Remova para mudar esta opção.",
   "cd31d4062208981f": "Todos os provedores",
@@ -22124,8 +22086,6 @@
     "?"
   ],
   "3399ff8d8652ca56": "As threads continuam nas listas atuais.",
-  "9f93cd2411723c4a": "Toque e segure uma thread. Escolha “Mais” → “Adicionar ao grupo” ou, se já estiver em um grupo, “Mais” → “Grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
-  "3842b7c563d94e76": "Toque e segure uma thread. Em “Mais” e depois “Organizar”, se aparecer, escolha “Adicionar ao grupo” ou “Mover para o grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "47cd1f3aafc890ef": [
     [
       "count",
@@ -22953,7 +22913,6 @@
   ],
   "d26940b4c84bc412": "Não foi possível parear diretamente",
   "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
-  "20102b1884591f73": "Nenhum agente ainda",
   "c3a48b9bbe9004ae": "Mostrar uso consumido",
   "9fb5b0ab2b41bf4d": "Preencher as barras de limite de 0% a 100% usado em vez de esvaziar a cota restante.",
   "e888395725d21116": [
@@ -23098,13 +23057,6 @@
     ],
     "% usado"
   ],
-  "c7f781342da64658": [
-    "Ritmo constante: ",
-    [
-      "elapsed"
-    ],
-    "% usado até agora"
-  ],
   "e38451cf750023a4": [
     "Ritmo uniforme: ",
     {
@@ -23190,13 +23142,13 @@
     ],
     "."
   ],
-  "308d0f4d21435be5": [
+  "830609da99ee67f4": [
     [
       "target"
     ],
-    " não está online no T3 Code."
+    " is not online in mTalk."
   ],
-  "8b02d3cdb4d6ac64": "Inicie o T3 Code lá e reconecte para vincular sem um código de pareamento.",
+  "9c8293b1148f029a": "Start mTalk there, then reconnect to link without a pairing code.",
   "652e3e4292197762": "Só quando uma thread precisar de você",
   "c484a6192b725afd": "Aprovações, perguntas e falhas. Turnos concluídos ficam em silêncio.",
   "733b1f24386eec96": "Não foi possível atualizar as notificações",
@@ -23208,7 +23160,6 @@
     ". Ela será aplicada na próxima vez que você abrir o app."
   ],
   "c582e63ceef6b938": "Script de verificação (opcional)",
-  "88ce790ab2ad728f": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
   "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
   "41c31c6ea26aba37": "Organizar",
   "cdba86ce40c29852": "Transferir",
@@ -23255,7 +23206,6 @@
     "."
   ],
   "21b356f469c39669": "Não lida",
-  "32f0cde520fa2f89": "Abrir automação",
   "280f5129804c69ed": [
     [
       "label"

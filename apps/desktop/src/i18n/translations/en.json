@@ -73,10 +73,10 @@
   ],
   "542df728e6d87def": "Check the releases page for updates.",
   "c53bda742e62e95f": "Open releases",
-  "1b72f23fba113a64": "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "2a1bb6d6e945a5e9": "Copy details",
   "36376190a4b2e0fa": "Quit",
   "8ac85f6f6b935f15": "The server wrote no output.",
+  "0dc79136d0e4ae48": "This version of mTalk does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "4b99117c06a10209": [
     "Version ",
     [
@@ -277,9 +277,6 @@
   "7b82ecc522028dbb": "Copy Image",
   "a99041bf11de0677": "Desktop config",
   "4188ef53a7b02ef1": "Images",
-  "c38ec1ad5100c82e": "Manual update required",
-  "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
-  "9836bb67559ddebc": "Open downloads",
   "dc8e55a86badbd37": "Falling back to the Windows backend so mTalk can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
   "0484898551f2854e": "Enter the root URL of a running mTalk development server on this device, your LAN or your tailnet.",
   "6958c12e7c5bf16f": "Retry",
@@ -294,17 +291,6 @@
     ]
   ],
   "dd1a110e37e4dbe7": "Drag mTalk to System Settings, or click to reveal in Finder",
-  "afd2c810f5598cf5": [
-    "Downloading ",
-    [
-      "version"
-    ],
-    " (",
-    [
-      "percent"
-    ],
-    "%). mTalk restarts when the download is done."
-  ],
   "086a283884518d42": "macOS blocked mTalk from using your camera and microphone",
   "622225fdaa63c062": "↑ Drag mTalk into the list above",
   "b08d148006722102": "mTalk will use the Windows backend for this launch and retry WSL the next time the app starts.",
@@ -319,13 +305,6 @@
   ],
   "8550315b75873815": "This mTalk data folder is unavailable",
   "4a30165294f99bac": "mTalk could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
-  "6baf8c978abf3491": [
-    "Downloading ",
-    [
-      "version"
-    ],
-    ". mTalk restarts when the download is done."
-  ],
   "58c0e6cf21c26f65": [
     "Another mTalk server (for example `mtalk serve`, or one started over SSH) is using this mTalk data folder (PID ",
     [

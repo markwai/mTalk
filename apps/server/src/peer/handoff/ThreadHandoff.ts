@@ -15,7 +15,7 @@ import {
   isMovedThreadId,
   isOrchestrationV2WorkActive,
   linkOriginIsFenced,
-  type MessageId,
+  MessageId,
   MTALK_APP_PROJECT_ID,
   type OrchestrationV2DomainEvent,
   type OrchestratorMcpFailure,
@@ -167,9 +167,9 @@ export class ThreadHandoff extends Context.Service<
       authority?: ThreadHandoffCallerAuthority,
     ) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
     /**
-     * Declines the request `turnItemId`, or cancels a move still waiting for its turn to end.
-     * For a move that failed, `messageId` says the caller took its message back: the thread
-     * stops holding it and its files.
+     * Declines the request `turnItemId`, cancels a move still waiting for its turn to end, or
+     * clears a failed one, so its notice closes on every client. For a move that failed,
+     * `messageId` says the caller took its message back: the thread stops holding it and its files.
      */
     readonly cancel: (input: {
       readonly threadId: ThreadId;
@@ -485,7 +485,7 @@ const make = Effect.gen(function* () {
   const failedWith = (
     handoff: Extract<OrchestrationV2ThreadHandoff, { state: "pending" | "departing" }>,
     lastError: string,
-  ): OrchestrationV2ThreadHandoff => ({
+  ): Extract<OrchestrationV2ThreadHandoff, { readonly state: "failed" }> => ({
     state: "failed",
     handoffId: handoff.handoffId,
     environmentId: handoff.environmentId,
@@ -496,6 +496,49 @@ const make = Effect.gen(function* () {
     ...(handoff.scratch === true ? { scratch: true as const } : {}),
     ...(handoff.conversationOnly === true ? { conversationOnly: true as const } : {}),
     ...(handoff.autoClone === undefined ? {} : { autoClone: handoff.autoClone }),
+  });
+
+  /**
+   * Ends a move as failed. An agent whose request the user accepted ended its turn to wait for
+   * the move, so it is woken with the reason, as a link request's answer wakes its agent.
+   */
+  const failMove = Effect.fnUntraced(function* (
+    threadId: ThreadId,
+    from: Pick<OrchestrationV2ThreadHandoff, "state" | "handoffId">,
+    failed: Extract<OrchestrationV2ThreadHandoff, { readonly state: "failed" }>,
+  ) {
+    yield* setHandoff(threadId, from, failed, "failed");
+    yield* Effect.gen(function* () {
+      const records = yield* threads.getThreadRecords(threadId, ["turnItems"], {
+        turnItemTypes: ["handoff_request"],
+        messageRoles: [],
+      });
+      const asked = records.turnItems.some(
+        (item) =>
+          item.type === "handoff_request" &&
+          item.acceptedHandoffId === failed.handoffId &&
+          item.failure !== undefined,
+      );
+      if (!asked || records.thread.archivedAt !== null || records.thread.deletedAt !== null) {
+        return;
+      }
+      yield* threads.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`command:handoff:${threadId}:${failed.handoffId}:tell-agent`),
+        threadId,
+        messageId: MessageId.make(`message:handoff-failed:${failed.handoffId}`),
+        text: `The user accepted moving this thread to ${failed.label}, but the move failed: ${failed.lastError} The thread stays here.`,
+        notification: {
+          source: { kind: "background_task" },
+          outcome: "failed",
+          summary: `Could not move to ${failed.label}`,
+        },
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "agent",
+        creationSource: "server",
+      });
+    }).pipe(Effect.ignoreCause({ log: true }));
   });
 
   const canonicalPath = (target: string) =>
@@ -1359,7 +1402,7 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.scoped, Effect.result);
     if (result._tag === "Failure") {
       if (uncertain) return yield* result.failure;
-      yield* setHandoff(threadId, handoff, failedWith(handoff, result.failure.message), "failed");
+      yield* failMove(threadId, handoff, failedWith(handoff, result.failure.message));
       stopRecovering();
       return yield* result.failure;
     }
@@ -1379,14 +1422,16 @@ const make = Effect.gen(function* () {
   const departing = new Set<string>();
   const departFibers = new Map<string, Fiber.Fiber<unknown, unknown>>();
   const depart = Effect.fn("ThreadHandoff.departCurrent")(function* (threadId: ThreadId) {
-    const { thread } = yield* threads
-      .getThreadRecords(threadId, [])
-      .pipe(
-        Effect.mapError(
-          () =>
-            new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." }),
-        ),
-      );
+    const { thread } = yield* threads.getThreadRecords(threadId, []).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ThreadHandoffError({
+            reason: "not_found",
+            message: "The thread was not found.",
+            cause,
+          }),
+      ),
+    );
     const handoff = thread.handoff;
     if (handoff?.state !== "departing") {
       recovering.delete(threadId);
@@ -1427,14 +1472,16 @@ const make = Effect.gen(function* () {
   const optionsWithContext: ThreadHandoff["Service"]["optionsWithContext"] = Effect.fn(
     "ThreadHandoff.optionsWithContext",
   )(function* (threadId, authority) {
-    const records = yield* threads
-      .getThreadRecords(threadId, [])
-      .pipe(
-        Effect.mapError(
-          () =>
-            new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." }),
-        ),
-      );
+    const records = yield* threads.getThreadRecords(threadId, []).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ThreadHandoffError({
+            reason: "not_found",
+            message: "The thread was not found.",
+            cause,
+          }),
+      ),
+    );
     const listed = yield* links.list.pipe(
       Effect.mapError(
         (cause) => new ThreadHandoffError({ reason: "failed", message: cause.message, cause }),
@@ -2141,6 +2188,16 @@ const make = Effect.gen(function* () {
           "message-returned",
         );
       }
+      if (handoff?.state === "failed" && input.handoffId === handoff.handoffId) {
+        // Dismissing the notice must not drop a message nobody has taken back yet.
+        if (handoff.message !== undefined) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: "This move still holds a message that was not sent.",
+          });
+        }
+        return yield* setHandoff(input.threadId, handoff, null, "dismiss");
+      }
       if (handoff?.state !== "pending" && handoff?.state !== "departing") {
         return yield* new ThreadHandoffError({
           reason: "refused",
@@ -2353,7 +2410,7 @@ const make = Effect.gen(function* () {
           }
         }
         if (yield* subagentsStillWork(threadId)) {
-          yield* setHandoff(threadId, handoff, failedWith(handoff, SUBAGENTS_STILL_WORK), "failed");
+          yield* failMove(threadId, handoff, failedWith(handoff, SUBAGENTS_STILL_WORK));
           return;
         }
         const { acceptedAt: _accepted, held: _held, ...moving } = handoff;
@@ -2405,18 +2462,11 @@ const make = Effect.gen(function* () {
   const start_: ThreadHandoff["Service"]["start_"] = () =>
     forkParked(
       Effect.gen(function* () {
-        const snapshot = yield* projections.getShellSnapshot().pipe(Effect.option);
+        const snapshot = yield* projections.getPendingHandoffSnapshot().pipe(Effect.option);
         // Moves a restart cut short, or that were waiting for a turn that ended meanwhile.
         yield* Effect.forEach(
-          Option.match(snapshot, {
-            onNone: () => [],
-            onSome: (shells) =>
-              shells.threads.filter(
-                (shell) =>
-                  shell.handoff?.state === "pending" || shell.handoff?.state === "departing",
-              ),
-          }),
-          (shell) => settle(shell.id).pipe(Effect.forkIn(handoffs)),
+          Option.getOrUndefined(snapshot)?.threadIds ?? [],
+          (threadId) => settle(threadId).pipe(Effect.forkIn(handoffs)),
           { discard: true },
         );
         // Turns that ended from the snapshot on, during that sweep included, still settle.

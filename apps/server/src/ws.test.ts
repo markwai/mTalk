@@ -63,6 +63,7 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationProjectShell,
   type ProviderOptionDescriptor,
+  type FleetUsageSnapshot,
   type ServerProvider,
   UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
@@ -134,6 +135,9 @@ import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
+import * as FleetProfileService from "./mtalk/remote/FleetProfileService.ts";
+import type { UsageHostReport } from "./mtalk/usage/hostConfigStream.ts";
+import * as UsageGathering from "./mtalk/usage/UsageGathering.ts";
 import { makeMcpTestBaseLayer } from "../testkit/McpToolkitSupport.ts";
 import {
   sameProvidersIgnoringCheckedAt,
@@ -2288,6 +2292,13 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     let scansCwd = true;
     let registryProviders: ReadonlyArray<ServerProvider> = [provider];
     const scratchRoots = yield* Queue.unbounded<string>();
+    const usageHosts = yield* Queue.unbounded<UsageHostReport>();
+    const fleetUsage = yield* Queue.unbounded<FleetUsageSnapshot>();
+    const gathered: FleetUsageSnapshot = {
+      version: 1,
+      gatheredAt: "2026-12-09T00:00:00.000Z",
+      machines: [],
+    };
     let environmentLabel = "Config test";
     const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
     const pulled = yield* Queue.unbounded<void>();
@@ -2318,6 +2329,49 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       overrideService(ManagedProjectFolders.ManagedProjectFolders, {
         subscribeScratchRootChanges: Effect.succeed(Stream.fromQueue(scratchRoots)),
       }),
+      Layer.succeed(
+        UsageGathering.UsageGathering,
+        UsageGathering.UsageGathering.of({
+          current: Effect.succeed({ version: 1, gatheredAt: null, machines: [] }),
+          changes: Stream.fromQueue(fleetUsage),
+          gather: Effect.die("unused"),
+          local: () => Effect.die("unused"),
+        }),
+      ),
+      Layer.succeed(
+        FleetProfileService.FleetProfileService,
+        FleetProfileService.FleetProfileService.of({
+          usageHostState: Effect.succeed({
+            mtalkUsageHost: null,
+            mtalkUsageHostWritable: true,
+            mtalkSearchHost: null,
+          }),
+          usageHostChanges: Stream.fromQueue(usageHosts),
+          hubRoutingState: Effect.die("unused"),
+          hubRoutingChanges: Stream.die("unused"),
+          codexAccounts: () => Effect.die("unused"),
+          saveHubRoutingPolicy: () => Effect.die("unused"),
+          setUsageHost: () => Effect.die("unused"),
+          setSearchHost: () => Effect.die("unused"),
+          searchHostView: Effect.die("unused"),
+          mintFeedCredential: () => Effect.die("unused"),
+          status: () => Effect.die("unused"),
+          startDeviceAuth: () => Effect.die("unused"),
+          pollDeviceAuth: () => Effect.die("unused"),
+          configure: () => Effect.die("unused"),
+          syncNow: () => Effect.die("unused"),
+          signOut: () => Effect.die("unused"),
+          removeEnvironment: () => Effect.die("unused"),
+          rejoinFleet: () => Effect.die("unused"),
+          fleetChanges: Stream.die("unused"),
+          reportAutoLinkStatuses: () => Effect.die("unused"),
+          mintRemotePairing: () => Effect.die("unused"),
+          verifyOwnerToken: () => Effect.die("unused"),
+          checkAuthFence: () => Effect.die("unused"),
+          issueFeedToken: () => Effect.die("unused"),
+          verifyFeedToken: () => Effect.die("unused"),
+        }),
+      ),
       overrideService(ProviderRegistry.ProviderRegistry, {
         getProviders: Effect.sync(() => registryProviders),
         streamChanges: Stream.fromQueue(providerChanges).pipe(
@@ -2375,12 +2429,38 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     ]);
     yield* server.write(0, { _tag: "Ack", requestId: configRequest });
 
+    yield* Queue.offer(fleetUsage, gathered);
+    const usage = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    assert.deepEqual(usage, { version: 1, type: "mtalkFleetUsageUpdated", payload: gathered });
+    yield* server.write(0, { _tag: "Ack", requestId: configRequest });
+
+    const host = {
+      version: 1 as const,
+      environmentId: EnvironmentId.make("usage-host"),
+      label: "Usage Mac",
+      savedAt: "2026-12-08T00:00:00.000Z",
+    };
     environmentLabel = "Renamed config test";
+    yield* Queue.offer(usageHosts, {
+      mtalkUsageHost: host,
+      mtalkUsageHostWritable: true,
+      mtalkSearchHost: null,
+    });
+    const renamed = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    if (renamed.type !== "snapshot") return yield* Effect.die("Expected a renamed snapshot");
+    assert.equal(renamed.config.environment.label, environmentLabel);
+    assert.deepEqual(renamed.config.mtalkUsageHost, host);
+    assert.deepEqual(renamed.config.mtalkFleetUsage, gathered);
+    yield* server.write(0, { _tag: "Ack", requestId: configRequest });
+
     yield* Queue.offer(scratchRoots, "/relocated/scratch");
     const relocated = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
     if (relocated.type !== "snapshot") return yield* Effect.die("Expected a relocated snapshot");
     assert.equal(relocated.config.scratchWorkspaceRoot, "/relocated/scratch");
     assert.equal(relocated.config.environment.label, environmentLabel);
+    assert.deepEqual(relocated.config.mtalkUsageHost, host);
+    assert.isTrue(relocated.config.mtalkUsageHostWritable);
+    assert.deepEqual(relocated.config.mtalkFleetUsage, gathered);
     yield* server.write(0, { _tag: "Ack", requestId: configRequest });
 
     // A rescan that only touches a snapshot sends nothing; the next real change does.

@@ -74,10 +74,10 @@
   ],
   "542df728e6d87def": "请前往发布页面查看更新。",
   "c53bda742e62e95f": "打开发布页面",
-  "1b72f23fba113a64": "此版本的 T3 Code 不支持该数据库的迁移历史记录。请使用上次向此数据库写入数据的版本，或安装兼容的更新。",
   "2a1bb6d6e945a5e9": "复制详情",
   "36376190a4b2e0fa": "退出",
   "8ac85f6f6b935f15": "服务器没有输出任何内容。",
+  "0dc79136d0e4ae48": "This version of mTalk does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "4b99117c06a10209": [
     "版本 ",
     [
@@ -279,9 +279,6 @@
   "7b82ecc522028dbb": "复制图片",
   "a99041bf11de0677": "桌面配置",
   "4188ef53a7b02ef1": "图片",
-  "c38ec1ad5100c82e": "需要手动更新",
-  "50423d47fe8e463f": "此副本无法安装更新。请直接运行 AppImage，或在 Ubuntu 或 Debian 上安装 .deb 软件包。",
-  "9836bb67559ddebc": "打开下载页面",
   "dc8e55a86badbd37": "正在回退到 Windows 后端，以便打开 mTalk。修复 WSL 发行版后，请在“设置 > 共享与访问”中重新启用 WSL 后端。",
   "0484898551f2854e": "请输入正在此设备、局域网或 Tailscale 网络上运行的 mTalk 开发服务器的根 URL。",
   "6958c12e7c5bf16f": "重试",
@@ -296,17 +293,6 @@
     ]
   ],
   "dd1a110e37e4dbe7": "将 mTalk 拖入系统设置，或点击在 Finder 中显示",
-  "afd2c810f5598cf5": [
-    "正在下载 ",
-    [
-      "version"
-    ],
-    "（",
-    [
-      "percent"
-    ],
-    "%）。下载完成后 mTalk 将重启。"
-  ],
   "086a283884518d42": "macOS 已阻止 mTalk 使用你的摄像头和麦克风",
   "622225fdaa63c062": "↑ 将 mTalk 拖入上方列表",
   "b08d148006722102": "本次启动 mTalk 将使用 Windows 后端，并在下次启动应用时重试 WSL。",
@@ -321,13 +307,6 @@
   ],
   "8550315b75873815": "此 mTalk 数据文件夹不可用",
   "4a30165294f99bac": "mTalk 无法保存此次批准，因此页面仍被阻止。请检查磁盘空间和数据目录的写入权限后重试。",
-  "6baf8c978abf3491": [
-    "正在下载 ",
-    [
-      "version"
-    ],
-    "。下载完成后 mTalk 将重启。"
-  ],
   "58c0e6cf21c26f65": [
     "另一个 mTalk 服务器（例如 `mtalk serve` 或通过 SSH 启动的服务器）正在使用此 mTalk 数据文件夹（PID ",
     [
