@@ -934,6 +934,13 @@ Last synced with upstream: `0e60a16384` (2026-12-16).
   `apps/server/src/mtalk/app/App.test.ts` and `apps/mobile/src/mtalk/app/MtalkApp.test.tsx` pass, with web and mobile
   typecheck, `gt generate --check` and `vp run check:mtalk`.
 
+### Chat minimap system audio sync off by default
+
+- **What it does:** keeps desktop chat minimap system audio sync off by default (`defaultEnabled = false`) so mTalk does not prompt for macOS Screen & System Audio Recording permission on launch; users can still opt in under **Settings → Appearance → Sync minimap to system audio**.
+- **Upstream files touched:** `apps/web/src/components/chat/minimapAudioSync.ts`, `docs/user/appearance.md`.
+- **On conflict:** keep the local-storage fallback default at `false` instead of `isElectron`, and keep the opt-in wording in `docs/user/appearance.md`.
+- **Still works when:** `apps/web` typechecks, lints, and `useMinimapAudioSync()` defaults to `false` when `t3code.minimapSystemAudio` is unset.
+
 ### Composer context strip on by default
 
 - **What it does:** keeps the branch and worktree context strip visible below the composer after a
