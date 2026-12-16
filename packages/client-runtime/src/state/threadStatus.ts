@@ -26,6 +26,7 @@ export type ThreadListStatusInput = Pick<
   | "connectionPhase"
   | "remoteWorking"
 > & {
+  readonly latestRun?: EnvironmentThreadShell["latestRun"];
   readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"] | undefined;
 };
 
@@ -79,6 +80,14 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   }
   if (thread.remoteWorking) return "working";
   if (thread.runtime?.status === "failed") {
+    const overloadRecoveryArmed =
+      thread.runtime.providerRecoveryKind === "provider_overload" &&
+      thread.runtime.limitRecovery?.kind === "provider_overload" &&
+      thread.runtime.limitRecovery.autoResume === true &&
+      thread.runtime.limitRecovery.runId === thread.latestRun?.runId &&
+      Date.parse(thread.runtime.limitRecovery.resetAt) >
+        Date.parse(thread.latestRun?.completedAt ?? "");
+    if (overloadRecoveryArmed) return "waiting";
     return thread.runtime.lastErrorClass === "usage_limit" ? "limited" : "failed";
   }
   return "ready";

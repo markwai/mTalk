@@ -143,7 +143,8 @@ export function workstreamThread(
     failed:
       t.runtime?.lastError != null ||
       t.latestRun?.status === "failed" ||
-      t.source.lastErrorClass === "usage_limit",
+      t.source.lastErrorClass === "usage_limit" ||
+      t.source.providerRecoveryKind === "provider_overload",
     interrupted: t.latestRun?.status === "interrupted",
     ...(t.source.pendingRuntimeRequest
       ? { pendingRequestId: t.source.pendingRuntimeRequest.id }

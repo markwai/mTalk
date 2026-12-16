@@ -12,12 +12,13 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import type { ComponentProps } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
-import { AppText as Text } from "../../components/ui/AppText";
+import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
@@ -115,6 +116,17 @@ export function AutoSettleSettingsRows(props: {
     );
   const reference = displayTargets[0] ?? null;
   const referenceSettings = reference?.settings ?? null;
+  const [retryStart, setRetryStart] = useState(
+    referenceSettings?.overloadRetryWindow.start ?? "22:00",
+  );
+  const [retryEnd, setRetryEnd] = useState(referenceSettings?.overloadRetryWindow.end ?? "07:00");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Local text drafts mirror the selected server after a target change.
+  useEffect(() => {
+    if (referenceSettings === null) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Local text drafts mirror the selected server after a target change.
+    setRetryStart(referenceSettings.overloadRetryWindow.start);
+    setRetryEnd(referenceSettings.overloadRetryWindow.end);
+  }, [referenceSettings]);
 
   if (reference === null || referenceSettings === null) {
     return null;
@@ -124,6 +136,8 @@ export function AutoSettleSettingsRows(props: {
     patch: Partial<AutoSettleSettings> & {
       autoResumeLimitedThreads?: boolean;
       snoozeLimitedThreads?: boolean;
+      autoRetryOverloadedThreads?: boolean;
+      overloadRetryWindow?: { start: string; end: string };
     },
   ) => props.write(patch);
 
@@ -186,6 +200,55 @@ export function AutoSettleSettingsRows(props: {
           {singleFleetSnapshot?.fleetConnected ? (
             <View className="flex-row justify-end px-4 pb-2">
               {fleetBadge(["snoozeLimitedThreads"])}
+            </View>
+          ) : null}
+          <SettingsSwitchRow
+            icon="moon"
+            label={gt`Retry provider overloads`}
+            subtitle={gt`Automatically retry overloaded providers during the hours below. The server keeps working while mTalk is closed.`}
+            value={uniformMobileSetting(displayTargets, "autoRetryOverloadedThreads")}
+            disabled={disabledFor("autoRetryOverloadedThreads")}
+            onValueChange={(value) => writeToAll({ autoRetryOverloadedThreads: value })}
+          />
+          {uniformMobileSetting(displayTargets, "autoRetryOverloadedThreads") ? (
+            <View className="flex-row items-center gap-3 px-4 pb-4">
+              <View className="w-[22px] android:w-6" />
+              <Text className="flex-1 text-sm text-foreground-muted">
+                <T>Retry hours</T>
+              </Text>
+              <AppTextInput
+                className="min-h-10 w-20 rounded-xl px-2 py-2 text-center text-sm"
+                value={retryStart}
+                editable={!disabledFor("overloadRetryWindow")}
+                keyboardType="numbers-and-punctuation"
+                maxLength={5}
+                accessibilityLabel={gt`Retry window start`}
+                onChangeText={(start) => {
+                  setRetryStart(start);
+                  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(start)) {
+                    writeToAll({
+                      overloadRetryWindow: { ...referenceSettings.overloadRetryWindow, start },
+                    });
+                  }
+                }}
+              />
+              <Text className="text-sm text-foreground-muted">–</Text>
+              <AppTextInput
+                className="min-h-10 w-20 rounded-xl px-2 py-2 text-center text-sm"
+                value={retryEnd}
+                editable={!disabledFor("overloadRetryWindow")}
+                keyboardType="numbers-and-punctuation"
+                maxLength={5}
+                accessibilityLabel={gt`Retry window end`}
+                onChangeText={(end) => {
+                  setRetryEnd(end);
+                  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) {
+                    writeToAll({
+                      overloadRetryWindow: { ...referenceSettings.overloadRetryWindow, end },
+                    });
+                  }
+                }}
+              />
             </View>
           ) : null}
         </SettingsSection>

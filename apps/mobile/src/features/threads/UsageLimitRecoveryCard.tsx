@@ -3,7 +3,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { AsyncResult } from "effect/reactivity";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { limitRecoveryOwnsSnooze } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { MessageId, type EnvironmentId } from "@t3tools/contracts";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_USAGE_URL,
@@ -26,15 +26,20 @@ import { useAtomCommand } from "../../state/use-atom-command";
 export function UsageLimitRecoveryCard({
   thread,
   environmentId,
+  autoRetryEnabled,
 }: {
   thread: EnvironmentThreadShell;
   environmentId: EnvironmentId;
+  autoRetryEnabled: boolean;
 }) {
   const gt = useGT();
   const updateMetadata = useAtomCommand(threadEnvironment.updateMetadata);
+  const startTurn = useAtomCommand(threadEnvironment.startTurn, { reportFailure: false });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const resetAt = thread.runtime?.usageLimitResetAt ?? null;
+  const overload = thread.runtime?.providerRecoveryKind === "provider_overload";
+  const overloadAt = thread.runtime?.providerRecoveryAt ?? null;
   const canSchedule =
     thread.settledOverride !== "settled" &&
     resetAt !== null &&
@@ -56,6 +61,117 @@ export function UsageLimitRecoveryCard({
   const [copied, setCopied] = useState(false);
   const [actionPending, setActionPending] = useState(false);
   const code = thread.runtime?.lastErrorCode;
+  if (
+    overload &&
+    runId &&
+    thread.runtime?.status === "failed" &&
+    thread.settledOverride !== "settled" &&
+    !thread.hasPendingApprovals &&
+    !thread.hasPendingUserInput
+  ) {
+    const scheduled =
+      recovery?.kind === "provider_overload" && recovery.runId === runId && recovery.autoResume;
+    const retryAt = scheduled ? (recovery?.resetAt ?? overloadAt) : overloadAt;
+    const retryDate = retryAt
+      ? new Date(retryAt).toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : null;
+    const canArmOvernight =
+      autoRetryEnabled &&
+      overloadAt !== null &&
+      Date.parse(overloadAt) > Date.parse(thread.latestRun?.completedAt ?? thread.updatedAt);
+    const retryNow = async () => {
+      setPending(true);
+      setError(null);
+      const result = await startTurn({
+        environmentId,
+        input: {
+          threadId: thread.id,
+          manualContinuationOfRunId: runId,
+          message: {
+            messageId: MessageId.make(`overload-retry:${thread.id}:${runId}:${Date.now()}`),
+            role: "user",
+            text: "",
+            attachments: [],
+          },
+          runtimeMode: thread.runtimeMode,
+          interactionMode: thread.interactionMode,
+          dispatchMode: "start",
+          creationSource: "mobile",
+        },
+      });
+      setPending(false);
+      if (AsyncResult.isFailure(result)) {
+        const cause = squashAtomCommandFailure(result);
+        setError(errorDisplayMessage(cause, m) ?? gt`Could not retry the thread.`);
+      }
+    };
+    const toggle = async () => {
+      const resetAt = scheduled ? (recovery?.resetAt ?? overloadAt) : overloadAt;
+      if (!resetAt) return;
+      setPending(true);
+      setError(null);
+      const result = await updateMetadata({
+        environmentId,
+        input: {
+          threadId: thread.id,
+          limitRecovery: {
+            runId,
+            resetAt,
+            kind: "provider_overload",
+            autoResume: !scheduled,
+          },
+        },
+      });
+      setPending(false);
+      if (AsyncResult.isFailure(result)) {
+        const cause = squashAtomCommandFailure(result);
+        setError(errorDisplayMessage(cause, m) ?? gt`Could not change overload retry.`);
+      }
+    };
+    return (
+      <View className="mx-3 mb-2 flex-row gap-2 rounded-xl border border-warning-foreground/25 bg-screen p-3">
+        <View className="pt-0.5">
+          <ProviderIcon provider={thread.modelSelection.instanceId} size={16} />
+        </View>
+        <View className="min-w-0 flex-1 gap-1">
+          <Text className="text-sm font-t3-medium text-foreground">
+            <T>Provider busy</T>
+          </Text>
+          <Text className="text-sm text-warning-foreground">
+            {scheduled && retryDate
+              ? gt`Retries ${{ date: retryDate }}.`
+              : canArmOvernight
+                ? gt`Retry manually or arm an overnight retry.`
+                : gt`Retry manually.`}
+          </Text>
+          <View className="-mb-3 -mt-2 flex-row flex-wrap gap-x-4">
+            <RecoveryAction
+              label={gt`Retry now`}
+              disabled={pending}
+              onPress={() => void retryNow()}
+            />
+            {canArmOvernight ? (
+              <RecoveryAction
+                label={scheduled ? gt`Cancel overnight retry` : gt`Retry overnight`}
+                disabled={pending}
+                onPress={() => void toggle()}
+              />
+            ) : null}
+          </View>
+          {error ? (
+            <Text accessibilityRole="alert" className="text-sm text-destructive">
+              {error}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
   // OpenAI's partner guidelines specify the ChatGPT notice and its action.
   const workspaceLimit = code === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || code === CHATGPT_USAGE_LIMIT_CODE;

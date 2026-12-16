@@ -127,6 +127,9 @@ export interface ThreadRuntimeSummary {
   /** The record `lastError` came from, with its change time so a repeated failure differs. */
   readonly lastErrorSource?: string | null;
   readonly usageLimitResetAt?: string | null;
+  readonly providerRecoveryAt?: string | null;
+  readonly providerRecoveryKind?: "provider_overload" | null;
+  readonly limitRecovery?: import("@t3tools/contracts").OrchestrationV2LimitRecovery | null;
   readonly updatedAt: string;
 }
 
@@ -316,6 +319,9 @@ export function shellRuntime(thread: OrchestrationV2ThreadShell): ThreadRuntimeS
     lastErrorClass: thread.lastErrorClass ?? null,
     lastErrorCode: thread.lastErrorCode ?? null,
     usageLimitResetAt: thread.usageLimitResetAt ?? null,
+    providerRecoveryAt: thread.providerRecoveryAt ?? null,
+    providerRecoveryKind: thread.providerRecoveryKind ?? null,
+    limitRecovery: thread.limitRecovery ?? null,
     updatedAt: iso(thread.updatedAt),
   };
 }
