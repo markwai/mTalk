@@ -2057,6 +2057,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       snoozePresets,
       props.snoozePresets,
       props.threadGroups,
+      windowId,
     ],
   );
   const defaultAction = useMemo(() => {

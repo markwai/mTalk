@@ -20,7 +20,7 @@ import { isDuoDevice } from "../../lib/device-type";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorkspaceLayout";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import { InspectorCloseContext } from "../../features/layout/inspector-bar-store";
-import { WorkspaceRailTabsContext } from "../../features/layout/workspace/WorkspaceSectionToolbar";
+import { WorkspaceRailTabsContext } from "../../features/layout/workspace/workspace-rail-tabs-context";
 import {
   createNativeMailSearchToolbarItem,
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED,

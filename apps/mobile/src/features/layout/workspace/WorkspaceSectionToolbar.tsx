@@ -1,4 +1,4 @@
-import { createContext, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../../state/active-new-task";
 import { selectedNavigationTab, visibleNavigationTabs } from "./navigation-tab-order";
@@ -18,6 +18,7 @@ import {
   useSidebarWorkspaceTabs,
 } from "./useSystemWorkspaceTabBar";
 import { useWorkspaceCompose } from "./useWorkspaceCompose";
+import { WorkspaceRailTabsContext } from "./workspace-rail-tabs-context";
 
 const PULL_REQUEST_ICON = require("../../../../assets/icons/pull-request.png");
 const ISSUE_ICON = require("../../../../assets/icons/issue.png");
@@ -77,16 +78,6 @@ export function useSectionHeaderCompose() {
     ? compose
     : null;
 }
-
-/**
- * Provided by the workspace shell around a full-page tab whose own `AppBar` owns the header
- * (such as Usage), so `AppBar` can place the tab pill in the upper folded-Duo rail and move page
- * actions to the lower rail without leaking device checks into feature screens.
- */
-export const WorkspaceRailTabsContext = createContext<{
-  readonly foldedRail: boolean;
-  readonly tabs: ReactNode;
-} | null>(null);
 
 export function WorkspaceRailTabsProvider(props: { readonly children: ReactNode }) {
   const foldedRail = useFoldedDuoRailTabs();

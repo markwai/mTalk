@@ -434,6 +434,7 @@ describe("mobile task permissions", () => {
     state.serverConfig = {
       ...state.serverConfig,
       environment: { capabilities: { freshContext: true } },
+      settings: { ...DEFAULT_SERVER_SETTINGS, promptSuggestionsEnabled: false },
     } as ServerConfig;
     state.thread.latestRun = { runId: "run" };
     state.draft = { ...state.draft, text: "/clear" };
@@ -551,6 +552,7 @@ describe("mobile task permissions", () => {
     state.serverConfig = {
       ...state.serverConfig,
       environment: { capabilities: { freshContext: true, sideChats: true } },
+      settings: { ...DEFAULT_SERVER_SETTINGS, promptSuggestionsEnabled: false },
     } as ServerConfig;
     state.thread.latestRun = { runId: "run" };
     const held = { environmentId: EnvironmentId.make("studio"), label: "Studio" };

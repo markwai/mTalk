@@ -24,7 +24,10 @@ function sessionState(scopes: ReadonlyArray<string>): AuthSessionState {
   } as unknown as AuthSessionState;
 }
 
-function serverConfig(options: { readonly guestSharingEnabled?: boolean }): ServerConfig {
+function serverConfig(options: {
+  readonly guestSharingEnabled?: boolean;
+  readonly linkedEnvironmentsEnabled?: boolean;
+}): ServerConfig {
   return {
     environment: {
       capabilities: {
@@ -33,6 +36,7 @@ function serverConfig(options: { readonly guestSharingEnabled?: boolean }): Serv
     },
     settings: {
       guestSharingEnabled: options.guestSharingEnabled ?? false,
+      linkedEnvironmentsEnabled: options.linkedEnvironmentsEnabled ?? false,
     },
   } as unknown as ServerConfig;
 }
@@ -73,7 +77,12 @@ describe("createThreadRowPermissionsAtom", () => {
     const previousB = initial.get(ENV_B);
     registry.set(sessionA, AsyncResult.success(sessionState([AuthOrchestrationOperateScope])));
     registry.set(guestShareA, true);
-    registry.set(configs, new Map([[ENV_A, serverConfig({ guestSharingEnabled: true })]]));
+    registry.set(
+      configs,
+      new Map([
+        [ENV_A, serverConfig({ guestSharingEnabled: true, linkedEnvironmentsEnabled: true })],
+      ]),
+    );
     registry.set(moveA, true);
 
     const granted = registry.get(permissionsAtom);
