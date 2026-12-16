@@ -1,5 +1,9 @@
+import {
+  describeFleetJoinConflict,
+  formatFleetSettingValue,
+} from "@t3tools/client-runtime/mtalk/fleetSettings/presentation";
 import type { EnvironmentId, FleetSettingsSnapshot } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { part, plural, useGT, useMessages } from "gt-react";
 import { GlobeIcon, LaptopIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
@@ -10,27 +14,148 @@ import {
   setFleetSettingOverride,
 } from "./fleetSettingsStore";
 
+export interface FleetSettingEnvironmentSnapshot {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly snapshot: FleetSettingsSnapshot;
+}
+
 export function FleetSettingOverridePill({
   environmentId,
   snapshot,
+  multiEnvironments,
   settingKeys,
   serverScoped,
   canWrite,
 }: {
   readonly environmentId: EnvironmentId | null;
   readonly snapshot: FleetSettingsSnapshot | null;
+  readonly multiEnvironments?: readonly FleetSettingEnvironmentSnapshot[];
   readonly settingKeys: readonly string[];
   readonly serverScoped: boolean;
   readonly canWrite: boolean;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const [busy, setBusy] = useState(false);
 
-  if (!serverScoped || settingKeys.length === 0 || !environmentId || !snapshot?.fleetConnected) {
+  if (!serverScoped || settingKeys.length === 0) {
     return null;
   }
 
   const entryKeys = fleetEntryKeysForServerSettings(settingKeys);
+
+  // Multi-environment ("All environments") read-only indicator.
+  if (!environmentId || !snapshot) {
+    const fleetEnvs = (multiEnvironments ?? []).filter((env) => env.snapshot.fleetConnected);
+    if (fleetEnvs.length === 0) return null;
+
+    if (entryKeys.length === 0) {
+      return (
+        <span
+          data-slot="fleet-setting-local-only-label"
+          className="inline-flex items-center gap-1 text-2xs font-normal text-muted-foreground/80"
+        >
+          <LaptopIcon aria-hidden className="size-3" />
+          {gt`This Mac only`}
+        </span>
+      );
+    }
+
+    const conflictingEnvs = fleetEnvs.filter((env) =>
+      entryKeys.some((key) => env.snapshot.entries[key]?.status === "pending-join"),
+    );
+    if (conflictingEnvs.length > 0) {
+      const summaries = conflictingEnvs.flatMap((env) =>
+        entryKeys.flatMap((key) => {
+          const conflict = env.snapshot.joinConflicts.find((c) => c.entryKey === key);
+          if (!conflict) return [];
+          const view = describeFleetJoinConflict(conflict, {
+            liveFleetValue: env.snapshot.entries[key]?.fleetValue,
+            resolve: messages,
+          });
+          return view.lines
+            .slice(0, 2)
+            .map((line) => `${env.label}: ${line.localDisplay} → ${line.fleetDisplay}`);
+        }),
+      );
+      const tooltip =
+        summaries.length > 0
+          ? summaries.join(" · ")
+          : gt`Differs from your fleet on ${plural(
+              { count: conflictingEnvs.length },
+              {
+                one: part`1 machine`,
+                other: part`${{ count: conflictingEnvs.length }} machines`,
+              },
+            )}.`;
+
+      return (
+        <SharedTooltipTrigger
+          label={tooltip}
+          render={
+            <span
+              data-slot="fleet-setting-pending-join"
+              className="inline-flex items-center text-2xs font-medium text-warning"
+            >
+              {gt`Differs from fleet`}
+            </span>
+          }
+        />
+      );
+    }
+
+    const overriddenEnvs = fleetEnvs.filter((env) =>
+      entryKeys.some((key) => env.snapshot.entries[key]?.status === "local-override"),
+    );
+    if (overriddenEnvs.length > 0) {
+      const machineNames = overriddenEnvs.map((env) => env.label).join(", ");
+      return (
+        <SharedTooltipTrigger
+          label={gt`Local override on ${{ machines: machineNames }}. Select a single machine to manage overrides.`}
+          render={
+            <span
+              data-slot="fleet-setting-override-summary"
+              className="inline-flex items-center gap-1 text-2xs font-normal text-muted-foreground"
+            >
+              <LaptopIcon aria-hidden className="size-3" />
+              {gt`${plural(
+                { count: overriddenEnvs.length },
+                {
+                  one: part`1 local override`,
+                  other: part`${{ count: overriddenEnvs.length }} local overrides`,
+                },
+              )}`}
+            </span>
+          }
+        />
+      );
+    }
+
+    const anySynced = fleetEnvs.some((env) =>
+      entryKeys.some((key) => env.snapshot.entries[key]?.status === "fleet"),
+    );
+    if (!anySynced) return null;
+
+    return (
+      <SharedTooltipTrigger
+        label={gt`Synced across your fleet. Select a single machine to override.`}
+        render={
+          <span
+            data-slot="fleet-setting-synced-label"
+            className="inline-flex items-center gap-1 text-2xs font-normal text-muted-foreground/80"
+          >
+            <GlobeIcon aria-hidden className="size-3" />
+            {gt`Fleet`}
+          </span>
+        }
+      />
+    );
+  }
+
+  if (!snapshot.fleetConnected) {
+    return null;
+  }
 
   // Strictly local-only server setting (secrets, paths, hardware, access controls).
   if (entryKeys.length === 0) {
@@ -69,13 +194,32 @@ export function FleetSettingOverridePill({
   }
 
   if (pendingJoin) {
+    const diffSummaries = entryKeys.flatMap((key) => {
+      const conflict = snapshot.joinConflicts.find((c) => c.entryKey === key);
+      if (!conflict) return [];
+      const view = describeFleetJoinConflict(conflict, {
+        liveFleetValue: snapshot.entries[key]?.fleetValue,
+        resolve: messages,
+      });
+      return view.lines.slice(0, 2).map((line) => `${line.localDisplay} → ${line.fleetDisplay}`);
+    });
+    const pendingTooltip =
+      diffSummaries.length > 0
+        ? gt`Differs from fleet (${{ diff: diffSummaries.join(" · ") }}). Resolve in the banner above.`
+        : gt`Differs from fleet. Resolve in the banner above.`;
+
     return (
-      <span
-        data-slot="fleet-setting-pending-join"
-        className="inline-flex items-center text-2xs font-medium text-warning"
-      >
-        {gt`Differs from fleet`}
-      </span>
+      <SharedTooltipTrigger
+        label={pendingTooltip}
+        render={
+          <span
+            data-slot="fleet-setting-pending-join"
+            className="inline-flex items-center text-2xs font-medium text-warning"
+          >
+            {gt`Differs from fleet`}
+          </span>
+        }
+      />
     );
   }
 
@@ -88,13 +232,28 @@ export function FleetSettingOverridePill({
       ).finally(() => setBusy(false));
     };
 
+    const firstOverriddenKey = overriddenKeys[0];
+    const fleetValue =
+      firstOverriddenKey !== undefined
+        ? snapshot.entries[firstOverriddenKey]?.fleetValue
+        : undefined;
+    const fleetValueText =
+      firstOverriddenKey !== undefined && fleetValue !== undefined
+        ? formatFleetSettingValue(firstOverriddenKey, fleetValue, messages)
+        : null;
+
+    const overrideTooltip =
+      fleetValueText !== null
+        ? canWrite
+          ? gt`Overridden on this Mac (Fleet: ${{ value: fleetValueText }}). Click to follow fleet again.`
+          : gt`Overridden on this Mac (Fleet: ${{ value: fleetValueText }}).`
+        : canWrite
+          ? gt`Overridden on this Mac. Click to follow fleet again.`
+          : gt`Overridden on this Mac.`;
+
     return (
       <SharedTooltipTrigger
-        label={
-          canWrite
-            ? gt`Overridden on this Mac. Click to follow fleet again.`
-            : gt`Overridden on this Mac.`
-        }
+        label={overrideTooltip}
         render={
           <Button
             type="button"
@@ -124,12 +283,14 @@ export function FleetSettingOverridePill({
   };
 
   return (
-    <span className="opacity-0 group-hover/settings-row:opacity-100 has-focus-visible:opacity-100">
+    <span className="opacity-65 transition-opacity group-hover/settings-row:opacity-100 has-focus-visible:opacity-100">
       <SharedTooltipTrigger
         label={
           pendingSync
             ? gt`Synced with your fleet (saving changes…). Click to keep a local override on this Mac.`
-            : gt`Synced with your fleet. Click to override on this Mac only.`
+            : canWrite
+              ? gt`Synced with your fleet. Click to override on this Mac only.`
+              : gt`Synced with your fleet.`
         }
         render={
           <Button
@@ -141,7 +302,7 @@ export function FleetSettingOverridePill({
             onClick={markLocalOverride}
           >
             <GlobeIcon aria-hidden className="size-3" />
-            <span>{pendingSync ? gt`Syncing…` : gt`Override on this Mac`}</span>
+            <span>{pendingSync ? gt`Syncing…` : gt`Fleet`}</span>
           </Button>
         }
       />

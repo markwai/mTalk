@@ -436,7 +436,7 @@ function DictionaryEditor(props: {
       </div>
       {words.length > 0 ? (
         <ul
-          aria-label={`${label} entries`}
+          aria-label={gt`${{ label }} entries`}
           className="mt-2.5 flex flex-col gap-1.5 @min-[32rem]/settings-row:flex-row @min-[32rem]/settings-row:flex-wrap"
         >
           {words.map(({ term, aliases }) => (
@@ -1615,18 +1615,23 @@ export function VoiceSettingsPanel() {
                       ) : (
                         <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
                           <span className="min-w-0 truncate">
-                            {destination.device
-                              ? appleSpeechLabel
-                              : destination.cloudProvider
-                                ? CLOUD_SPEECH_LABELS[destination.cloudProvider]
-                                : destination.offerFirstRunSetup
-                                  ? gt`Not set`
-                                  : gt`Off`}
-                            {destination.cloudProvider && (
-                              <span className="text-muted-foreground">
-                                {" via "}
-                                {chosenEnvironment?.label ?? gt`unavailable environment`}
-                              </span>
+                            {destination.device ? (
+                              appleSpeechLabel
+                            ) : destination.cloudProvider ? (
+                              <T>
+                                <Var>{CLOUD_SPEECH_LABELS[destination.cloudProvider]}</Var>
+                                <span className="text-muted-foreground">
+                                  {" "}
+                                  via{" "}
+                                  <Var>
+                                    {chosenEnvironment?.label ?? gt`unavailable environment`}
+                                  </Var>
+                                </span>
+                              </T>
+                            ) : destination.offerFirstRunSetup ? (
+                              gt`Not set`
+                            ) : (
+                              gt`Off`
                             )}
                           </span>
                           {destination.cloudProvider ? (
@@ -1693,7 +1698,7 @@ export function VoiceSettingsPanel() {
                         <SelectItem
                           key={value}
                           value={value}
-                          aria-label={`${CLOUD_SPEECH_LABELS[provider]} via ${environment.label}`}
+                          aria-label={gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environment.label }}`}
                         >
                           <span className="flex items-center gap-2">
                             <CloudSpeechLogo provider={provider} />
@@ -1818,7 +1823,7 @@ export function VoiceSettingsPanel() {
         >
           <div className="mt-3 pb-2">
             <DictionaryEditor
-              label="dictionary"
+              label={gt`dictionary`}
               words={settings.speechCustomWords}
               onChange={(words) => void updateClientSettings({ speechCustomWords: words })}
             />

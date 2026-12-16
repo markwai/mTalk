@@ -17,9 +17,10 @@ import {
 import { useProjects, useQuietThreadShells } from "../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { sortLogicalProjectsByRanks, useProjectSortRanks } from "../hooks/useSidebarProjectGroups";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
-import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "./Sidebar.logic";
+import { orderItemsByPreferredIds } from "./Sidebar.logic";
 
 export function resolveProjectEnvironmentLocation(input: {
   readonly environmentId: EnvironmentId;
@@ -106,6 +107,7 @@ export function useSortedProjectGroups(environmentLabelById: ReadonlyMap<Environ
   const projects = withoutIdleMtalkAppProjects(useProjects(), threads);
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
+  const ranks = useProjectSortRanks(clientSettings.sidebarProjectSortOrder, "all");
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projectGroupingSettings = {
     sidebarProjectGroupingMode: clientSettings.sidebarProjectGroupingMode,
@@ -129,9 +131,5 @@ export function useSortedProjectGroups(environmentLabelById: ReadonlyMap<Environ
     },
     resolve,
   );
-  return sortLogicalProjectsForSidebar(
-    unsortedProjectGroups,
-    threads,
-    clientSettings.sidebarProjectSortOrder,
-  );
+  return sortLogicalProjectsByRanks(unsortedProjectGroups, ranks);
 }

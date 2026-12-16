@@ -2959,6 +2959,7 @@
     "。"
   ],
   "bea831d808c58a30": "服务器更新失败：",
+  "c04d872b2e17c218": "mTalk 工具",
   "7d58eea9b7b3617b": "无法同步环境数据。",
   "1f18ce565b54190e": [
     [
@@ -13823,6 +13824,7 @@
   "c16daa997ef15f38": "合并",
   "6cc017d9a8cb9ab3": "压缩并合并",
   "04d5b11def8ab0fe": "变基并合并",
+  "f5dbc51b82261f9a": "Fast-forward",
   "861dd46ff249853c": "快进合并",
   "cbc1fa5aa9c79e1a": "在此会话中修复",
   "89db2c7440f09a28": "在此会话中修复问题",
@@ -14437,10 +14439,14 @@
   "f9808ed6776e5b04": "固定前缀",
   "902116e86a4329e5": "语义前缀",
   "696d4f99ef8a6902": "自定义指令",
+  "7e3f5c47c4c3774f": "Static",
+  "da7b503f9d702ce4": "Semantic",
   "79c878a421ba4f25": "选择如何根据你的第一条消息为新工作树分支命名。",
   "72d96966cdca1181": "模型会选择描述任务的前缀，例如 feat/add-search、fix/login-timeout 或 refactor/auth。",
   "5247ed94e26abd56": "重置分支命名为默认值",
   "9a835a956650e76e": "工作树分支命名",
+  "7e1e051684894836": "Branch name prefix",
+  "a46fffaf5622b6f4": "Branch name instructions",
   "74676ac4a7cd9524": "分支前缀",
   "19d337d9daa26d6c": "例如，t3 或 t3/ 会生成 t3/add-search。留空则不添加前缀。",
   "d6f4fc131b68cf58": "重置分支前缀为默认值",
@@ -15805,6 +15811,7 @@
   "30744965b7824336": "关闭",
   "67b629d0f2dcabdb": "当我要求时",
   "7649181bd2173f19": "自动",
+  "9d05421baf6e6d4b": "Local",
   "9d32746c0e493ffb": "测试版",
   "305873990baf4738": "按项目文件夹对侧边栏的会话分组。置顶会话保留在顶部，“稍后处理”和“已搞定”分组显示在文件夹下方。",
   "36cb362e5532a52c": "关闭简洁侧边栏",
@@ -16114,11 +16121,13 @@
   "367731ba52fe87d8": "无",
   "c79388eb51b3174d": "未保存备用模型",
   "bd96d1be6b0a3e4e": "新会话",
+  "a7b07c1dc1ec6bb1": "Start worktrees from remote",
   "557c56510769a334": "此项目新会话的权限。",
   "68ed8b9e3bc92b69": "新会话的默认权限。项目可以覆盖此设置。",
   "bd34acae7e784884": "重置默认权限为默认值",
   "87116d3aa4641da2": "默认权限",
   "5dd232f61ab522d2": "自动拉取",
+  "1836d0c21e4872ae": "GitHub star prompt",
   "5c38d73cf458df9c": "工作副本没有本地更改或未推送的提交时，自动更新此项目的默认分支。",
   "46184b754fe5b194": "工作副本没有本地更改或未推送的提交时，自动更新默认分支。项目可以覆盖此设置。",
   "f3615838d74a4416": "重置默认自动拉取为默认值",
@@ -16134,6 +16143,7 @@
   "af52f21d4bb04853": "重置为上次选择",
   "2d16a9e7dc76fa4f": "默认 PR 合并方式",
   "6654edf7c3238f59": "上次选择",
+  "144896cf663dd4c0": "Never",
   "79f4de2e5f7f5a95": "此项目的新工作树如何初始化 Git 子模块。",
   "f57d3bd76279358a": "新工作树如何初始化 Git 子模块。项目及其 t3.json 可以覆盖此设置。",
   "cd0d6666e9f8a577": "重置工作树子模块为默认值",
@@ -17055,6 +17065,8 @@
   "a8fad08ceff4e04f": "已停用的任务仍会保存，但不会运行。",
   "defe064067aaf23a": "已保存凭据，输入新值可替换",
   "baae238d32303934": "未设置",
+  "58d2f89f470f1f63": "Dismissed",
+  "2c837ecb16fa7f23": "Shown",
   "7b421fa00833aeca": "请输入名称。",
   "ee817488b5716bc0": "请输入 1Password 账户。",
   "75302d75e5939d6a": "已有同名凭据提供方。",
@@ -17125,7 +17137,10 @@
   "a0eb7688cfcce321": "版本控制文案模型",
   "efc2eb36edee473b": "继承",
   "2cceb4a0925c8b62": "开启",
+  "0d74b5e362c9aae8": "None",
+  "d5ed5a4aa818acd8": [["head"], " +", ["count"], " more"],
   "a11352ac52199199": "关闭",
+  "a8b31e262ce76c33": "At next cleanup",
   "999562c318a5feab": [
     [
       "count",
@@ -17146,6 +17161,15 @@
     ]
   ],
   "d75009ff8e9d41d5": "自定义",
+  "07eb11c8b65e2af0": "Use storage rules",
+  "c0f1c151cb063afc": "Worktree cleanup off",
+  "77a2e8f86902d218": "Deleted threads",
+  "865cf3dc21e693f6": "Merged PRs",
+  "74a98f94546432f0": ["Inactive >", ["days"]],
+  "2754aa690f538ce5": ["Settled >", ["days"]],
+  "202ff7e929abdf81": "Unchanged worktrees",
+  "115aaf9c12d66cf8": ["Captures >", ["days"]],
+  "203d884b318f16f3": ["Logs >", ["days"]],
   "636bd8a40cf879c5": "继承上层设置",
   "3c99f6570374198e": "默认",
   "4a83e6aa0f812ca9": [
@@ -17246,6 +17270,10 @@
   "f969738f6417c716": "推迟到用量限制重置后处理",
   "003d2e8323d3caba": "Auto-switch model on overload or usage limits",
   "d5110e041bd41b25": "稍后处理选项",
+  "246bf7f767dc9ad4": "Hidden thread tags",
+  "4bd42943d1cba8dc": "Hide tagged threads",
+  "2f50aa20dc2b1bf0": "Thread groups",
+  "ba368e5b942e6074": "Skipped workflow runs kept",
   "ce4c1599719b5fd0": "自动换行",
   "50ae4184e50fc9f0": "输入框上下文",
   "5b0e2687bc15a535": "侧边栏线程行",
@@ -17270,6 +17298,8 @@
   "7977c8bfe083b169": "新工作树从远程分支开始",
   "31024bdb03ce8c2e": "添加项目的起始目录",
   "0515115a707117e7": "克隆到主机文件夹",
+  "f22cab652127a7a1": "Disabled skills",
+  "14cd104dc53c6f49": "Automatic cleanup rules",
   "40bd3f35b245e2d4": "取消置顶确认",
   "266a7726c03920f2": "归档确认",
   "ce96b983f10b7034": "终端关闭确认",
@@ -17889,6 +17919,13 @@
   ],
   "14c0cbf099871015": "在此时长后",
   "449d7c48b8113f6a": "今天",
+  "f79ce7fd293bcd7e": "Mon",
+  "e50744ee24cb389a": "Tue",
+  "15b85075c656c51e": "Wed",
+  "b9358a7658458412": "Thu",
+  "bf43162c940c1963": "Fri",
+  "6410d504a489b1be": "Sat",
+  "119e9fcf20fec824": "Sun",
   "e5ff1b8fe8ba62ee": "所有稍后处理菜单的选项，按时间从近到远排列。星期表示今天之后的下一个对应日期。",
   "afdaed9cb0f89a4b": "重置稍后处理选项为默认值",
   "66a753ad66627601": "今天已过此时间",
@@ -18201,6 +18238,10 @@
   "1376d0133ea47960": "审查导览",
   "d5369c73812d6bce": "必须是编程智能体：它会分多步阅读 pull request。关闭时使用文案模型；若文案模型是文本生成器，则改用 Codex 或 Claude。",
   "dec43e2a35a7a286": "审查导览模型",
+  "071371baa7d90490": "Voice cleanup model",
+  "1379dbc54e845489": "All submodules",
+  "6b9960c204ba484d": "Top-level only",
+  "5909e3339667b4d4": "Skip submodules",
   "6250776b73dd2d26": "未保存审查导览模型",
   "74892f6cb1b355a4": "使用单独的审查导览模型",
   "d1f96a83a6c484a2": "你的审查导览偏好：先展示什么、重点解释什么、跳过什么。导览的格式和覆盖范围保持不变。",
@@ -18210,6 +18251,7 @@
   "a1cdf339b1317c22": "仓库有 pull request 模板时使用该模板。",
   "851cfdd5c0526192": "重置 PR 模板为默认值",
   "1bc708752a0c225c": "遵循 PR 模板",
+  "18f10d5b953c6783": "Custom writing instructions",
   "4125238369262ae7": "生成提交信息、pull request 文案以及分支或书签名称的模型。关闭时使用此环境配置的文本生成模型。",
   "bfd67f86669476ae": "未保存版本控制文案模型",
   "33e5bc3860f0adaf": "未保存文案模型",
@@ -18276,6 +18318,7 @@
   "cabd8a3de13ec801": "任何本地文件",
   "4d6851557ad60082": "未提交的更改",
   "768b9a26068535b1": "已编辑的跟踪文件",
+  "f21adafe634a68ee": "Merge commit",
   "80efb3b748eec039": ["每台机器均为 ", ["counts"]],
   "d8db23c37e3b4683": "重置工作树位置为默认值",
   "06488e13efb35ebc": "工作树位置",
@@ -18340,6 +18383,9 @@
   "aefb897336d83a00": "此项目使用以下规则。",
   "4b79ca149209a529": "使用各机器的工作树清理设置。",
   "7d8ffe2859155d11": "自定义",
+  "9ac172353573cf85": "After each turn",
+  "7ca3e2514709f9ab": "By paragraph",
+  "d5b589346ce47579": "Never",
   "152b32038c047f5d": "删除会话时删除工作树",
   "b56e53355a6f79d5": "删除活跃或已归档会话时，移除不再使用的工作树。保留有本地更改的工作树。",
   "cc60f718e80871cf": "删除已合并的工作树",
@@ -18759,7 +18805,6 @@
   "c8d5543577ecec87": "重置会话标题说明为默认值",
   "4a1a459e284d0d3e": "标题保持简短，开头点明主题。",
   "66029954dc3532cb": "MCP 服务器",
-  "c5f83d20a9dc96d6": "MCP 服务器适用于整个环境。选择“所有项目”即可更改。",
   "f0636125267e255b": ["无法退出登录：", ["server"]],
   "7f29049c25857579": ["已退出登录：", ["server"]],
   "50c4ca8304c74866": ["无法移除 ", ["server"]],
@@ -18877,6 +18922,11 @@
   "b254d5efffcdb073": "点按开始，再次点按停止",
   "ffd7e4d13da6ff1c": "从不",
   "27c5ae7ed9835197": "立即",
+  "c9359faac9c25512": "2 min",
+  "33d7a843b4a0c6d8": "5 min",
+  "d5ec47f832df829d": "10 min",
+  "b7417e17fe409ac1": "15 min",
+  "51bc0e376d49308f": "1 hour",
   "e93aad3e46a96eaa": "2 分钟后",
   "e73c2279cd8a9777": "5 分钟后",
   "c40923cf1430cbfe": "10 分钟后",
@@ -19352,6 +19402,13 @@
   "527d82ce175782b7": "智能体 打开 浏览器 设备 模拟器 弹出 显示 隐藏",
   "c20dc0afc7217fec": "自动拉取 默认分支 当前工作副本 快进 上游",
   "28245cf117e2dba3": "默认合并方式",
+  "6104eb7463f04d0b": "Transcription model",
+  "949a7ba40dd922c3": "Transcription model unload timeout",
+  "a669dfd0b99bb11b": "Voice dictionary",
+  "7c24ff2f463cfe10": "Usage history retention",
+  "84702f61712a9dcd": "Usage price overrides",
+  "0a8de768f663443f": "Usage account order",
+  "6675197f05f983a1": "Usage model aliases",
   "05687ad16a38bd2d": "PR 合并 压缩 变基 上次选择",
   "8741aa00df2aae1a": "linear jira issue 跟踪器 团队 api 密钥 连接 绑定 项目",
   "c3b53d05717c10dd": "版本控制",
@@ -21593,6 +21650,14 @@
   "cd4e99bc6799e17b": ["账户 · ", ["hub"]],
   "1f5fa175bcdd9128": "智能体还会主动记录自己遇到的 mTalk 问题，例如工具运行失败。",
   "fcd56eda29ef3caa": "Not available on this Mac",
+  "3d2db4ea760e5e8f": ["Differs from fleet (", ["diff"], "). Resolve in the banner above."],
+  "b85c33dfd34782d4": "Differs from fleet. Resolve in the banner above.",
+  "d3ec95b4912235d4": [
+    "Overridden on this Mac (Fleet: ",
+    ["value"],
+    "). Click to follow fleet again."
+  ],
+  "a005c9be537b02fb": ["Overridden on this Mac (Fleet: ", ["value"], ")."],
   "f4c9ed38c1d2b868": "正在加载账号…",
   "b77230c585903a72": "Loading fleet status…",
   "935f9af15ac9f79d": "功能与状态",
@@ -21925,6 +21990,7 @@
       }
     ]
   ],
+  "ed1054a730b56639": "Check the confirmation box below to apply fleet cleanup rules.",
   "d28d08f6b60565b1": "Edit setup",
   "54d460870b1e99f7": "工作流名称",
   "2dc2023f684ecebb": "磁盘不可用",
@@ -21967,7 +22033,6 @@
   "9ae56e284156fbb8": ["添加到 ", ["name"]],
   "1615223ee101d35c": "使用 SSE，mTalk 暂不支持。",
   "14284b8963a71384": "启用 mTalk SnapShots 扩展，即可开始截取窗口。",
-  "60b683eafde2edc5": "Override on this Mac",
   "041adec84f59bc32": "同步间隔（秒）",
   "d7e7855f6e0e9506": "请重新添加附件",
   "3b6fcba6437fa03e": [
@@ -22242,6 +22307,22 @@
     " 上的 mTalk 未接受此设备的登录。请重试，或退出 T3 Connect 后重新登录。"
   ],
   "d4f151e4e21046b0": "Differs from fleet",
+  "a269aaadfbdcbf96": [
+    "Local override on ",
+    ["machines"],
+    ". Select a single machine to manage overrides."
+  ],
+  "057cdd8d06fb33e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 local override",
+        "other": [["count"], " local overrides"]
+      }
+    ]
+  ],
+  "810afd77f35ef611": "Synced across your fleet. Select a single machine to override.",
   "7185ebb9e32db090": ["请确认 ", ["host"], " 上的 mTalk 正在运行。"],
   "3ce8255d2d9623f2": "Downloading & restarting…",
   "7c045ce5d700a836": "正在选择目标…",
@@ -22376,6 +22457,7 @@
   "a4a0d41b7b8aefed": "在该机器上添加项目并选择子文件夹。",
   "97993c1f5ee4f580": "直接从此 Mac 上的本地 agy CLI 登录读取配额。",
   "14b5f5391dc555a1": "Synced with your fleet. Click to override on this Mac only.",
+  "1e5e104afcadf8eb": "Synced with your fleet.",
   "ad28303ff0058ce5": [["host"], " 上的 mTalk 拒绝了此设备的登录证明"],
   "3780ed70ada77648": ["mTalk 已将此快捷键用于“", ["command"], "”。"],
   "9e490c422f09536f": "移动对话",
@@ -22960,6 +23042,18 @@
   "9bac0c3e8e573b78": "Orders local CLIProxyAPI accounts by availability, your priority tiers, then soonest weekly reset.",
   "9e6a8bbcdda1e063": ["移动到 ", ["machine"], " 的操作已在等待中。"],
   "25836cda5aa2a611": "This Mac only",
+  "47181ff0497b9afd": [
+    "Differs from your fleet on ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 machine",
+        "other": [["count"], " machines"]
+      }
+    ],
+    "."
+  ],
   "7b0aa21dde485b57": "打开",
   "dc0b07e3e259d614": "选择会话在那边继续的项目。",
   "8a69b50605f341b7": "首选收集主机；不可用时由其他已连接的 Mac 接替。",
@@ -23005,6 +23099,18 @@
   "360aa953c41c21a4": [["who"], " 已批准"],
   "146520b52fc8d0d7": "暂无读数",
   "6a335babf7baff90": "Keep this Mac's as overrides",
+  "91bcd101c29a5ce7": "Keep local",
+  "8f6188ab4cf9407c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Show 1 more change",
+        "other": ["Show ", ["count"], " more changes"]
+      }
+    ]
+  ],
+  "abf966d373d7413c": "Confirm applying fleet automatic worktree/storage cleanup rules",
   "18aebc8e2a7d376f": [
     "To link from ",
     ["label"],
@@ -23111,5 +23217,102 @@
   "32aa0ba4dc0e8384": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window chat width",
   "12be78f00db1b0ab": "此 Mac 上尚未记录更新日志。",
   "bee1dc08640d11db": "Signed in with GitHub",
-  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules"
+  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules",
+  "4794fd5ae2302a97": ["始终允许 ", ["count"], " 项"],
+  "c28f422543af48ca": "在此项目中始终允许",
+  "f438fadd0a448d3c": ["隐藏终端（", ["shortcut"], "）"],
+  "e78f574e0e98f656": "隐藏终端",
+  "4e3942af3dfcf2dc": "将小地图与系统音频同步",
+  "73b77a70fe8f8de2": "小地图可见时，会自动跟随此设备上的所有音频，包括通话和提醒。启动时需要屏幕访问权限，视频采集会立即停止。音频仅在本机处理，绝不保存。",
+  "823d3d690f50920d": "无法启动系统音频同步。请检查屏幕和系统音频的访问权限。",
+  "414c9ade40857df8": "编号",
+  "b81f5fc9003057ee": "会话：上一轮",
+  "173fd40dfa216f55": "会话：下一轮",
+  "30d79ff11cedf981": "会话：切换已读和未读",
+  "1ed037385c0ab77b": "此项目的服务器",
+  "c05d6d0dace18dc4": "只有在此项目中工作的智能体才会获取它们。",
+  "a9a28873cfcc18bd": "这些服务器适用于整个环境。选择“所有项目”即可更改。",
+  "87fb3f6be3f8e816": ["撤销对 ", ["tool"], " 的批准"],
+  "2c61b7165fa9c4bb": "使用此处设置的标头。此项目中的每个智能体都会获取它。",
+  "c81395b5770debd2": "无需登录。此项目中的每个智能体都会获取它。",
+  "929573e3cfc82ae9": "一次只能下载或更改一个模型。请等待当前操作完成后重试。",
+  "b4ed5e8267765416": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已设置主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "47aa325158f38dbc": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试设置主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "b987a78de71290c0": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已列出主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "a08fea400d088350": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试列出主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "08021c171417a26b": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已删除主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "e80093ecda79faa5": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试删除主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "c9dfe145a351c5d0": "主屏幕小组件",
+  "2d74b45477f047a5": "此平台不支持主屏幕小组件。下一版 mTalk 手机应用可以添加此小组件。",
+  "a0a40e4f3b7652dd": [["label"], "条目"],
+  "6bfbb7478e35f0f6": "词典",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        "（经由 ",
+        {
+          "i": 3,
+          "v": "v"
+        },
+        "）"
+      ]
+    }
+  ],
+  "1d39176684bf17b3": "无法插入技能说明。请选择完整且可读的本地技能文件。",
+  "215ec8bfe5df602c": "仍在把技能说明插入这条消息。",
+  "3f03e263cdc77407": "说明出现在草稿中后请再次发送。"
 }

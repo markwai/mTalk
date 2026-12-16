@@ -1624,7 +1624,26 @@ export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
       continue;
     }
     for (const machine of yield* fs.readDirectory(dir)) {
-      if (!cpu.includes(machine)) yield* fs.remove(path.join(dir, machine), { recursive: true });
+      const machineDir = path.join(dir, machine);
+      if (!cpu.includes(machine)) {
+        yield* fs.remove(machineDir, { recursive: true });
+      } else if (system === "darwin") {
+        // The binding loads @rpath/libonnxruntime.1.dylib. The npm package ships the same bytes
+        // under the full version too, and signing both turns them into distinct binaries.
+        const staged = yield* assertStagedPathWithinStageDir(
+          stageDir,
+          machineDir,
+          "prune ONNX dylib",
+        );
+        const library = path.join(staged, "libonnxruntime.1.dylib");
+        if ((yield* fs.exists(library)) && (yield* fs.realPath(library)) === library) {
+          for (const file of yield* fs.readDirectory(staged)) {
+            if (/^libonnxruntime\.1\.\d+\.\d+\.dylib$/.test(file)) {
+              yield* fs.remove(path.join(staged, file));
+            }
+          }
+        }
+      }
     }
   }
 });
@@ -2948,7 +2967,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         NSCalendarsWriteOnlyAccessUsageDescription:
           "Commands you run in mTalk may need to add events to your calendars.",
         NSScreenCaptureUsageDescription:
-          "mTalk captures the active window when you use the window capture shortcut.",
+          "mTalk uses screen access for window snapshots and to start chat minimap audio sync. Sync stops video immediately.",
+        NSAudioCaptureUsageDescription:
+          "The chat minimap reacts to system audio, including calls and alerts. Audio stays on this Mac and is never saved.",
         NSCameraUsageDescription:
           "mTalk lets commands run by terminals and coding agents use the camera.",
         NSMicrophoneUsageDescription:

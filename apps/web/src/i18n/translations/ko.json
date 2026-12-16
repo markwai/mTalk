@@ -3072,6 +3072,7 @@
     "(으)로 전환을 다시 시도하세요."
   ],
   "bea831d808c58a30": "서버 업데이트에 실패했습니다:",
+  "c04d872b2e17c218": "mTalk 도구",
   "7d58eea9b7b3617b": "환경 데이터를 동기화할 수 없습니다.",
   "1f18ce565b54190e": [
     [
@@ -14088,6 +14089,7 @@
   "c16daa997ef15f38": "병합",
   "6cc017d9a8cb9ab3": "스쿼시 후 병합",
   "04d5b11def8ab0fe": "리베이스 후 병합",
+  "f5dbc51b82261f9a": "Fast-forward",
   "861dd46ff249853c": "빨리 감기 병합",
   "cbc1fa5aa9c79e1a": "이 스레드에서 수정",
   "89db2c7440f09a28": "이 스레드에서 발견 사항 수정",
@@ -14706,10 +14708,14 @@
   "f9808ed6776e5b04": "고정 접두사",
   "902116e86a4329e5": "의미 기반 접두사",
   "696d4f99ef8a6902": "사용자 지정 지침",
+  "7e3f5c47c4c3774f": "Static",
+  "da7b503f9d702ce4": "Semantic",
   "79c878a421ba4f25": "첫 메시지에서 새 워크트리 브랜치 이름을 정하는 방식을 선택합니다.",
   "72d96966cdca1181": "모델이 feat/add-search, fix/login-timeout, refactor/auth처럼 작업을 설명하는 접두사를 선택합니다.",
   "5247ed94e26abd56": "브랜치 이름 지정 기본값으로 재설정",
   "9a835a956650e76e": "워크트리 브랜치 이름 지정",
+  "7e1e051684894836": "Branch name prefix",
+  "a46fffaf5622b6f4": "Branch name instructions",
   "74676ac4a7cd9524": "브랜치 접두사",
   "19d337d9daa26d6c": "예를 들어 t3 또는 t3/를 입력하면 t3/add-search가 됩니다. 접두사를 쓰지 않으려면 비워 두세요.",
   "d6f4fc131b68cf58": "브랜치 접두사 기본값으로 재설정",
@@ -16083,6 +16089,7 @@
   "30744965b7824336": "끔",
   "67b629d0f2dcabdb": "내가 요청할 때",
   "7649181bd2173f19": "자동",
+  "9d05421baf6e6d4b": "Local",
   "9d32746c0e493ffb": "베타",
   "305873990baf4738": "사이드바 스레드를 프로젝트 폴더로 묶습니다. 고정된 스레드는 맨 위에, 다시 알림과 정리됨은 폴더 아래에 유지됩니다.",
   "36cb362e5532a52c": "단순 사이드바 끄기",
@@ -16398,11 +16405,13 @@
   "367731ba52fe87d8": "없음",
   "c79388eb51b3174d": "대체 모델이 저장되지 않았습니다",
   "bd96d1be6b0a3e4e": "새 스레드",
+  "a7b07c1dc1ec6bb1": "Start worktrees from remote",
   "557c56510769a334": "이 프로젝트의 새 스레드 권한입니다.",
   "68ed8b9e3bc92b69": "새 스레드의 기본 권한입니다. 프로젝트별로 재정의할 수 있습니다.",
   "bd34acae7e784884": "기본 권한 기본값으로 재설정",
   "87116d3aa4641da2": "기본 권한",
   "5dd232f61ab522d2": "자동으로 풀",
+  "1836d0c21e4872ae": "GitHub star prompt",
   "5c38d73cf458df9c": "체크아웃에 로컬 변경 사항이나 커밋이 없을 때 이 프로젝트의 기본 브랜치를 최신 상태로 유지합니다.",
   "46184b754fe5b194": "체크아웃에 로컬 변경 사항이나 커밋이 없을 때 기본 브랜치를 최신 상태로 유지합니다. 프로젝트별로 재정의할 수 있습니다.",
   "f3615838d74a4416": "기본 자동 풀 기본값으로 재설정",
@@ -16418,6 +16427,7 @@
   "af52f21d4bb04853": "마지막 선택으로 재설정",
   "2d16a9e7dc76fa4f": "기본 풀 리퀘스트 병합 방법",
   "6654edf7c3238f59": "마지막 선택",
+  "144896cf663dd4c0": "Never",
   "79f4de2e5f7f5a95": "이 프로젝트의 새 워크트리에서 Git 하위 모듈을 채우는 방법입니다.",
   "f57d3bd76279358a": "새 워크트리에서 Git 하위 모듈을 채우는 방법입니다. 프로젝트와 프로젝트의 t3.json에서 재정의할 수 있습니다.",
   "cd0d6666e9f8a577": "워크트리 하위 모듈 기본값으로 재설정",
@@ -17348,6 +17358,8 @@
   "a8fad08ceff4e04f": "비활성화된 작업은 저장된 상태로 유지되지만 실행되지 않습니다.",
   "defe064067aaf23a": "저장된 시크릿입니다. 바꾸려면 새 값을 입력하세요",
   "baae238d32303934": "설정되지 않음",
+  "58d2f89f470f1f63": "Dismissed",
+  "2c837ecb16fa7f23": "Shown",
   "7b421fa00833aeca": "이름을 입력하세요.",
   "ee817488b5716bc0": "1Password 계정을 입력하세요.",
   "75302d75e5939d6a": "이 이름의 시크릿 제공자가 이미 있습니다.",
@@ -17416,7 +17428,10 @@
   "a0eb7688cfcce321": "소스 제어 작성 모델",
   "efc2eb36edee473b": "상속",
   "2cceb4a0925c8b62": "켬",
+  "0d74b5e362c9aae8": "None",
+  "d5ed5a4aa818acd8": [["head"], " +", ["count"], " more"],
   "a11352ac52199199": "끔",
+  "a8b31e262ce76c33": "At next cleanup",
   "999562c318a5feab": [
     [
       "count",
@@ -17437,6 +17452,15 @@
     ]
   ],
   "d75009ff8e9d41d5": "사용자 지정",
+  "07eb11c8b65e2af0": "Use storage rules",
+  "c0f1c151cb063afc": "Worktree cleanup off",
+  "77a2e8f86902d218": "Deleted threads",
+  "865cf3dc21e693f6": "Merged PRs",
+  "74a98f94546432f0": ["Inactive >", ["days"]],
+  "2754aa690f538ce5": ["Settled >", ["days"]],
+  "202ff7e929abdf81": "Unchanged worktrees",
+  "115aaf9c12d66cf8": ["Captures >", ["days"]],
+  "203d884b318f16f3": ["Logs >", ["days"]],
   "636bd8a40cf879c5": "상속됨",
   "3c99f6570374198e": "기본값",
   "4a83e6aa0f812ca9": [
@@ -17540,6 +17564,10 @@
   "f969738f6417c716": "한도가 초기화될 때까지 다시 알림",
   "003d2e8323d3caba": "Auto-switch model on overload or usage limits",
   "d5110e041bd41b25": "다시 알림 옵션",
+  "246bf7f767dc9ad4": "Hidden thread tags",
+  "4bd42943d1cba8dc": "Hide tagged threads",
+  "2f50aa20dc2b1bf0": "Thread groups",
+  "ba368e5b942e6074": "Skipped workflow runs kept",
   "ce4c1599719b5fd0": "자동 줄 바꿈",
   "50ae4184e50fc9f0": "입력창 컨텍스트",
   "5b0e2687bc15a535": "사이드바 스레드 행",
@@ -17564,6 +17592,8 @@
   "7977c8bfe083b169": "새 워크트리를 원격에서 시작",
   "31024bdb03ce8c2e": "프로젝트 추가 기본 디렉터리",
   "0515115a707117e7": "호스트 폴더에 복제",
+  "f22cab652127a7a1": "Disabled skills",
+  "14cd104dc53c6f49": "Automatic cleanup rules",
   "40bd3f35b245e2d4": "고정 해제 확인",
   "266a7726c03920f2": "보관 확인",
   "ce96b983f10b7034": "터미널 닫기 확인",
@@ -18181,6 +18211,13 @@
   ],
   "14c0cbf099871015": "일정 시간 후",
   "449d7c48b8113f6a": "오늘",
+  "f79ce7fd293bcd7e": "Mon",
+  "e50744ee24cb389a": "Tue",
+  "15b85075c656c51e": "Wed",
+  "b9358a7658458412": "Thu",
+  "bf43162c940c1963": "Fri",
+  "6410d504a489b1be": "Sat",
+  "119e9fcf20fec824": "Sun",
   "e5ff1b8fe8ba62ee": "모든 다시 알림 메뉴에 표시되는 선택지로, 가까운 순서로 나열됩니다. 요일은 오늘 이후 다음 해당 요일을 뜻합니다.",
   "afdaed9cb0f89a4b": "다시 알림 옵션 기본값으로 재설정",
   "66a753ad66627601": "오늘은 지남",
@@ -18493,6 +18530,10 @@
   "1376d0133ea47960": "검토 가이드",
   "d5369c73812d6bce": "여러 단계에 걸쳐 풀 리퀘스트를 읽으므로 코딩 에이전트여야 합니다. 끄면 작성 모델을 사용하며, 그 모델이 텍스트 생성기라면 Codex나 Claude를 사용합니다.",
   "dec43e2a35a7a286": "검토 가이드 모델",
+  "071371baa7d90490": "Voice cleanup model",
+  "1379dbc54e845489": "All submodules",
+  "6b9960c204ba484d": "Top-level only",
+  "5909e3339667b4d4": "Skip submodules",
   "6250776b73dd2d26": "검토 가이드 모델이 저장되지 않았습니다",
   "74892f6cb1b355a4": "별도의 검토 가이드 모델 사용",
   "d1f96a83a6c484a2": "검토 가이드에 대한 기본 설정입니다. 먼저 보여 줄 내용, 자세히 다룰 내용, 건너뛸 내용을 지정합니다. 가이드의 형식과 범위는 그대로 유지됩니다.",
@@ -18502,6 +18543,7 @@
   "a1cdf339b1317c22": "저장소에 풀 리퀘스트 템플릿이 있으면 사용합니다.",
   "851cfdd5c0526192": "풀 리퀘스트 템플릿 기본값으로 재설정",
   "1bc708752a0c225c": "풀 리퀘스트 템플릿 따르기",
+  "18f10d5b953c6783": "Custom writing instructions",
   "4125238369262ae7": "커밋 메시지, 풀 리퀘스트 텍스트, 브랜치 또는 북마크 이름에 사용할 모델입니다. 사용하지 않으면 이 환경에 구성된 텍스트 생성 모델을 사용합니다.",
   "bfd67f86669476ae": "소스 제어 작성 모델이 저장되지 않았습니다",
   "33e5bc3860f0adaf": "작성 모델이 저장되지 않았습니다",
@@ -18568,6 +18610,7 @@
   "cabd8a3de13ec801": "모든 로컬 파일",
   "4d6851557ad60082": "커밋되지 않은 변경 사항",
   "768b9a26068535b1": "편집된 추적 파일",
+  "f21adafe634a68ee": "Merge commit",
   "80efb3b748eec039": ["모든 머신에서 ", ["counts"]],
   "d8db23c37e3b4683": "워크트리 위치 기본값으로 재설정",
   "06488e13efb35ebc": "워크트리 위치",
@@ -18624,6 +18667,9 @@
   "aefb897336d83a00": "이 프로젝트에 이 규칙을 사용합니다.",
   "4b79ca149209a529": "각 머신의 워크트리 정리 설정을 사용합니다.",
   "7d8ffe2859155d11": "사용자 지정",
+  "9ac172353573cf85": "After each turn",
+  "7ca3e2514709f9ab": "By paragraph",
+  "d5b589346ce47579": "Never",
   "152b32038c047f5d": "삭제된 스레드의 워크트리 삭제",
   "b56e53355a6f79d5": "활성 또는 보관된 스레드가 삭제되면 사용하지 않는 워크트리를 제거합니다. 로컬 변경 사항이 있는 워크트리는 유지됩니다.",
   "cc60f718e80871cf": "병합된 워크트리 삭제",
@@ -19067,7 +19113,6 @@
   "c8d5543577ecec87": "스레드 제목 지침 기본값으로 재설정",
   "4a1a459e284d0d3e": "제목은 몇 단어로 작성하세요. 주요 주제로 시작하세요.",
   "66029954dc3532cb": "MCP 서버",
-  "c5f83d20a9dc96d6": "MCP 서버는 환경 전체에 적용됩니다. 변경하려면 모든 프로젝트를 선택하세요.",
   "f0636125267e255b": ["로그아웃하지 못했습니다: ", ["server"]],
   "7f29049c25857579": ["로그아웃함: ", ["server"]],
   "50c4ca8304c74866": [["server"], "을(를) 삭제하지 못했습니다"],
@@ -19193,6 +19238,11 @@
   "b254d5efffcdb073": "탭하여 시작, 탭하여 중지",
   "ffd7e4d13da6ff1c": "안 함",
   "27c5ae7ed9835197": "즉시",
+  "c9359faac9c25512": "2 min",
+  "33d7a843b4a0c6d8": "5 min",
+  "d5ec47f832df829d": "10 min",
+  "b7417e17fe409ac1": "15 min",
+  "51bc0e376d49308f": "1 hour",
   "e93aad3e46a96eaa": "2분 후",
   "e73c2279cd8a9777": "5분 후",
   "c40923cf1430cbfe": "10분 후",
@@ -19679,6 +19729,13 @@
   "527d82ce175782b7": "에이전트 브라우저 열기 기기 시뮬레이터 표시 숨기기",
   "c20dc0afc7217fec": "자동 풀 기본 브랜치 현재 체크아웃 빨리 감기 업스트림",
   "28245cf117e2dba3": "기본 병합 방법",
+  "6104eb7463f04d0b": "Transcription model",
+  "949a7ba40dd922c3": "Transcription model unload timeout",
+  "a669dfd0b99bb11b": "Voice dictionary",
+  "7c24ff2f463cfe10": "Usage history retention",
+  "84702f61712a9dcd": "Usage price overrides",
+  "0a8de768f663443f": "Usage account order",
+  "6675197f05f983a1": "Usage model aliases",
   "05687ad16a38bd2d": "풀 리퀘스트 병합 스쿼시 리베이스 마지막 선택",
   "8741aa00df2aae1a": "linear jira 이슈 트래커 팀 api 키 연결 바인딩 프로젝트",
   "c3b53d05717c10dd": "소스 제어",
@@ -21965,6 +22022,14 @@
   "cd4e99bc6799e17b": ["계정 · ", ["hub"]],
   "1f5fa175bcdd9128": "에이전트가 직접 겪은 mTalk 문제도 기록합니다. 예를 들어 도구가 실패한 경우입니다.",
   "fcd56eda29ef3caa": "Not available on this Mac",
+  "3d2db4ea760e5e8f": ["Differs from fleet (", ["diff"], "). Resolve in the banner above."],
+  "b85c33dfd34782d4": "Differs from fleet. Resolve in the banner above.",
+  "d3ec95b4912235d4": [
+    "Overridden on this Mac (Fleet: ",
+    ["value"],
+    "). Click to follow fleet again."
+  ],
+  "a005c9be537b02fb": ["Overridden on this Mac (Fleet: ", ["value"], ")."],
   "f4c9ed38c1d2b868": "계정 불러오는 중…",
   "b77230c585903a72": "Loading fleet status…",
   "935f9af15ac9f79d": "기능 및 상태",
@@ -22312,6 +22377,7 @@
       }
     ]
   ],
+  "ed1054a730b56639": "Check the confirmation box below to apply fleet cleanup rules.",
   "d28d08f6b60565b1": "Edit setup",
   "54d460870b1e99f7": "워크스트림 이름",
   "2dc2023f684ecebb": "디스크 사용 불가",
@@ -22353,7 +22419,6 @@
   "9ae56e284156fbb8": [["name"], "에 추가"],
   "1615223ee101d35c": "mTalk에서 지원하지 않는 SSE를 사용합니다.",
   "14284b8963a71384": "창 캡처를 시작하려면 mTalk SnapShots를 사용하도록 설정하세요.",
-  "60b683eafde2edc5": "Override on this Mac",
   "041adec84f59bc32": "동기화 간격(초)",
   "d7e7855f6e0e9506": "파일을 다시 첨부하세요",
   "3b6fcba6437fa03e": [
@@ -22646,6 +22711,22 @@
     "의 mTalk가 이 기기의 로그인을 수락하지 않았습니다. 다시 시도하거나 T3 Connect에서 로그아웃한 후 다시 로그인하세요."
   ],
   "d4f151e4e21046b0": "Differs from fleet",
+  "a269aaadfbdcbf96": [
+    "Local override on ",
+    ["machines"],
+    ". Select a single machine to manage overrides."
+  ],
+  "057cdd8d06fb33e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 local override",
+        "other": [["count"], " local overrides"]
+      }
+    ]
+  ],
+  "810afd77f35ef611": "Synced across your fleet. Select a single machine to override.",
   "7185ebb9e32db090": [["host"], "에서 mTalk가 실행 중인지 확인하세요."],
   "3ce8255d2d9623f2": "Downloading & restarting…",
   "7c045ce5d700a836": "보낼 대상 선택 중…",
@@ -22785,6 +22866,7 @@
   "a4a0d41b7b8aefed": "해당 머신에서 프로젝트를 추가하고 하위 폴더를 선택하세요.",
   "97993c1f5ee4f580": "이 Mac의 로컬 agy CLI 로그인에서 할당량을 직접 읽습니다.",
   "14b5f5391dc555a1": "Synced with your fleet. Click to override on this Mac only.",
+  "1e5e104afcadf8eb": "Synced with your fleet.",
   "ad28303ff0058ce5": [["host"], "의 mTalk가 이 기기의 로그인 증명을 거부했습니다"],
   "3780ed70ada77648": ["mTalk가 이미 \"", ["command"], "\"에 이 단축키를 사용합니다."],
   "9e490c422f09536f": "대화 이동",
@@ -23396,6 +23478,18 @@
   "9bac0c3e8e573b78": "Orders local CLIProxyAPI accounts by availability, your priority tiers, then soonest weekly reset.",
   "9e6a8bbcdda1e063": [["machine"], "(으)로의 이동이 이미 대기 중입니다."],
   "25836cda5aa2a611": "This Mac only",
+  "47181ff0497b9afd": [
+    "Differs from your fleet on ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 machine",
+        "other": [["count"], " machines"]
+      }
+    ],
+    "."
+  ],
   "7b0aa21dde485b57": "열기",
   "dc0b07e3e259d614": "스레드가 그곳에서 이어질 프로젝트를 선택하세요.",
   "8a69b50605f341b7": "우선 수집 Mac입니다. 사용할 수 없으면 연결된 다른 Mac이 대신합니다.",
@@ -23441,6 +23535,18 @@
   "360aa953c41c21a4": [["who"], "님이 승인함"],
   "146520b52fc8d0d7": "측정값 없음",
   "6a335babf7baff90": "Keep this Mac's as overrides",
+  "91bcd101c29a5ce7": "Keep local",
+  "8f6188ab4cf9407c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Show 1 more change",
+        "other": ["Show ", ["count"], " more changes"]
+      }
+    ]
+  ],
+  "abf966d373d7413c": "Confirm applying fleet automatic worktree/storage cleanup rules",
   "18aebc8e2a7d376f": [
     "To link from ",
     ["label"],
@@ -23555,5 +23661,101 @@
   "32aa0ba4dc0e8384": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window chat width",
   "12be78f00db1b0ab": "이 Mac에는 아직 기록된 업데이트 로그가 없습니다.",
   "bee1dc08640d11db": "Signed in with GitHub",
-  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules"
+  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules",
+  "4794fd5ae2302a97": ["항상 허용 ", ["count"], "개"],
+  "c28f422543af48ca": "이 프로젝트에서 항상 허용",
+  "f438fadd0a448d3c": ["터미널 숨기기(", ["shortcut"], ")"],
+  "e78f574e0e98f656": "터미널 숨기기",
+  "4e3942af3dfcf2dc": "미니맵을 시스템 오디오에 동기화",
+  "73b77a70fe8f8de2": "미니맵이 보이면 통화와 알림을 포함한 이 기기의 모든 오디오에 자동으로 반응합니다. 시작하려면 화면 접근 권한이 필요합니다. 영상 캡처는 즉시 중지됩니다. 오디오는 기기에서만 처리되며 저장되지 않습니다.",
+  "823d3d690f50920d": "시스템 오디오 동기화를 시작할 수 없습니다. 화면 및 시스템 오디오 접근 권한을 확인하세요.",
+  "414c9ade40857df8": "번호",
+  "b81f5fc9003057ee": "스레드: 이전 턴",
+  "173fd40dfa216f55": "스레드: 다음 턴",
+  "30d79ff11cedf981": "스레드: 읽음/읽지 않음 전환",
+  "1ed037385c0ab77b": "이 프로젝트의 서버",
+  "c05d6d0dace18dc4": "이 프로젝트에서 작업하는 에이전트만 받습니다.",
+  "a9a28873cfcc18bd": "이 서버들은 환경 전체에 적용됩니다. 변경하려면 모든 프로젝트를 선택하세요.",
+  "87fb3f6be3f8e816": [["tool"], " 승인 취소"],
+  "2c61b7165fa9c4bb": "여기서 설정한 헤더를 사용합니다. 이 프로젝트의 모든 에이전트가 받습니다.",
+  "c81395b5770debd2": "로그인이 필요 없습니다. 이 프로젝트의 모든 에이전트가 받습니다.",
+  "929573e3cfc82ae9": "모델은 한 번에 하나만 다운로드하거나 변경할 수 있습니다. 현재 작업이 끝난 후 다시 시도하세요.",
+  "b4ed5e8267765416": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["홈 화면 위젯 ", ["count"], "회 설정함"]
+      }
+    ]
+  ],
+  "47aa325158f38dbc": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["홈 화면 위젯 설정 ", ["count"], "회 시도함"]
+      }
+    ]
+  ],
+  "b987a78de71290c0": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["홈 화면 위젯 목록 ", ["count"], "회 조회함"]
+      }
+    ]
+  ],
+  "a08fea400d088350": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["홈 화면 위젯 목록 조회 ", ["count"], "회 시도함"]
+      }
+    ]
+  ],
+  "08021c171417a26b": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["홈 화면 위젯 ", ["count"], "회 삭제함"]
+      }
+    ]
+  ],
+  "e80093ecda79faa5": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["홈 화면 위젯 삭제 ", ["count"], "회 시도함"]
+      }
+    ]
+  ],
+  "c9dfe145a351c5d0": "홈 화면 위젯",
+  "2d74b45477f047a5": "이 플랫폼에서는 홈 화면 위젯을 지원하지 않습니다. mTalk 휴대폰 앱의 다음 버전에서 이 위젯을 추가할 수 있습니다.",
+  "a0a40e4f3b7652dd": [["label"], " 항목"],
+  "6bfbb7478e35f0f6": "사전",
+  "08af79b31299d04c": [
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        {
+          "i": 3,
+          "v": "v"
+        },
+        "을(를) 통한 "
+      ]
+    },
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1d39176684bf17b3": "스킬 지침을 삽입하지 못했습니다. 완전하고 읽을 수 있는 로컬 스킬 파일을 선택하세요.",
+  "215ec8bfe5df602c": "스킬 지침을 아직 이 메시지에 삽입하는 중입니다.",
+  "3f03e263cdc77407": "초안에 표시되면 다시 보내세요."
 }

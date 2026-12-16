@@ -539,6 +539,14 @@
   "48fd5559566d388a": "Avfärda meddelandet",
   "0f504cbe523e5f00": "Tills det släpper",
   "51bc0e376d49308f": "1 timme",
+  "449d7c48b8113f6a": "Today",
+  "f79ce7fd293bcd7e": "Mon",
+  "e50744ee24cb389a": "Tue",
+  "15b85075c656c51e": "Wed",
+  "b9358a7658458412": "Thu",
+  "bf43162c940c1963": "Fri",
+  "6410d504a489b1be": "Sat",
+  "119e9fcf20fec824": "Sun",
   "e1196451c6b504c9": "I morgon",
   "c153f5c952ec25fd": [["count"], " datorer behöver uppmärksamhet"],
   "dbf65348c52b51c2": [["count"], " datorer har ont om minne"],
@@ -1809,6 +1817,9 @@
   "6cc017d9a8cb9ab3": "Squasha och merga",
   "14a799ffe5d53894": "Skapa en merge-commit",
   "04d5b11def8ab0fe": "Rebasa och merga",
+  "f5dbc51b82261f9a": "Fast-forward",
+  "1782dacf498be3dc": "Repository conventions",
+  "06365705636b0fb8": "Conventional Commits",
   "861dd46ff249853c": "Fast-forward-merge",
   "9437e95c405d5f5b": [
     "Den här ",
@@ -2130,6 +2141,21 @@
   "30744965b7824336": "Av",
   "67b629d0f2dcabdb": "När jag ber om det",
   "7649181bd2173f19": "Automatisk",
+  "9d05421baf6e6d4b": "Local",
+  "efc2eb36edee473b": "Inherit",
+  "baae238d32303934": "Not set",
+  "58d2f89f470f1f63": "Dismissed",
+  "2c837ecb16fa7f23": "Shown",
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
   "bfe8496c33b2169d": "Komprimering i bakgrunden",
@@ -2228,6 +2254,7 @@
   "6274c9c302ffafc6": "Sidofält",
   "557a6e22489fb58d": "Avsnittet Arbetar",
   "bd96d1be6b0a3e4e": "Nya trådar",
+  "a7b07c1dc1ec6bb1": "Start worktrees from remote",
   "9b342b6e545956b2": "Använd senaste projekt",
   "79f104850584367f": "Starta nya trådar i det senaste projekt du använde på den här enheten.",
   "0dba4d3b48f689c8": "Köa",
@@ -2424,6 +2451,17 @@
   "902116e86a4329e5": "Semantiskt prefix",
   "f51ea80f1211150b": ["Låt modellen välja ", ["examples"], " eller ett annat prefix."],
   "696d4f99ef8a6902": "Anpassade instruktioner",
+  "7e3f5c47c4c3774f": "Static",
+  "da7b503f9d702ce4": "Semantic",
+  "7d8ffe2859155d11": "Custom",
+  "9ac172353573cf85": "After each turn",
+  "7ca3e2514709f9ab": "By paragraph",
+  "d5b589346ce47579": "Never",
+  "27c5ae7ed9835197": "Immediately",
+  "c9359faac9c25512": "2 min",
+  "33d7a843b4a0c6d8": "5 min",
+  "d5ec47f832df829d": "10 min",
+  "b7417e17fe409ac1": "15 min",
   "9a7af577fc282616": "Generera hela namnet utan tillagt prefix eller suffix.",
   "999562c318a5feab": [
     [
@@ -2435,8 +2473,17 @@
       }
     ]
   ],
+  "a11352ac52199199": "Off",
+  "a8b31e262ce76c33": "At next cleanup",
+  "2cceb4a0925c8b62": "On",
+  "0d74b5e362c9aae8": "None",
+  "d5ed5a4aa818acd8": [["head"], " +", ["count"], " more"],
+  "6654edf7c3238f59": "Last selected",
+  "144896cf663dd4c0": "Never",
   "113b1ebbf6d4e2c6": "Dagar innan automatisk markering som klar",
   "9a835a956650e76e": "Namngivning av worktree-grenar",
+  "7e1e051684894836": "Branch name prefix",
+  "a46fffaf5622b6f4": "Branch name instructions",
   "bb45f1f3e73b1a88": "Blandat",
   "17e45d6cdbbb63c0": [
     "Använd ",
@@ -2458,11 +2505,19 @@
   "8a0d63098b57730b": "Standardarbetsyta",
   "87116d3aa4641da2": "Standardbehörigheter",
   "6e01051c277edcf0": "Strömning av svar",
+  "bcc780e6b128c078": "Provider update checks",
+  "57f49234792f5ab8": "Continue threads after restarts",
   "080216bcb7953282": "Förhandsvisningswebbläsare",
   "cc274ca68179cb42": "Agenters webbläsaråtkomst",
   "f10b70ce3d236ea6": "Låt agenter använda förhandsvisningswebbläsaren i appen.",
   "053874d81eaeaa89": "Användningsgränser",
   "0b9bf3c26e587da8": "Återuppta efter användningsgränser",
+  "d5110e041bd41b25": "Snooze options",
+  "246bf7f767dc9ad4": "Hidden thread tags",
+  "4bd42943d1cba8dc": "Hide tagged threads",
+  "2f50aa20dc2b1bf0": "Thread groups",
+  "ba368e5b942e6074": "Skipped workflow runs kept",
+  "ab8c13ed56c1c28b": "Suggest next prompt",
   "537b13fd9a0e132a": "Återuppta trådar automatiskt när deras användningsgränser återställs. Du kan avbryta automatisk återupptagning i varje tråd.",
   "f969738f6417c716": "Snooza tills gränserna återställs",
   "a2311e0445c5d648": "Snooza trådar tills deras användningsgränser återställs. Aktivera automatisk återupptagning för att fortsätta agenten efter återställningen.",
@@ -2470,16 +2525,46 @@
   "5a5e2c44e425ed1e": "Automatically switch top-level threads to the next available model from another provider when a provider is overloaded or hits a usage limit.",
   "c3f360650bc87130": "Markera som klar automatiskt",
   "b30df6c651944a20": "Markera mergade trådar som klara automatiskt",
+  "7fd508716da071e1": "Compact idle threads",
   "2cbe9321e5d8acd4": "Markera inaktiva trådar som klara automatiskt",
+  "388f38e8ab00ab3f": "Keep threads with a PR",
   "330452831840724c": "Mellan miljöer",
   "5c596848e31e0797": "Tillämpa standardvärden för automatisk markering som klar",
   "e2c145d54ad3df58": "Ta bort agentmedförfattare vid merge",
+  "1cd07ed99a80c170": "Commit and pull request writing",
+  "1376d0133ea47960": "Review guides",
+  "4d26c41ab19b17bb": "Review guide instructions",
+  "28245cf117e2dba3": "Default merge method",
+  "6104eb7463f04d0b": "Transcription model",
+  "949a7ba40dd922c3": "Transcription model unload timeout",
+  "a669dfd0b99bb11b": "Voice dictionary",
+  "7c24ff2f463cfe10": "Usage history retention",
+  "84702f61712a9dcd": "Usage price overrides",
+  "0a8de768f663443f": "Usage account order",
+  "6675197f05f983a1": "Usage model aliases",
+  "6a8eb002d70c2a5f": "Default model",
+  "c190142bc3ddfe92": "Fallback model",
+  "747a2a601e144c99": "Text generation model",
+  "a0eb7688cfcce321": "Source control writer model",
+  "dec43e2a35a7a286": "Review guide model",
+  "071371baa7d90490": "Voice cleanup model",
+  "1379dbc54e845489": "All submodules",
+  "6b9960c204ba484d": "Top-level only",
+  "5909e3339667b4d4": "Skip submodules",
+  "cabd8a3de13ec801": "Any local files",
+  "4d6851557ad60082": "Uncommitted changes",
+  "768b9a26068535b1": "Edited tracked files",
+  "f21adafe634a68ee": "Merge commit",
   "a3fb8ed4e97fd182": "Ta bort igenkända agentmedförfattare från merge- och squash-meddelanden hos värdar som stöder det, och behåll mänskliga medförfattare. Gäller även automatisk merge. Gäller inte merge-köer, stack-merges och befintliga commits.",
   "35aeafc51ae40ad1": "Standardgren",
   "5dd232f61ab522d2": "Pulla automatiskt",
+  "1836d0c21e4872ae": "GitHub star prompt",
   "6c4bb78722352f63": "Håll standardgrenen aktuell när det inte finns några lokala ändringar.",
   "0412f6f83f185579": "Kloner",
   "0515115a707117e7": "Klona till värdmappar",
+  "f22cab652127a7a1": "Disabled skills",
+  "14cd104dc53c6f49": "Automatic cleanup rules",
+  "80689a0dc7d82e6c": "Thread title instructions",
   "1a4c5a5a50fc2363": "Nya worktrees",
   "cddc988a3dec56bf": "Använder den senaste commiten i basgrenens spårade fjärrgren, även om namnet skiljer sig. Annars används grenen med samma namn på origin. Använder din lokala gren om fjärrgrenen saknas.",
   "c6cf90f7bf8cd51f": "Worktree-submoduler",
@@ -3750,6 +3835,37 @@
   "0951cf56cf62050c": "Byt gren, skapa gren eller flytta till en worktree",
   "bdb94d9f79978c6b": "Visa grenar och worktrees",
   "cd3933c4d1740135": "Worktree",
+  "de3f2fa2c1500ee8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item"],
+        "other": [["count"], " items"]
+      }
+    ]
+  ],
+  "d75009ff8e9d41d5": "Custom",
+  "07eb11c8b65e2af0": "Use storage rules",
+  "c0f1c151cb063afc": "Worktree cleanup off",
+  "77a2e8f86902d218": "Deleted threads",
+  "865cf3dc21e693f6": "Merged PRs",
+  "74a98f94546432f0": ["Inactive >", ["days"]],
+  "2754aa690f538ce5": ["Settled >", ["days"]],
+  "202ff7e929abdf81": "Unchanged worktrees",
+  "115aaf9c12d66cf8": ["Captures >", ["days"]],
+  "203d884b318f16f3": ["Logs >", ["days"]],
+  "ad35914203cbbcf8": "Automatic worktree cleanup",
+  "152b32038c047f5d": "Delete worktrees with deleted threads",
+  "cc60f718e80871cf": "Delete merged worktrees",
+  "4b1741f3c194a123": "Delete unchanged worktrees",
+  "bea353d916b41c16": "Delete inactive worktrees",
+  "7050cd507ede0fab": "Delete settled worktrees",
+  "e065d797ff57c64b": "Delete old browser artifacts",
+  "2c7c50c2fa083703": "Delete old rotated logs",
+  "574584b1cd0a6a88": "Keep worktrees with local changes",
+  "1bc708752a0c225c": "Follow pull request templates",
+  "18f10d5b953c6783": "Custom writing instructions",
   "37266f9174b14d46": "Visa",
   "0fa16fcdb2476ac4": "Uppdaterar versionshanteringsstatus",
   "86d82205f1fe5f7b": "Kunde inte uppdatera Git-status.",
@@ -7208,6 +7324,7 @@
     " igen."
   ],
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
+  "c04d872b2e17c218": "mTalk-verktyg",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "1f18ce565b54190e": [
     [
@@ -12699,6 +12816,7 @@
   "649cf2b56d20bc6c": "Repon visas här när den här tråden ändrar dem.",
   "712008dc3d24f18f": "Den här tråden har inga repo-worktrees än.",
   "c40dd083ef2241c1": "Visa färre",
+  "2fbe6f328f9ba1aa": "Confirm applying fleet automatic cleanup rules",
   "97979066245a093e": ["Visa ", ["count"], " till"],
   "969c326dfa29e816": "Andra repon…",
   "81b1680c7d256484": ["Lägger till en worktree av ", ["name"], "…"],
@@ -13880,6 +13998,16 @@
   "e7c5095532619ab5": "Föreslagen",
   "485f3c4ea11dc75a": "Vilande",
   "91bcd101c29a5ce7": "Keep local",
+  "8f6188ab4cf9407c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Show 1 more change",
+        "other": ["Show ", ["count"], " more changes"]
+      }
+    ]
+  ],
   "3246e4ab48bb8d82": "Skicka meddelande till arbetsflödet",
   "4a01165f8b389d92": "Databas",
   "81a272f676d2482d": "Not configured yet",
@@ -14731,6 +14859,17 @@
     " godtog inte den här enhetens inloggning. Försök igen, eller logga ut från T3 Connect och logga in igen."
   ],
   "d4f151e4e21046b0": "Differs from fleet",
+  "057cdd8d06fb33e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 local override",
+        "other": [["count"], " local overrides"]
+      }
+    ]
+  ],
+  "aac13e88a6b87131": "Fleet",
   "ccc3d1ee721610e0": "Per 1 M token",
   "7185ebb9e32db090": ["Se till att mTalk körs på ", ["host"], "."],
   "98db1f0083009071": "Blixt",
@@ -14813,5 +14952,75 @@
   ],
   "d0dfcd6e8ce844f2": [["label"], " är offline."],
   "9bad67e184936fd6": "Per dag",
-  "51db523389830c6b": "Uppdatera miljöns mTalk-server för att bläddra bland ärenden."
+  "51db523389830c6b": "Uppdatera miljöns mTalk-server för att bläddra bland ärenden.",
+  "c3634a39f8c033a6": "Återkalla",
+  "fffe0c4762768026": "Återställ alla",
+  "87fb3f6be3f8e816": ["Återkalla godkännandet för ", ["tool"]],
+  "4794fd5ae2302a97": ["Alltid tillåtna: ", ["count"]],
+  "c28f422543af48ca": "Tillåt alltid i det här projektet",
+  "929573e3cfc82ae9": "Endast en modell kan laddas ned eller ändras åt gången. Vänta tills den pågående åtgärden är klar och försök igen.",
+  "b4ed5e8267765416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ställde in en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Ställde in hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "47aa325158f38dbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ställa in en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Försökte ställa in hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "b987a78de71290c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listade hemskärmswidgetar ", ["count"], " gång"],
+        "other": ["Listade hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "a08fea400d088350": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte lista hemskärmswidgetar ", ["count"], " gång"],
+        "other": ["Försökte lista hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "08021c171417a26b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tog bort en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Tog bort hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "e80093ecda79faa5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ta bort en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Försökte ta bort hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "c9dfe145a351c5d0": "Hemskärmswidget",
+  "2c8c9a369371dbc7": "Hemskärmswidgetar stöds inte i den här appen.",
+  "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
+  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet."
 }

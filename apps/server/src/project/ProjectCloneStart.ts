@@ -130,9 +130,21 @@ export const makeStart = Effect.gen(function* () {
             reuseExistingCheckout: Effect.fn("ProjectCloneStart.reuseExistingCheckout")(
               function* (existing) {
                 if (!(yield* hasUsableCheckout(existing.workspaceRoot))) return null;
-                const identity = yield* repositoryIdentityResolver.resolve(existing.workspaceRoot, {
-                  refresh: true,
-                });
+                const identity = yield* repositoryIdentityResolver
+                  .resolve(existing.workspaceRoot, { refresh: true })
+                  .pipe(
+                    Effect.mapError(
+                      (error) =>
+                        new SourceControlRepositoryError({
+                          operation: "cloneRepository",
+                          provider:
+                            existing.repository?.provider ??
+                            input.provider ??
+                            SourceControlProviderKind.make("unknown"),
+                          detail: `${existing.workspaceRoot}: ${error.message} Try again.`,
+                        }),
+                    ),
+                  );
                 if (identity === null || !identity.rootPath) return null;
                 const [resolvedRoot, resolvedDestination] = yield* Effect.all([
                   canonicalFsPath(identity.rootPath),

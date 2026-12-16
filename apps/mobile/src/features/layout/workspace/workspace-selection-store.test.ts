@@ -74,8 +74,6 @@ import {
   launchWorkspaceURL,
   markWorkspaceThreadReopened,
   workspaceThreadReopening,
-  leaveWorkspaceThreadPosition,
-  workspaceThreadReturnPosition,
   forgetWorkspaceThread,
 } from "./workspace-selection-store";
 
@@ -122,13 +120,6 @@ it("keeps each window's chat when another window opens a different one", () => {
   markWorkspaceThreadReopened({ environmentId, threadId: threadA }, 1);
   markWorkspaceThreadReopened({ environmentId, threadId: threadB }, 2);
   const secondReopening = workspaceThreadReopening(environmentId, threadB, 2);
-  const firstPosition = { rowId: "first-row", offsetWithinRow: 12, scrollOffset: 40 };
-  const secondPosition = { rowId: "second-row", offsetWithinRow: 8, scrollOffset: 90 };
-  leaveWorkspaceThreadPosition(environmentId, threadA, firstPosition, 1);
-  leaveWorkspaceThreadPosition(environmentId, threadB, secondPosition, 2);
-  expect(workspaceThreadReturnPosition(environmentId, threadA, 1)).toMatchObject(firstPosition);
-  expect(workspaceThreadReturnPosition(environmentId, threadB, 2)).toMatchObject(secondPosition);
-  expect(workspaceThreadReturnPosition(environmentId, threadA, 2)).toBeUndefined();
   forgetWorkspaceThread(environmentId, threadA, 1);
   expect(workspaceThreadReopening(environmentId, threadA, 1)).toBeNull();
   expect(workspaceThreadReopening(environmentId, threadB, 2)).toBe(secondReopening);

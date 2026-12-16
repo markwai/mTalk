@@ -15,7 +15,7 @@ Each entry has:
 - **On conflict**: the rule the sync follows without asking.
 - **Still works when**: the check that proves the feature survived a merge.
 
-Last synced with upstream: `3e93f059a7` (2026-12-15).
+Last synced with upstream: `0e60a16384` (2026-12-16).
 
 ## Daily upstream sync task template
 
@@ -81,7 +81,10 @@ Last synced with upstream: `3e93f059a7` (2026-12-15).
   lists (they name `apps/mobile-nitro` as stripped, not as a client).
 - **On conflict:** the deletion always wins. `scripts/mtalk/strip.ts` re-deletes anything upstream
   re-adds. A new upstream feature that needs the relay or Clerk is not adopted; record it in
-  `mtalk/HUMAN-DECISIONS.md`.
+  `mtalk/HUMAN-DECISIONS.md`. `apps/server/src/cloud/hasCloudPublicConfig.ts` (upstream's lazily
+  loaded split of `publicConfig.ts`) stays a `false` stub, and `publicConfig.ts` re-exports it.
+  Upstream's agent-made Home Screen widgets need the stripped Nitro app: their server side stays
+  behind upstream's default-off `home_widgets` flag in `packages/shared/src/FeatureFlags.ts`.
 - **Still works when:** `vp run check:mtalk` passes.
 
 ### Mobile tooling uses mTalk's app identity
@@ -121,6 +124,8 @@ Last synced with upstream: `3e93f059a7` (2026-12-15).
   default home and automatic seed source also use `~/.mtalk`; its live-home guard keeps an
   explicit `~/.mtalk` selection on the isolated dev database. Obsolete workflow-only helpers
   and tests are removed by `strip.ts` alongside their workflows.
+  `DesktopHomeOwner.homeOwnedMessage(owner, baseDir)` and `unknownHomeOwnerMessage` keep upstream's
+  signatures but mTalk's short copy, which names no upstream `t3` commands (so no `--base-dir` path).
   Desktop's custom frontend (View → Use Custom Frontend…) keeps its Vite plugin keys in
   `~/.mtalk/frontend-keys` (`apps/web/vite/desktopFrontend.ts`), and its trust page
   (`apps/desktop/src/window/DesktopFrontendPages.ts`, `DesktopFrontendPicker.ts`) has no T3 Tools
@@ -173,8 +178,10 @@ Last synced with upstream: `3e93f059a7` (2026-12-15).
   configure the service and disables desktop exposure controls. Both app update entry points warn
   that updates interrupt running turns and terminals. Quitting the GUI leaves service
   turns running; agents use the server's headless browser while attached.
-- **Upstream files touched:** `apps/server/src/binCli.ts` (registers the fork command instead of
-  `cli/update.ts`, which stays for its imported helpers), `cloud/pinnedRuntime.ts` (mirror guard),
+- **Upstream files touched:** `apps/server/src/binCli.ts` (its lazy subcommand list loads the fork
+  `update` command instead of `cli/update.ts`, which stays for its imported helpers, and adds the
+  fork's `settings`, `docs`, `tunnel` and `profile` entries; each entry's description must equal the
+  module's own, which `binCli.test.ts` checks), `cli/serverFlags.ts` (`--base-dir` copy), `cloud/pinnedRuntime.ts` (mirror guard),
   `cloud/bootService.ts` and `cloud/bootService.test.ts` (runtime hook, copy, pre-launcher plist),
   `serverOwnership.ts` (copy; the ownership check accepts a service at the fork's own `0.0.1`,
   which upstream's "0.1.0 or later" rule refuses), `serverRuntimeState.test.ts`, `cli/service.ts`
@@ -414,7 +421,8 @@ Last synced with upstream: `3e93f059a7` (2026-12-15).
   `lib/rootNavigation.ts`, `state/thread-order.ts`, and a dozen more under `apps/mobile/src`.
 - **On conflict:** if upstream has merged #35363 or a successor, prefer upstream's version and keep
   only mTalk's additions (open thread in new window, per-window restore). Otherwise take upstream's
-  change and re-apply the fork's.
+  change and re-apply the fork's. Upstream reverted the iOS Chats tab reopening the last chat
+  (t3code#56544) in the 2026-12-16 sync, so the per-window reading-position restore went with it.
 - **Still works when:** on an iPad build, a second window opens from a thread's long-press menu and
   both windows restore after relaunch.
 
@@ -478,6 +486,9 @@ Last synced with upstream: `3e93f059a7` (2026-12-15).
   `new-task-flow-provider.tsx`, `new-task-project-selection.ts`;
   `packages/client-runtime/src/state/projectCommands.ts`; tests beside each; web catalogs.
 - **On conflict:** take upstream and re-apply root selection and the every-machine listing.
+  Upstream's server Git stops repository discovery at the mTalk home (`GIT_CEILING_DIRECTORIES`,
+  t3code#57346), so the root probe also checks the home itself for candidates under it; agents'
+  own Git does not get that ceiling and would still find a repository around the home.
 - **Still works when:** `ManagedProjectFolders.test.ts`, `useScratchProject.test.ts`,
   `projectCommands.test.ts` and the prompt-link tests pass.
 
@@ -522,12 +533,13 @@ Last synced with upstream: `3e93f059a7` (2026-12-15).
   `SettingsPanels.tsx`, `SidebarThreadRow.tsx`, mobile `UsageLimitRecoveryCard.tsx`,
   `ThreadSettingsSections.tsx`, and translations. Fork-only: `ProviderOverloadRecovery.ts`,
   `chat/ProviderOverloadRecoveryBanner.tsx`.
-- **On conflict:** its index migration is `148_ProviderOverloadRecoveryIndex`. It was 134 until
-  upstream claimed that id in the 2026-12-16 sync; `Migrations.ts` deletes a recorded
-  `(134, 'ProviderOverloadRecoveryIndex')` row so upstream's 134 onward run, and 148 recreates the
-  index with `IF NOT EXISTS`. If upstream claims 148, move it to the next free id the same way.
+- **On conflict:** its index migration is `150_ProviderOverloadRecoveryIndex`. It was 134, then 148,
+  until upstream claimed each id (the 2026-12-15 and 2026-12-16 syncs); `Migrations.ts` deletes a
+  recorded `(134 or 148, 'ProviderOverloadRecoveryIndex')` row so upstream's migrations from that id
+  run, and 150 recreates the index with `IF NOT EXISTS`. If upstream claims 150, move it to the next
+  free id the same way and add the old id to the forgotten rows.
 - **Still works when:** `ProviderOverloadRecovery.test.ts`, `UsageLimitRecoveryWorker.test.ts` and
-  the "recorded the overload index as migration 134" case in `Migrations.test.ts` pass.
+  the "recorded the overload index as migration 134/148" cases in `Migrations.test.ts` pass.
 
 ### Sidebar rows: machine and workstream as icons
 
@@ -733,6 +745,7 @@ Last synced with upstream: `3e93f059a7` (2026-12-15).
   - `packages/contracts/src/settings.ts`
   - `packages/provider-core/src/server/textGeneration.ts`
   - `packages/provider-core/src/server/textGenerationOperations.ts`
+  - `packages/provider-core/src/server/lazyAdapter.ts` and its test (`generateWorkstreamJson` on the lazily loaded text generation every driver now uses)
   - `packages/provider-fx/src/server/driver.ts`
   - `packages/provider-kiro/src/server/driver.ts`
   - `packages/provider-muse/src/server/textGeneration.ts`
@@ -891,7 +904,7 @@ Last synced with upstream: `3e93f059a7` (2026-12-15).
     `apps/web/src/components/onboarding/FirstRunGate.tsx` (project count),
     `apps/web/src/components/Sidebar.tsx` (`hasUserProjects` for New thread and "No projects
     yet"), `apps/mobile/src/features/home/HomeScreen.tsx` (empty-state project count),
-    `apps/web/src/components/desktop/SnapShotCoordinator.tsx` (last-used project),
+    `apps/web/src/components/desktop/SnapShotCoordinator.tsx` (`useRememberLastUsedProject`),
     `apps/web/src/hooks/useProjectGroupUpdate.ts` (`canOrganizeProjectGroup`, so no Pin anywhere)
     and `apps/mobile/src/features/threads/useRememberThreadProject.ts` (last project, like scratch)
   - `packages/contracts/src/rpc.ts` (`MtalkConfigChangesInput` payload) and `apps/server/src/ws.ts`
@@ -977,7 +990,8 @@ Last synced with upstream: `3e93f059a7` (2026-12-15).
   `evals/mcp-tool-use/run.ts`, its README and fleet cases
   expose and exercise the real fleet tools. Fork implementation lives in `apps/server/src/mtalk/fleet/`.
 - **On conflict:** keep clone behavior upstream owns in one shared start function used by WebSocket
-  and fleet callers. Preserve GitHub key compatibility, per-project presence and optional wire fields. Never migrate the main state database for this index.
+  and fleet callers. The checkout-reuse hook turns a repository-identity timeout into a clone error
+  rather than treating the folder as reusable. Preserve GitHub key compatibility, per-project presence and optional wire fields. Never migrate the main state database for this index.
 - **Still works when:** targeted `Fleet.test.ts` and `ProjectCloneTracker.test.ts` pass; the three `mtalk-fleet` eval cases cover catalog freshness and
   waiting versus background clones.
 

@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -244,4 +245,24 @@ describe("DesktopHomeOwner.awaitHomeAvailable", () => {
       }).pipe(Effect.scoped),
     ),
   );
+});
+
+describe("DesktopHomeOwner.homeOwnedMessage", () => {
+  it("names the owner and mTalk's own commands, never upstream's `t3` CLI", () => {
+    const message = DesktopHomeOwner.homeOwnedMessage(
+      Option.some({ pid: 24684, port: 4773, serviceManaged: true, serverVersion: "0.0.1" }),
+      "/Users/me/.mtalk",
+    );
+    assert.include(message, "PID 24684, port 4773");
+    assert.include(message, "`mtalk serve`");
+    assert.notMatch(message, /\bt3 (service|update|serve)\b/);
+  });
+
+  it("stays generic whether or not the home is known", () => {
+    for (const baseDir of ["/Users/me/.mtalk", null]) {
+      const message = DesktopHomeOwner.unknownHomeOwnerMessage(baseDir);
+      assert.include(message, "Another mTalk server is using this data folder.");
+      assert.notInclude(message, "npx t3");
+    }
+  });
 });

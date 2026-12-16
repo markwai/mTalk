@@ -3408,6 +3408,7 @@
     " igen."
   ],
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
+  "c04d872b2e17c218": "mTalk-verktyg",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "1f18ce565b54190e": [
     [
@@ -14850,6 +14851,7 @@
   "c16daa997ef15f38": "Merga",
   "6cc017d9a8cb9ab3": "Squasha och merga",
   "04d5b11def8ab0fe": "Rebasa och merga",
+  "f5dbc51b82261f9a": "Fast-forward",
   "861dd46ff249853c": "Fast-forward-merge",
   "cbc1fa5aa9c79e1a": "Åtgärda i den här tråden",
   "89db2c7440f09a28": "Åtgärda fynden i den här tråden",
@@ -15502,10 +15504,14 @@
   "f9808ed6776e5b04": "Statiskt prefix",
   "902116e86a4329e5": "Semantiskt prefix",
   "696d4f99ef8a6902": "Anpassade instruktioner",
+  "7e3f5c47c4c3774f": "Static",
+  "da7b503f9d702ce4": "Semantic",
   "79c878a421ba4f25": "Välj hur nya worktree-grenar namnges utifrån ditt första meddelande.",
   "72d96966cdca1181": "Modellen väljer ett prefix som beskriver arbetet, till exempel feat/add-search, fix/login-timeout eller refactor/auth.",
   "5247ed94e26abd56": "Återställ namngivning av grenar till standard",
   "9a835a956650e76e": "Namngivning av worktree-grenar",
+  "7e1e051684894836": "Branch name prefix",
+  "a46fffaf5622b6f4": "Branch name instructions",
   "74676ac4a7cd9524": "Grenprefix",
   "19d337d9daa26d6c": "Till exempel ger t3 eller t3/ resultatet t3/add-search. Lämna tomt för inget prefix.",
   "d6f4fc131b68cf58": "Återställ grenprefix till standard",
@@ -16923,6 +16929,7 @@
   "30744965b7824336": "Av",
   "67b629d0f2dcabdb": "När jag ber om det",
   "7649181bd2173f19": "Automatisk",
+  "9d05421baf6e6d4b": "Local",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "36cb362e5532a52c": "Stäng av enkelt sidofält",
@@ -17241,11 +17248,13 @@
   "367731ba52fe87d8": "Ingen",
   "c79388eb51b3174d": "Reservmodellen sparades inte",
   "bd96d1be6b0a3e4e": "Nya trådar",
+  "a7b07c1dc1ec6bb1": "Start worktrees from remote",
   "557c56510769a334": "Behörigheter för nya trådar i det här projektet.",
   "68ed8b9e3bc92b69": "Standardbehörigheter för nya trådar. Projekt kan åsidosätta dem.",
   "bd34acae7e784884": "Återställ standardbehörigheter till standard",
   "87116d3aa4641da2": "Standardbehörigheter",
   "5dd232f61ab522d2": "Pulla automatiskt",
+  "1836d0c21e4872ae": "GitHub star prompt",
   "5c38d73cf458df9c": "Håller projektets standardgren aktuell när utcheckningen inte har några lokala ändringar eller commits.",
   "46184b754fe5b194": "Håller standardgrenen aktuell när utcheckningen inte har några lokala ändringar eller commits. Projekt kan åsidosätta det.",
   "f3615838d74a4416": "Återställ automatisk pull som standard till standard",
@@ -17261,6 +17270,7 @@
   "af52f21d4bb04853": "Återställ till senast vald",
   "2d16a9e7dc76fa4f": "Standardmetod för merge av pull requests",
   "6654edf7c3238f59": "Senast vald",
+  "144896cf663dd4c0": "Never",
   "79f4de2e5f7f5a95": "Hur nya worktrees i det här projektet fyller i Git-submoduler.",
   "f57d3bd76279358a": "Hur nya worktrees fyller i Git-submoduler. Projekt och deras t3.json kan åsidosätta det.",
   "cd0d6666e9f8a577": "Återställ submoduler i worktrees till standard",
@@ -18223,6 +18233,8 @@
   "a8fad08ceff4e04f": "Inaktiverade uppgifter sparas men körs inte.",
   "defe064067aaf23a": "Sparad hemlighet, ange ett nytt värde för att ersätta den",
   "baae238d32303934": "Inte angiven",
+  "58d2f89f470f1f63": "Dismissed",
+  "2c837ecb16fa7f23": "Shown",
   "7b421fa00833aeca": "Ange ett namn.",
   "ee817488b5716bc0": "Ange 1Password-kontot.",
   "75302d75e5939d6a": "Det finns redan en hemlighetsleverantör med det här namnet.",
@@ -18294,7 +18306,10 @@
   "a0eb7688cfcce321": "Modell för versionshanteringstexter",
   "efc2eb36edee473b": "Ärv",
   "2cceb4a0925c8b62": "På",
+  "0d74b5e362c9aae8": "None",
+  "d5ed5a4aa818acd8": [["head"], " +", ["count"], " more"],
   "a11352ac52199199": "Av",
+  "a8b31e262ce76c33": "At next cleanup",
   "999562c318a5feab": [
     [
       "count",
@@ -18317,6 +18332,15 @@
     ]
   ],
   "d75009ff8e9d41d5": "Anpassad",
+  "07eb11c8b65e2af0": "Use storage rules",
+  "c0f1c151cb063afc": "Worktree cleanup off",
+  "77a2e8f86902d218": "Deleted threads",
+  "865cf3dc21e693f6": "Merged PRs",
+  "74a98f94546432f0": ["Inactive >", ["days"]],
+  "2754aa690f538ce5": ["Settled >", ["days"]],
+  "202ff7e929abdf81": "Unchanged worktrees",
+  "115aaf9c12d66cf8": ["Captures >", ["days"]],
+  "203d884b318f16f3": ["Logs >", ["days"]],
   "636bd8a40cf879c5": "Ärver",
   "3c99f6570374198e": "Standard",
   "4a83e6aa0f812ca9": [
@@ -18422,6 +18446,10 @@
   "f969738f6417c716": "Snooza tills gränserna återställs",
   "003d2e8323d3caba": "Auto-switch model on overload or usage limits",
   "d5110e041bd41b25": "Snooze-alternativ",
+  "246bf7f767dc9ad4": "Hidden thread tags",
+  "4bd42943d1cba8dc": "Hide tagged threads",
+  "2f50aa20dc2b1bf0": "Thread groups",
+  "ba368e5b942e6074": "Skipped workflow runs kept",
   "ce4c1599719b5fd0": "Radbrytning",
   "50ae4184e50fc9f0": "Kontext i inmatningsfältet",
   "5b0e2687bc15a535": "Sidofältets trådrader",
@@ -18446,6 +18474,8 @@
   "7977c8bfe083b169": "Nya worktrees startar från fjärrgrenen",
   "31024bdb03ce8c2e": "Baskatalog för att lägga till projekt",
   "0515115a707117e7": "Klona till värdmappar",
+  "f22cab652127a7a1": "Disabled skills",
+  "14cd104dc53c6f49": "Automatic cleanup rules",
   "40bd3f35b245e2d4": "Bekräftelse vid lossning",
   "266a7726c03920f2": "Bekräftelse vid arkivering",
   "ce96b983f10b7034": "Bekräftelse när terminaler stängs",
@@ -19066,6 +19096,13 @@
   ],
   "14c0cbf099871015": "Om",
   "449d7c48b8113f6a": "I dag",
+  "f79ce7fd293bcd7e": "Mon",
+  "e50744ee24cb389a": "Tue",
+  "15b85075c656c51e": "Wed",
+  "b9358a7658458412": "Thu",
+  "bf43162c940c1963": "Fri",
+  "6410d504a489b1be": "Sat",
+  "119e9fcf20fec824": "Sun",
   "e5ff1b8fe8ba62ee": "Val i varje snooze-meny, närmast först. Veckodagar betyder nästa efter i dag.",
   "afdaed9cb0f89a4b": "Återställ alternativ för snooze till standard",
   "66a753ad66627601": "Har passerat för i dag",
@@ -19382,6 +19419,10 @@
   "1376d0133ea47960": "Granskningsguider",
   "d5369c73812d6bce": "Måste vara en kodagent: den läser pull requesten i många steg. Av använder skrivmodellen, eller Codex eller Claude om den modellen är en textgenerator.",
   "dec43e2a35a7a286": "Modell för granskningsguider",
+  "071371baa7d90490": "Voice cleanup model",
+  "1379dbc54e845489": "All submodules",
+  "6b9960c204ba484d": "Top-level only",
+  "5909e3339667b4d4": "Skip submodules",
   "6250776b73dd2d26": "Modellen för granskningsguider sparades inte",
   "74892f6cb1b355a4": "Använd en separat modell för granskningsguider",
   "d1f96a83a6c484a2": "Dina önskemål för granskningsguider: vad som ska visas först, fördjupas eller hoppas över. Guidens format och omfattning förblir desamma.",
@@ -19391,6 +19432,7 @@
   "a1cdf339b1317c22": "Använd repots mall för pull requests när det har en.",
   "851cfdd5c0526192": "Återställ mallar för pull requests till standard",
   "1bc708752a0c225c": "Följ mallar för pull requests",
+  "18f10d5b953c6783": "Custom writing instructions",
   "4125238369262ae7": "Modell för commit-meddelanden, text i pull requests och namn på grenar eller bokmärken. När den är inaktiverad används modellen för textgenerering som konfigurerats för miljön.",
   "bfd67f86669476ae": "Modellen för versionshanteringstexter sparades inte",
   "33e5bc3860f0adaf": "Skrivmodellen sparades inte",
@@ -19457,6 +19499,7 @@
   "cabd8a3de13ec801": "Alla lokala filer",
   "4d6851557ad60082": "Ej committade ändringar",
   "768b9a26068535b1": "Redigerade spårade filer",
+  "f21adafe634a68ee": "Merge commit",
   "80efb3b748eec039": [["counts"], " på alla datorer"],
   "d8db23c37e3b4683": "Återställ plats för worktrees till standard",
   "06488e13efb35ebc": "Plats för worktrees",
@@ -19530,6 +19573,9 @@
   "aefb897336d83a00": "Använd de här reglerna för projektet.",
   "4b79ca149209a529": "Använd varje dators inställningar för rensning av worktrees.",
   "7d8ffe2859155d11": "Anpassat",
+  "9ac172353573cf85": "After each turn",
+  "7ca3e2514709f9ab": "By paragraph",
+  "d5b589346ce47579": "Never",
   "152b32038c047f5d": "Ta bort worktrees med borttagna trådar",
   "b56e53355a6f79d5": "Ta bort oanvända worktrees när aktiva eller arkiverade trådar tas bort. Worktrees med lokala ändringar behålls.",
   "cc60f718e80871cf": "Ta bort mergade worktrees",
@@ -19992,7 +20038,6 @@
   "c8d5543577ecec87": "Återställ instruktioner för trådtitlar till standard",
   "4a1a459e284d0d3e": "Håll titlarna till några ord. Börja med huvudämnet.",
   "66029954dc3532cb": "MCP-servrar",
-  "c5f83d20a9dc96d6": "MCP-servrar gäller hela miljön. Välj Alla projekt för att ändra dem.",
   "f0636125267e255b": ["Kunde inte logga ut från ", ["server"]],
   "7f29049c25857579": ["Utloggad från ", ["server"]],
   "50c4ca8304c74866": ["Det gick inte att ta bort ", ["server"]],
@@ -20114,6 +20159,11 @@
   "b254d5efffcdb073": "Tryck för att starta, tryck för att stoppa",
   "ffd7e4d13da6ff1c": "Aldrig",
   "27c5ae7ed9835197": "Omedelbart",
+  "c9359faac9c25512": "2 min",
+  "33d7a843b4a0c6d8": "5 min",
+  "d5ec47f832df829d": "10 min",
+  "b7417e17fe409ac1": "15 min",
+  "51bc0e376d49308f": "1 hour",
   "e93aad3e46a96eaa": "Efter 2 minuter",
   "e73c2279cd8a9777": "Efter 5 minuter",
   "c40923cf1430cbfe": "Efter 10 minuter",
@@ -20600,6 +20650,13 @@
   "527d82ce175782b7": "agent öppnar webbläsare enhet simulator visas dölj",
   "c20dc0afc7217fec": "automatisk pull standardgren aktuell utcheckning fast-forward upstream",
   "28245cf117e2dba3": "Standardmetod för merge",
+  "6104eb7463f04d0b": "Transcription model",
+  "949a7ba40dd922c3": "Transcription model unload timeout",
+  "a669dfd0b99bb11b": "Voice dictionary",
+  "7c24ff2f463cfe10": "Usage history retention",
+  "84702f61712a9dcd": "Usage price overrides",
+  "0a8de768f663443f": "Usage account order",
+  "6675197f05f983a1": "Usage model aliases",
   "05687ad16a38bd2d": "pull request merge squash rebase senast vald",
   "8741aa00df2aae1a": "linear jira ärenden ärendehanterare team api-nyckel anslut koppla projekt issues",
   "c3b53d05717c10dd": "Versionshantering",
@@ -23006,6 +23063,14 @@
   "cd4e99bc6799e17b": ["Konton · ", ["hub"]],
   "1f5fa175bcdd9128": "Agenter registrerar även problem med mTalk som de själva stöter på, till exempel ett verktyg som misslyckats.",
   "fcd56eda29ef3caa": "Not available on this Mac",
+  "3d2db4ea760e5e8f": ["Differs from fleet (", ["diff"], "). Resolve in the banner above."],
+  "b85c33dfd34782d4": "Differs from fleet. Resolve in the banner above.",
+  "d3ec95b4912235d4": [
+    "Overridden on this Mac (Fleet: ",
+    ["value"],
+    "). Click to follow fleet again."
+  ],
+  "a005c9be537b02fb": ["Overridden on this Mac (Fleet: ", ["value"], ")."],
   "f4c9ed38c1d2b868": "Läser in konton…",
   "b77230c585903a72": "Loading fleet status…",
   "935f9af15ac9f79d": "Funktioner och status",
@@ -23367,6 +23432,7 @@
       }
     ]
   ],
+  "ed1054a730b56639": "Check the confirmation box below to apply fleet cleanup rules.",
   "d28d08f6b60565b1": "Edit setup",
   "54d460870b1e99f7": "Arbetsflödets namn",
   "2dc2023f684ecebb": "Disk ej tillgänglig",
@@ -23408,7 +23474,6 @@
   "9ae56e284156fbb8": ["Lägg till i ", ["name"]],
   "1615223ee101d35c": "Använder SSE, som mTalk inte stöder.",
   "14284b8963a71384": "Aktivera mTalk SnapShots för att börja fånga fönster.",
-  "60b683eafde2edc5": "Override on this Mac",
   "041adec84f59bc32": "Synkroniseringsintervall (s)",
   "d7e7855f6e0e9506": "Bifoga filerna igen",
   "3b6fcba6437fa03e": [
@@ -23705,6 +23770,22 @@
     " godtog inte den här enhetens inloggning. Försök igen, eller logga ut från T3 Connect och logga in igen."
   ],
   "d4f151e4e21046b0": "Differs from fleet",
+  "a269aaadfbdcbf96": [
+    "Local override on ",
+    ["machines"],
+    ". Select a single machine to manage overrides."
+  ],
+  "057cdd8d06fb33e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 local override",
+        "other": [["count"], " local overrides"]
+      }
+    ]
+  ],
+  "810afd77f35ef611": "Synced across your fleet. Select a single machine to override.",
   "7185ebb9e32db090": ["Se till att mTalk körs på ", ["host"], "."],
   "3ce8255d2d9623f2": "Downloading & restarting…",
   "7c045ce5d700a836": "Väljer mottagare…",
@@ -23847,6 +23928,7 @@
   "a4a0d41b7b8aefed": "Lägg till ett projekt på den maskinen och välj undermappen.",
   "97993c1f5ee4f580": "Läser kvot direkt från lokal agy CLI-inloggning på denna Mac.",
   "14b5f5391dc555a1": "Synced with your fleet. Click to override on this Mac only.",
+  "1e5e104afcadf8eb": "Synced with your fleet.",
   "ad28303ff0058ce5": ["mTalk på ", ["host"], " avvisade den här enhetens inloggningsbevis"],
   "3780ed70ada77648": ["mTalk använder redan detta för ”", ["command"], "”."],
   "9e490c422f09536f": "Flytta konversation",
@@ -24459,6 +24541,18 @@
   "9bac0c3e8e573b78": "Orders local CLIProxyAPI accounts by availability, your priority tiers, then soonest weekly reset.",
   "9e6a8bbcdda1e063": ["En flytt till ", ["machine"], " väntar redan."],
   "25836cda5aa2a611": "This Mac only",
+  "47181ff0497b9afd": [
+    "Differs from your fleet on ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 machine",
+        "other": [["count"], " machines"]
+      }
+    ],
+    "."
+  ],
   "7b0aa21dde485b57": "Öppna",
   "dc0b07e3e259d614": "Välj projektet där tråden fortsätter.",
   "8a69b50605f341b7": "Föredragen insamlare; andra anslutna Mac-datorer tar över när den inte är tillgänglig.",
@@ -24503,6 +24597,18 @@
   "360aa953c41c21a4": [["who"], " godkände"],
   "146520b52fc8d0d7": "Ingen avläsning",
   "6a335babf7baff90": "Keep this Mac's as overrides",
+  "91bcd101c29a5ce7": "Keep local",
+  "8f6188ab4cf9407c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Show 1 more change",
+        "other": ["Show ", ["count"], " more changes"]
+      }
+    ]
+  ],
+  "abf966d373d7413c": "Confirm applying fleet automatic worktree/storage cleanup rules",
   "18aebc8e2a7d376f": [
     "To link from ",
     ["label"],
@@ -24627,5 +24733,107 @@
   "32aa0ba4dc0e8384": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window chat width",
   "12be78f00db1b0ab": "Ingen uppdateringslogg har sparats på den här Macen ännu.",
   "bee1dc08640d11db": "Signed in with GitHub",
-  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules"
+  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules",
+  "4794fd5ae2302a97": ["Alltid tillåtna: ", ["count"]],
+  "c28f422543af48ca": "Tillåt alltid i det här projektet",
+  "f438fadd0a448d3c": ["Dölj terminal (", ["shortcut"], ")"],
+  "e78f574e0e98f656": "Dölj terminal",
+  "4e3942af3dfcf2dc": "Synkronisera minikartan med systemljudet",
+  "73b77a70fe8f8de2": "När minikartan visas följer den automatiskt allt ljud på enheten, inklusive samtal och aviseringar. Skärmåtkomst krävs för att starta. Videon stoppas omedelbart. Ljudet stannar på enheten och sparas aldrig.",
+  "823d3d690f50920d": "Det gick inte att starta synkroniseringen med systemljudet. Kontrollera behörigheterna för skärmen och systemljudet.",
+  "414c9ade40857df8": "Nummer",
+  "b81f5fc9003057ee": "Tråd: föregående omgång",
+  "173fd40dfa216f55": "Tråd: nästa omgång",
+  "30d79ff11cedf981": "Tråd: Växla mellan läst och oläst",
+  "1ed037385c0ab77b": "Det här projektets servrar",
+  "c05d6d0dace18dc4": "Bara agenter som arbetar i det här projektet får dem.",
+  "a9a28873cfcc18bd": "De här servrarna gäller hela miljön. Välj Alla projekt för att ändra dem.",
+  "87fb3f6be3f8e816": ["Återkalla godkännandet för ", ["tool"]],
+  "2c61b7165fa9c4bb": "Använder rubrikerna som anges här. Alla agenter i det här projektet får den.",
+  "c81395b5770debd2": "Behöver ingen inloggning. Alla agenter i det här projektet får den.",
+  "929573e3cfc82ae9": "Endast en modell kan laddas ned eller ändras åt gången. Vänta tills den pågående åtgärden är klar och försök igen.",
+  "b4ed5e8267765416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ställde in en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Ställde in hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "47aa325158f38dbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ställa in en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Försökte ställa in hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "b987a78de71290c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listade hemskärmswidgetar ", ["count"], " gång"],
+        "other": ["Listade hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "a08fea400d088350": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte lista hemskärmswidgetar ", ["count"], " gång"],
+        "other": ["Försökte lista hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "08021c171417a26b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tog bort en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Tog bort hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "e80093ecda79faa5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ta bort en hemskärmswidget ", ["count"], " gång"],
+        "other": ["Försökte ta bort hemskärmswidgetar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "c9dfe145a351c5d0": "Hemskärmswidget",
+  "2d74b45477f047a5": "Hemskärmswidgetar stöds inte på den här plattformen. Nästa version av mTalk-appen för telefonen kan lägga till den här widgeten.",
+  "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
+  "6bfbb7478e35f0f6": "ordlistan",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
+  "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
+  "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
+  "3f03e263cdc77407": "Skicka igen när de visas i utkastet."
 }

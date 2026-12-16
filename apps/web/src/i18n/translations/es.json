@@ -3429,6 +3429,7 @@
     "."
   ],
   "bea831d808c58a30": "Falló la actualización del servidor:",
+  "c04d872b2e17c218": "Herramientas de mTalk",
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
   "1f18ce565b54190e": [
     [
@@ -14910,6 +14911,7 @@
   "c16daa997ef15f38": "Fusionar",
   "6cc017d9a8cb9ab3": "Squash y fusionar",
   "04d5b11def8ab0fe": "Rebase y fusionar",
+  "f5dbc51b82261f9a": "Fast-forward",
   "861dd46ff249853c": "Fusión fast-forward",
   "cbc1fa5aa9c79e1a": "Corregir en este hilo",
   "89db2c7440f09a28": "Corregir los hallazgos en este hilo",
@@ -15573,10 +15575,14 @@
   "f9808ed6776e5b04": "Prefijo fijo",
   "902116e86a4329e5": "Prefijo semántico",
   "696d4f99ef8a6902": "Instrucciones personalizadas",
+  "7e3f5c47c4c3774f": "Static",
+  "da7b503f9d702ce4": "Semantic",
   "79c878a421ba4f25": "Elige cómo se nombran las ramas de los worktrees nuevos a partir de tu primer mensaje.",
   "72d96966cdca1181": "El modelo elige un prefijo que describe el trabajo, como feat/add-search, fix/login-timeout o refactor/auth.",
   "5247ed94e26abd56": "Restablecer la nomenclatura de ramas al valor predeterminado",
   "9a835a956650e76e": "Nombres de ramas de los worktrees",
+  "7e1e051684894836": "Branch name prefix",
+  "a46fffaf5622b6f4": "Branch name instructions",
   "74676ac4a7cd9524": "Prefijo de rama",
   "19d337d9daa26d6c": "Por ejemplo, t3 o t3/ produce t3/add-search. Déjalo vacío para no usar prefijo.",
   "d6f4fc131b68cf58": "Restablecer el prefijo de ramas al valor predeterminado",
@@ -17003,6 +17009,7 @@
   "30744965b7824336": "Desactivado",
   "67b629d0f2dcabdb": "Cuando lo pida",
   "7649181bd2173f19": "Automático",
+  "9d05421baf6e6d4b": "Local",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
   "36cb362e5532a52c": "Desactivar la barra lateral simple",
@@ -17337,11 +17344,13 @@
   "367731ba52fe87d8": "Ninguno",
   "c79388eb51b3174d": "No se guardó el modelo de respaldo",
   "bd96d1be6b0a3e4e": "Nuevos hilos",
+  "a7b07c1dc1ec6bb1": "Start worktrees from remote",
   "557c56510769a334": "Permisos para los nuevos hilos de este proyecto.",
   "68ed8b9e3bc92b69": "Permisos predeterminados para los nuevos hilos. Los proyectos pueden anularlos.",
   "bd34acae7e784884": "Restablecer los permisos predeterminados al valor predeterminado",
   "87116d3aa4641da2": "Permisos predeterminados",
   "5dd232f61ab522d2": "Hacer pull automáticamente",
+  "1836d0c21e4872ae": "GitHub star prompt",
   "5c38d73cf458df9c": "Mantiene actualizada la rama predeterminada de este proyecto cuando el checkout no tiene cambios ni commits locales.",
   "46184b754fe5b194": "Mantiene actualizada la rama predeterminada cuando el checkout no tiene cambios ni commits locales. Los proyectos pueden anularlo.",
   "f3615838d74a4416": "Restablecer el pull automático predeterminado al valor predeterminado",
@@ -17357,6 +17366,7 @@
   "af52f21d4bb04853": "Restablecer a la última selección",
   "2d16a9e7dc76fa4f": "Método de merge predeterminado de las pull requests",
   "6654edf7c3238f59": "Última selección",
+  "144896cf663dd4c0": "Never",
   "79f4de2e5f7f5a95": "Cómo rellenan los submódulos de git los nuevos worktrees de este proyecto.",
   "f57d3bd76279358a": "Cómo rellenan los submódulos de git los nuevos worktrees. Los proyectos y su t3.json pueden anularlo.",
   "cd0d6666e9f8a577": "Restablecer los submódulos del worktree al valor predeterminado",
@@ -18324,6 +18334,8 @@
   "a8fad08ceff4e04f": "Las tareas desactivadas siguen guardadas, pero no se ejecutan.",
   "defe064067aaf23a": "Secreto guardado; introduce un valor nuevo para reemplazarlo",
   "baae238d32303934": "Sin definir",
+  "58d2f89f470f1f63": "Dismissed",
+  "2c837ecb16fa7f23": "Shown",
   "7b421fa00833aeca": "Introduce un nombre.",
   "ee817488b5716bc0": "Introduce la cuenta de 1Password.",
   "75302d75e5939d6a": "Ya existe un proveedor de secretos con este nombre.",
@@ -18395,7 +18407,10 @@
   "a0eb7688cfcce321": "Modelo de escritura para el control de versiones",
   "efc2eb36edee473b": "Heredar",
   "2cceb4a0925c8b62": "Activado",
+  "0d74b5e362c9aae8": "None",
+  "d5ed5a4aa818acd8": [["head"], " +", ["count"], " more"],
   "a11352ac52199199": "Desactivado",
+  "a8b31e262ce76c33": "At next cleanup",
   "999562c318a5feab": [
     [
       "count",
@@ -18418,6 +18433,15 @@
     ]
   ],
   "d75009ff8e9d41d5": "Personalizado",
+  "07eb11c8b65e2af0": "Use storage rules",
+  "c0f1c151cb063afc": "Worktree cleanup off",
+  "77a2e8f86902d218": "Deleted threads",
+  "865cf3dc21e693f6": "Merged PRs",
+  "74a98f94546432f0": ["Inactive >", ["days"]],
+  "2754aa690f538ce5": ["Settled >", ["days"]],
+  "202ff7e929abdf81": "Unchanged worktrees",
+  "115aaf9c12d66cf8": ["Captures >", ["days"]],
+  "203d884b318f16f3": ["Logs >", ["days"]],
   "636bd8a40cf879c5": "Hereda",
   "3c99f6570374198e": "Predeterminado",
   "4a83e6aa0f812ca9": [
@@ -18523,6 +18547,10 @@
   "f969738f6417c716": "Posponer hasta que se restablezcan los límites",
   "003d2e8323d3caba": "Auto-switch model on overload or usage limits",
   "d5110e041bd41b25": "Opciones de posponer",
+  "246bf7f767dc9ad4": "Hidden thread tags",
+  "4bd42943d1cba8dc": "Hide tagged threads",
+  "2f50aa20dc2b1bf0": "Thread groups",
+  "ba368e5b942e6074": "Skipped workflow runs kept",
   "ce4c1599719b5fd0": "Ajuste de línea",
   "50ae4184e50fc9f0": "Contexto del cuadro de mensaje",
   "5b0e2687bc15a535": "Filas de hilos de la barra lateral",
@@ -18547,6 +18575,8 @@
   "7977c8bfe083b169": "Los worktrees nuevos parten del remoto",
   "31024bdb03ce8c2e": "Directorio base para añadir proyectos",
   "0515115a707117e7": "Clonar en carpetas por host",
+  "f22cab652127a7a1": "Disabled skills",
+  "14cd104dc53c6f49": "Automatic cleanup rules",
   "40bd3f35b245e2d4": "Confirmación al desfijar",
   "266a7726c03920f2": "Confirmación al archivar",
   "ce96b983f10b7034": "Confirmación al cerrar terminales",
@@ -19167,6 +19197,13 @@
   ],
   "14c0cbf099871015": "En",
   "449d7c48b8113f6a": "Hoy",
+  "f79ce7fd293bcd7e": "Mon",
+  "e50744ee24cb389a": "Tue",
+  "15b85075c656c51e": "Wed",
+  "b9358a7658458412": "Thu",
+  "bf43162c940c1963": "Fri",
+  "6410d504a489b1be": "Sat",
+  "119e9fcf20fec824": "Sun",
   "e5ff1b8fe8ba62ee": "Opciones de todos los menús de posponer, de la más próxima a la más lejana. Los días de la semana indican el siguiente después de hoy.",
   "afdaed9cb0f89a4b": "Restablecer las opciones de posponer al valor predeterminado",
   "66a753ad66627601": "Ya pasó por hoy",
@@ -19480,6 +19517,10 @@
   "1376d0133ea47960": "Guías de revisión",
   "d5369c73812d6bce": "Debe ser un agente de código: lee la pull request en muchos pasos. Desactivado usa el modelo de escritura, o Codex o Claude si ese modelo es un generador de texto.",
   "dec43e2a35a7a286": "Modelo de la guía de revisión",
+  "071371baa7d90490": "Voice cleanup model",
+  "1379dbc54e845489": "All submodules",
+  "6b9960c204ba484d": "Top-level only",
+  "5909e3339667b4d4": "Skip submodules",
   "6250776b73dd2d26": "No se guardó el modelo de la guía de revisión",
   "74892f6cb1b355a4": "Usar un modelo distinto para la guía de revisión",
   "d1f96a83a6c484a2": "Tus preferencias para las guías de revisión: qué mostrar primero, en qué detenerse o qué omitir. El formato y la cobertura de la guía no cambian.",
@@ -19489,6 +19530,7 @@
   "a1cdf339b1317c22": "Usa la plantilla de pull request del repositorio cuando la tenga.",
   "851cfdd5c0526192": "Restablecer las plantillas de pull request al valor predeterminado",
   "1bc708752a0c225c": "Seguir las plantillas de pull request",
+  "18f10d5b953c6783": "Custom writing instructions",
   "4125238369262ae7": "Modelo para los mensajes de commit, el texto de las pull requests y los nombres de ramas o marcadores. Si está desactivado, se usa el modelo de generación de texto configurado para este entorno.",
   "bfd67f86669476ae": "No se guardó el modelo de escritura para el control de versiones",
   "33e5bc3860f0adaf": "No se guardó el modelo de escritura",
@@ -19555,6 +19597,7 @@
   "cabd8a3de13ec801": "Cualquier archivo local",
   "4d6851557ad60082": "Cambios sin commit",
   "768b9a26068535b1": "Archivos con seguimiento editados",
+  "f21adafe634a68ee": "Merge commit",
   "80efb3b748eec039": [["counts"], " en todas las máquinas"],
   "d8db23c37e3b4683": "Restablecer la ubicación de los worktrees al valor predeterminado",
   "06488e13efb35ebc": "Ubicación de los worktrees",
@@ -19628,6 +19671,9 @@
   "aefb897336d83a00": "Usa estas reglas para este proyecto.",
   "4b79ca149209a529": "Usa los ajustes de limpieza de worktrees de cada máquina.",
   "7d8ffe2859155d11": "Personalizado",
+  "9ac172353573cf85": "After each turn",
+  "7ca3e2514709f9ab": "By paragraph",
+  "d5b589346ce47579": "Never",
   "152b32038c047f5d": "Eliminar los worktrees de hilos eliminados",
   "b56e53355a6f79d5": "Quita los worktrees sin uso cuando se eliminan hilos activos o archivados. Se conservan los worktrees con cambios locales.",
   "cc60f718e80871cf": "Eliminar los worktrees fusionados",
@@ -20079,7 +20125,6 @@
   "c8d5543577ecec87": "Restablecer las instrucciones de títulos de hilos al valor predeterminado",
   "4a1a459e284d0d3e": "Limita los títulos a unas pocas palabras. Empieza por el tema principal.",
   "66029954dc3532cb": "Servidores MCP",
-  "c5f83d20a9dc96d6": "Los servidores MCP se aplican a todo el entorno. Selecciona Todos los proyectos para cambiarlos.",
   "f0636125267e255b": ["No se pudo cerrar la sesión en ", ["server"]],
   "7f29049c25857579": ["Sesión cerrada en ", ["server"]],
   "50c4ca8304c74866": ["No se pudo quitar ", ["server"]],
@@ -20201,6 +20246,11 @@
   "b254d5efffcdb073": "Toca para empezar, toca para parar",
   "ffd7e4d13da6ff1c": "Nunca",
   "27c5ae7ed9835197": "Inmediatamente",
+  "c9359faac9c25512": "2 min",
+  "33d7a843b4a0c6d8": "5 min",
+  "d5ec47f832df829d": "10 min",
+  "b7417e17fe409ac1": "15 min",
+  "51bc0e376d49308f": "1 hour",
   "e93aad3e46a96eaa": "Tras 2 minutos",
   "e73c2279cd8a9777": "Tras 5 minutos",
   "c40923cf1430cbfe": "Tras 10 minutos",
@@ -20691,6 +20741,13 @@
   "527d82ce175782b7": "agente abre navegador dispositivo simulador mostrar ocultar",
   "c20dc0afc7217fec": "pull automático rama predeterminada checkout actual fast forward upstream",
   "28245cf117e2dba3": "Método de merge predeterminado",
+  "6104eb7463f04d0b": "Transcription model",
+  "949a7ba40dd922c3": "Transcription model unload timeout",
+  "a669dfd0b99bb11b": "Voice dictionary",
+  "7c24ff2f463cfe10": "Usage history retention",
+  "84702f61712a9dcd": "Usage price overrides",
+  "0a8de768f663443f": "Usage account order",
+  "6675197f05f983a1": "Usage model aliases",
   "05687ad16a38bd2d": "pull request fusionar squash rebase último seleccionado",
   "8741aa00df2aae1a": "linear jira issues gestor equipo clave api conectar vincular proyecto",
   "c3b53d05717c10dd": "Control de versiones",
@@ -23152,6 +23209,14 @@
   "cd4e99bc6799e17b": ["Cuentas · ", ["hub"]],
   "1f5fa175bcdd9128": "Los agentes también registran por su cuenta los problemas que encuentran en mTalk, como una herramienta que falla.",
   "fcd56eda29ef3caa": "Not available on this Mac",
+  "3d2db4ea760e5e8f": ["Differs from fleet (", ["diff"], "). Resolve in the banner above."],
+  "b85c33dfd34782d4": "Differs from fleet. Resolve in the banner above.",
+  "d3ec95b4912235d4": [
+    "Overridden on this Mac (Fleet: ",
+    ["value"],
+    "). Click to follow fleet again."
+  ],
+  "a005c9be537b02fb": ["Overridden on this Mac (Fleet: ", ["value"], ")."],
   "f4c9ed38c1d2b868": "Cargando cuentas…",
   "b77230c585903a72": "Loading fleet status…",
   "935f9af15ac9f79d": "Funciones y estado",
@@ -23523,6 +23588,7 @@
       }
     ]
   ],
+  "ed1054a730b56639": "Check the confirmation box below to apply fleet cleanup rules.",
   "d28d08f6b60565b1": "Edit setup",
   "54d460870b1e99f7": "Nombre del flujo de trabajo",
   "2dc2023f684ecebb": "Disco no disponible",
@@ -23564,7 +23630,6 @@
   "9ae56e284156fbb8": ["Añadir a ", ["name"]],
   "1615223ee101d35c": "Usa SSE, que mTalk no admite.",
   "14284b8963a71384": "Activa mTalk SnapShots para empezar a capturar ventanas.",
-  "60b683eafde2edc5": "Override on this Mac",
   "041adec84f59bc32": "Intervalo de sincronización (s)",
   "d7e7855f6e0e9506": "Vuelve a adjuntar los archivos",
   "3b6fcba6437fa03e": [
@@ -23871,6 +23936,22 @@
     " no aceptó el inicio de sesión de este dispositivo. Reintenta o cierra sesión en T3 Connect y vuelve a iniciar sesión."
   ],
   "d4f151e4e21046b0": "Differs from fleet",
+  "a269aaadfbdcbf96": [
+    "Local override on ",
+    ["machines"],
+    ". Select a single machine to manage overrides."
+  ],
+  "057cdd8d06fb33e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 local override",
+        "other": [["count"], " local overrides"]
+      }
+    ]
+  ],
+  "810afd77f35ef611": "Synced across your fleet. Select a single machine to override.",
   "7185ebb9e32db090": ["Asegúrate de que mTalk se está ejecutando en ", ["host"], "."],
   "3ce8255d2d9623f2": "Downloading & restarting…",
   "7c045ce5d700a836": "Buscando destino…",
@@ -24013,6 +24094,7 @@
   "a4a0d41b7b8aefed": "Añade un proyecto en esa máquina y elige la subcarpeta.",
   "97993c1f5ee4f580": "Lee la cuota directamente desde la sesión local de agy CLI en este Mac.",
   "14b5f5391dc555a1": "Synced with your fleet. Click to override on this Mac only.",
+  "1e5e104afcadf8eb": "Synced with your fleet.",
   "ad28303ff0058ce5": [
     "mTalk en ",
     ["host"],
@@ -24644,6 +24726,18 @@
   "9bac0c3e8e573b78": "Orders local CLIProxyAPI accounts by availability, your priority tiers, then soonest weekly reset.",
   "9e6a8bbcdda1e063": ["Ya hay un traslado a ", ["machine"], " en espera."],
   "25836cda5aa2a611": "This Mac only",
+  "47181ff0497b9afd": [
+    "Differs from your fleet on ",
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 machine",
+        "other": [["count"], " machines"]
+      }
+    ],
+    "."
+  ],
   "7b0aa21dde485b57": "Abrir",
   "dc0b07e3e259d614": "Elige el proyecto en el que continúa el hilo allí.",
   "8a69b50605f341b7": "Recopilador preferido; otros Mac conectados toman el relevo si no está disponible.",
@@ -24688,6 +24782,18 @@
   "360aa953c41c21a4": [["who"], " aprobó"],
   "146520b52fc8d0d7": "Sin lectura",
   "6a335babf7baff90": "Keep this Mac's as overrides",
+  "91bcd101c29a5ce7": "Keep local",
+  "8f6188ab4cf9407c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Show 1 more change",
+        "other": ["Show ", ["count"], " more changes"]
+      }
+    ]
+  ],
+  "abf966d373d7413c": "Confirm applying fleet automatic worktree/storage cleanup rules",
   "18aebc8e2a7d376f": [
     "To link from ",
     ["label"],
@@ -24812,5 +24918,107 @@
   "32aa0ba4dc0e8384": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window chat width",
   "12be78f00db1b0ab": "Todavía no hay ningún registro de actualización en este Mac.",
   "bee1dc08640d11db": "Signed in with GitHub",
-  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules"
+  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules",
+  "4794fd5ae2302a97": ["Siempre permitidas: ", ["count"]],
+  "c28f422543af48ca": "Permitir siempre en este proyecto",
+  "f438fadd0a448d3c": ["Ocultar terminal (", ["shortcut"], ")"],
+  "e78f574e0e98f656": "Ocultar terminal",
+  "4e3942af3dfcf2dc": "Sincronizar el minimapa con el audio del sistema",
+  "73b77a70fe8f8de2": "Cuando el minimapa esté visible, seguirá automáticamente todo el audio del dispositivo, incluidas llamadas y alertas. Para empezar se requiere acceso a la pantalla. El vídeo se detiene de inmediato. El audio permanece en el dispositivo y nunca se guarda.",
+  "823d3d690f50920d": "No se pudo iniciar la sincronización con el audio del sistema. Comprueba los permisos de acceso a la pantalla y al audio del sistema.",
+  "414c9ade40857df8": "Número",
+  "b81f5fc9003057ee": "Hilo: turno anterior",
+  "173fd40dfa216f55": "Hilo: turno siguiente",
+  "30d79ff11cedf981": "Hilo: Alternar entre leído y no leído",
+  "1ed037385c0ab77b": "Servidores de este proyecto",
+  "c05d6d0dace18dc4": "Solo los agentes que trabajan en este proyecto los reciben.",
+  "a9a28873cfcc18bd": "Estos servidores se aplican a todo el entorno. Selecciona Todos los proyectos para cambiarlos.",
+  "87fb3f6be3f8e816": ["Revocar la aprobación de ", ["tool"]],
+  "2c61b7165fa9c4bb": "Usa los encabezados definidos aquí. Todos los agentes de este proyecto lo reciben.",
+  "c81395b5770debd2": "No necesita iniciar sesión. Todos los agentes de este proyecto lo reciben.",
+  "929573e3cfc82ae9": "Solo se puede descargar o cambiar un modelo a la vez. Espera a que termine el actual y vuelve a intentarlo.",
+  "b4ed5e8267765416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Configuró un widget de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Configuró widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "47aa325158f38dbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó configurar un widget de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Intentó configurar widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "b987a78de71290c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listó los widgets de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Listó los widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "a08fea400d088350": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó listar los widgets de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Intentó listar los widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "08021c171417a26b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Eliminó un widget de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Eliminó widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "e80093ecda79faa5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó eliminar un widget de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Intentó eliminar widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "c9dfe145a351c5d0": "Widget de la pantalla de inicio",
+  "2d74b45477f047a5": "Los widgets de la pantalla de inicio no son compatibles con esta plataforma. La próxima versión de la app de mTalk para teléfonos podrá añadir este widget.",
+  "a0a40e4f3b7652dd": ["Entradas del ", ["label"]],
+  "6bfbb7478e35f0f6": "diccionario",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " a través de ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
+  "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
+  "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
+  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador."
 }

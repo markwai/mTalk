@@ -245,14 +245,21 @@ export const awaitHomeAvailable = Effect.fn("DesktopHomeOwner.awaitHomeAvailable
   return true;
 });
 
-export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
+/**
+ * For a home whose owner is unknown, including a WSL distro whose home is not known here. mTalk's
+ * copy names no upstream `t3` commands, so it needs no `--base-dir` path.
+ */
+export const unknownHomeOwnerMessage = (_baseDir: string | null): string =>
+  m(
+    msg(
+      "Another mTalk server is using this data folder. Stop that server and reopen mTalk, or set a separate T3CODE_HOME and pair with it.",
+    ),
+  );
+
+/** `baseDir` is the mTalk data folder itself, not its `userdata` state directory. */
+export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: string): string =>
   Option.match(owner, {
-    onNone: () =>
-      m(
-        msg(
-          "Another mTalk server is using this data folder. Stop that server and reopen mTalk, or set a separate T3CODE_HOME and pair with it.",
-        ),
-      ),
+    onNone: () => unknownHomeOwnerMessage(baseDir),
     onSome: (owner) =>
       m(
         msg`Another mTalk server (for example \`mtalk serve\`, or one started over SSH) is using this mTalk data folder (PID ${{ pid: String(owner.pid) }}, port ${{ port: String(owner.port) }}). If another mTalk app started it over SSH, disconnect that SSH environment there first. Then stop the server and reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server.`,

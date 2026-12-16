@@ -749,6 +749,9 @@ export function WorktreeCleanupSection() {
               managedPaths={lockablePath("worktreeOnDelete")}
               description={gt`Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.`}
               serverScoped={!isProjectScope}
+              {...(!isProjectScope
+                ? { settingKeys: ["storageCleanup"] as const, settingField: "worktreeOnDelete" }
+                : {})}
               control={
                 <Switch
                   aria-label={gt`Delete worktrees with deleted threads`}
@@ -763,6 +766,9 @@ export function WorktreeCleanupSection() {
               managedPaths={lockablePath("worktreeOnMerge")}
               description={gt`Remove worktrees whose pull request is merged and whose commits are included in the default branch.`}
               serverScoped={!isProjectScope}
+              {...(!isProjectScope
+                ? { settingKeys: ["storageCleanup"] as const, settingField: "worktreeOnMerge" }
+                : {})}
               control={
                 <Switch
                   aria-label={gt`Delete merged worktrees`}
@@ -777,6 +783,9 @@ export function WorktreeCleanupSection() {
               managedPaths={lockablePath("worktreeAfterDays")}
               description={gt`Remove worktrees after their threads have been inactive for this many days. Branches and thread history are kept.`}
               serverScoped={!isProjectScope}
+              {...(!isProjectScope
+                ? { settingKeys: ["storageCleanup"] as const, settingField: "worktreeAfterDays" }
+                : {})}
               control={
                 <RetentionControl
                   label={gt`Delete inactive worktrees`}
@@ -810,6 +819,12 @@ export function WorktreeCleanupSection() {
                       .join(". ")}
                     description={gt`Remove worktrees this many days after their thread settles. Set 0 days to remove them at the next cleanup. Branches and thread history are kept.`}
                     serverScoped={!isProjectScope}
+                    {...(!isProjectScope
+                      ? {
+                          settingKeys: ["storageCleanup"] as const,
+                          settingField: "worktreeSettledAfterDays",
+                        }
+                      : {})}
                     control={
                       <RetentionControl
                         label={gt`Delete settled worktrees`}
@@ -828,6 +843,9 @@ export function WorktreeCleanupSection() {
                 managedPaths={lockablePath("worktreeUnchanged")}
                 description={gt`Remove worktrees with no commits beyond the default branch.`}
                 serverScoped={!isProjectScope}
+                {...(!isProjectScope
+                  ? { settingKeys: ["storageCleanup"] as const, settingField: "worktreeUnchanged" }
+                  : {})}
                 control={
                   <Switch
                     aria-label={gt`Delete unchanged worktrees`}
@@ -852,6 +870,12 @@ export function WorktreeCleanupSection() {
                         : gt`Keeps edits and untracked files. Deletes ignored files, including .env.`
                   }
                   serverScoped={!isProjectScope}
+                  {...(!isProjectScope
+                    ? {
+                        settingKeys: ["storageCleanup"] as const,
+                        settingField: "worktreeKeepWhen",
+                      }
+                    : {})}
                   control={
                     <Select
                       value={ruleStatus("worktreeKeepWhen") ? null : settings.worktreeKeepWhen}
@@ -957,6 +981,8 @@ export function StorageCleanupSections() {
             managedPaths={["storageCleanup.browserArtifactsAfterDays"]}
             description={gt`Delete saved browser captures after this many days. Older capture links will no longer open.`}
             serverScoped
+            settingKeys={["storageCleanup"]}
+            settingField="browserArtifactsAfterDays"
             control={
               <RetentionControl
                 label={gt`Delete old browser artifacts`}
@@ -975,6 +1001,8 @@ export function StorageCleanupSections() {
             managedPaths={["storageCleanup.logsAfterDays"]}
             description={gt`Delete inactive rotated log files after this many days. Current logs are kept.`}
             serverScoped
+            settingKeys={["storageCleanup"]}
+            settingField="logsAfterDays"
             control={
               <RetentionControl
                 label={gt`Delete old rotated logs`}
