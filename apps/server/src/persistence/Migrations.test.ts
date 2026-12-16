@@ -156,6 +156,14 @@ describe("runMigrations", () => {
         const sql = yield* SqlClient.SqlClient;
         yield* runMigrations({ toMigrationInclusive: movedId - 1 });
         yield* sql`
+          CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_provider_overload_idx
+          ON orchestration_v2_projection_turn_items(thread_id)
+          WHERE type = 'error' AND status = 'failed'
+            AND CASE WHEN json_valid(payload_json) THEN
+              json_extract(payload_json, '$.failure.recoveryKind') = 'provider_overload'
+              ELSE 0 END
+        `;
+        yield* sql`
           INSERT INTO effect_sql_migrations (migration_id, name)
           VALUES (${movedId}, 'ProviderOverloadRecoveryIndex')
         `;
