@@ -1,40 +1,18 @@
 {
-  "a296e790f9a214aa": [
-    "¿Cambiar a ",
-    [
-      "requestedApp"
-    ],
-    "?"
-  ],
+  "a296e790f9a214aa": ["¿Cambiar a ", ["requestedApp"], "?"],
   "0ce4afa127b42905": [
     "Al cambiar, se cerrará ",
-    [
-      "runningApp"
-    ],
+    ["runningApp"],
     ". Los comandos de los terminales locales se detendrán y los agentes en ejecución podrían interrumpirse."
   ],
-  "ca6445ddae9080f7": [
-    "Cambiar a ",
-    [
-      "requestedApp"
-    ]
-  ],
-  "a1f25b9eb19f653d": [
-    "No se puede cambiar a ",
-    [
-      "requestedApp"
-    ]
-  ],
+  "ca6445ddae9080f7": ["Cambiar a ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["No se puede cambiar a ", ["requestedApp"]],
   "e596d72661bcd5cc": "Comprueba que la aplicación siga instalada y que tengas permiso para abrirla.",
   "bc6141a0927f0417": [
     "Después de este mensaje, se cerrará ",
-    [
-      "runningApp"
-    ],
+    ["runningApp"],
     ". Abre ",
-    [
-      "requestedApp"
-    ],
+    ["requestedApp"],
     " manualmente para continuar."
   ],
   "be9c862bf6362cf6": "Introduce la ruta completa de una carpeta de compilación que contenga index.html.",
@@ -43,51 +21,19 @@
   "0d4569fb5cff90e0": "Buscando una versión más reciente…",
   "be924a534cb8ecc5": [
     "La versión ",
-    [
-      "version"
-    ],
+    ["version"],
     " está disponible. Puede incluir una corrección."
   ],
-  "72dea87608e4858d": [
-    "Actualizar a ",
-    [
-      "version"
-    ]
-  ],
-  "6c20f0e321c37953": [
-    "Descargando ",
-    [
-      "version"
-    ],
-    "."
-  ],
-  "c94fd55a1205c79a": [
-    "Descargando ",
-    [
-      "version"
-    ],
-    " (",
-    [
-      "percent"
-    ],
-    " %)."
-  ],
+  "72dea87608e4858d": ["Actualizar a ", ["version"]],
+  "6c20f0e321c37953": ["Descargando ", ["version"], "."],
+  "c94fd55a1205c79a": ["Descargando ", ["version"], " (", ["percent"], " %)."],
   "542df728e6d87def": "Busca actualizaciones en la página de versiones.",
   "c53bda742e62e95f": "Abrir versiones",
   "2a1bb6d6e945a5e9": "Copiar detalles",
   "36376190a4b2e0fa": "Salir",
   "8ac85f6f6b935f15": "El servidor no escribió ninguna salida.",
   "0dc79136d0e4ae48": "This version of mTalk does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
-  "4b99117c06a10209": [
-    "Versión ",
-    [
-      "version"
-    ],
-    ". Registros: ",
-    [
-      "logDir"
-    ]
-  ],
+  "4b99117c06a10209": ["Versión ", ["version"], ". Registros: ", ["logDir"]],
   "4f12f349194f1c68": "El backend de WSL sigue sin estar disponible",
   "1d2cdba7f33a334f": "No se pudo iniciar el backend de WSL",
   "8d0e24a49eef1cd1": "Comprueba el servidor de desarrollo y vuelve a intentarlo.",
@@ -102,131 +48,41 @@
   "8930286b4c6e67d8": "Ninguna autoridad de confianza emitió este certificado.",
   "fafa28a9a0c86ad8": "Este certificado no es para esta dirección.",
   "534feb3050ddeb82": "Este certificado ha caducado o aún no es válido.",
-  "b5c3a0e2519a5be0": [
-    [
-      "origin"
-    ],
-    " quiere usar tu cámara y tu micrófono"
-  ],
-  "b1ae3d5ae4066f18": [
-    [
-      "origin"
-    ],
-    " quiere usar tu micrófono"
-  ],
-  "fae6dfa023d0a4a4": [
-    [
-      "origin"
-    ],
-    " quiere usar tu cámara"
-  ],
+  "b5c3a0e2519a5be0": [["origin"], " quiere usar tu cámara y tu micrófono"],
+  "b1ae3d5ae4066f18": [["origin"], " quiere usar tu micrófono"],
+  "fae6dfa023d0a4a4": [["origin"], " quiere usar tu cámara"],
   "c345d00924a92be1": "Abrir",
   "744985ab3a0d1e4e": "Cancelar",
-  "7fbe6d61df6b59b8": [
-    "¿Abrir este enlace ",
-    [
-      "protocol"
-    ],
-    "?"
-  ],
-  "e2bde7802b0fb8b2": [
-    "Una página del navegador quiere abrir otra aplicación:\n\n",
-    [
-      "url"
-    ]
-  ],
+  "7fbe6d61df6b59b8": ["¿Abrir este enlace ", ["protocol"], "?"],
+  "e2bde7802b0fb8b2": ["Una página del navegador quiere abrir otra aplicación:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Confiar y recordar",
-  "1c99bdb4ea717497": [
-    [
-      "host"
-    ],
-    " tiene un certificado que no es de confianza"
-  ],
-  "cf80c5ce72c27154": [
-    "Emitido para: ",
-    [
-      "name"
-    ]
-  ],
-  "b6276c40af82225c": [
-    "Emitido por: ",
-    [
-      "name"
-    ]
-  ],
-  "d6aea91e5a2a33c0": [
-    "Válido: ",
-    [
-      "start"
-    ],
-    " – ",
-    [
-      "end"
-    ]
-  ],
-  "b6885e2f5a4dda1a": [
-    "Huella digital: ",
-    [
-      "fingerprint"
-    ]
-  ],
+  "1c99bdb4ea717497": [["host"], " tiene un certificado que no es de confianza"],
+  "cf80c5ce72c27154": ["Emitido para: ", ["name"]],
+  "b6276c40af82225c": ["Emitido por: ", ["name"]],
+  "d6aea91e5a2a33c0": ["Válido: ", ["start"], " – ", ["end"]],
+  "b6885e2f5a4dda1a": ["Huella digital: ", ["fingerprint"]],
   "adb80c5e0028772a": "Confía en él solo si sabes que este certificado pertenece al sitio. Al borrar las cookies de este perfil del navegador se olvida.",
-  "08b5d738539b7463": [
-    "No se pudo confiar en el certificado de ",
-    [
-      "host"
-    ]
-  ],
+  "08b5d738539b7463": ["No se pudo confiar en el certificado de ", ["host"]],
   "68efd8afc5acda41": "Permitir",
   "b99b41c2bbd45a69": "Bloquear",
-  "50f30c68d9047924": [
-    [
-      "origin"
-    ],
-    " quiere conocer tu ubicación"
-  ],
-  "d2531b5fc19c58b3": [
-    [
-      "origin"
-    ],
-    " quiere ver el texto y las imágenes copiados al portapapeles"
-  ],
+  "50f30c68d9047924": [["origin"], " quiere conocer tu ubicación"],
+  "d2531b5fc19c58b3": [["origin"], " quiere ver el texto y las imágenes copiados al portapapeles"],
   "3dc72d36f773ee32": "Salir",
   "21da1557b49dac2b": "Permanecer",
   "91e43e48467582a4": "¿Salir de esta página?",
   "024cc23f99870bbd": "Es posible que los cambios que hiciste no se guarden.",
-  "2605288cfd106cc8": [
-    "Vista previa · ",
-    [
-      "title"
-    ]
-  ],
+  "2605288cfd106cc8": ["Vista previa · ", ["title"]],
   "5fc83e63e028cfed": "Vista previa del navegador",
   "9a977b37cce7d9ea": "Llave de acceso sin nombre",
   "8cfcc2b2943aae3e": "Elige una llave de acceso",
   "1cf3eda3c00343a1": "Si extrajiste una AppImage, cambia el acceso directo para que abra la AppImage original o instala el paquete .deb en Ubuntu o Debian. Si usaste un gestor de paquetes, actualiza desde él.",
-  "461d2709ee66419a": [
-    "Acerca de ",
-    [
-      "appName"
-    ]
-  ],
+  "461d2709ee66419a": ["Acerca de ", ["appName"]],
   "87111169e6f002e4": "Ajustes...",
   "4a68edd86ac8138e": "Servicios",
-  "ea5807311cde5ccb": [
-    "Ocultar ",
-    [
-      "appName"
-    ]
-  ],
+  "ea5807311cde5ccb": ["Ocultar ", ["appName"]],
   "ed6261c81e85b1be": "Ocultar otros",
   "683ee862a8f20cb3": "Mostrar todo",
-  "3b81d07d6c446645": [
-    "Salir de ",
-    [
-      "appName"
-    ]
-  ],
+  "3b81d07d6c446645": ["Salir de ", ["appName"]],
   "0d91c5bf1f88e860": "Archivo",
   "3d4f5cfdfbc1ee83": "Cerrar las herramientas de desarrollo",
   "2fc9e196cf9b50a6": "Cerrar ventana",
@@ -283,13 +139,9 @@
   "6958c12e7c5bf16f": "Reintentar",
   "59682fdf6384038e": [
     "Versión ",
-    [
-      "version"
-    ],
+    ["version"],
     ". mTalk lo vuelve a intentar en segundo plano. Registros: ",
-    [
-      "logDir"
-    ]
+    ["logDir"]
   ],
   "dd1a110e37e4dbe7": "Arrastra mTalk a Ajustes del Sistema o haz clic para mostrarlo en el Finder",
   "086a283884518d42": "macOS ha impedido que mTalk use tu cámara y tu micrófono",
@@ -300,21 +152,15 @@
   "74d4711a4b0cb1a9": "Permite mTalk en Ajustes del Sistema › Privacidad y seguridad y, después, reinicia mTalk.",
   "46166c123281a697": [
     "Puede que el servicio aún se esté iniciando. Si T3CODE_HOST está definido en service.env, usa una dirección de bucle local (127.0.0.1, localhost o ::1) y reinicia el servicio. Para compartir por la red, usa mtalk up --lan. Registro del servicio: ",
-    [
-      "logPath"
-    ]
+    ["logPath"]
   ],
   "8550315b75873815": "Esta carpeta de datos de mTalk no está disponible",
   "4a30165294f99bac": "mTalk no pudo guardar esta aprobación, así que la página sigue bloqueada. Comprueba que el disco no está lleno y que se puede escribir en su carpeta de datos y vuelve a intentarlo.",
   "58c0e6cf21c26f65": [
     "Otro servidor de mTalk (por ejemplo, `mtalk serve` o uno iniciado por SSH) está usando esta carpeta de datos de mTalk (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", puerto ",
-    [
-      "port"
-    ],
+    ["port"],
     "). Si otra app de mTalk lo inició por SSH, desconecta primero ese entorno SSH allí. Después detén el servidor y vuelve a abrir mTalk. También puedes configurar un T3CODE_HOME distinto y vincularte con el servidor en ejecución."
   ],
   "44aef7dd07d5c44e": "Otro servidor de mTalk está usando esta carpeta de datos. Detén ese servidor y vuelve a abrir mTalk, o configura un T3CODE_HOME distinto y vincúlate con él.",
