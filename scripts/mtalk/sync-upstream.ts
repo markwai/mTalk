@@ -212,7 +212,10 @@ function main() {
   const unmergedRaw = git(["diff", "--name-only", "--diff-filter=U"]);
   const unmerged = unmergedRaw ? unmergedRaw.split("\n").filter(Boolean) : [];
   if (merge.error !== undefined || (merge.status !== 0 && unmerged.length === 0)) {
-    console.error("Merge failed without unmerged paths:", merge.error?.message ?? merge.stderr);
+    console.error(
+      "Merge failed:",
+      merge.error?.message ?? (merge.stderr || `signal ${merge.signal}`),
+    );
     process.exit(1);
   }
   const remainingConflicts: string[] = [];
