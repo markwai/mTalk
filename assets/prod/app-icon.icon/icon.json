@@ -1,7 +1,4 @@
 {
-  "fill": {
-    "solid": "display-p3:0.05500,0.16500,0.20500,1.00000"
-  },
   "groups": [
     {
       "layers": [
@@ -9,9 +6,17 @@
           "image-name": "text.svg",
           "name": "Mark",
           "position": {
-            "scale": 7.4,
+            "scale": 6.3,
             "translation-in-points": [0, 0]
-          }
+          },
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.89020,0.96863,1.00000,1.00000"
+              }
+            }
+          ]
         }
       ],
       "shadow": {
@@ -19,7 +24,7 @@
         "opacity": 0.5
       },
       "translucency": {
-        "enabled": true,
+        "enabled": false,
         "value": 0.5
       }
     }
@@ -27,5 +32,44 @@
   "supported-platforms": {
     "circles": ["watchOS"],
     "squares": "shared"
-  }
+  },
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.89020,0.96863,1.00000,1.00000",
+          "srgb:0.23922,0.54510,0.94902,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.33,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.67,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.10588,0.20784,0.40000,1.00000",
+          "srgb:0.03137,0.07059,0.14902,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.33,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.67,
+            "y": 1
+          }
+        }
+      }
+    }
+  ]
 }
