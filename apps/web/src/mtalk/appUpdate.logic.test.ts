@@ -266,7 +266,7 @@ const target: MtalkAppUpdateTarget = {
 const landed = success({ ...check, current: { ...check.current, releaseTag: target.tag } });
 
 function runner(initial = true) {
-  const applying = Promise.withResolvers<{ started: boolean; message: string }>();
+  const applying = Promise.withResolvers<Awaited<ReturnType<AppUpdateDependencies["apply"]>>>();
   let listener: (connected: boolean) => void = () => {};
   const stopNudge = vi.fn();
   const unsubscribe = vi.fn();
@@ -603,6 +603,25 @@ describe("shared Mac checks", () => {
     release();
     await time.advance(APP_UPDATE_INTERVAL_MS);
     expect(check).toHaveBeenCalledTimes(6);
+  });
+});
+
+it("surfaces blockedByActiveWork and activeTurnCount when active turns block an update", async () => {
+  using time = fakeClock();
+  const h = runner();
+  const result = applyAndWaitForMtalkUpdate(target, h.deps);
+  h.applying.resolve({
+    started: false,
+    message: "2 active agent turns running",
+    blockedByActiveWork: true,
+    activeTurnCount: 2,
+  });
+  await time.advance(0);
+  expect(await result).toEqual({
+    started: false,
+    failure: "2 active agent turns running",
+    blockedByActiveWork: true,
+    activeTurnCount: 2,
   });
 });
 

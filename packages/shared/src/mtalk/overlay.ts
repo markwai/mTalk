@@ -1,0 +1,312 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Shared sync/async filesystem overlay layout helper used across scripts, desktop, and server.
+import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
+import * as NodeFSP from "node:fs/promises";
+import * as NodePath from "node:path";
+
+export const MTALK_OVERLAY_ROOT_DIRNAME = "overlays";
+export const MTALK_OVERLAY_CURRENT_LINK = "current";
+export const MTALK_OVERLAY_META_FILE = "overlay-meta.json";
+export const MTALK_OVERLAY_REQUEST_FILE = "request.json";
+export const MTALK_OVERLAY_TRIAL_FILE = "trial.json";
+export const MTALK_OVERLAY_STATUS_FILE = "status.json";
+export const MTALK_OVERLAY_FAILED_FILE = "failed.json";
+export const MTALK_OVERLAY_DB_BACKUP_DIRNAME = "db-backup";
+export const MTALK_OVERLAY_TRIAL_SIGNALS_DIRNAME = "trial-signals";
+
+export const MTALK_OVERLAY_PACKAGED_ASAR_ENV = "MTALK_PACKAGED_ASAR_ROOT";
+export const MTALK_OVERLAY_ROOT_ENV = "MTALK_OVERLAY_ROOT";
+export const MTALK_OVERLAY_BUILD_INFO_ENV = "MTALK_OVERLAY_BUILD_INFO";
+export const MTALK_OVERLAY_TRIAL_DIR_ENV = "MTALK_OVERLAY_TRIAL_DIR";
+export const MTALK_OVERLAY_TRIAL_ID_ENV = "MTALK_OVERLAY_TRIAL_ID";
+export const MTALK_OVERLAY_SHELL_BUILD_ID_ENV = "MTALK_SHELL_BUILD_ID";
+export const MTALK_OVERLAY_SUPERVISED_ENV = "MTALK_OVERLAY_SUPERVISED";
+
+/**
+ * Every live SQLite database under `~/.mtalk/userdata` that must be snapshotted and restored
+ * atomically across an overlay backend trial. `server-owner.sqlite` is deliberately excluded.
+ */
+export const MTALK_TRIAL_DB_FILES = [
+  "statev2.sqlite",
+  "fleet-index.sqlite",
+  "workstreams.sqlite",
+  "mtalk-app.sqlite",
+] as const;
+
+export interface MtalkShellBuildStamp {
+  readonly releaseTag: string | null;
+  readonly commit: string | null;
+  readonly builtAt: string | null;
+  readonly releaseRepo?: string;
+  readonly arch?: string;
+  readonly githubClientId?: string;
+  readonly shellCompatHash?: string | null;
+  readonly nativeRuntimeHash?: string | null;
+  readonly shellBuildId?: string | null;
+  readonly appCodeBuildId?: string | null;
+}
+
+export interface MtalkOverlayGenerationMeta {
+  readonly schemaVersion: 1;
+  readonly generationId: string;
+  readonly releaseTag: string;
+  readonly commit: string;
+  readonly builtAt: string;
+  readonly appCodeBuildId: string;
+  readonly shellBuildId: string;
+  readonly shellCompatHash: string;
+  readonly nativeRuntimeHash: string;
+  readonly source: "release" | "local";
+}
+
+export interface MtalkOverlayRequest {
+  readonly schemaVersion: 1;
+  readonly requestId: string;
+  readonly action: "activate" | "revert";
+  readonly generationId?: string;
+  readonly releaseTag?: string;
+  readonly requestedAt: string;
+}
+
+export interface MtalkOverlayTrialRecord {
+  readonly schemaVersion: 1;
+  readonly trialId: string;
+  readonly requestId: string;
+  readonly candidateId: string;
+  readonly previousId: string | null;
+  readonly releaseTag: string;
+  readonly startedAt: string;
+}
+
+export interface MtalkOverlayStatus {
+  readonly schemaVersion: 1;
+  readonly requestId: string;
+  readonly action: "activate" | "revert";
+  readonly state: "pending" | "running" | "succeeded" | "rolled-back" | "failed";
+  readonly generationId: string | null;
+  readonly releaseTag: string | null;
+  readonly message: string;
+  readonly updatedAt: string;
+}
+
+export interface MtalkOverlayFailedRecord {
+  readonly schemaVersion: 1;
+  readonly failed: Readonly<Record<string, { readonly reason: string; readonly failedAt: string }>>;
+}
+
+export function computeShellBuildId(stamp: {
+  readonly commit: string | null;
+  readonly builtAt: string | null;
+  readonly shellCompatHash?: string | null;
+  readonly nativeRuntimeHash?: string | null;
+  readonly shellBuildId?: string | null;
+}): string | null {
+  if (typeof stamp.shellBuildId === "string" && /^[a-f0-9]{12,64}$/i.test(stamp.shellBuildId)) {
+    return stamp.shellBuildId.toLowerCase();
+  }
+  const compat = stamp.shellCompatHash?.trim() ?? "";
+  const native = stamp.nativeRuntimeHash?.trim() ?? "";
+  if (!compat || !native) return null;
+  const payload = [stamp.commit ?? "", stamp.builtAt ?? "", compat, native].join("|");
+  return NodeCrypto.createHash("sha256").update(payload).digest("hex").slice(0, 16);
+}
+
+export function sanitizeOverlayGenerationId(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .replaceAll(/[^a-zA-Z0-9._-]+/g, "-")
+    .replaceAll(/^-+|-+$/g, "");
+  return cleaned.length > 0 ? cleaned.slice(0, 96) : "gen";
+}
+
+export function overlayShellRoot(baseDir: string, shellBuildId: string): string {
+  return NodePath.join(baseDir, MTALK_OVERLAY_ROOT_DIRNAME, shellBuildId);
+}
+
+export function overlayGenerationDir(
+  baseDir: string,
+  shellBuildId: string,
+  generationId: string,
+): string {
+  return NodePath.join(overlayShellRoot(baseDir, shellBuildId), `gen-${generationId}`);
+}
+
+export function overlayCurrentLinkPath(baseDir: string, shellBuildId: string): string {
+  return NodePath.join(overlayShellRoot(baseDir, shellBuildId), MTALK_OVERLAY_CURRENT_LINK);
+}
+
+export function overlayRequestPath(baseDir: string, shellBuildId: string): string {
+  return NodePath.join(overlayShellRoot(baseDir, shellBuildId), MTALK_OVERLAY_REQUEST_FILE);
+}
+
+export function overlayTrialPath(baseDir: string, shellBuildId: string): string {
+  return NodePath.join(overlayShellRoot(baseDir, shellBuildId), MTALK_OVERLAY_TRIAL_FILE);
+}
+
+export function overlayStatusPath(baseDir: string, shellBuildId: string): string {
+  return NodePath.join(overlayShellRoot(baseDir, shellBuildId), MTALK_OVERLAY_STATUS_FILE);
+}
+
+export function overlayFailedPath(baseDir: string, shellBuildId: string): string {
+  return NodePath.join(overlayShellRoot(baseDir, shellBuildId), MTALK_OVERLAY_FAILED_FILE);
+}
+
+export function overlayDbBackupRoot(baseDir: string, shellBuildId: string): string {
+  return NodePath.join(overlayShellRoot(baseDir, shellBuildId), MTALK_OVERLAY_DB_BACKUP_DIRNAME);
+}
+
+export function overlayTrialSignalsDir(baseDir: string, shellBuildId: string): string {
+  return NodePath.join(
+    overlayShellRoot(baseDir, shellBuildId),
+    MTALK_OVERLAY_TRIAL_SIGNALS_DIRNAME,
+  );
+}
+
+export function overlayTrialSignalPath(
+  signalsDir: string,
+  kind: "prepared" | "committed" | "aborted",
+  trialId: string,
+): string {
+  return NodePath.join(signalsDir, `${kind}-${trialId}.json`);
+}
+
+export function resolveTrialDatabasePaths(baseDir: string): ReadonlyArray<{
+  readonly name: string;
+  readonly dbPath: string;
+}> {
+  const userDataDir = NodePath.join(baseDir, "userdata");
+  return MTALK_TRIAL_DB_FILES.map((name) => ({
+    name,
+    dbPath: NodePath.join(userDataDir, name),
+  }));
+}
+
+export function readJsonFileSync<T>(filePath: string): T | null {
+  try {
+    return JSON.parse(NodeFS.readFileSync(filePath, "utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function readJsonFile<T>(filePath: string): Promise<T | null> {
+  try {
+    return JSON.parse(await NodeFSP.readFile(filePath, "utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeJsonFileAtomic(filePath: string, value: unknown): Promise<void> {
+  const dir = NodePath.dirname(filePath);
+  await NodeFSP.mkdir(dir, { recursive: true, mode: 0o700 });
+  const tmpPath = `${filePath}.tmp-${NodeCrypto.randomBytes(6).toString("hex")}`;
+  const data = `${JSON.stringify(value, null, 2)}\n`;
+  const handle = await NodeFSP.open(tmpPath, "w", 0o600);
+  try {
+    await handle.writeFile(data, "utf8");
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  await NodeFSP.rename(tmpPath, filePath);
+}
+
+export async function swapSymlinkAtomic(target: string, linkPath: string): Promise<void> {
+  const dir = NodePath.dirname(linkPath);
+  await NodeFSP.mkdir(dir, { recursive: true, mode: 0o700 });
+  const tmpLink = `${linkPath}.tmp-${NodeCrypto.randomBytes(6).toString("hex")}`;
+  await NodeFSP.symlink(target, tmpLink);
+  try {
+    await NodeFSP.rename(tmpLink, linkPath);
+  } catch (error) {
+    await NodeFSP.rm(tmpLink, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+export function readShellBuildStampSync(resourcesPath: string): MtalkShellBuildStamp | null {
+  const raw = readJsonFileSync<Record<string, unknown>>(
+    NodePath.join(resourcesPath, "mtalk-build-info.json"),
+  );
+  if (!raw || typeof raw !== "object") return null;
+  const str = (key: string): string | null =>
+    typeof raw[key] === "string" && raw[key].trim().length > 0 ? raw[key].trim() : null;
+  return {
+    releaseTag: str("releaseTag"),
+    commit: str("commit"),
+    builtAt: str("builtAt"),
+    ...(str("releaseRepo") ? { releaseRepo: str("releaseRepo")! } : {}),
+    ...(str("arch") ? { arch: str("arch")! } : {}),
+    ...(str("githubClientId") ? { githubClientId: str("githubClientId")! } : {}),
+    shellCompatHash: str("shellCompatHash"),
+    nativeRuntimeHash: str("nativeRuntimeHash"),
+    shellBuildId: str("shellBuildId"),
+    appCodeBuildId: str("appCodeBuildId"),
+  };
+}
+
+export interface ActiveOverlayResolution {
+  readonly generationDir: string;
+  readonly entryPath: string;
+  readonly clientDir: string;
+  readonly metaPath: string;
+  readonly meta: MtalkOverlayGenerationMeta;
+}
+
+/**
+ * Synchronously validates and resolves the active overlay for a given shell stamp.
+ * Returns `null` when no valid, hash-compatible overlay is active (falling back to bundled).
+ */
+export function resolveActiveOverlaySync(input: {
+  readonly baseDir: string;
+  readonly shellStamp: MtalkShellBuildStamp | null;
+}): ActiveOverlayResolution | null {
+  const { baseDir, shellStamp } = input;
+  if (!shellStamp) return null;
+  const shellBuildId = computeShellBuildId(shellStamp);
+  const shellCompatHash = shellStamp.shellCompatHash?.trim();
+  const nativeRuntimeHash = shellStamp.nativeRuntimeHash?.trim();
+  if (!shellBuildId || !shellCompatHash || !nativeRuntimeHash) return null;
+
+  const shellRoot = overlayShellRoot(baseDir, shellBuildId);
+  const linkPath = overlayCurrentLinkPath(baseDir, shellBuildId);
+  let resolvedShellRoot: string;
+  let resolvedGenDir: string;
+  try {
+    resolvedShellRoot = NodeFS.realpathSync(shellRoot);
+    resolvedGenDir = NodeFS.realpathSync(linkPath);
+  } catch {
+    return null;
+  }
+
+  if (!resolvedGenDir.startsWith(`${resolvedShellRoot}${NodePath.sep}`)) {
+    return null;
+  }
+  const metaPath = NodePath.join(resolvedGenDir, MTALK_OVERLAY_META_FILE);
+  const meta = readJsonFileSync<MtalkOverlayGenerationMeta>(metaPath);
+  if (
+    !meta ||
+    meta.schemaVersion !== 1 ||
+    meta.shellBuildId !== shellBuildId ||
+    meta.shellCompatHash !== shellCompatHash ||
+    meta.nativeRuntimeHash !== nativeRuntimeHash
+  ) {
+    return null;
+  }
+
+  const entryPath = NodePath.join(resolvedGenDir, "bin.mjs");
+  const clientDir = NodePath.join(resolvedGenDir, "client");
+  const indexHtml = NodePath.join(clientDir, "index.html");
+  if (!NodeFS.existsSync(entryPath) || !NodeFS.existsSync(indexHtml)) {
+    return null;
+  }
+
+  return {
+    generationDir: resolvedGenDir,
+    entryPath,
+    clientDir,
+    metaPath,
+    meta,
+  };
+}

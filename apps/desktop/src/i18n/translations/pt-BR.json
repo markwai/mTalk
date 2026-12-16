@@ -107,6 +107,7 @@
   "2460235e5d97a094": "Interface salva indisponível",
   "65b878f79a7dbd5a": "Restaurar interface padrão",
   "0ab7f3c4b5dc0f32": "Restaurar interface integrada",
+  "764c48622a1a0dec": "Revert to Bundled App Code",
   "3f9808d216329e7f": "Tamanho real",
   "02adc8412a6aa3bf": "Aumentar zoom",
   "5cba23e34a00dd4f": "Diminuir zoom",
@@ -148,6 +149,7 @@
   "b08d148006722102": "O mTalk vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "cf35a8ce0f1d250c": "O mTalk não conseguiu iniciar",
   "69a36a5868b14cc0": "O mTalk não pôde iniciar",
+  "de5c3ce31a1b99cd": "Revert to bundled app code",
   "74d4711a4b0cb1a9": "Permita o mTalk em Ajustes do Sistema › Privacidade e Segurança e reinicie o mTalk.",
   "46166c123281a697": [
     "O serviço pode ainda estar iniciando. Se T3CODE_HOST estiver definido em service.env, use um endereço de loopback (127.0.0.1, localhost ou ::1) e reinicie o serviço. Para compartilhar pela rede, use mtalk up --lan. Log do serviço: ",

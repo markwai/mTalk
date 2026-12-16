@@ -30,6 +30,7 @@ import type { serveCommand, startCommand } from "./cli/serverCommand.ts";
 import { sharedServerCommandFlags } from "./cli/serverFlags.ts";
 import type { serviceCommand } from "./cli/service.ts";
 import type { servicePreflightCommand } from "./cli/servicePreflight.ts";
+import type { overlayDbCommand } from "./mtalk/overlay/overlayDbCommand.ts";
 import type { speechWorkerCommand } from "./cli/speechWorker.ts";
 import type { sshHelperCommand } from "./cli/sshHelper.ts";
 import type { themeCommand } from "./cli/theme.ts";
@@ -139,6 +140,7 @@ type LoadedCliSubcommand =
   | typeof speechWorkerCommand
   | typeof sshHelperCommand
   | typeof servicePreflightCommand
+  | typeof overlayDbCommand
   | typeof themeCommand
   | typeof settingsCommand
   | typeof docsCommand
@@ -296,6 +298,11 @@ function makeSubcommandEntries(
       name: "__service-preflight",
       unlisted: true,
       load: () => import("./cli/servicePreflight.ts").then((m) => m.servicePreflightCommand),
+    },
+    {
+      name: "__overlay-db",
+      unlisted: true,
+      load: () => import("./mtalk/overlay/overlayDbCommand.ts").then((m) => m.overlayDbCommand),
     },
     {
       name: "theme",

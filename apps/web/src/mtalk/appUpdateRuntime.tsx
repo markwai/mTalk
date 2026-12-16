@@ -65,7 +65,10 @@ export const mtalkAppUpdateDependencies: AppUpdateDependencies = {
     const result = await runAtomCommand(
       appAtomRegistry,
       mtalkRemoteEnvironment.updateApply,
-      { environmentId: target.environmentId, input: { tag: target.tag } },
+      {
+        environmentId: target.environmentId,
+        input: { tag: target.tag, ...(target.force ? { force: true } : {}) },
+      },
       { reportFailure: false, signal },
     );
     if (result._tag === "Success") return result.value;

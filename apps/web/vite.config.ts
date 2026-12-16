@@ -470,6 +470,10 @@ export default defineConfig(({ command, mode }) => {
       ),
       "import.meta.env.VITE_RELEASE_CHANNEL": JSON.stringify(configuredReleaseChannel),
       "import.meta.env.APP_VERSION": JSON.stringify(configuredAppVersion),
+      "import.meta.env.VITE_MTALK_BUILD_ID": JSON.stringify(
+        process.env.VITE_MTALK_BUILD_ID?.trim() ||
+          `${configuredAppVersion}-${Date.now().toString(36)}`,
+      ),
     },
     resolve: {
       tsconfigPaths: true,

@@ -1,4 +1,5 @@
 import * as DesktopServiceAttach from "../mtalk/DesktopServiceAttach.ts";
+import * as DesktopOverlay from "../mtalk/DesktopOverlay.ts";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
 import * as Deferred from "effect/Deferred";
@@ -214,8 +215,10 @@ const startLocalBackend = Effect.gen(function* () {
   const settings = yield* desktopSettings.get;
   const electronProtocol = yield* ElectronProtocol.ElectronProtocol;
   const frontend = yield* DesktopCustomFrontend.DesktopCustomFrontend;
+  const desktopOverlay = yield* DesktopOverlay.DesktopOverlay;
   yield* electronProtocol.registerDesktopProtocol({
     custom: frontend.current,
+    overlay: desktopOverlay.currentClientSource,
     scheme: ElectronProtocol.getDesktopScheme(environment.isDevelopment),
     ...(environment.isDevelopment
       ? { targetOrigin: Option.getOrThrow(environment.devServerUrl) }
@@ -313,8 +316,10 @@ const startLocalBackend = Effect.gen(function* () {
   if (settings.wslOnly === true && settings.wslBackendEnabled === true) {
     yield* desktopWindow.showConnectingSplash;
   }
+  yield* desktopOverlay.reconcileAtBoot;
   yield* primaryBackend.start;
   yield* logBootstrapInfo("bootstrap backend start requested");
+  yield* Effect.forkScoped(desktopOverlay.startWatcher(primaryBackend));
   yield* Effect.forkScoped(restartOnFeatureFlagChange(primaryBackend));
   // The renderer asks for this token first; minting it at readiness saves a round trip.
   yield* Effect.forkScoped(
@@ -446,6 +451,7 @@ const startup = Effect.gen(function* () {
   yield* appIdentity.configure;
   yield* lifecycle.register;
   const languageReady = yield* Deferred.make<void>();
+  const desktopWindow = yield* DesktopWindow.DesktopWindow;
   const lifecycleContext =
     yield* Effect.context<DesktopLifecycle.DesktopLifecycleRuntimeServices>();
   yield* clerk.configure({
@@ -454,6 +460,7 @@ const startup = Effect.gen(function* () {
         .relaunch(reason, { execPath, reportFailure })
         .pipe(Effect.provideContext(lifecycleContext)),
     awaitLanguageReady: Deferred.await(languageReady),
+    activate: desktopWindow.activate.pipe(Effect.ignore),
   });
 
   yield* electronApp.whenReady.pipe(

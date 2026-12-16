@@ -59,6 +59,7 @@ export type DesktopProtocolRegistrationInput = {
   readonly scheme: string;
   readonly clerkFrontendApiHostname: string | undefined;
   readonly custom: () => CustomFrontendSource | undefined;
+  readonly overlay?: () => { readonly assetDirectory: string } | undefined;
 } & ({ readonly assetDirectory: string } | { readonly targetOrigin: URL });
 
 export class ElectronProtocol extends Context.Service<
@@ -177,9 +178,11 @@ const serveDesktopAsset = Effect.fn("desktop.protocol.serveAsset")(function* (
     contents.buffer instanceof ArrayBuffer
       ? new Uint8Array(contents.buffer, contents.byteOffset, contents.byteLength)
       : new Uint8Array(contents);
+  const contentType = Option.getOrElse(Mime.getType(filePath), () => "application/octet-stream");
   return new Response(request.method === "HEAD" ? null : body, {
     headers: {
-      "content-type": Option.getOrElse(Mime.getType(filePath), () => "application/octet-stream"),
+      "content-type": contentType,
+      ...(local && contentType === "text/html" ? { "cache-control": "no-cache" } : {}),
     },
   });
 });
@@ -208,10 +211,11 @@ export const make = Effect.gen(function* () {
           try: () => {
             Electron.protocol.handle(input.scheme, async (request) => {
               const custom = input.custom();
-              const source = custom ?? input;
+              const overlay = custom ? undefined : input.overlay?.();
+              const source = custom ?? overlay ?? input;
               const response = await runPromise(
                 "assetDirectory" in source
-                  ? serveDesktopAsset(request, source.assetDirectory, !!custom)
+                  ? serveDesktopAsset(request, source.assetDirectory, !!(custom || overlay))
                   : proxyRequest(request, source, DESKTOP_HOST).pipe(
                       Effect.catchTags({
                         ElectronProtocolFetchError: (error) =>

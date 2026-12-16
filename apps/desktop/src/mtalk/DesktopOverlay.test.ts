@@ -1,0 +1,407 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Test fixtures create real temp overlay trees and symlinks on disk.
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
+import * as NodePathService from "@effect/platform-node/NodePath";
+
+import {
+  computeShellBuildId,
+  MTALK_OVERLAY_META_FILE,
+  MTALK_OVERLAY_TRIAL_DIR_ENV,
+  MTALK_OVERLAY_TRIAL_ID_ENV,
+  overlayCurrentLinkPath,
+  overlayGenerationDir,
+  overlayRequestPath,
+  overlayStatusPath,
+  overlayTrialPath,
+  overlayTrialSignalPath,
+  readJsonFileSync,
+  swapSymlinkAtomic,
+  writeJsonFileAtomic,
+  type MtalkOverlayStatus,
+} from "@t3tools/shared/mtalk/overlay";
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+
+import { renderCliShim } from "../app/DesktopCliShim.ts";
+import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import type { DesktopBackendInstance } from "../backend/DesktopBackendManager.ts";
+import * as ElectronDialog from "../electron/ElectronDialog.ts";
+import { makeDesktopOverlayService, type BundledDbRunner } from "./DesktopOverlay.ts";
+
+function makeTempDir(prefix: string): string {
+  return NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), prefix));
+}
+
+function makeFakeEnvironment(baseDir: string, resourcesPath: string, pathService: Path.Path) {
+  return DesktopEnvironment.DesktopEnvironment.of({
+    path: pathService,
+    dirname: "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron",
+    platform: "darwin",
+    processArch: "arm64",
+    isPackaged: true,
+    isDevelopment: false,
+    appVersion: "0.0.1",
+    appPath: "/Applications/mTalk.app/Contents/Resources/app.asar",
+    resourcesPath,
+    homeDirectory: baseDir,
+    appDataDirectory: baseDir,
+    baseDir,
+    configuredT3Home: Option.some(baseDir),
+    stateDir: NodePath.join(baseDir, "userdata"),
+    desktopSettingsPath: NodePath.join(baseDir, "userdata", "desktop-settings.json"),
+    clientSettingsPath: NodePath.join(baseDir, "userdata", "client-settings.json"),
+    savedEnvironmentRegistryPath: NodePath.join(baseDir, "userdata", "saved-environments.json"),
+    serverSettingsPath: NodePath.join(baseDir, "userdata", "settings.json"),
+    logDir: NodePath.join(baseDir, "userdata", "logs"),
+    browserArtifactsDir: NodePath.join(baseDir, "userdata", "browser-artifacts"),
+    rootDir: "/Applications/mTalk.app/Contents/Resources/app.asar",
+    appRoot: "/Applications/mTalk.app/Contents/Resources/app.asar",
+    serverRoot: "/Applications/mTalk.app/Contents/Resources/app.asar",
+    backendEntryPath:
+      "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+    clientAssetsDir: "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/client",
+    backendCwd: baseDir,
+    preloadPath:
+      "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/preload.cjs",
+    previewPickPreloadPath:
+      "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/preview-pick-preload.cjs",
+    compileCachePath:
+      "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/compileCache.cjs",
+    overlayHookPath:
+      "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/mtalk/overlayHook.cjs",
+    appUpdateYmlPath: NodePath.join(resourcesPath, "app-update.yml"),
+    devServerUrl: Option.none(),
+    devRemoteT3ServerEntryPath: Option.none(),
+    configuredBackendPort: Option.none(),
+    commitHashOverride: Option.none(),
+    otlpTracesUrl: Option.none(),
+    otlpMetricsUrl: Option.none(),
+    otlpLogsUrl: Option.none(),
+    otlpExportIntervalMs: 60_000,
+    otlpHeaders: Option.none(),
+    otlpProtocol: "http/protobuf",
+    branding: {
+      displayName: "mTalk",
+      stageLabel: "Beta",
+      windowTitle: "mTalk",
+    } as never,
+    displayName: "mTalk",
+    appUserModelId: "com.markwai.mtalk",
+    linuxDesktopEntryName: "mtalk",
+    linuxApplicationsDir: baseDir,
+    desktopLauncherPath: Option.none(),
+    appImagePath: Option.none(),
+    defaultDesktopSettings: {} as never,
+    runtimeInfo: {} as never,
+    resolvePickFolderDefaultPath: () => Option.none(),
+    resolveResourcePathCandidates: () => [],
+  });
+}
+
+function makeFakeDialog(errors: Array<{ title: string; content: string }>) {
+  return ElectronDialog.ElectronDialog.of({
+    pickFolder: () => Effect.succeedNone,
+    pickFiles: () => Effect.succeed([]),
+    showMessageBox: () => Effect.succeed({ response: 0, checkboxChecked: false }),
+    showMessageBoxSync: () => Effect.succeed(0),
+    showErrorBox: (title, content) =>
+      Effect.sync(() => {
+        errors.push({ title, content });
+      }),
+  });
+}
+
+function seedShellStamp(resourcesPath: string) {
+  const stamp = {
+    releaseTag: "fleet-20261216-010000",
+    commit: "1111111",
+    builtAt: "2026-12-16T01:00:00.000Z",
+    releaseRepo: "markwai/mTalk",
+    arch: "arm64",
+    shellCompatHash: "compat-123",
+    nativeRuntimeHash: "native-456",
+  };
+  NodeFS.writeFileSync(
+    NodePath.join(resourcesPath, "mtalk-build-info.json"),
+    JSON.stringify(stamp, null, 2),
+  );
+  return { ...stamp, shellBuildId: computeShellBuildId(stamp)! };
+}
+
+function seedOverlayGen(
+  baseDir: string,
+  shell: ReturnType<typeof seedShellStamp>,
+  generationId: string,
+  releaseTag: string,
+) {
+  const dir = overlayGenerationDir(baseDir, shell.shellBuildId, generationId);
+  NodeFS.mkdirSync(NodePath.join(dir, "client"), { recursive: true });
+  NodeFS.writeFileSync(NodePath.join(dir, "bin.mjs"), "console.log('overlay');\n");
+  NodeFS.writeFileSync(NodePath.join(dir, "client", "index.html"), "<html>overlay</html>");
+  NodeFS.writeFileSync(
+    NodePath.join(dir, MTALK_OVERLAY_META_FILE),
+    JSON.stringify({
+      schemaVersion: 1,
+      generationId,
+      releaseTag,
+      commit: "2222222",
+      builtAt: "2026-12-16T02:00:00.000Z",
+      appCodeBuildId: "appcode-2222",
+      shellBuildId: shell.shellBuildId,
+      shellCompatHash: shell.shellCompatHash,
+      nativeRuntimeHash: shell.nativeRuntimeHash,
+      source: "release",
+    }),
+  );
+  return dir;
+}
+
+describe("DesktopOverlay supervisor", () => {
+  it.live("commits a healthy overlay trial after prepared signal and discards backup", () =>
+    Effect.gen(function* () {
+      const tmp = makeTempDir("mtalk-desktop-overlay-ok-");
+      const baseDir = NodePath.join(tmp, "home");
+      const resourcesPath = NodePath.join(tmp, "resources");
+      NodeFS.mkdirSync(baseDir, { recursive: true });
+      NodeFS.mkdirSync(resourcesPath, { recursive: true });
+      const shell = seedShellStamp(resourcesPath);
+      const genId = "fleet-20261216-020000-appcode";
+      seedOverlayGen(baseDir, shell, genId, "fleet-20261216-020000");
+
+      const dbActions: Array<string> = [];
+      const dbRunner: BundledDbRunner = {
+        run: async (action) => {
+          dbActions.push(action);
+          return action === "blocker" ? { blocker: null } : { ok: true };
+        },
+      };
+      const dialogErrors: Array<{ title: string; content: string }> = [];
+
+      try {
+        const pathService = yield* Path.Path;
+        const overlay = yield* makeDesktopOverlayService({ dbRunner }).pipe(
+          Effect.provideService(
+            DesktopEnvironment.DesktopEnvironment,
+            makeFakeEnvironment(baseDir, resourcesPath, pathService),
+          ),
+          Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog(dialogErrors)),
+        );
+
+        const backend = {
+          start: Effect.gen(function* () {
+            const launch = yield* overlay.resolveLaunchOverride({
+              bundledEntryPath:
+                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+              bundledArgs: [
+                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "--bootstrap-fd",
+                "3",
+              ],
+            });
+            const trialDir = launch.envPatch[MTALK_OVERLAY_TRIAL_DIR_ENV];
+            const trialId = launch.envPatch[MTALK_OVERLAY_TRIAL_ID_ENV];
+            if (trialDir && trialId) {
+              yield* Effect.promise(() =>
+                writeJsonFileAtomic(overlayTrialSignalPath(trialDir, "prepared", trialId), {
+                  trialId,
+                }),
+              );
+            }
+          }),
+          stop: () => Effect.void,
+        } as unknown as DesktopBackendInstance;
+
+        yield* Effect.promise(() =>
+          writeJsonFileAtomic(overlayRequestPath(baseDir, shell.shellBuildId), {
+            schemaVersion: 1,
+            requestId: "req-ok-1",
+            action: "activate",
+            generationId: genId,
+            releaseTag: "fleet-20261216-020000",
+            requestedAt: "2026-12-16T02:00:00.000Z",
+          }),
+        );
+
+        const watcherFiber = yield* Effect.forkChild(overlay.startWatcher(backend));
+        const statusFile = overlayStatusPath(baseDir, shell.shellBuildId);
+        yield* Effect.promise(() =>
+          expect
+            .poll(() => readJsonFileSync<MtalkOverlayStatus>(statusFile)?.state, { timeout: 2_000 })
+            .toBe("succeeded"),
+        );
+        const status = readJsonFileSync<MtalkOverlayStatus>(statusFile);
+        yield* Fiber.interrupt(watcherFiber);
+
+        expect(status?.state).toBe("succeeded");
+        expect(overlay.isOverlayActive()).toBe(true);
+        expect(overlay.activeReleaseTag()).toBe("fleet-20261216-020000");
+        expect(dbActions).toEqual(["blocker", "backup", "discard"]);
+        expect(NodeFS.existsSync(overlayTrialPath(baseDir, shell.shellBuildId))).toBe(false);
+      } finally {
+        NodeFS.rmSync(tmp, { recursive: true, force: true });
+      }
+    }).pipe(Effect.provide(NodePathService.layer)),
+  );
+
+  it.live("rolls back databases when candidate exits before prepared", () =>
+    Effect.gen(function* () {
+      const tmp = makeTempDir("mtalk-desktop-overlay-fail-");
+      const baseDir = NodePath.join(tmp, "home");
+      const resourcesPath = NodePath.join(tmp, "resources");
+      NodeFS.mkdirSync(baseDir, { recursive: true });
+      NodeFS.mkdirSync(resourcesPath, { recursive: true });
+      const shell = seedShellStamp(resourcesPath);
+      const genId = "fleet-20261216-030000-bad";
+      seedOverlayGen(baseDir, shell, genId, "fleet-20261216-030000");
+
+      const dbActions: Array<string> = [];
+      const dbRunner: BundledDbRunner = {
+        run: async (action) => {
+          dbActions.push(action);
+          return action === "blocker" ? { blocker: null } : { ok: true };
+        },
+      };
+
+      try {
+        const pathService = yield* Path.Path;
+        const overlay = yield* makeDesktopOverlayService({ dbRunner }).pipe(
+          Effect.provideService(
+            DesktopEnvironment.DesktopEnvironment,
+            makeFakeEnvironment(baseDir, resourcesPath, pathService),
+          ),
+          Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog([])),
+        );
+
+        const backend = {
+          start: Effect.gen(function* () {
+            const launch = yield* overlay.resolveLaunchOverride({
+              bundledEntryPath:
+                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+              bundledArgs: [
+                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "--bootstrap-fd",
+                "3",
+              ],
+            });
+            if (launch.onTrialExit) {
+              yield* launch.onTrialExit({ reason: "code 1", code: Option.some(1) });
+            }
+          }),
+          stop: () => Effect.void,
+        } as unknown as DesktopBackendInstance;
+
+        yield* Effect.promise(() =>
+          writeJsonFileAtomic(overlayRequestPath(baseDir, shell.shellBuildId), {
+            schemaVersion: 1,
+            requestId: "req-fail-1",
+            action: "activate",
+            generationId: genId,
+            releaseTag: "fleet-20261216-030000",
+            requestedAt: "2026-12-16T03:00:00.000Z",
+          }),
+        );
+
+        const watcherFiber = yield* Effect.forkChild(overlay.startWatcher(backend));
+        const statusFile = overlayStatusPath(baseDir, shell.shellBuildId);
+        yield* Effect.promise(() =>
+          expect
+            .poll(() => readJsonFileSync<MtalkOverlayStatus>(statusFile)?.state, { timeout: 2_000 })
+            .toBe("rolled-back"),
+        );
+        const status = readJsonFileSync<MtalkOverlayStatus>(statusFile);
+        yield* Fiber.interrupt(watcherFiber);
+
+        expect(status?.state).toBe("rolled-back");
+        expect(overlay.isOverlayActive()).toBe(false);
+        expect(dbActions).toEqual(["blocker", "backup", "restore", "discard"]);
+      } finally {
+        NodeFS.rmSync(tmp, { recursive: true, force: true });
+      }
+    }).pipe(Effect.provide(NodePathService.layer)),
+  );
+
+  it.live("restores overlay and shows dialog if reverting to bundled exits 76", () =>
+    Effect.gen(function* () {
+      const tmp = makeTempDir("mtalk-desktop-overlay-revert76-");
+      const baseDir = NodePath.join(tmp, "home");
+      const resourcesPath = NodePath.join(tmp, "resources");
+      NodeFS.mkdirSync(baseDir, { recursive: true });
+      NodeFS.mkdirSync(resourcesPath, { recursive: true });
+      const shell = seedShellStamp(resourcesPath);
+      const genId = "fleet-20261216-040000-mig";
+      seedOverlayGen(baseDir, shell, genId, "fleet-20261216-040000");
+      yield* Effect.promise(() =>
+        swapSymlinkAtomic(`gen-${genId}`, overlayCurrentLinkPath(baseDir, shell.shellBuildId)),
+      );
+
+      const dialogErrors: Array<{ title: string; content: string }> = [];
+
+      try {
+        const pathService = yield* Path.Path;
+        const overlay = yield* makeDesktopOverlayService({
+          dbRunner: { run: async () => ({ ok: true }) },
+        }).pipe(
+          Effect.provideService(
+            DesktopEnvironment.DesktopEnvironment,
+            makeFakeEnvironment(baseDir, resourcesPath, pathService),
+          ),
+          Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog(dialogErrors)),
+        );
+
+        expect(overlay.isOverlayActive()).toBe(true);
+
+        const backend = {
+          start: Effect.gen(function* () {
+            const launch = yield* overlay.resolveLaunchOverride({
+              bundledEntryPath:
+                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+              bundledArgs: [
+                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "--bootstrap-fd",
+                "3",
+              ],
+            });
+            if (launch.onTrialExit) {
+              yield* launch.onTrialExit({ reason: "incompatible database", code: Option.some(76) });
+            }
+          }),
+          stop: () => Effect.void,
+        } as unknown as DesktopBackendInstance;
+
+        const reverted = yield* overlay.revertToBundled({ backend });
+        expect(reverted).toBe(false);
+        expect(overlay.isOverlayActive()).toBe(true);
+        expect(dialogErrors.length).toBe(1);
+      } finally {
+        NodeFS.rmSync(tmp, { recursive: true, force: true });
+      }
+    }).pipe(Effect.provide(NodePathService.layer)),
+  );
+
+  it("renders direct CLI shim that pins service/__overlay-db to bundled and routes others to active overlay", () => {
+    const shim = renderCliShim({
+      target: {
+        kind: "direct",
+        executable: "/Applications/mTalk.app/Contents/MacOS/mTalk",
+        entry: "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+        overlay: {
+          shellBuildId: "abcd1234ef567890",
+          asarRoot: "/Applications/mTalk.app/Contents/Resources/app.asar",
+          hookPath:
+            "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/overlayHook.cjs",
+        },
+      },
+      shimPath: "/Users/test/.mtalk/bin/mtalk",
+      t3Home: "/Users/test/.mtalk",
+    });
+    expect(shim).toContain('if [ "$1" != "service" ] && [ "$1" != "__overlay-db" ]; then');
+    expect(shim).toContain("/overlays/abcd1234ef567890/current");
+    expect(shim).toContain("--require");
+    expect(shim).toContain("overlayHook.cjs");
+  });
+});

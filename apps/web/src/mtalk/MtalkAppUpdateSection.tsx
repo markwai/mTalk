@@ -30,6 +30,10 @@ export function MtalkAppUpdateSection() {
   );
   const [updateCheck, setUpdateCheck] = useState<MtalkUpdateCheckResult | null>(null);
   const [checking, setChecking] = useState(false);
+  const [blockedByTurns, setBlockedByTurns] = useState<{
+    readonly count: number;
+    readonly message: string;
+  } | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads current app build info and checks latest GitHub Release on mount
   useEffect(() => {
@@ -75,14 +79,22 @@ export function MtalkAppUpdateSection() {
     setChecking(false);
   };
 
-  const handleApply = async () => {
+  const handleApply = async (force = false) => {
     if (!updateCheck?.latestTag) return;
+    setBlockedByTurns(null);
     const result = await updateMtalkAppFromSettings({
       environmentId: primaryEnvironmentId,
       label: gt`This Mac`,
       tag: updateCheck.latestTag,
       local: true,
+      ...(force ? { force: true } : {}),
     });
+    if (result?.blockedByActiveWork) {
+      setBlockedByTurns({
+        count: result.activeTurnCount ?? 1,
+        message: result.failure ?? gt`Active agent turns are running.`,
+      });
+    }
     if (result?.check) setUpdateCheck(result.check);
   };
 
@@ -102,6 +114,18 @@ export function MtalkAppUpdateSection() {
                 </T>
                 {updateCheck.current.commit ? (
                   <span className="font-mono"> ({updateCheck.current.commit})</span>
+                ) : null}
+                {updateCheck.current.overlayActive &&
+                updateCheck.current.components?.shell.releaseTag ? (
+                  <span className="text-muted-foreground">
+                    {" · "}
+                    <T>
+                      app-code overlay on shell{" "}
+                      <span className="font-mono">
+                        <Var>{updateCheck.current.components.shell.releaseTag}</Var>
+                      </span>
+                    </T>
+                  </span>
                 ) : null}
               </>
             ) : (
@@ -125,11 +149,30 @@ export function MtalkAppUpdateSection() {
           </>
         }
         status={
-          updateCheck?.updateAvailable && updateCheck.current.canSelfUpdate ? (
-            <T>
-              Updates restart the app and any installed background service, interrupting running
-              turns and terminals.
-            </T>
+          blockedByTurns ? (
+            <div className="flex flex-wrap items-center gap-2 text-warning">
+              <span>{blockedByTurns.message}</span>
+              <Button
+                size="xs"
+                variant="destructive"
+                disabled={appUpdateBusy}
+                onClick={() => void handleApply(true)}
+              >
+                <T>Restart now</T>
+              </Button>
+            </div>
+          ) : updateCheck?.updateAvailable && updateCheck.current.canSelfUpdate ? (
+            updateCheck.plannedTier === "app-code" ? (
+              <T>
+                Fast app-code update: restarts the local server without replacing mTalk.app. Active
+                agent turns pause the update until finished or overridden.
+              </T>
+            ) : (
+              <T>
+                Updates restart the app and any installed background service, interrupting running
+                turns and terminals.
+              </T>
+            )
           ) : null
         }
         control={

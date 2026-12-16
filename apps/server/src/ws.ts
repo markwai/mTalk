@@ -378,7 +378,6 @@ import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 
-const mtalkBuild = readAboutBuildInfo();
 const mtalkNoUsageHost = {
   mtalkUsageHost: null,
   mtalkUsageHostWritable: false,
@@ -2479,7 +2478,7 @@ export const layerServerConfigWsRpc = (options: {
           secretProviderSettings: true,
           secretReferences: true,
           secretRequestReferences: true,
-          mtalkBuild,
+          mtalkBuild: readAboutBuildInfo(),
           mtalkUsageDetection: true,
           mtalkUsageGathering: Option.isSome(usageGathering),
           // An explicit undefined fails the RPC encoder's JSON check, so omit the key instead.

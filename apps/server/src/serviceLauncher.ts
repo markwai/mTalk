@@ -626,7 +626,7 @@ async function startOnlineDatabaseBackup(
 }
 
 // Preserve completed backups; restarted trials may already have changed the live database.
-async function backupDatabaseOnce(
+export async function backupDatabaseOnce(
   baseDir: string,
   pending: PendingServiceUpdate,
   signal: AbortSignal,
@@ -659,7 +659,7 @@ async function backupDatabaseOnce(
 const restoreMarkerPath = (baseDir: string, updateId: string) =>
   NodePath.join(databaseBackupDir(baseDir, updateId), RESTORE_MARKER);
 
-const databaseRestorePending = (baseDir: string, pending: PendingServiceUpdate) =>
+export const databaseRestorePending = (baseDir: string, pending: PendingServiceUpdate) =>
   pathExists(restoreMarkerPath(baseDir, pending.id));
 
 // Mark before live writes so recovery cannot boot a partial restore.
@@ -699,7 +699,7 @@ async function restoreTarget(path: string): Promise<string> {
   throw new Error(`Too many symbolic links resolving ${path}.`);
 }
 
-async function restoreDatabaseBackup(
+export async function restoreDatabaseBackup(
   baseDir: string,
   pending: PendingServiceUpdate,
 ): Promise<void> {
@@ -729,7 +729,7 @@ async function restoreDatabaseBackup(
   for (const directory of directories) await syncDirectory(directory);
 }
 
-async function discardDatabaseBackup(
+export async function discardDatabaseBackup(
   baseDir: string,
   updateId: string,
   removeStaging: (stagingDir: string) => Promise<void> = (stagingDir) =>

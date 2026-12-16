@@ -1159,7 +1159,13 @@ export const ServerConfig = Schema.Struct({
   /** A secret request card may be answered with a secret provider reference. */
   secretRequestReferences: Schema.optionalKey(Schema.Boolean),
   mtalkBuild: Schema.optionalKey(
-    Schema.Struct({ commit: Schema.NullOr(Schema.String), builtAt: Schema.NullOr(Schema.String) }),
+    Schema.Struct({
+      commit: Schema.NullOr(Schema.String),
+      builtAt: Schema.NullOr(Schema.String),
+      releaseTag: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      appCodeBuildId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      overlayActive: Schema.optionalKey(Schema.Boolean),
+    }),
   ),
   mtalkHubAccounts: Schema.optionalKey(Schema.Boolean),
   mtalkHubCapabilityProbe: Schema.optionalKey(Schema.Boolean),

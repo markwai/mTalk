@@ -31,6 +31,7 @@ import * as DesktopState from "../app/DesktopState.ts";
 import * as DesktopServerExposure from "./DesktopServerExposure.ts";
 import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
+import * as DesktopOverlay from "../mtalk/DesktopOverlay.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
 import * as DesktopWslServerTree from "../wsl/DesktopWslServerTree.ts";
 
@@ -539,6 +540,7 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
   > {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
+    const desktopOverlay = yield* DesktopOverlay.DesktopOverlay;
     const backendExposure = yield* serverExposure.backendConfig;
 
     const bootstrap = {
@@ -564,16 +566,22 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       ...buildObservabilityFragment(input.observabilitySettings),
     };
 
+    const bundledArgs = [
+      ...(environment.isPackaged ? ["--require", environment.compileCachePath] : []),
+      environment.backendEntryPath,
+      "--bootstrap-fd",
+      "3",
+    ];
+    const overlayLaunch = yield* desktopOverlay.resolveLaunchOverride({
+      bundledEntryPath: environment.backendEntryPath,
+      bundledArgs,
+    });
+
     return {
       executablePath: process.execPath,
       // Packaged builds have a separate cache; --require prevents cache settings leaking to provider subprocesses.
-      args: [
-        ...(environment.isPackaged ? ["--require", environment.compileCachePath] : []),
-        environment.backendEntryPath,
-        "--bootstrap-fd",
-        "3",
-      ],
-      entryPath: environment.backendEntryPath,
+      args: overlayLaunch.args,
+      entryPath: overlayLaunch.entryPath,
       cwd: environment.backendCwd,
       env: {
         ...backendChildEnvPatch(),
@@ -581,6 +589,7 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
         T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
         T3CODE_CLI_PATH: Option.getOrUndefined(input.cliPath),
         [DESKTOP_HOST_SCOPE_ENV]: input.hostScope,
+        ...overlayLaunch.envPatch,
       },
       extendEnv: true,
       bootstrap,
@@ -588,6 +597,8 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       httpBaseUrl: backendExposure.httpBaseUrl,
       captureOutput: true,
       preflightFailure: Option.none(),
+      ...(overlayLaunch.suppressRestartOnExit ? { suppressRestartOnExit: true } : {}),
+      ...(overlayLaunch.onTrialExit ? { onTrialExit: overlayLaunch.onTrialExit } : {}),
     } satisfies DesktopBackendManager.DesktopBackendStartConfig;
   },
 );

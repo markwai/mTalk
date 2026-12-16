@@ -8,6 +8,7 @@ export interface MtalkAppUpdateTarget {
   readonly label: string;
   readonly tag: string;
   readonly local: boolean;
+  readonly force?: boolean;
 }
 
 export type MtalkAppCheck =
@@ -81,6 +82,8 @@ export interface AppUpdateDependencies {
   ) => Promise<{
     readonly started: boolean;
     readonly message: string;
+    readonly blockedByActiveWork?: boolean;
+    readonly activeTurnCount?: number;
   }>;
   readonly check: (environmentId: EnvironmentId, signal: AbortSignal) => Promise<MtalkAppCheck>;
   readonly subscribe: (
@@ -94,6 +97,8 @@ export interface AppUpdateOutcome {
   readonly started: boolean;
   readonly failure: string | null;
   readonly check?: MtalkUpdateCheckResult;
+  readonly blockedByActiveWork?: boolean;
+  readonly activeTurnCount?: number;
 }
 
 export function applyAndWaitForMtalkUpdate(
@@ -118,7 +123,11 @@ export function applyAndWaitForMtalkUpdate(
     let stopRetry = () => {};
     let stopNudge = () => {};
     let unsubscribe = () => {};
-    const settle = (failure: string | null, check?: MtalkUpdateCheckResult) => {
+    const settle = (
+      failure: string | null,
+      check?: MtalkUpdateCheckResult,
+      extra?: { readonly blockedByActiveWork?: boolean; readonly activeTurnCount?: number },
+    ) => {
       if (settled) return;
       settled = true;
       controller.abort();
@@ -126,7 +135,13 @@ export function applyAndWaitForMtalkUpdate(
       stopRetry();
       stopNudge();
       unsubscribe();
-      finish({ started, failure, ...(check ? { check } : {}) });
+      finish({
+        started,
+        failure,
+        ...(check ? { check } : {}),
+        ...(extra?.blockedByActiveWork ? { blockedByActiveWork: true } : {}),
+        ...(extra?.activeTurnCount !== undefined ? { activeTurnCount: extra.activeTurnCount } : {}),
+      });
     };
     const verify = async () => {
       if (settled || !started || !reconnected || !connected || checkingGeneration === generation)
@@ -194,8 +209,16 @@ export function applyAndWaitForMtalkUpdate(
       .apply(target, controller.signal)
       .then((result) => {
         if (settled) return;
-        if (!result.started) settle(result.message);
-        else startLanding();
+        if (!result.started) {
+          settle(result.message, undefined, {
+            ...(result.blockedByActiveWork ? { blockedByActiveWork: true } : {}),
+            ...(result.activeTurnCount !== undefined
+              ? { activeTurnCount: result.activeTurnCount }
+              : {}),
+          });
+        } else {
+          startLanding();
+        }
       })
       .catch((error: unknown) => settle(error instanceof Error ? error.message : String(error)));
   });

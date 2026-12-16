@@ -19,6 +19,7 @@ import type { BackendStartupFailure } from "../backend/DesktopBackendManager.ts"
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
 import * as DesktopState from "./DesktopState.ts";
+import * as DesktopOverlay from "../mtalk/DesktopOverlay.ts";
 
 const RELEASES_URL = "https://github.com/markwai/mTalk/releases";
 // Buttons are plain links to this host; will-navigate cancels them and runs the action.
@@ -35,7 +36,7 @@ export type StartupRecoveryOffer =
   | { readonly _tag: "Releases" }
   | { readonly _tag: "ManagedPolicy" };
 
-const STARTUP_RECOVERY_ACTIONS = ["update", "releases", "copy", "quit"] as const;
+const STARTUP_RECOVERY_ACTIONS = ["update", "revert-overlay", "releases", "copy", "quit"] as const;
 type StartupRecoveryAction = (typeof STARTUP_RECOVERY_ACTIONS)[number];
 
 // Even a build that failed before readiness may have migrated the database past the last good version.
@@ -125,6 +126,7 @@ function buildStartupRecoveryHtml(input: {
   readonly failure: BackendStartupFailure;
   readonly offer: StartupRecoveryOffer;
   readonly logDir: string;
+  readonly overlayActive?: boolean;
 }): string {
   const offer = describeOffer(input.offer);
   const output = input.failure.output.trim();
@@ -149,7 +151,7 @@ pre{flex:1;min-height:60px;margin:0;overflow:auto;background:var(--code);border:
 <h1>${title}</h1>
 <p>${escapeHtml(input.failure.reason)}</p>
 <p>${escapeHtml(offer.text)}</p>
-<div class="actions">${offer.action}${actionLink("copy", m(msg("Copy details")))}${actionLink("quit", m(msg({ context: "button, quits the app" })`Quit`))}</div>
+<div class="actions">${offer.action}${input.overlayActive ? actionLink("revert-overlay", m(msg("Revert to bundled app code")), true) : ""}${actionLink("copy", m(msg("Copy details")))}${actionLink("quit", m(msg({ context: "button, quits the app" })`Quit`))}</div>
 <pre>${escapeHtml(output.length > 0 ? output : m(msg("The server wrote no output.")))}</pre>
 <p class="muted">${escapeHtml(footer)}</p>
 </body></html>`;
@@ -171,6 +173,7 @@ export const listen: Effect.Effect<
   const { primaryBackendStartup, quitting } = yield* DesktopState.DesktopState;
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  const desktopOverlay = yield* DesktopOverlay.DesktopOverlay;
   const electronApp = yield* ElectronApp.ElectronApp;
   const electronShell = yield* ElectronShell.ElectronShell;
   const electronTheme = yield* ElectronTheme.ElectronTheme;
@@ -200,6 +203,7 @@ export const listen: Effect.Effect<
       failure: failure.value,
       offer: yield* offer,
       logDir: environment.logDir,
+      overlayActive: desktopOverlay.isOverlayActive(),
     });
     if ((yield* Ref.getAndSet(renderedHtmlRef, html)) === html) return;
     void window.value.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
@@ -225,6 +229,9 @@ export const listen: Effect.Effect<
         }
         return;
       }
+      case "revert-overlay":
+        yield* desktopOverlay.revertToBundled().pipe(Effect.ignore);
+        return;
       case "releases":
         yield* electronShell.openExternal(RELEASES_URL);
         return;

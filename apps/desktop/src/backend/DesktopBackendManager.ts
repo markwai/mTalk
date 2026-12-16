@@ -109,6 +109,12 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
   readonly runningDistro?: string;
   readonly wslRuntimeId?: string;
   readonly wslT3Home?: string | null;
+  /** Set by DesktopOverlay during an overlay trial so ordinary restart/recovery loops stay parked. */
+  readonly suppressRestartOnExit?: boolean;
+  readonly onTrialExit?: (exit: {
+    readonly reason: string;
+    readonly code: Option.Option<number>;
+  }) => Effect.Effect<void>;
 }
 
 export interface PreflightFailure {
@@ -1058,6 +1064,19 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                 }
 
                 if (isCurrentRun && nextState.desiredRunning) {
+                  if (config.value.suppressRestartOnExit && !stopRequested) {
+                    yield* SubscriptionRef.update(state, (latest) => ({
+                      ...latest,
+                      desiredRunning: false,
+                    }));
+                    yield* (
+                      config.value.onTrialExit?.({
+                        reason,
+                        code: exitCode === undefined ? Option.none() : Option.some(exitCode),
+                      }) ?? Effect.void
+                    ).pipe(Effect.ignore);
+                    return;
+                  }
                   if ((stateDirOwned || incompatibleDatabase) && !stopRequested) {
                     yield* SubscriptionRef.update(state, (latest) => ({
                       ...latest,

@@ -1045,6 +1045,9 @@ export const make = Effect.gen(function* () {
 
     let developmentLoadRetryIndex = 0;
     let developmentLoadRetryFiber: Fiber.Fiber<void, never> | undefined;
+    let productionLoadRetryIndex = 0;
+    let productionLoadRetryFiber: Fiber.Fiber<void, never> | undefined;
+    const PRODUCTION_LOAD_RETRY_DELAYS_MS = [300, 1_000] as const;
     let rendererRecoveryTimestamps: number[] = [];
     const clearDevelopmentLoadRetry = () => {
       if (developmentLoadRetryFiber === undefined) {
@@ -1054,11 +1057,43 @@ export const make = Effect.gen(function* () {
       developmentLoadRetryFiber = undefined;
       runFork(Fiber.interrupt(retryFiber));
     };
+    const clearProductionLoadRetry = () => {
+      if (productionLoadRetryFiber === undefined) {
+        return;
+      }
+      const retryFiber = productionLoadRetryFiber;
+      productionLoadRetryFiber = undefined;
+      runFork(Fiber.interrupt(retryFiber));
+    };
     const loadApplication = () => {
       if (window.isDestroyed()) {
         return;
       }
       void window.loadURL(applicationUrl).catch(() => undefined);
+    };
+    const scheduleProductionLoadRetry = () => {
+      if (
+        productionLoadRetryFiber !== undefined ||
+        window.isDestroyed() ||
+        productionLoadRetryIndex >= PRODUCTION_LOAD_RETRY_DELAYS_MS.length
+      ) {
+        return undefined;
+      }
+      const retryInMs = PRODUCTION_LOAD_RETRY_DELAYS_MS[productionLoadRetryIndex] ?? 1_000;
+      productionLoadRetryIndex += 1;
+      productionLoadRetryFiber = runFork(
+        Effect.sleep(retryInMs).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              productionLoadRetryFiber = undefined;
+              if (!window.isDestroyed()) {
+                loadApplication();
+              }
+            }),
+          ),
+        ),
+      );
+      return retryInMs;
     };
     const scheduleDevelopmentLoadRetry = () => {
       if (developmentLoadRetryFiber !== undefined || window.isDestroyed()) {
@@ -1097,7 +1132,9 @@ export const make = Effect.gen(function* () {
         return;
       }
       clearDevelopmentLoadRetry();
+      clearProductionLoadRetry();
       developmentLoadRetryIndex = 0;
+      productionLoadRetryIndex = 0;
       if (musicPlaying) window.webContents.send(MUSIC_PLAYBACK_CHANNEL, true);
       if (environment.platform === "darwin") syncMacosWindowButtons(window);
     });
@@ -1107,15 +1144,17 @@ export const make = Effect.gen(function* () {
         if (!isMainFrame) {
           return;
         }
-        const retryInMs =
-          environment.isDevelopment &&
-          isRetryableDevelopmentRendererLoadFailure({
-            applicationUrl,
-            errorCode,
-            isMainFrame,
-            validatedUrl: validatedURL,
-          })
+        const retryInMs = environment.isDevelopment
+          ? isRetryableDevelopmentRendererLoadFailure({
+              applicationUrl,
+              errorCode,
+              isMainFrame,
+              validatedUrl: validatedURL,
+            })
             ? scheduleDevelopmentLoadRetry()
+            : undefined
+          : errorCode !== -3
+            ? scheduleProductionLoadRetry()
             : undefined;
         void runPromise(
           logWindowWarning("main window failed to load", {
@@ -1176,7 +1215,7 @@ export const make = Effect.gen(function* () {
     });
 
     const revealSubscribers: RevealSubscription[] = [(fire) => window.once("ready-to-show", fire)];
-    if (environment.platform === "linux") {
+    if (environment.platform === "linux" || environment.platform === "darwin") {
       revealSubscribers.push((fire) => window.webContents.once("did-finish-load", fire));
     }
     let rendererReady = false;
@@ -1226,6 +1265,7 @@ export const make = Effect.gen(function* () {
       closeThreadPopouts();
       if (!backendHasStarted) mainClosedDuringStartup = true;
       clearDevelopmentLoadRetry();
+      clearProductionLoadRetry();
       clearBoundsPersist();
       if (remoteRequestHeaderOwner === window) {
         remoteRequestHeaderOwner = null;
@@ -1416,6 +1456,8 @@ export const make = Effect.gen(function* () {
           yield* electronWindow.reveal(splash.value);
           return;
         }
+        yield* showConnectingSplash;
+        return;
       }
       yield* createMainIfBackendReady;
     }).pipe(Effect.withSpan("desktop.window.activate")),

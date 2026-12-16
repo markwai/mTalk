@@ -58,18 +58,13 @@ DEFAULT_REPO="$(printf '%s' "$ORIGIN_URL" | sed -E 's#^https?://github\.com/##; 
 RELEASE_REPO="${MTALK_RELEASE_REPO:-${DEFAULT_REPO:-markwai/mTalk}}"
 
 echo "==> Stamping mtalk-build-info.json ($TAG / $SHORT_SHA)..."
-node -e '
-  const fs = require("node:fs");
-  const info = {
-    releaseTag: process.argv[2],
-    commit: process.argv[3],
-    builtAt: new Date().toISOString(),
-    releaseRepo: process.argv[4],
-    arch: process.argv[5],
-    githubClientId: process.env.MTALK_GITHUB_CLIENT_ID?.trim() || null,
-  };
-  fs.writeFileSync(process.argv[1], JSON.stringify(info, null, 2) + "\n", "utf8");
-' "$BUILT_APP/Contents/Resources/mtalk-build-info.json" "$TAG" "$SHORT_SHA" "$RELEASE_REPO" "$ARCH"
+STAMP_JSON="$(node scripts/mtalk/compat-hash.ts stamp \
+  --output "$BUILT_APP/Contents/Resources/mtalk-build-info.json" \
+  --tag "$TAG" \
+  --commit "$SHORT_SHA" \
+  --repo "$RELEASE_REPO" \
+  --arch "$ARCH")"
+BUILT_AT="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).builtAt)' "$STAMP_JSON")"
 
 bash "$REPO_ROOT/scripts/mtalk/sign-mac-app.sh" "$BUILT_APP"
 
@@ -78,21 +73,39 @@ trap 'rm -rf "$STAGE_DIR"' EXIT
 
 ARCHIVE_NAME="mTalk-darwin-${ARCH}.tar.gz"
 ARCHIVE_PATH="$STAGE_DIR/$ARCHIVE_NAME"
+APPCODE_NAME="mTalk-appcode-${ARCH}.tar.gz"
+APPCODE_PATH="$STAGE_DIR/$APPCODE_NAME"
+MANIFEST_NAME="mtalk-release-manifest.json"
+MANIFEST_PATH="$STAGE_DIR/$MANIFEST_NAME"
 CHECKSUM_PATH="$STAGE_DIR/SHA256SUMS"
 
 echo "==> Packaging $ARCHIVE_NAME..."
 ditto -c -k --sequesterRsrc --keepParent "$BUILT_APP" "$STAGE_DIR/mTalk-darwin-${ARCH}.zip"
 tar -C "$(dirname "$BUILT_APP")" -czf "$ARCHIVE_PATH" "mTalk.app"
-(cd "$STAGE_DIR" && shasum -a 256 "$ARCHIVE_NAME" "mTalk-darwin-${ARCH}.zip" > "$CHECKSUM_PATH")
+
+echo "==> Packaging $APPCODE_NAME and $MANIFEST_NAME..."
+node scripts/mtalk/build-appcode-overlay.ts \
+  --skip-build \
+  --out-tar "$APPCODE_PATH" \
+  --out-manifest "$MANIFEST_PATH" \
+  --full-app-tar "$ARCHIVE_PATH" \
+  --tag "$TAG" \
+  --commit "$SHORT_SHA" \
+  --arch "$ARCH" \
+  --built-at "$BUILT_AT"
+
+(cd "$STAGE_DIR" && shasum -a 256 "$ARCHIVE_NAME" "mTalk-darwin-${ARCH}.zip" "$APPCODE_NAME" "$MANIFEST_NAME" > "$CHECKSUM_PATH")
 
 echo "==> Publishing GitHub Release '$TAG' on $RELEASE_REPO (commit $SHORT_SHA)..."
 if gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
-  gh release upload "$TAG" --repo "$RELEASE_REPO" "$ARCHIVE_PATH" "$STAGE_DIR/mTalk-darwin-${ARCH}.zip" "$CHECKSUM_PATH" --clobber
+  gh release upload "$TAG" --repo "$RELEASE_REPO" "$ARCHIVE_PATH" "$STAGE_DIR/mTalk-darwin-${ARCH}.zip" "$APPCODE_PATH" "$MANIFEST_PATH" "$CHECKSUM_PATH" --clobber
 else
   gh release create "$TAG" \
     --repo "$RELEASE_REPO" \
     "$ARCHIVE_PATH" \
     "$STAGE_DIR/mTalk-darwin-${ARCH}.zip" \
+    "$APPCODE_PATH" \
+    "$MANIFEST_PATH" \
     "$CHECKSUM_PATH" \
     --title "mTalk $TAG ($SHORT_SHA)" \
     --notes "macOS ($ARCH) personal fleet build from commit \`$SHORT_SHA\`."

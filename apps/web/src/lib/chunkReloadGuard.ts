@@ -5,7 +5,7 @@ const CHUNK_RELOAD_GUARD_KEY = "t3code:chunk-load-reloaded";
 export function reloadOnceForChunkLoadError(
   getStorage: () => Storage = () => window.sessionStorage,
   reload: () => void = () => window.location.reload(),
-  build = import.meta.env.APP_VERSION,
+  build = import.meta.env.VITE_MTALK_BUILD_ID || import.meta.env.APP_VERSION,
 ): boolean {
   let alreadyReloaded: boolean;
   try {

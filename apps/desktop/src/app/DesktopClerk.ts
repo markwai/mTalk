@@ -61,6 +61,7 @@ export class DesktopClerk extends Context.Service<
         reportFailure: Effect.Effect<void>,
       ) => Effect.Effect<void>;
       readonly awaitLanguageReady?: Effect.Effect<void>;
+      readonly activate?: Effect.Effect<void>;
     }) => Effect.Effect<
       void,
       never,
@@ -296,7 +297,11 @@ export const make = Effect.gen(function* () {
         void runPromise(
           Effect.gen(function* () {
             const mainWindow = yield* electronWindow.currentMainOrFirst;
-            if (Option.isSome(mainWindow)) yield* electronWindow.reveal(mainWindow.value);
+            if (Option.isSome(mainWindow)) {
+              yield* electronWindow.reveal(mainWindow.value);
+            } else if (options?.activate) {
+              yield* options.activate;
+            }
           }),
         );
       };

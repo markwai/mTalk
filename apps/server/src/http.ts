@@ -1053,6 +1053,9 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
 
     let opened = yield* openStaticFile(filePath);
     if (!opened) {
+      if (staticRelativePath === "assets" || staticRelativePath.startsWith("assets/")) {
+        return HttpServerResponse.text("Not Found", { status: 404 });
+      }
       filePath = path.resolve(staticRoot, "index.html");
       opened = yield* openStaticFile(filePath);
       if (!opened) {

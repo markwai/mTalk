@@ -14651,6 +14651,7 @@
   "d7b3a54919b1e460": "페어링 링크나 클라이언트 세션이 없습니다.",
   "cbff27b770de81c2": "설정 필요",
   "1c5879d287821457": "기본값으로 설정",
+  "00fdab9191101c5d": "UI updated",
   "4082cde5252183e6": "접근 주소",
   "61918b75e76d6335": "균형",
   "60be730d7d5032dc": "성능",
@@ -22078,6 +22079,7 @@
   "3fd7bfe21c3a7668": "스레드가 완료되거나 실패하거나, 입력 또는 승인이 필요할 때 시스템 알림을 표시합니다. mTalk가 열려 있는 동안 이 기기에 적용됩니다.",
   "eccf9338a7d7c1cb": "provider busy overload retry overnight hours",
   "5b7851c25acdca4e": "This Mac",
+  "d26e745366030e58": "Active agent turns are running.",
   "e4d5f2d31d5cf162": "요금제 사용량 차감",
   "54a30779cf6fe4bf": "Connect Tunnel",
   "04f77cc392082f97": ["완료 · ", ["summary"]],
@@ -22120,6 +22122,18 @@
   "39d76f5a08dd7421": "모아서 이어 갈 작업을 설명하세요. 기존 스레드를 가져오고 새 스레드를 제안합니다.",
   "1ffdf8dd65890d0d": [
     "Running",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "4abb57fcdb532932": [
+    "app-code overlay on shell",
     " ",
     {
       "t": "span",
@@ -22656,6 +22670,8 @@
   "7736542f212e609d": [["path"], "에 클론"],
   "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "a638ea15c994de6e": "최신 상태",
+  "4c0fe26a3113568e": "Restart now",
+  "c3412789a3be0043": "Fast app-code update: restarts the local server without replacing mTalk.app. Active agent turns pause the update until finished or overridden.",
   "6978ab80f6061671": "수동으로 재시도하거나 야간 재시도를 설정하세요.",
   "8c7d2b4fb89f62eb": [
     "mTalk가 데이터와 워크트리를 보관하는 곳에 ",

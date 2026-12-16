@@ -232,6 +232,39 @@ export const MtalkFleetAuthExchangeResponse = Schema.Struct({
 });
 export type MtalkFleetAuthExchangeResponse = typeof MtalkFleetAuthExchangeResponse.Type;
 
+export const MtalkUpdateTier = Schema.Literals(["none", "app-code", "full-shell"]);
+export type MtalkUpdateTier = typeof MtalkUpdateTier.Type;
+
+export const MtalkOverlayArtifact = Schema.Struct({
+  assetName: TrimmedNonEmptyString,
+  sha256: TrimmedNonEmptyString,
+  sizeBytes: Schema.Number,
+  buildId: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type MtalkOverlayArtifact = typeof MtalkOverlayArtifact.Type;
+
+export const MtalkOverlayManifest = Schema.Struct({
+  schemaVersion: Schema.Literal(1),
+  releaseTag: TrimmedNonEmptyString,
+  commit: TrimmedNonEmptyString,
+  builtAt: TrimmedNonEmptyString,
+  arch: TrimmedNonEmptyString,
+  platform: Schema.Literal("darwin"),
+  shellCompatHash: TrimmedNonEmptyString,
+  nativeRuntimeHash: TrimmedNonEmptyString,
+  appCode: MtalkOverlayArtifact,
+  fullApp: MtalkOverlayArtifact,
+});
+export type MtalkOverlayManifest = typeof MtalkOverlayManifest.Type;
+
+export const MtalkComponentVersion = Schema.Struct({
+  releaseTag: Schema.NullOr(Schema.String),
+  commit: Schema.NullOr(Schema.String),
+  builtAt: Schema.NullOr(Schema.String),
+  buildId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
+export type MtalkComponentVersion = typeof MtalkComponentVersion.Type;
+
 export const MtalkBuildInfo = Schema.Struct({
   releaseTag: Schema.NullOr(Schema.String),
   commit: Schema.NullOr(Schema.String),
@@ -240,6 +273,18 @@ export const MtalkBuildInfo = Schema.Struct({
   arch: Schema.String,
   platform: Schema.String,
   canSelfUpdate: Schema.Boolean,
+  shellCompatHash: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  nativeRuntimeHash: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  shellBuildId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  appCodeBuildId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  overlayActive: Schema.optionalKey(Schema.Boolean),
+  overlaySupported: Schema.optionalKey(Schema.Boolean),
+  components: Schema.optionalKey(
+    Schema.Struct({
+      shell: MtalkComponentVersion,
+      appCode: MtalkComponentVersion,
+    }),
+  ),
 });
 export type MtalkBuildInfo = typeof MtalkBuildInfo.Type;
 
@@ -254,11 +299,15 @@ export const MtalkUpdateCheckResult = Schema.Struct({
   checksumsUrl: Schema.NullOr(Schema.String),
   updateAvailable: Schema.Boolean,
   checkedAt: Schema.String,
+  plannedTier: Schema.optionalKey(MtalkUpdateTier),
+  activeTurnCount: Schema.optionalKey(Schema.Number),
+  overlaySupported: Schema.optionalKey(Schema.Boolean),
 });
 export type MtalkUpdateCheckResult = typeof MtalkUpdateCheckResult.Type;
 
 export const MtalkUpdateApplyInput = Schema.Struct({
   tag: Schema.optionalKey(TrimmedNonEmptyString),
+  force: Schema.optionalKey(Schema.Boolean),
 });
 export type MtalkUpdateApplyInput = typeof MtalkUpdateApplyInput.Type;
 
@@ -266,6 +315,10 @@ export const MtalkUpdateApplyResult = Schema.Struct({
   started: Schema.Boolean,
   targetTag: TrimmedNonEmptyString,
   message: Schema.String,
+  tier: Schema.optionalKey(Schema.Literals(["app-code", "full-shell"])),
+  blockedByActiveWork: Schema.optionalKey(Schema.Boolean),
+  activeTurnCount: Schema.optionalKey(Schema.Number),
+  requestId: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type MtalkUpdateApplyResult = typeof MtalkUpdateApplyResult.Type;
 

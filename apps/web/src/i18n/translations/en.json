@@ -15330,6 +15330,7 @@
   "d7b3a54919b1e460": "No pairing links or client sessions.",
   "cbff27b770de81c2": "Setup required",
   "1c5879d287821457": "Set as default",
+  "00fdab9191101c5d": "UI updated",
   "4082cde5252183e6": "Reachable at",
   "61918b75e76d6335": "Balanced",
   "60be730d7d5032dc": "Performance",
@@ -22973,6 +22974,7 @@
   "3fd7bfe21c3a7668": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while mTalk is open.",
   "eccf9338a7d7c1cb": "provider busy overload retry overnight hours",
   "5b7851c25acdca4e": "This Mac",
+  "d26e745366030e58": "Active agent turns are running.",
   "e4d5f2d31d5cf162": "Uses plan quota",
   "54a30779cf6fe4bf": "Connect Tunnel",
   "04f77cc392082f97": ["Done · ", ["summary"]],
@@ -23015,6 +23017,18 @@
   "39d76f5a08dd7421": "Describe work to gather and carry forward. Existing threads are pulled in and new ones are proposed.",
   "1ffdf8dd65890d0d": [
     "Running",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "4abb57fcdb532932": [
+    "app-code overlay on shell",
     " ",
     {
       "t": "span",
@@ -23566,6 +23580,8 @@
   "7736542f212e609d": ["Clones to ", ["path"]],
   "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "a638ea15c994de6e": "Up to date",
+  "4c0fe26a3113568e": "Restart now",
+  "c3412789a3be0043": "Fast app-code update: restarts the local server without replacing mTalk.app. Active agent turns pause the update until finished or overridden.",
   "6978ab80f6061671": "Retry manually or arm an overnight retry.",
   "8c7d2b4fb89f62eb": [
     ["free"],

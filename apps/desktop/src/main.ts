@@ -1,4 +1,5 @@
 import * as DesktopServiceAttach from "./mtalk/DesktopServiceAttach.ts";
+import * as DesktopOverlay from "./mtalk/DesktopOverlay.ts";
 import * as MacPermissions from "./permissions/MacPermissions.ts";
 import { handleStdioError } from "./app/stdioErrors.ts";
 
@@ -163,6 +164,7 @@ const layerDesktopFoundation = Layer.mergeAll(
   DesktopObservability.layer,
   DesktopRendererHistory.layer,
   AppleSpeech.layer,
+  DesktopOverlay.layer,
 ).pipe(Layer.provideMerge(layerDesktopEnvironment));
 
 const layerDesktopSsh = layerDesktopSshEnvironment.pipe(

@@ -147,7 +147,12 @@ export default defineConfig({
       dts: false,
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
-      entry: ["src/boot.ts", "src/compileCache.ts", "src/serverCompileCache.ts"],
+      entry: [
+        "src/boot.ts",
+        "src/compileCache.ts",
+        "src/serverCompileCache.ts",
+        "src/mtalk/overlayHook.ts",
+      ],
       clean: false,
       deps: {
         neverBundle: (id) => id === "./main.cjs" || id === "./compileCache.cjs",

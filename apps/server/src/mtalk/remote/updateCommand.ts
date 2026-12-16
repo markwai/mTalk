@@ -1,12 +1,25 @@
+import * as NodeOS from "node:os";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path joins for local overlay staging CLI.
+import * as NodePath from "node:path";
+
 import type { MtalkBuildInfo } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  overlayStatusPath,
+  readJsonFile,
+  type MtalkOverlayStatus,
+} from "@t3tools/shared/mtalk/overlay";
+import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag, Prompt } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 
+import { countActiveAgentTurnsFromFile } from "../overlay/activeWork.ts";
+import { stageOverlayFromDirectory } from "../overlay/extract.ts";
 import * as MtalkUpdateService from "./MtalkUpdateService.ts";
 
 const installationRefusal =
@@ -72,12 +85,96 @@ export function decideMtalkUpdate(input: {
 export const updateCommand = Command.make("update", {
   tag: Argument.String("tag").pipe(Argument.optional),
   yes: Flag.Boolean("yes").pipe(Flag.withAlias("y"), Flag.withDefault(false)),
+  force: Flag.Boolean("force").pipe(Flag.withAlias("f"), Flag.withDefault(false)),
   allowDowngrade: Flag.Boolean("allow-downgrade").pipe(Flag.withDefault(false)),
+  fromDir: Flag.String("from-dir").pipe(Flag.optional),
+  releaseTag: Flag.String("release-tag").pipe(Flag.optional),
+  commit: Flag.String("commit").pipe(Flag.optional),
+  buildId: Flag.String("build-id").pipe(Flag.optional),
 }).pipe(
   Command.withDescription("Update /Applications/mTalk.app from markwai/mTalk releases."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
-      const current = MtalkUpdateService.readBundledBuildInfo();
+      const environment = yield* HostProcess.Environment;
+      const baseDir =
+        environment.MTALK_HOME?.trim() ||
+        environment.T3CODE_HOME?.trim() ||
+        NodePath.join(NodeOS.homedir(), ".mtalk");
+      const current = MtalkUpdateService.readBundledBuildInfo(baseDir);
+
+      const fromDirValue = Option.getOrUndefined(flags.fromDir);
+      if (fromDirValue) {
+        if (
+          !current.overlaySupported ||
+          !current.shellBuildId ||
+          !current.shellCompatHash ||
+          !current.nativeRuntimeHash
+        ) {
+          return yield* new MtalkUpdateCommandError({
+            reason:
+              "Installed /Applications/mTalk.app does not support app-code overlays (run a full build with --full first).",
+          });
+        }
+        const activeTurns = countActiveAgentTurnsFromFile(
+          NodePath.join(baseDir, "userdata", "statev2.sqlite"),
+        );
+        if (activeTurns > 0 && !flags.force && !flags.yes) {
+          return yield* new MtalkUpdateCommandError({
+            reason: `${activeTurns} active agent turn(s) running. Wait for them to finish or rerun with --force.`,
+          });
+        }
+        const nowMs = yield* Clock.currentTimeMillis;
+        const builtAt = DateTime.formatIso(yield* DateTime.now);
+        const localCommit = Option.getOrUndefined(flags.commit) ?? current.commit ?? "local";
+        const localTag =
+          Option.getOrUndefined(flags.releaseTag) ?? `local-${localCommit.slice(0, 7)}`;
+        const localBuildId = Option.getOrUndefined(flags.buildId) ?? `local-${nowMs.toString(36)}`;
+        const staged = yield* Effect.tryPromise({
+          try: () =>
+            stageOverlayFromDirectory({
+              baseDir,
+              shellBuildId: current.shellBuildId!,
+              sourceDir: NodePath.resolve(fromDirValue),
+              meta: {
+                releaseTag: localTag,
+                commit: localCommit,
+                builtAt,
+                appCodeBuildId: localBuildId,
+                shellBuildId: current.shellBuildId!,
+                shellCompatHash: current.shellCompatHash!,
+                nativeRuntimeHash: current.nativeRuntimeHash!,
+                source: "local",
+              },
+            }),
+          catch: (cause) =>
+            new MtalkUpdateCommandError({
+              reason: cause instanceof Error ? cause.message : String(cause),
+            }),
+        });
+        yield* Console.log(
+          `Staged local app-code overlay ${localTag} (${staged.generationId}). Waiting for mTalk.app to activate…`,
+        );
+        const statusFile = overlayStatusPath(baseDir, current.shellBuildId);
+        const deadline = (yield* Clock.currentTimeMillis) + 120_000;
+        while ((yield* Clock.currentTimeMillis) < deadline) {
+          const status = yield* Effect.promise(() => readJsonFile<MtalkOverlayStatus>(statusFile));
+          if (status && status.requestId === staged.request.requestId) {
+            if (status.state === "succeeded") {
+              yield* Console.log(status.message);
+              return;
+            }
+            if (status.state === "failed" || status.state === "rolled-back") {
+              return yield* new MtalkUpdateCommandError({ reason: status.message });
+            }
+          }
+          yield* Effect.sleep(200);
+        }
+        yield* Console.log(
+          "Overlay staged and queued; if mTalk.app is closed, it will activate on next launch.",
+        );
+        return;
+      }
+
       const options = {
         current,
         allowDowngrade: flags.allowDowngrade,
@@ -94,7 +191,7 @@ export const updateCommand = Command.make("update", {
         return yield* new MtalkUpdateCommandError({ reason: "The release has no tag." });
       }
       yield* Console.log(
-        `${current.releaseTag ?? "local build"} (${current.commit ?? "unknown commit"}) → ${target.latestTag}`,
+        `${current.releaseTag ?? "local build"} (${current.commit ?? "unknown commit"}) → ${target.latestTag}${target.plannedTier === "app-code" ? " (fast app-code overlay)" : ""}`,
       );
       // A deleted release has no date; the downgrade check then can't tell, so it lets it through.
       const currentPublishedAt = needsCurrentReleaseDate(current.releaseTag, target.latestTag)
@@ -122,9 +219,10 @@ export const updateCommand = Command.make("update", {
         });
       }
       yield* Console.log(
-        "This replaces /Applications/mTalk.app. The open app and, if installed, the background service restart; agent turns and terminals running in them are interrupted. The app reopens only if it was running.",
+        target.plannedTier === "app-code"
+          ? "This updates mTalk's server and UI in place without replacing /Applications/mTalk.app. Running agent turns will be interrupted."
+          : "This replaces /Applications/mTalk.app. The open app and, if installed, the background service restart; agent turns and terminals running in them are interrupted. The app reopens only if it was running.",
       );
-      const environment = yield* HostProcess.Environment;
       if (environment.T3_BOOT_SERVICE_UNIT) {
         yield* Console.log(
           "This terminal runs inside the background service and will disconnect when it restarts.",
@@ -140,9 +238,12 @@ export const updateCommand = Command.make("update", {
         }
       }
       const result = yield* service.apply(
-        { tag: target.latestTag },
+        { tag: target.latestTag, force: flags.force || flags.yes || decision.kind === "confirm" },
         { reopen: "if-running", wait: true },
       );
+      if (!result.started && result.blockedByActiveWork) {
+        return yield* new MtalkUpdateCommandError({ reason: result.message });
+      }
       yield* Console.log(result.message);
     }).pipe(
       Effect.catchTags({

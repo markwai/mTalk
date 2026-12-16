@@ -12,6 +12,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
 import * as DesktopCustomFrontend from "../app/DesktopCustomFrontend.ts";
+import * as DesktopOverlay from "../mtalk/DesktopOverlay.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -78,6 +79,7 @@ const runMainContentsCommand = Effect.fn("desktop.menu.runMainContentsCommand")(
 export const make = Effect.gen(function* () {
   const electronMenu = yield* ElectronMenu.ElectronMenu;
   const frontend = yield* DesktopCustomFrontend.DesktopCustomFrontend;
+  const desktopOverlay = yield* DesktopOverlay.DesktopOverlay;
   const settings = yield* DesktopAppSettings.DesktopAppSettings;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const electronApp = yield* ElectronApp.ElectronApp;
@@ -269,6 +271,18 @@ export const make = Effect.gen(function* () {
                 },
               ]
             : []),
+          ...(desktopOverlay.isOverlayActive()
+            ? [
+                {
+                  label: m(msg("Revert to Bundled App Code")),
+                  click: () =>
+                    runMenuEffect(
+                      "revert-overlay",
+                      desktopOverlay.revertToBundled().pipe(Effect.asVoid),
+                    ),
+                },
+              ]
+            : []),
           { type: "separator" },
           { label: m(msg("Actual Size")), accelerator: "CmdOrCtrl+0", click: zoomClick("reset") },
           { label: m(msg("Zoom In")), accelerator: "CmdOrCtrl+=", click: zoomClick("in") },
@@ -358,6 +372,7 @@ export const make = Effect.gen(function* () {
   });
 
   yield* frontend.onChange(() => runFork(configure));
+  yield* desktopOverlay.onChange(() => runFork(configure));
   let rebuildsOnLocaleChange = false;
   return DesktopApplicationMenu.of({
     configure: applySavedLanguage.pipe(

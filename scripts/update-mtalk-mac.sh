@@ -23,6 +23,64 @@ fi
 
 cd "$REPO_ROOT"
 
+FORCE_FULL=0
+FORCE_RESTART=0
+for arg in "$@"; do
+  case "$arg" in
+    --full) FORCE_FULL=1 ;;
+    --force|-f) FORCE_RESTART=1 ;;
+  esac
+done
+
+SHORT_SHA="$(git rev-parse --short HEAD)"
+ORIGIN_URL="$(git remote get-url origin 2>/dev/null || true)"
+DEFAULT_REPO="$(printf '%s' "$ORIGIN_URL" | sed -E 's#^https?://github\.com/##; s#^git@github\.com:##; s#\.git$##')"
+RELEASE_REPO="${MTALK_RELEASE_REPO:-${DEFAULT_REPO:-markwai/mTalk}}"
+BUILD_TAG="${MTALK_BUILD_TAG:-local-${SHORT_SHA}}"
+MTALK_HOME_DIR="${MTALK_HOME:-${T3CODE_HOME:-$HOME/.mtalk}}"
+INSTALLED_STAMP="/Applications/mTalk.app/Contents/Resources/mtalk-build-info.json"
+CLI_BIN="$MTALK_HOME_DIR/bin/mtalk"
+
+if [ "$FORCE_FULL" != "1" ] && [ -f "$INSTALLED_STAMP" ] && [ -x "$CLI_BIN" ] && [ ! -f "$MTALK_HOME_DIR/runtime/service-state.json" ]; then
+  echo "==> Checking shell compatibility for fast app-code overlay..."
+  VP_BIN="vp"
+  if [ -x "$REPO_ROOT/node_modules/.bin/vp" ]; then
+    VP_BIN="$REPO_ROOT/node_modules/.bin/vp"
+  fi
+  (cd "$REPO_ROOT/apps/desktop" && node scripts/build-preview-annotation-css.mjs >/dev/null && "$VP_BIN" pack >/dev/null)
+  COMPAT_MATCH="$(node -e '
+    const fs = require("node:fs");
+    const installed = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+    const current = JSON.parse(process.argv[2]);
+    const ok = Boolean(
+      installed.shellCompatHash &&
+      installed.nativeRuntimeHash &&
+      installed.shellBuildId &&
+      installed.shellCompatHash === current.shellCompatHash &&
+      installed.nativeRuntimeHash === current.nativeRuntimeHash
+    );
+    process.stdout.write(ok ? "1" : "0");
+  ' "$INSTALLED_STAMP" "$(node scripts/mtalk/compat-hash.ts print)")"
+
+  if [ "$COMPAT_MATCH" = "1" ]; then
+    echo "==> Shell unchanged; building fast app-code overlay (pass --full for full .app rebuild)..."
+    OVERLAY_OUT="$(node scripts/mtalk/build-appcode-overlay.ts)"
+    APPCODE_BUILD_ID="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).appCodeBuildId)' "$OVERLAY_OUT")"
+    FORCE_ARGS=()
+    if [ "$FORCE_RESTART" = "1" ]; then
+      FORCE_ARGS+=(--force)
+    fi
+    "$CLI_BIN" update \
+      --from-dir "$REPO_ROOT/apps/server/dist" \
+      --release-tag "$BUILD_TAG" \
+      --commit "$SHORT_SHA" \
+      --build-id "$APPCODE_BUILD_ID" \
+      "${FORCE_ARGS[@]}"
+    exit 0
+  fi
+  echo "==> Desktop shell or native runtime changed; falling back to full .app build..."
+fi
+
 echo "==> Building mTalk.app (macOS $ARCH)..."
 node scripts/build-desktop-artifact.ts --platform mac --target dir --arch "$ARCH"
 
@@ -32,24 +90,12 @@ if [ ! -d "$BUILT_APP" ]; then
   exit 1
 fi
 
-SHORT_SHA="$(git rev-parse --short HEAD)"
-ORIGIN_URL="$(git remote get-url origin 2>/dev/null || true)"
-DEFAULT_REPO="$(printf '%s' "$ORIGIN_URL" | sed -E 's#^https?://github\.com/##; s#^git@github\.com:##; s#\.git$##')"
-RELEASE_REPO="${MTALK_RELEASE_REPO:-${DEFAULT_REPO:-markwai/mTalk}}"
-BUILD_TAG="${MTALK_BUILD_TAG:-local-${SHORT_SHA}}"
-
-node -e '
-  const fs = require("node:fs");
-  const info = {
-    releaseTag: process.argv[2],
-    commit: process.argv[3],
-    builtAt: new Date().toISOString(),
-    releaseRepo: process.argv[4],
-    arch: process.argv[5],
-    githubClientId: process.env.MTALK_GITHUB_CLIENT_ID?.trim() || null,
-  };
-  fs.writeFileSync(process.argv[1], JSON.stringify(info, null, 2) + "\n", "utf8");
-' "$BUILT_APP/Contents/Resources/mtalk-build-info.json" "$BUILD_TAG" "$SHORT_SHA" "$RELEASE_REPO" "$ARCH"
+node scripts/mtalk/compat-hash.ts stamp \
+  --output "$BUILT_APP/Contents/Resources/mtalk-build-info.json" \
+  --tag "$BUILD_TAG" \
+  --commit "$SHORT_SHA" \
+  --repo "$RELEASE_REPO" \
+  --arch "$ARCH" >/dev/null
 
 bash "$REPO_ROOT/scripts/mtalk/sign-mac-app.sh" "$BUILT_APP"
 

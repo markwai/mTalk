@@ -33,6 +33,10 @@
       "types": "./src/mtalk/fleetSettings.ts",
       "import": "./src/mtalk/fleetSettings.ts"
     },
+    "./mtalk/overlay": {
+      "types": "./src/mtalk/overlay.ts",
+      "import": "./src/mtalk/overlay.ts"
+    },
     "./png": {
       "types": "./src/png.ts",
       "import": "./src/png.ts"

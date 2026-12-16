@@ -11,22 +11,38 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import {
+  MtalkOverlayManifest,
   MtalkRemoteError,
   type MtalkBuildInfo,
   type MtalkUpdateApplyInput,
   type MtalkUpdateApplyResult,
   type MtalkUpdateCheckResult,
   type MtalkUpdateLogResult,
+  type MtalkUpdateTier,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  computeShellBuildId,
+  MTALK_OVERLAY_BUILD_INFO_ENV,
+  MTALK_OVERLAY_SUPERVISED_ENV,
+  overlayStatusPath,
+  readJsonFile,
+  readJsonFileSync,
+  type MtalkOverlayGenerationMeta,
+  type MtalkOverlayStatus,
+} from "@t3tools/shared/mtalk/overlay";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ServerConfig } from "../../config.ts";
+import { countActiveAgentTurns, countActiveAgentTurnsFromFile } from "../overlay/activeWork.ts";
+import { stageOverlayFromTarball } from "../overlay/extract.ts";
 
 const MTALK_BUILD_INFO_FILENAME = "mtalk-build-info.json";
 const DEFAULT_MTALK_RELEASE_REPO = "markwai/mTalk";
@@ -53,6 +69,53 @@ interface RawBuildInfoFile {
   readonly releaseRepo?: unknown;
   readonly arch?: unknown;
   readonly githubClientId?: unknown;
+  readonly shellCompatHash?: unknown;
+  readonly nativeRuntimeHash?: unknown;
+  readonly shellBuildId?: unknown;
+  readonly appCodeBuildId?: unknown;
+}
+
+const decodeOverlayManifest = Schema.decodeUnknownOption(MtalkOverlayManifest);
+const MTALK_RELEASE_MANIFEST_FILENAME = "mtalk-release-manifest.json";
+const OVERLAY_WAIT_TIMEOUT_MS = 35 * 60 * 1000;
+const OVERLAY_WAIT_POLL_MS = 250;
+
+function readActiveOverlayMetaFromEnv(): MtalkOverlayGenerationMeta | null {
+  const metaPath = process.env[MTALK_OVERLAY_BUILD_INFO_ENV]?.trim();
+  if (!metaPath) return null;
+  const meta = readJsonFileSync<MtalkOverlayGenerationMeta>(metaPath);
+  if (!meta || meta.schemaVersion !== 1) return null;
+  return meta;
+}
+
+function defaultMtalkBaseDir(): string {
+  return (
+    process.env.MTALK_HOME?.trim() ||
+    process.env.T3CODE_HOME?.trim() ||
+    NodePath.join(NodeOS.homedir(), ".mtalk")
+  );
+}
+
+function isLaunchdServiceManagingHome(baseDir: string): boolean {
+  if (process.env.T3_BOOT_SERVICE_UNIT?.trim()) return true;
+  const statePath = NodePath.join(baseDir, "runtime", "service-state.json");
+  return NodeFS.existsSync(statePath);
+}
+
+function isOverlaySupportedForBuild(input: {
+  readonly platform: string;
+  readonly canSelfUpdate: boolean;
+  readonly shellBuildId: string | null;
+  readonly shellCompatHash: string | null;
+  readonly nativeRuntimeHash: string | null;
+  readonly baseDir: string;
+}): boolean {
+  if (input.platform !== "darwin" || !input.canSelfUpdate) return false;
+  if (!input.shellBuildId || !input.shellCompatHash || !input.nativeRuntimeHash) return false;
+  if (isLaunchdServiceManagingHome(input.baseDir)) return false;
+  if (process.env[MTALK_OVERLAY_SUPERVISED_ENV] === "1") return true;
+  // Also allow standalone `mtalk update` CLI invocations on desktop Macs when no service owns home.
+  return process.env.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING !== "1";
 }
 
 function normalizeArch(rawArch: string): string {
@@ -73,6 +136,7 @@ function canSelfUpdateMacApp(platform: string): boolean {
 }
 
 export function readAboutBuildInfo() {
+  const overlayMeta = readActiveOverlayMetaFromEnv();
   const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
   const packagedResources = import.meta.url.match(
     /^(file:\/\/.*\.app\/Contents\/Resources)\//,
@@ -90,13 +154,28 @@ export function readAboutBuildInfo() {
       // About identifies only this running bundle, never an installed fallback.
     }
   }
+  const str = (value: unknown) =>
+    typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+  if (overlayMeta) {
+    return {
+      commit: overlayMeta.commit,
+      builtAt: overlayMeta.builtAt,
+      releaseTag: overlayMeta.releaseTag,
+      appCodeBuildId: overlayMeta.appCodeBuildId,
+      overlayActive: true,
+    };
+  }
+  const releaseTag = str(raw?.releaseTag);
+  const appCodeBuildId = str(raw?.appCodeBuildId);
   return {
-    commit: typeof raw?.commit === "string" && raw.commit.trim() ? raw.commit.trim() : null,
-    builtAt: typeof raw?.builtAt === "string" && raw.builtAt.trim() ? raw.builtAt.trim() : null,
+    commit: str(raw?.commit),
+    builtAt: str(raw?.builtAt),
+    ...(releaseTag ? { releaseTag } : {}),
+    ...(appCodeBuildId ? { appCodeBuildId } : {}),
   };
 }
 
-export function readBundledBuildInfo(): BundledMtalkBuildInfo {
+export function readBundledBuildInfo(baseDirOverride?: string): BundledMtalkBuildInfo {
   const platform = HostProcess.Platform.defaultValue();
   const arch = normalizeArch(HostProcess.Architecture.defaultValue());
   const candidates: Array<string> = [];
@@ -121,23 +200,70 @@ export function readBundledBuildInfo(): BundledMtalkBuildInfo {
     }
   }
 
-  const releaseRepo = DEFAULT_MTALK_RELEASE_REPO;
+  const str = (value: unknown): string | null =>
+    typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 
-  const githubClientId =
-    process.env.MTALK_GITHUB_CLIENT_ID?.trim() ||
-    (typeof raw?.githubClientId === "string" && raw.githubClientId.trim()
-      ? raw.githubClientId.trim()
-      : null);
+  const releaseRepo = DEFAULT_MTALK_RELEASE_REPO;
+  const githubClientId = process.env.MTALK_GITHUB_CLIENT_ID?.trim() || str(raw?.githubClientId);
+
+  const shellReleaseTag = str(raw?.releaseTag);
+  const shellCommit = str(raw?.commit);
+  const shellBuiltAt = str(raw?.builtAt);
+  const shellCompatHash = str(raw?.shellCompatHash);
+  const nativeRuntimeHash = str(raw?.nativeRuntimeHash);
+  const shellBuildId = computeShellBuildId({
+    commit: shellCommit,
+    builtAt: shellBuiltAt,
+    shellCompatHash,
+    nativeRuntimeHash,
+    shellBuildId: str(raw?.shellBuildId),
+  });
+  const shellAppCodeBuildId = str(raw?.appCodeBuildId);
+
+  const overlayMeta = readActiveOverlayMetaFromEnv();
+  const effectiveReleaseTag = overlayMeta?.releaseTag ?? shellReleaseTag;
+  const effectiveCommit = overlayMeta?.commit ?? shellCommit;
+  const effectiveBuiltAt = overlayMeta?.builtAt ?? shellBuiltAt;
+  const effectiveAppCodeBuildId = overlayMeta?.appCodeBuildId ?? shellAppCodeBuildId;
+  const canSelfUpdate = canSelfUpdateMacApp(platform);
+  const baseDir = baseDirOverride ?? defaultMtalkBaseDir();
+  const overlaySupported = isOverlaySupportedForBuild({
+    platform,
+    canSelfUpdate,
+    shellBuildId,
+    shellCompatHash,
+    nativeRuntimeHash,
+    baseDir,
+  });
 
   return {
-    releaseTag:
-      typeof raw?.releaseTag === "string" && raw.releaseTag.trim() ? raw.releaseTag.trim() : null,
-    commit: typeof raw?.commit === "string" && raw.commit.trim() ? raw.commit.trim() : null,
-    builtAt: typeof raw?.builtAt === "string" && raw.builtAt.trim() ? raw.builtAt.trim() : null,
+    releaseTag: effectiveReleaseTag,
+    commit: effectiveCommit,
+    builtAt: effectiveBuiltAt,
     releaseRepo,
-    arch: typeof raw?.arch === "string" && raw.arch.trim() ? normalizeArch(raw.arch.trim()) : arch,
+    arch: str(raw?.arch) ? normalizeArch(str(raw?.arch)!) : arch,
     platform,
-    canSelfUpdate: canSelfUpdateMacApp(platform),
+    canSelfUpdate,
+    shellCompatHash,
+    nativeRuntimeHash,
+    shellBuildId,
+    appCodeBuildId: effectiveAppCodeBuildId,
+    overlayActive: overlayMeta !== null,
+    overlaySupported,
+    components: {
+      shell: {
+        releaseTag: shellReleaseTag,
+        commit: shellCommit,
+        builtAt: shellBuiltAt,
+        buildId: shellBuildId,
+      },
+      appCode: {
+        releaseTag: effectiveReleaseTag,
+        commit: effectiveCommit,
+        builtAt: effectiveBuiltAt,
+        buildId: effectiveAppCodeBuildId,
+      },
+    },
     githubClientId,
   };
 }
@@ -251,10 +377,76 @@ export function isReleaseOlderThanBuild(input: {
   return targetMs !== null && Number.isFinite(targetMs) && targetMs < currentMs;
 }
 
+export function planMtalkUpdateTier(input: {
+  readonly current: Pick<
+    MtalkBuildInfo,
+    | "arch"
+    | "platform"
+    | "shellBuildId"
+    | "shellCompatHash"
+    | "nativeRuntimeHash"
+    | "overlaySupported"
+  >;
+  readonly updateAvailable: boolean;
+  readonly manifest: MtalkOverlayManifest | null;
+  readonly hasAppCodeAsset: boolean;
+  readonly forceFullShell?: boolean;
+}): MtalkUpdateTier {
+  if (!input.updateAvailable) return "none";
+  if (
+    input.forceFullShell ||
+    !input.current.overlaySupported ||
+    !input.current.shellBuildId ||
+    !input.current.shellCompatHash ||
+    !input.current.nativeRuntimeHash ||
+    !input.manifest ||
+    !input.hasAppCodeAsset
+  ) {
+    return "full-shell";
+  }
+  if (
+    input.manifest.platform === "darwin" &&
+    input.manifest.arch === input.current.arch &&
+    input.manifest.shellCompatHash === input.current.shellCompatHash &&
+    input.manifest.nativeRuntimeHash === input.current.nativeRuntimeHash
+  ) {
+    return "app-code";
+  }
+  return "full-shell";
+}
+
+async function fetchReleaseManifest(
+  release: GitHubReleaseResponse,
+  signal?: AbortSignal,
+): Promise<MtalkOverlayManifest | null> {
+  const manifestAsset = (release.assets ?? []).find(
+    (asset) => asset.name === MTALK_RELEASE_MANIFEST_FILENAME,
+  );
+  const url = manifestAsset?.browser_download_url?.trim();
+  if (!url) return null;
+  try {
+    const response = await fetch(url, {
+      headers: { "User-Agent": "mTalk-Updater" },
+      redirect: "follow",
+      signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
+    });
+    if (!response.ok) return null;
+    const json: unknown = await response.json();
+    const decoded = decodeOverlayManifest(json);
+    return Option.isSome(decoded) ? decoded.value : null;
+  } catch {
+    return null;
+  }
+}
+
 function buildUpdateCheckResult(
   current: BundledMtalkBuildInfo,
   release: GitHubReleaseResponse,
   checkedAt: string,
+  extra?: {
+    readonly manifest?: MtalkOverlayManifest | null;
+    readonly activeTurnCount?: number;
+  },
 ): MtalkUpdateCheckResult {
   const archiveName = `mTalk-darwin-${current.arch}.tar.gz`;
   const assets = release.assets ?? [];
@@ -275,6 +467,16 @@ function buildUpdateCheckResult(
       targetPublishedAt: latestPublishedAt,
     }),
   );
+  const manifest = extra?.manifest ?? null;
+  const hasAppCodeAsset = Boolean(
+    manifest && assets.some((a) => a.name === manifest.appCode.assetName && a.browser_download_url),
+  );
+  const plannedTier = planMtalkUpdateTier({
+    current,
+    updateAvailable,
+    manifest,
+    hasAppCodeAsset,
+  });
   return {
     current: {
       releaseTag: current.releaseTag,
@@ -284,6 +486,19 @@ function buildUpdateCheckResult(
       arch: current.arch,
       platform: current.platform,
       canSelfUpdate: current.canSelfUpdate,
+      ...(current.shellCompatHash !== undefined
+        ? { shellCompatHash: current.shellCompatHash }
+        : {}),
+      ...(current.nativeRuntimeHash !== undefined
+        ? { nativeRuntimeHash: current.nativeRuntimeHash }
+        : {}),
+      ...(current.shellBuildId !== undefined ? { shellBuildId: current.shellBuildId } : {}),
+      ...(current.appCodeBuildId !== undefined ? { appCodeBuildId: current.appCodeBuildId } : {}),
+      ...(current.overlayActive !== undefined ? { overlayActive: current.overlayActive } : {}),
+      ...(current.overlaySupported !== undefined
+        ? { overlaySupported: current.overlaySupported }
+        : {}),
+      ...(current.components !== undefined ? { components: current.components } : {}),
     },
     latestTag,
     latestTitle: release.name?.trim() || latestTag,
@@ -294,6 +509,11 @@ function buildUpdateCheckResult(
     checksumsUrl,
     updateAvailable,
     checkedAt,
+    plannedTier,
+    ...(extra?.activeTurnCount !== undefined ? { activeTurnCount: extra.activeTurnCount } : {}),
+    ...(current.overlaySupported !== undefined
+      ? { overlaySupported: current.overlaySupported }
+      : {}),
   };
 }
 
@@ -1076,12 +1296,24 @@ export class MtalkUpdateService extends Context.Service<
   MtalkUpdateServiceShape
 >()("t3/mtalk/remote/MtalkUpdateService") {}
 
-function make(logsDir?: string): MtalkUpdateServiceShape {
+function make(options?: {
+  readonly logsDir?: string;
+  readonly baseDir?: string;
+  readonly dbPath?: string;
+  readonly countActiveTurns?: () => Effect.Effect<number>;
+}): MtalkUpdateServiceShape {
+  const baseDir = options?.baseDir ?? defaultMtalkBaseDir();
+  const dbPath = options?.dbPath ?? NodePath.join(baseDir, "userdata", "statev2.sqlite");
   // Capture the running bundle's stamp once at boot so a disk swap cannot fool an un-restarted server.
-  const bootBuildInfo = readBundledBuildInfo();
-  const swapLogPath = defaultSwapLogPath(logsDir);
+  const bootBuildInfo = readBundledBuildInfo(baseDir);
+  const swapLogPath = defaultSwapLogPath(options?.logsDir);
   let activeSwapLogPath = swapLogPath;
   let activeUpdate: { tag: string; expiresAt: number | null } | null = null;
+
+  const readActiveTurnCount = (): Effect.Effect<number> =>
+    options?.countActiveTurns
+      ? options.countActiveTurns().pipe(Effect.orElseSucceed(() => 0))
+      : Effect.sync(() => countActiveAgentTurnsFromFile(dbPath));
 
   const currentBuildInfo = (): BundledMtalkBuildInfo => ({
     ...bootBuildInfo,
@@ -1096,6 +1328,13 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
     arch: info.arch,
     platform: info.platform,
     canSelfUpdate: info.canSelfUpdate,
+    ...(info.shellCompatHash !== undefined ? { shellCompatHash: info.shellCompatHash } : {}),
+    ...(info.nativeRuntimeHash !== undefined ? { nativeRuntimeHash: info.nativeRuntimeHash } : {}),
+    ...(info.shellBuildId !== undefined ? { shellBuildId: info.shellBuildId } : {}),
+    ...(info.appCodeBuildId !== undefined ? { appCodeBuildId: info.appCodeBuildId } : {}),
+    ...(info.overlayActive !== undefined ? { overlayActive: info.overlayActive } : {}),
+    ...(info.overlaySupported !== undefined ? { overlaySupported: info.overlaySupported } : {}),
+    ...(info.components !== undefined ? { components: info.components } : {}),
   });
 
   const check: MtalkUpdateServiceShape["check"] = Effect.fn("MtalkUpdateService.check")(
@@ -1109,7 +1348,9 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
             message: cause instanceof Error ? cause.message : String(cause),
           }),
       });
-      return buildUpdateCheckResult(current, release, checkedAt);
+      const manifest = yield* Effect.promise((signal) => fetchReleaseManifest(release, signal));
+      const activeTurnCount = yield* readActiveTurnCount();
+      return buildUpdateCheckResult(current, release, checkedAt, { manifest, activeTurnCount });
     },
   );
 
@@ -1122,7 +1363,7 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
   );
 
   const apply: MtalkUpdateServiceShape["apply"] = Effect.fn("MtalkUpdateService.apply")(
-    function* (input, options) {
+    function* (input, applyOptions) {
       const current = currentBuildInfo();
       if (!current.canSelfUpdate) {
         return yield* new MtalkRemoteError({
@@ -1130,12 +1371,15 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
             "In-app self-update is only available for macOS /Applications/mTalk.app installations.",
         });
       }
-      const desktopOk = yield* Effect.tryPromise({
-        try: (signal) => checkMacDesktopSession(signal),
-        catch: () => new MtalkRemoteError({ message: NO_DESKTOP_SESSION_MESSAGE }),
-      });
-      if (!desktopOk) {
-        return yield* new MtalkRemoteError({ message: NO_DESKTOP_SESSION_MESSAGE });
+      // When overlays are unavailable, every update is a full `.app` swap and can fail fast before fetching.
+      if (!current.overlaySupported) {
+        const desktopOk = yield* Effect.tryPromise({
+          try: (signal) => checkMacDesktopSession(signal),
+          catch: () => new MtalkRemoteError({ message: NO_DESKTOP_SESSION_MESSAGE }),
+        });
+        if (!desktopOk) {
+          return yield* new MtalkRemoteError({ message: NO_DESKTOP_SESSION_MESSAGE });
+        }
       }
       const nowMs = yield* Clock.currentTimeMillis;
       if (
@@ -1163,14 +1407,18 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
             }),
         });
         const checkedAt = DateTime.formatIso(yield* DateTime.now);
-        const checkResult = buildUpdateCheckResult(current, release, checkedAt);
+        const manifest = yield* Effect.promise((signal) => fetchReleaseManifest(release, signal));
+        const activeTurnCount = yield* readActiveTurnCount();
+        const checkResult = buildUpdateCheckResult(current, release, checkedAt, {
+          manifest,
+          activeTurnCount,
+        });
         if (!checkResult.latestTag || !checkResult.assetUrl || !checkResult.checksumsUrl) {
           return yield* new MtalkRemoteError({
             message: `Release does not contain mTalk-darwin-${current.arch}.tar.gz and SHA256SUMS.`,
           });
         }
 
-        const archiveName = `mTalk-darwin-${current.arch}.tar.gz`;
         const targetTag = checkResult.latestTag;
         if (
           input.tag === undefined &&
@@ -1186,6 +1434,140 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
         }
         if (activeUpdate) activeUpdate.tag = targetTag;
 
+        const plannedTier =
+          checkResult.plannedTier === "app-code" ? ("app-code" as const) : ("full-shell" as const);
+
+        if (activeTurnCount > 0 && !input.force) {
+          const turnWord = activeTurnCount === 1 ? "active agent turn" : "active agent turns";
+          return {
+            started: false,
+            targetTag,
+            tier: plannedTier,
+            blockedByActiveWork: true,
+            activeTurnCount,
+            message: `${activeTurnCount} ${turnWord} running on this Mac. Wait for them to finish or restart anyway.`,
+          };
+        }
+
+        if (plannedTier === "app-code" && manifest && current.shellBuildId) {
+          const appCodeAsset = (release.assets ?? []).find(
+            (asset) => asset.name === manifest.appCode.assetName,
+          );
+          const appCodeUrl = appCodeAsset?.browser_download_url?.trim();
+          if (!appCodeUrl) {
+            return yield* new MtalkRemoteError({
+              message: `Release ${targetTag} manifest references ${manifest.appCode.assetName}, which is missing from release assets.`,
+            });
+          }
+
+          const staged = yield* Effect.tryPromise({
+            try: async (signal) => {
+              const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-overlay-"));
+              try {
+                const checksumsResp = await fetch(checkResult.checksumsUrl!, {
+                  headers: { "User-Agent": "mTalk-Updater" },
+                  redirect: "follow",
+                  signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
+                });
+                if (!checksumsResp.ok) {
+                  throw new Error(`Failed to fetch SHA256SUMS (${checksumsResp.status}).`);
+                }
+                const checksumsText = await checksumsResp.text();
+                const expectedSha = parseSha256Sums(checksumsText, manifest.appCode.assetName);
+                if (!expectedSha) {
+                  throw new Error(`SHA256SUMS did not list ${manifest.appCode.assetName}.`);
+                }
+                if (expectedSha !== manifest.appCode.sha256.toLowerCase()) {
+                  throw new Error(`Manifest digest mismatch for ${manifest.appCode.assetName}.`);
+                }
+                const tarballPath = NodePath.join(tmpDir, manifest.appCode.assetName);
+                const actualSha = await downloadToFile(
+                  appCodeUrl,
+                  tarballPath,
+                  manifest.appCode.assetName,
+                  signal,
+                );
+                if (actualSha !== expectedSha) {
+                  throw new Error(
+                    `Checksum mismatch for ${manifest.appCode.assetName}. Expected ${expectedSha}, got ${actualSha}.`,
+                  );
+                }
+                return await stageOverlayFromTarball({
+                  baseDir,
+                  shellBuildId: current.shellBuildId!,
+                  tarballPath,
+                  meta: {
+                    releaseTag: targetTag,
+                    commit: manifest.commit,
+                    builtAt: manifest.builtAt,
+                    appCodeBuildId: manifest.appCode.buildId ?? actualSha.slice(0, 16),
+                    shellBuildId: current.shellBuildId!,
+                    shellCompatHash: manifest.shellCompatHash,
+                    nativeRuntimeHash: manifest.nativeRuntimeHash,
+                    source: "release",
+                  },
+                });
+              } finally {
+                NodeFS.rmSync(tmpDir, { recursive: true, force: true });
+              }
+            },
+            catch: (cause) =>
+              new MtalkRemoteError({
+                message: cause instanceof Error ? cause.message : String(cause),
+              }),
+          });
+
+          if (!applyOptions?.wait) {
+            keepLockForRestart = true;
+            const handoffAt = yield* Clock.currentTimeMillis;
+            activeUpdate = { tag: targetTag, expiresAt: handoffAt + IN_FLIGHT_RESET_TIMEOUT_MS };
+            return {
+              started: true,
+              targetTag,
+              tier: "app-code" as const,
+              requestId: staged.request.requestId,
+              message: `Verified ${targetTag}. Updating app code without restarting mTalk.app…`,
+            };
+          }
+
+          const statusFile = overlayStatusPath(baseDir, current.shellBuildId);
+          const deadline = (yield* Clock.currentTimeMillis) + OVERLAY_WAIT_TIMEOUT_MS;
+          while ((yield* Clock.currentTimeMillis) < deadline) {
+            const status = yield* Effect.promise(() =>
+              readJsonFile<MtalkOverlayStatus>(statusFile),
+            );
+            if (status && status.requestId === staged.request.requestId) {
+              if (status.state === "succeeded") {
+                return {
+                  started: true,
+                  targetTag,
+                  tier: "app-code" as const,
+                  requestId: staged.request.requestId,
+                  message: status.message,
+                };
+              }
+              if (status.state === "failed" || status.state === "rolled-back") {
+                return yield* new MtalkRemoteError({ message: status.message });
+              }
+            }
+            yield* Effect.sleep(OVERLAY_WAIT_POLL_MS);
+          }
+
+          return yield* new MtalkRemoteError({
+            message: `Timed out waiting for mTalk.app to activate app-code overlay ${targetTag}.`,
+          });
+        }
+
+        // Full `.app` swap requires a visible macOS desktop session so LaunchServices can relaunch.
+        const desktopOk = yield* Effect.tryPromise({
+          try: (signal) => checkMacDesktopSession(signal),
+          catch: () => new MtalkRemoteError({ message: NO_DESKTOP_SESSION_MESSAGE }),
+        });
+        if (!desktopOk) {
+          return yield* new MtalkRemoteError({ message: NO_DESKTOP_SESSION_MESSAGE });
+        }
+
+        const archiveName = `mTalk-darwin-${current.arch}.tar.gz`;
         const prepared = yield* Effect.tryPromise({
           try: async (signal) => {
             const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-update-"));
@@ -1263,7 +1645,7 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
                   targetTag,
                   sourceApp: prepared.extractedApp,
                   tmpDir: prepared.tmpDir,
-                  reopen: options?.reopen ?? "always",
+                  reopen: applyOptions?.reopen ?? "always",
                   logPath: resolvedLogPath,
                 });
                 NodeFS.writeFileSync(swapScriptPath, scriptContent, { mode: 0o700 });
@@ -1280,7 +1662,7 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
                 }),
             });
             preparedTmpDir = null;
-            if (!options?.wait) {
+            if (!applyOptions?.wait) {
               child.once("error", () => {});
               child.unref();
               keepLockForRestart = true;
@@ -1312,7 +1694,8 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
         return {
           started: true,
           targetTag,
-          message: options?.wait
+          tier: "full-shell" as const,
+          message: applyOptions?.wait
             ? `Updated /Applications/mTalk.app to ${targetTag}.`
             : `Verified ${targetTag}. Restarting mTalk to install update...`,
         };
@@ -1337,6 +1720,24 @@ export const layer = Layer.effect(
   MtalkUpdateService,
   Effect.gen(function* () {
     const serverConfig = yield* Effect.serviceOption(ServerConfig);
-    return make(Option.isSome(serverConfig) ? serverConfig.value.logsDir : undefined);
+    const sqlClient = yield* Effect.serviceOption(SqlClient.SqlClient);
+    return make({
+      ...(Option.isSome(serverConfig)
+        ? {
+            logsDir: serverConfig.value.logsDir,
+            baseDir: serverConfig.value.baseDir,
+            dbPath: serverConfig.value.dbPath,
+          }
+        : {}),
+      ...(Option.isSome(sqlClient)
+        ? {
+            countActiveTurns: () =>
+              countActiveAgentTurns().pipe(
+                Effect.provideService(SqlClient.SqlClient, sqlClient.value),
+                Effect.orElseSucceed(() => 0),
+              ),
+          }
+        : {}),
+    });
   }),
 );

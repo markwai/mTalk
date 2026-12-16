@@ -6,6 +6,7 @@ import * as Random from "effect/Random";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
+import * as DesktopOverlay from "../mtalk/DesktopOverlay.ts";
 
 // AppImage mounts change each run; the launcher must mount the image itself.
 const { logInfo, logWarning } = makeComponentLogger("desktop-cli-shim");
@@ -23,7 +24,16 @@ const MOVED = "mTalk has moved or been removed. Open the app once to update this
 
 export type CliShimTarget =
   | { readonly kind: "appimage"; readonly appImage: string; readonly executableName: string }
-  | { readonly kind: "direct"; readonly executable: string; readonly entry: string }
+  | {
+      readonly kind: "direct";
+      readonly executable: string;
+      readonly entry: string;
+      readonly overlay?: {
+        readonly shellBuildId: string;
+        readonly asarRoot: string;
+        readonly hookPath: string;
+      };
+    }
   | { readonly kind: "windows"; readonly executable: string; readonly entry: string };
 
 /** Embed this install's home and executable path so `sudo`, which clears the environment, uses the same install. */
@@ -82,6 +92,26 @@ export const renderCliShim = (input: {
     "fi",
   ];
   if (target.kind === "direct") {
+    if (target.overlay) {
+      return [
+        ...header,
+        `if [ "$1" != "service" ] && [ "$1" != "__overlay-db" ]; then`,
+        `  _ov_link="$T3CODE_HOME/overlays/${target.overlay.shellBuildId}/current"`,
+        `  if [ -f "$_ov_link/bin.mjs" ] && [ -f "$_ov_link/overlay-meta.json" ]; then`,
+        `    _ov_dir="$(cd "$_ov_link" 2>/dev/null && pwd -P)"`,
+        `    if [ -n "$_ov_dir" ] && [ -f "$_ov_dir/bin.mjs" ]; then`,
+        `      export MTALK_PACKAGED_ASAR_ROOT=${shellWord(target.overlay.asarRoot)}`,
+        `      export MTALK_OVERLAY_ROOT="$_ov_dir"`,
+        `      export MTALK_OVERLAY_BUILD_INFO="$_ov_dir/overlay-meta.json"`,
+        `      export MTALK_SHELL_BUILD_ID=${shellWord(target.overlay.shellBuildId)}`,
+        `      exec "$app" --require ${shellWord(target.overlay.hookPath)} "$_ov_dir/bin.mjs" "$@"`,
+        `    fi`,
+        `  fi`,
+        `fi`,
+        `exec "$app" ${shellWord(target.entry)} "$@"`,
+        "",
+      ].join("\n");
+    }
     return [...header, `exec "$app" ${shellWord(target.entry)} "$@"`, ""].join("\n");
   }
   const run = (root: string) =>
@@ -169,12 +199,21 @@ export const launcherPath = (environment: DesktopEnvironment.DesktopEnvironment[
 
 export const install = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  const desktopOverlay = yield* DesktopOverlay.DesktopOverlay;
   if (!environment.isPackaged) return Option.none<string>();
   const fs = yield* FileSystem.FileSystem;
   const path = environment.path;
   const windows = environment.platform === "win32";
   const shimPath = launcherPath(environment);
   const entry = path.join(environment.serverRoot, SERVER_ENTRY);
+  const directOverlay =
+    environment.platform === "darwin" && desktopOverlay.shellBuildId
+      ? {
+          shellBuildId: desktopOverlay.shellBuildId,
+          asarRoot: environment.serverRoot,
+          hookPath: environment.overlayHookPath,
+        }
+      : undefined;
   const target: CliShimTarget = windows
     ? { kind: "windows", executable: process.execPath, entry }
     : Option.match(environment.appImagePath, {
@@ -183,7 +222,12 @@ export const install = Effect.gen(function* () {
           appImage,
           executableName: path.basename(process.execPath),
         }),
-        onNone: () => ({ kind: "direct" as const, executable: process.execPath, entry }),
+        onNone: () => ({
+          kind: "direct" as const,
+          executable: process.execPath,
+          entry,
+          ...(directOverlay ? { overlay: directOverlay } : {}),
+        }),
       });
   const content = renderCliShim({ target, shimPath, t3Home: environment.baseDir });
 

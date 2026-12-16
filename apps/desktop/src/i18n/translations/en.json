@@ -103,6 +103,7 @@
   "2460235e5d97a094": "Saved frontend unavailable",
   "65b878f79a7dbd5a": "Restore Default Frontend",
   "0ab7f3c4b5dc0f32": "Restore Bundled Frontend",
+  "764c48622a1a0dec": "Revert to Bundled App Code",
   "3f9808d216329e7f": "Actual Size",
   "02adc8412a6aa3bf": "Zoom In",
   "5cba23e34a00dd4f": "Zoom Out",
@@ -144,6 +145,7 @@
   "b08d148006722102": "mTalk will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "cf35a8ce0f1d250c": "mTalk failed to start",
   "69a36a5868b14cc0": "mTalk could not start",
+  "de5c3ce31a1b99cd": "Revert to bundled app code",
   "74d4711a4b0cb1a9": "Allow mTalk in System Settings › Privacy & Security, then restart mTalk.",
   "46166c123281a697": [
     "The service may still be starting. If T3CODE_HOST is set in service.env, use a loopback address (127.0.0.1, localhost or ::1), then restart the service. For network sharing, use mtalk up --lan. Service log: ",
