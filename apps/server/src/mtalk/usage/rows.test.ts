@@ -45,7 +45,7 @@ it("uses exactly the real Claude main reading, including scoped windows, regardl
     response: {
       rate_limits_available: true,
       rate_limits: {
-        five_hour: { utilization: 54, resets_at: "2026-12-03T14:39:00Z" },
+        five_hour: { utilization: 54, resets_at: "2026-12-04T23:39:00Z" },
         seven_day: { utilization: 18, resets_at: "2026-12-06T10:00:00Z" },
         ...({
           model_scoped: [
@@ -79,7 +79,9 @@ it("uses exactly the real Claude main reading, including scoped windows, regardl
     };
     const selected = presentations(snapshot);
     const row = collectUsageAccountRows(selected)[0]!;
-    expect(main.windows.some((window) => window.label === "Weekly · Fable")).toBe(true);
+    expect(main.windows).toContainEqual(
+      expect.objectContaining({ id: "seven_day_fable", label: "Fable" }),
+    );
     expect(usageRowLimits(row, now).windows).toEqual(main.windows);
     expect(usageRowLimits(row, now).windows).toEqual(
       collectLimitAccounts(selected)[0]!.limits.windows,
@@ -94,14 +96,20 @@ it("uses exactly the real Claude main reading, including scoped windows, regardl
   }
 });
 
-it("uses only unexpired account headers and their observed age when no main reading is available, including Codex", () => {
+it("uses account headers and their observed age when no main reading is available, estimating past resets as refilled, including Codex", () => {
   for (const account of recorded.files.slice(0, 2)) {
     const state = hubAccountState(account, 0)!;
     const row = collectUsageAccountRows(presentations(source(state)))[0]!;
     expect(row.account).toBeUndefined();
     const limits = usageRowLimits(row, now);
-    expect(limits.windows.map((window) => window.id)).toEqual(
-      account.provider === "claude" ? ["quota:7d"] : ["quota:weekly"],
+    // The recorded Claude 5-hour reset passed before `now`, so it reads as refilled.
+    expect(limits.windows.map((window) => [window.id, window.usedPercent])).toEqual(
+      account.provider === "claude"
+        ? [
+            ["quota:5h", 0],
+            ["quota:7d", 18],
+          ]
+        : [["quota:weekly", 32]],
     );
     expect(limits.checkedAt).toBe(
       DateTime.formatIso(DateTime.makeUnsafe(account.quota.observed_at!)),

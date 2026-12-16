@@ -969,6 +969,21 @@ it("keeps Alice's ranked accounts ahead of team accounts even when blocked, with
     "team",
     "alice1",
   ]);
+  // A spent model limit leaves the account serving other models.
+  const modelSpent = makeRow("model", 5);
+  const fableSpent: UsageAccountRow = {
+    ...modelSpent,
+    state: {
+      ...modelSpent.state!,
+      windows: [
+        ...modelSpent.state!.windows!,
+        { id: "seven_day_fable", kind: "weekly", label: "Fable", usedPercent: 100 },
+      ],
+    },
+  };
+  expect(
+    sortUsageAccountRows([makeRow("team", 4, 100), fableSpent], [], now).map((row) => row.name),
+  ).toEqual(["model", "team"]);
   expect(saved.filter((entry) => entry.provider !== "claudeAgent")).toEqual([other]);
   const moved = replaceUsageAccountOrder(saved, "claudeAgent", rows.toReversed());
   expect(moved[0]).toEqual(other);

@@ -23,6 +23,7 @@ import {
   limitAccountKeyResolver,
   type LimitAccount,
 } from "@t3tools/shared/usageLimits";
+import { isModelWindow, isSpendWindow } from "./compactWindows.ts";
 
 type Presentations = Parameters<typeof collectLimitAccounts>[0];
 export interface UsageAccountRow {
@@ -283,10 +284,8 @@ export function sortUsageAccountRows(
       (entry) =>
         entry.provider === row.driver && entry.match === "exact" && entry.value === row.key,
     );
-    const quotas = usageRowLimits(row, now).windows.filter(
-      (window) => !(window.kind === "monthly" && window.windowDurationMins === undefined),
-    );
-    const general = quotas.filter((window) => !window.label.includes(" · "));
+    const quotas = usageRowLimits(row, now).windows.filter((window) => !isSpendWindow(window));
+    const general = quotas.filter((window) => !isModelWindow(window));
     const blocking = general.length > 0 ? general : quotas;
     const problem =
       usageRowStatus(row) !== null ||

@@ -20,28 +20,45 @@ const window = (
   usedPercent: 10,
   ...(windowDurationMins === undefined ? {} : { windowDurationMins }),
 });
+const fable = (label: string) => ({
+  ...window(label, "weekly", 10080),
+  id: "seven_day_fable",
+});
 const labels = (windows: ServerProviderUsageWindow[]) =>
   labelWindows(windows).map((group) => [group.heading, group.windows.map((w) => w.label)]);
 
 describe("labelWindows", () => {
   it("keeps a model window in the same column without a general weekly reading", () => {
-    expect(
-      labels([
-        window("Session", "session"),
-        window("Weekly", "weekly"),
-        window("Weekly · Fable", "weekly"),
-      ]),
-    ).toEqual([[null, ["5h", "wk", "Fable"]]]);
-    expect(labels([window("Weekly · Fable", "weekly")])).toEqual([[null, ["Fable"]]]);
+    for (const label of ["Fable", "Weekly · Fable"]) {
+      expect(
+        labels([window("Session", "session"), window("Weekly", "weekly"), fable(label)]),
+      ).toEqual([[null, ["5h", "wk", "Fable"]]]);
+      expect(labels([fable(label)])).toEqual([[null, ["Fable"]]]);
+    }
   });
 
   it("groups Antigravity's model pools so 5h and weekly stay apart", () => {
+    const pool = (id: string, label: string, kind: "session" | "weekly") => ({
+      ...window(label, kind, kind === "session" ? 300 : 10080),
+      id,
+    });
     expect(
       labels([
-        window("Gemini Models · Weekly", "weekly", 10080),
-        window("Gemini Models · 5-hour", "session", 300),
-        window("Claude and GPT models · Weekly", "weekly", 10080),
-        window("Claude and GPT models · 5-hour", "session", 300),
+        pool("gemini-5h", "Session", "session"),
+        pool("gemini-weekly", "Weekly", "weekly"),
+        pool("3p-5h", "Claude and GPT session", "session"),
+        pool("3p-weekly", "Claude and GPT weekly", "weekly"),
+      ]),
+    ).toEqual([
+      ["Gemini", ["5h", "wk"]],
+      ["Claude and GPT", ["5h", "wk"]],
+    ]);
+    expect(
+      labels([
+        pool("gemini-weekly", "Gemini Models · Weekly", "weekly"),
+        pool("gemini-5h", "Gemini Models · 5-hour", "session"),
+        pool("3p-weekly", "Claude and GPT models · Weekly", "weekly"),
+        pool("3p-5h", "Claude and GPT models · 5-hour", "session"),
       ]),
     ).toEqual([
       ["Gemini Models", ["wk", "5h"]],
@@ -55,7 +72,7 @@ describe("labelWindows", () => {
         ]),
       ),
     ).toEqual([
-      ["gemini", ["5h", "wk"]],
+      ["Gemini", ["5h", "wk"]],
       ["3p", ["5h", "wk"]],
     ]);
   });
@@ -75,8 +92,8 @@ it("counts down like the sidebar", () => {
 
 it("orders a section's columns shortest window first", () => {
   const lines = [
-    labelWindows([window("Weekly · Fable", "weekly", 10080)]),
-    labelWindows([window("Weekly", "weekly", 10080), window("Weekly · Fable", "weekly", 10080)]),
+    labelWindows([fable("Fable")]),
+    labelWindows([window("Weekly", "weekly", 10080), fable("Weekly · Fable")]),
     labelWindows([window("Session", "session", 300), window("Weekly", "weekly", 10080)]),
   ].flatMap((groups) => groups.map((group) => group.windows));
   expect(sectionColumns(lines)).toEqual(["5h", "wk", "Fable"]);
@@ -99,6 +116,10 @@ it("shows when a used-up line serves again, else its busiest window", () => {
   expect(decidingWindow([])).toBeNull();
   // A spent model limit leaves the account serving other models.
   expect(
-    decidingWindow([at("Session", 10, 1), at("Weekly", 30, 9), at("Weekly · Fable", 100, 9)]),
-  ).toMatchObject({ window: { label: "Weekly · Fable" }, blocked: false });
+    decidingWindow([
+      at("Session", 10, 1),
+      at("Weekly", 30, 9),
+      { ...at("Fable", 100, 9), id: "seven_day_fable" },
+    ]),
+  ).toMatchObject({ window: { label: "Fable" }, blocked: false });
 });

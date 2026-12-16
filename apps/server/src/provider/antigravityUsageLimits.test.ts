@@ -65,6 +65,8 @@ const probeWith = Effect.fn("probeWith")(function* (input: {
   readonly version?: string | null;
   readonly signedIn?: boolean;
   readonly unified?: boolean;
+  readonly authMethod?: "oauth-personal" | "gemini-api-key";
+  readonly ownSignIn?: boolean;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -82,18 +84,24 @@ const probeWith = Effect.fn("probeWith")(function* (input: {
     yield* fs.writeFileString(token, JSON.stringify({ id_token_email: "active@example.com" }));
     yield* fs.writeFileString(`${token}-session`, "");
   }
+  const ownHome = path.join(root, "home");
+  yield* fs.makeDirectory(ownHome);
   const executablePath = path.join(root, "agy");
   yield* fs.writeFileString(executablePath, `#!/bin/sh\n${input.script}\n`);
   yield* fs.chmod(executablePath, 0o755);
   const usage = yield* makeAntigravityUsageProbe({
     profileDirectory,
-    authMethod: "oauth-personal",
+    authMethod: input.authMethod ?? "oauth-personal",
     environment: { PATH: "/usr/bin:/bin", HOME: USER_HOME },
     executable: Effect.succeed({
       executablePath,
       version: input.version === undefined ? "1.5.22" : input.version,
     }),
-  });
+    ...(input.ownSignIn ? { useOwnSignIn: Effect.succeed(true) } : {}),
+  }).pipe(
+    Effect.provideService(HostProcess.HomeDirectory, ownHome),
+    Effect.provideService(HostProcess.Environment, { PATH: "/usr/bin:/bin" }),
+  );
   return { ...usage, profileDirectory };
 });
 
@@ -169,13 +177,20 @@ describe("Antigravity usage limits", () => {
       }).pipe(Effect.scoped),
     );
 
-    it.effect("reads the CLI's own sign-in from the user's home without a profile token", () =>
+    it.effect.each([
+      { name: "without a profile token", home: USER_HOME, options: { signedIn: false } },
+      {
+        name: "when this Mac's sign-in replaces an API key",
+        home: `"$(dirname "$0")/home"`,
+        options: { authMethod: "gemini-api-key", ownSignIn: true } as const,
+      },
+    ])("reads the CLI's own sign-in from the user's home $name", ({ home, options }) =>
       Effect.gen(function* () {
         if (yield* HostProcess.isWindows) return;
         const usage = yield* probeWith({
-          signedIn: false,
+          ...options,
           script: [
-            `[ "$HOME" = ${USER_HOME} ] || { echo 'Error: Please sign in to view account usage.' >&2; exit 1; }`,
+            `[ "$HOME" = ${home} ] || { echo 'Error: Please sign in to view account usage.' >&2; exit 1; }`,
             `[ "$1 $3 $4" = "--log-file usage --json" ] || exit 9`,
             writeLoginLog,
             `printf '%s' ${shellQuote(JSON.stringify(USAGE_OUTPUT))}`,

@@ -336,7 +336,11 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     // A health check can detect a profile switch before the next quota read.
     accountEmail: Effect.gen(function* () {
       const ownSignIn = input.useOwnSignIn ? yield* input.useOwnSignIn : false;
-      if (input.authMethod !== "oauth-personal" && input.authMethod !== "oauth-business")
+      if (
+        !ownSignIn &&
+        input.authMethod !== "oauth-personal" &&
+        input.authMethod !== "oauth-business"
+      )
         return undefined;
       const token = ownSignIn ? undefined : yield* activeToken;
       const stored = token ? yield* tokenIdentity(path.join(profile, token)) : undefined;

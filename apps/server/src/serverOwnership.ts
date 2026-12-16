@@ -40,6 +40,7 @@ import {
   readPersistedServerRuntimeState,
   type PersistedServerRuntimeState,
 } from "./serverRuntimeState.ts";
+import packageJson from "../package.json" with { type: "json" };
 
 export class ServerAlreadyRunningError extends Schema.TaggedError<ServerAlreadyRunningError>()(
   "ServerAlreadyRunningError",
@@ -206,9 +207,10 @@ const checkBootService = Effect.fn("checkBootService")(
       return yield* new BootServiceUpdatingError({ baseDir });
     }
     // A deferred update names the staged runtime, so the loaded service may still predate
-    // the ownership lock. Only stable 0.1.0 and later are known to support it.
+    // the ownership lock. Only stable 0.1.0 and later are known to support it. Every mTalk build
+    // reports the fork's own package version and ships the lock.
     if (
-      compareExactServiceVersions(version, "0.1.0") < 0 ||
+      (version !== packageJson.version && compareExactServiceVersions(version, "0.1.0") < 0) ||
       (loaded && (yield* fs.exists(NodePath.join(runtimeDir, SERVICE_RESTART_PENDING_FILE))))
     ) {
       return yield* new OlderBootServiceError({ baseDir });

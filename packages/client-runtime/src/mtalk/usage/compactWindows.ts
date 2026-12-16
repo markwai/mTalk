@@ -17,20 +17,30 @@ export interface WindowGroup {
   readonly windows: readonly LabelledWindow[];
 }
 
-const WINDOW_WORD = /^(session|weekly|monthly|daily|\d+-hour)$/i;
-
 /**
- * Model columns must keep the same name even on accounts missing the general weekly limit.
- * Antigravity reports the pool first and may omit its name, leaving only the bucket id.
+ * A limit on one model only, such as Claude's weekly Fable allowance (`seven_day_fable`). Its label
+ * is the model name ("Fable"); servers before that change sent "Weekly · Fable".
  */
+export function isModelWindow(window: ServerProviderUsageWindow) {
+  return window.modelIds !== undefined || /^(seven_day_|model:)/.test(window.id);
+}
+
+/** Antigravity meters model pools apart; its bucket ids name the pool (`gemini-5h`, `3p-weekly`). */
+function poolHeading(window: ServerProviderUsageWindow) {
+  const pool = /^(.+)-(5h|weekly)$/.exec(window.id)?.[1];
+  if (!pool) return null;
+  const family = window.label.replace(/(\s*·\s*|\s+)?\b(session|weekly|5-hour)$/i, "").trim();
+  if (family && family !== "Antigravity") return family;
+  return pool.charAt(0).toUpperCase() + pool.slice(1);
+}
+
+/** Model columns keep the same name even on accounts missing the general weekly limit. */
 export function labelWindows(windows: readonly ServerProviderUsageWindow[]): WindowGroup[] {
   const groups = new Map<string | null, LabelledWindow[]>();
   for (const window of windows) {
-    const [first, second] = window.label.split(" · ");
-    const scoped = second && first && WINDOW_WORD.test(first);
-    let heading = second && !scoped ? (first ?? null) : null;
-    if (heading === "Antigravity") heading = window.id.replace(/-(5h|weekly)$/, "");
-    const label = scoped ? second : baseLabel(window);
+    const model = isModelWindow(window);
+    const heading = model ? null : poolHeading(window);
+    const label = model ? window.label.replace(/^.* · /, "") : baseLabel(window);
     const line = groups.get(heading) ?? [];
     if (line.some((item) => item.label === label)) {
       // A second quota with the same description still needs its own visible cell.
@@ -41,15 +51,6 @@ export function labelWindows(windows: readonly ServerProviderUsageWindow[]): Win
     }
   }
   return [...groups].map(([heading, grouped]) => ({ heading, windows: grouped }));
-}
-
-function qualifierOf(window: ServerProviderUsageWindow) {
-  return (
-    window.label
-      .split(" · ")
-      .map((part) => part.trim())
-      .find((part) => part && !WINDOW_WORD.test(part)) ?? null
-  );
 }
 
 function baseLabel(window: ServerProviderUsageWindow) {
@@ -103,11 +104,11 @@ export function sectionColumns(lines: readonly (readonly LabelledWindow[])[]) {
 
 /**
  * The window that decides when a line can serve: while a limit that blocks the whole account is
- * used up, the one that frees last; otherwise the most used one. A model's own limit ("Weekly ·
- * Fable") blocks only that model, so it counts as blocking only on a line of model limits alone.
+ * used up, the one that frees last; otherwise the most used one. A model's own limit (Fable's
+ * weekly) blocks only that model, so it counts as blocking only on a line of model limits alone.
  */
 export function decidingWindow(windows: readonly ServerProviderUsageWindow[]) {
-  const general = windows.filter((window) => qualifierOf(window) === null);
+  const general = windows.filter((window) => !isModelWindow(window));
   const blocking = general.length > 0 ? general : windows;
   const spent = blocking.filter((window) => window.usedPercent >= 100);
   if (spent.length > 0) {

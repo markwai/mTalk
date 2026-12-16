@@ -19,6 +19,7 @@ import {
 import * as ProcessRunner from "./processRunner.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as ServerRuntimeState from "./serverRuntimeState.ts";
+import packageJson from "../package.json" with { type: "json" };
 
 const startBesideBootService = Effect.fn("test.startBesideBootService")(function* (input: {
   readonly platform: "darwin" | "linux";
@@ -292,8 +293,8 @@ describe("server ownership", () => {
           assert.equal(result.failure._tag, "OlderBootServiceError");
           assert.equal(Runtime.getErrorExitCode(result.failure), 78);
           assert.include(result.failure.message, t3Home);
-          assert.include(result.failure.message, "t3 update");
-          assert.include(result.failure.message, "t3 service restart");
+          assert.include(result.failure.message, "mtalk update");
+          assert.include(result.failure.message, "mtalk service install");
           assert.include(result.failure.message, "No server was stopped");
         }
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
@@ -320,8 +321,10 @@ describe("server ownership", () => {
             },
           },
         ] as const) {
-          const { result } = yield* startBesideBootService({ ...fixture, activeVersion: "0.1.0" });
-          assert.equal(result._tag, "Success");
+          for (const activeVersion of ["0.1.0", packageJson.version]) {
+            const { result } = yield* startBesideBootService({ ...fixture, activeVersion });
+            assert.equal(result._tag, "Success");
+          }
         }
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
     );
