@@ -840,7 +840,7 @@ function ThreadSettingsOptionsItem(props: {
         accessibilityRole="button"
         accessibilityState={{ expanded: !collapsed }}
         className={cn(
-          "flex-row items-center gap-1.5 rounded-lg pl-1.5 pr-1 active:opacity-60",
+          "flex-row items-center gap-1.5 rounded-lg pb-2 pl-1.5 pr-1 pt-2 active:opacity-60",
           !collapsed && "mb-1.5",
         )}
         onPress={() => session.toggleProvider(OPTIONS_SECTION_KEY)}
