@@ -85,6 +85,9 @@ export function SettingsProviderRow(props: {
       ) : (
         summary
       )}
+      {props.onPress && props.toggle ? (
+        <View className="h-6 w-px bg-icon-muted opacity-60" />
+      ) : null}
       {props.toggle ? (
         <ThemedSwitch
           accessibilityLabel={props.toggle.accessibilityLabel}
@@ -93,6 +96,21 @@ export function SettingsProviderRow(props: {
           onValueChange={props.toggle.onValueChange}
           value={props.toggle.value}
         />
+      ) : null}
+      {props.onPress && !props.toggle ? (
+        <Pressable
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          onPress={props.onPress}
+          style={{ minWidth: 24, minHeight: 44, alignItems: "center", justifyContent: "center" }}
+        >
+          <SymbolView
+            name="chevron.right"
+            size={12}
+            tintColorClassName="accent-icon-subtle"
+            type="monochrome"
+          />
+        </Pressable>
       ) : null}
     </View>
   );

@@ -63,8 +63,11 @@ export class ElectronUpdater extends Context.Service<
     readonly setAllowDowngrade: (value: boolean) => Effect.Effect<void>;
     readonly setFullChangelog: (value: boolean) => Effect.Effect<void>;
     readonly setDisableDifferentialDownload: (value: boolean) => Effect.Effect<void>;
-    readonly checkForUpdates: Effect.Effect<void, ElectronUpdaterCheckForUpdatesError>;
+    readonly checkForUpdates: (
+      manualInstall: boolean,
+    ) => Effect.Effect<void, ElectronUpdaterCheckForUpdatesError>;
     readonly downloadUpdate: Effect.Effect<void, ElectronUpdaterDownloadUpdateError>;
+    readonly prepareInstall: Effect.Effect<void, ElectronUpdaterQuitAndInstallError>;
     readonly quitAndInstall: (options: {
       readonly isSilent: boolean;
       readonly isForceRunAfter: boolean;
@@ -105,8 +108,11 @@ export const make = ElectronUpdater.of({
       return Effect.void;
     },
   ),
-  checkForUpdates: Effect.void,
+  checkForUpdates: Effect.fn("ElectronUpdater.checkForUpdates")(function () {
+    return Effect.void;
+  }),
   downloadUpdate: Effect.void,
+  prepareInstall: Effect.void,
   quitAndInstall: Effect.fn("ElectronUpdater.quitAndInstall")(function () {
     return Effect.void;
   }),

@@ -11,7 +11,6 @@ import {
   type ProviderInstanceId,
   ServerSettings,
   type ServerSettingsPatch,
-  sessionGrantsScope,
 } from "@t3tools/contracts";
 import {
   type ClientSettingsPatch,
@@ -26,11 +25,6 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  filterSharedServerPatch,
-  splitSharedServerPatch,
-  supportsSharedSettingsSync,
-} from "@t3tools/client-runtime/state/shared-settings";
 import { ensureLocalApi } from "~/localApi";
 import { filterFanoutPatchForFleet } from "../mtalk/settings/fleetSettingsStore";
 import { isSidebarArtworkEnabled } from "../components/SidebarStageBackdrop";
@@ -57,15 +51,8 @@ import { primaryServerSettingsAtom, serverEnvironment } from "~/state/server";
 import { useEnvironments, usePrimaryEnvironment } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useTheme } from "./useTheme";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
-import {
-  environmentSession,
-  environmentSessionStatesAtom,
-  readEnvironmentScope,
-  useEnvironmentScope,
-} from "~/state/session";
-import { environmentIdsKey } from "~/state/environmentAtomList";
+import { type M, useMessages, msg } from "gt-react";
+import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 
 const CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE = "[CLIENT_SETTINGS]";
@@ -457,6 +444,7 @@ export async function prepareModelPreferencesPatch(
 }
 
 export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentId | null) {
+  const m = useMessages();
   const settings = useAtomValue(
     environmentId ? serverEnvironment.settingsValueAtom(environmentId) : noEnvironmentSettingsAtom,
   );
@@ -480,6 +468,7 @@ export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentI
 
 /** Send the desired state so two clients adding a favorite do not cancel each other. */
 export function useToggleEnvironmentModelFavorite(environmentId: EnvironmentId | null) {
+  const m = useMessages();
   const registry = use(RegistryContext);
   const pendingFavorites = useRef(
     new Map<string, { favorite: boolean; settings: ServerSettings; pending: boolean }>(),
@@ -587,26 +576,7 @@ export function usePrimarySettingsAvailable(): boolean {
   return primaryEnvironment !== null || !isHostedStaticApp();
 }
 
-function useSharedSettingsSyncTargetIds(includePending = false): ReadonlyArray<EnvironmentId> {
-  const { environments } = useEnvironments();
-  const targetIds = environments
-    .filter(supportsSharedSettingsSync)
-    .map(({ environmentId }) => environmentId);
-  const results = useAtomValue(environmentSessionStatesAtom(environmentIdsKey(targetIds)));
-  return targetIds.flatMap((environmentId, index) => {
-    const result = results[index]!;
-    // Let the server authorize shared edits with cold grants; suggestions still need confirmed grants.
-    if (includePending && result._tag === "Initial") {
-      return [environmentId];
-    }
-    const session = result._tag === "Failure" ? null : AsyncResult.getOrElse(result, () => null);
-    return session !== null && sessionGrantsScope(session, AuthSettingsWriteScope)
-      ? [environmentId]
-      : [];
-  });
-}
-
-function deniedSettingsDescription(environmentLabel: string | null | undefined): string {
+function deniedSettingsDescription(environmentLabel: string | null | undefined, m: M): string {
   return environmentLabel == null
     ? m(msg("This connection lacks permission to change settings on the selected environment."))
     : m(
@@ -615,6 +585,7 @@ function deniedSettingsDescription(environmentLabel: string | null | undefined):
 }
 
 function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
+  const m = useMessages();
   useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const persist = useAtomCommand(serverEnvironment.updateSettings, {
     label: "server settings update",
@@ -646,7 +617,6 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
     }
     return result;
   };
-  const sharedSettingsSyncTargetIds = useSharedSettingsSyncTargetIds(true);
   const updateSettings = (
     patch: UnifiedSettingsPatch,
     options?: { readonly onFailed?: () => void; readonly onSaved?: () => void },
@@ -665,18 +635,25 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
         title: m(msg("Setting not saved")),
         description: deniedSettingsDescription(
           environments.find((target) => target.environmentId === environmentId)?.label,
+          m,
         ),
       });
     }
     if (Object.keys(serverPatch).length > 0 && canWriteServerPatch) {
-      const { sharedPatch, localPatch } = splitSharedServerPatch(serverPatch);
-      // Dropping the write silently leaves the control looking saved.
-      const warnUnsaved = (description = m(PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE)) => {
+      if (environmentId) {
+        void persistServerSettings(
+          { environmentId, input: { patch: serverPatch } },
+          options?.onFailed,
+        ).then((result) => {
+          if (result._tag === "Success") options?.onSaved?.();
+        });
+      } else {
+        // Dropping the write silently leaves the control looking saved.
         options?.onFailed?.();
-        return toastManager.add({
+        toastManager.add({
           type: "warning",
           title: m(msg("Setting not saved")),
-          description,
+          description: m(PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE),
         });
       };
       if (Object.keys(localPatch).length > 0) {

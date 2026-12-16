@@ -11,8 +11,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, ThreadId, type DeviceSession } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import { Atom } from "effect/reactivity";
-import { msg, part, plural, T, useGT } from "gt-react-native";
+import { useMessages, msg, T, useGT } from "gt-react-native";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
 import { Accelerometer } from "expo-sensors";
@@ -30,7 +29,7 @@ import {
   menuActionsFromAppBarItems,
 } from "../../components/ui/menuActionItems";
 import { AppBar } from "../../components/ui/AppBar";
-import { m } from "../../i18n/messages";
+
 import { useBarOverlap } from "../../components/ui/useBarInset";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { useAppForeground } from "../../lib/appState";
@@ -97,6 +96,7 @@ export function DevicePreviewScreen({
   readonly onMaximize?: (deviceKey: string | null) => void;
   readonly initialDeviceKey?: string;
 }) {
+  const m = useMessages();
   const embedded = onMaximize !== undefined;
   const insets = useSafeAreaInsets();
   // In a pane the stream sits below the pane's bar, which content otherwise slides under.

@@ -22,6 +22,7 @@ import { SettingsPageContainer } from "../components/settings/settingsLayout";
 import { settingsDestination, SettingsViewProvider } from "../components/settings/settingsResume";
 import { useRenderedSettingsPathname } from "../components/settings/useRenderedSettingsPathname";
 import {
+  redirectSettingsEntry,
   retainSettingsScope,
   validateSettingsRouteSearch,
 } from "../components/settings/settingsScopeNavigation";
@@ -29,7 +30,6 @@ import {
   getSettingsSearchTargetScope,
   getThreadAutoSettlementSearchAvailability,
   isSettingsSearchScopeAvailable,
-  movedSettingsPath,
 } from "../components/settings/settingsSearch";
 
 function RestoreDeviceDefaultsButton({ onRestored }: { onRestored: () => void }) {
@@ -231,15 +231,6 @@ function SettingsRouteLayout() {
 export const Route = createFileRoute("/_chat/settings")({
   validateSearch: validateSettingsRouteSearch,
   search: { middlewares: [retainSettingsScope] },
-  beforeLoad: async ({ location }) => {
-    if (location.pathname === "/settings") {
-      if (location.searchStr || location.hash) {
-        throw redirect({ to: "/settings/general", search: true, hash: true, replace: true });
-      }
-      throw redirect({ ...settingsDestination(), replace: true });
-    }
-    const moved = movedSettingsPath(location.pathname, location.hash);
-    if (moved) throw redirect({ to: moved, search: true, hash: true, replace: true });
-  },
+  beforeLoad: redirectSettingsEntry,
   component: SettingsRouteLayout,
 });

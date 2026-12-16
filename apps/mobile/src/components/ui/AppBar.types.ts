@@ -79,10 +79,10 @@ export interface AppBarSearch {
 
 export interface AppBarProps {
   readonly title: string;
-  /** Hides this page's native rail actions while keeping the keyboard dismiss action available. */
-  readonly nativeHeaderItemsHidden?: boolean;
-  /** Overrides the route's Duo scroll-minimization behavior when a screen toggles rail spanning. */
-  readonly nativeHeaderMinimizationBehavior?: "never" | "onScrollUp";
+  readonly titleMenu?: {
+    readonly items: ReadonlyArray<AppBarMenuItem>;
+    readonly paneWidth: number;
+  };
   /** Android: replaces the title text, such as the brand title. iOS ignores it. */
   readonly titleContent?: ReactNode;
   readonly subtitle?: string | null;
@@ -96,6 +96,7 @@ export interface AppBarProps {
   readonly refresh?: Pick<AppBarAction, "accessibilityLabel" | "disabled" | "onPress">;
   readonly menus?: ReadonlyArray<AppBarMenu>;
   readonly search?: AppBarSearch;
+  readonly hideBarWithBottomSearch?: boolean;
   readonly onBack?: () => void;
   /** Back runs `onBack` and swipe-back is off, so a `usePreventRemove` guard sees it first. */
   readonly guardBack?: boolean;

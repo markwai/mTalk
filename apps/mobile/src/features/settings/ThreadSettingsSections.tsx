@@ -1,5 +1,7 @@
+import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
 import { T, useGT, msg, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   type AgentFeedbackMode,
   AuthSettingsWriteScope,
@@ -12,13 +14,12 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import type { ComponentProps } from "react";
-import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
-import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
@@ -38,12 +39,62 @@ import {
 } from "./settings-scoped-server";
 
 export function SettingsLabsRouteScreen() {
+  const m = useMessages();
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const boringSidebarEnabled =
     AsyncResult.isSuccess(preferences) && preferences.value.boringSidebarEnabled === true;
+
+  // Preference load errors resolve to empty preferences, so this only waits out the first read.
+  if (!AsyncResult.isSuccess(preferences))
+    return <SettingsScreen title={gt`Labs`}>{null}</SettingsScreen>;
+  if (preferences.value.labsWarningAccepted !== true) {
+    return (
+      <SettingsScreen title={gt`Labs`}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          className="flex-1"
+          contentContainerClassName="gap-9 px-8 pt-8 pb-6"
+        >
+          <View className="items-center gap-5">
+            <SymbolView name="flask" size={44} tintColorClassName="accent-warning-foreground" />
+            <Text className="text-center text-2xl font-t3-bold text-foreground">
+              {gt`Labs features are not stable`}
+            </Text>
+          </View>
+          <View className="gap-6">
+            <LabsWarningPoint
+              icon="hammer"
+              title={gt`Still being built`}
+              body={gt`Features here can change or go away in any update.`}
+            />
+            <LabsWarningPoint
+              icon="exclamationmark.triangle"
+              title={gt`Things can break`}
+              body={gt`Some act on your threads and machines, so expect rough edges.`}
+            />
+            <LabsWarningPoint
+              icon="slider.horizontal.3"
+              title={gt`You stay in control`}
+              body={gt`Turn on only what you want to try. You can turn any of them off here later.`}
+            />
+          </View>
+        </ScrollView>
+        <View className="px-6 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 18) + 6 }}>
+          <Button
+            tone="primary"
+            fullWidth
+            label={gt`I understand`}
+            onPress={() => {
+              void savePreferences({ labsWarningAccepted: true });
+            }}
+          />
+        </View>
+      </SettingsScreen>
+    );
+  }
 
   return (
     <SettingsScreen title={gt`Labs`}>
@@ -66,15 +117,48 @@ export function SettingsLabsRouteScreen() {
           />
         </SettingsSection>
         <MachineBetaSection
+          title={gt`Thread groups`}
+          icon="square.grid.2x2"
+          capability="threadGroups"
+          setting="threadGroupsEnabled"
+          description={
+            Platform.OS === "ios"
+              ? gt`Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.`
+              : gt`Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.`
+          }
+        />
+        <MachineBetaSection
           title={gt`Fast worktree checkout`}
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
           description={gt`On a Mac, clone new worktrees from a checkout cached in the mTalk home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
         />
+        <MachineBetaSection
+          title={gt`Background compaction`}
+          icon="arrow.down.right.and.arrow.up.left"
+          setting="backgroundCompactionEnabled"
+          description={m(backgroundCompactionDescription)}
+        />
         <AgentFeedbackSection />
       </ScrollView>
     </SettingsScreen>
+  );
+}
+
+function LabsWarningPoint(props: {
+  readonly icon: ComponentProps<typeof SymbolView>["name"];
+  readonly title: string;
+  readonly body: string;
+}) {
+  return (
+    <View className="flex-row gap-4">
+      <SymbolView name={props.icon} size={26} tintColorClassName="accent-primary-text" />
+      <View className="flex-1 gap-0.5">
+        <Text className="text-base font-t3-medium text-foreground">{props.title}</Text>
+        <Text className="text-base text-foreground-muted">{props.body}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -88,6 +172,7 @@ export function AutoSettleSettingsRows(props: {
   readonly write: (patch: ServerSettingsPatch) => void;
   readonly pending: boolean;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
@@ -109,17 +194,6 @@ export function AutoSettleSettingsRows(props: {
     );
   const reference = displayTargets[0] ?? null;
   const referenceSettings = reference?.settings ?? null;
-  const [retryStart, setRetryStart] = useState(
-    referenceSettings?.overloadRetryWindow.start ?? "22:00",
-  );
-  const [retryEnd, setRetryEnd] = useState(referenceSettings?.overloadRetryWindow.end ?? "07:00");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Local text drafts mirror the selected server after a target change.
-  useEffect(() => {
-    if (referenceSettings === null) return;
-    // oxlint-disable-next-line react/set-state-in-effect -- Local text drafts mirror the selected server after a target change.
-    setRetryStart(referenceSettings.overloadRetryWindow.start);
-    setRetryEnd(referenceSettings.overloadRetryWindow.end);
-  }, [referenceSettings]);
 
   if (reference === null || referenceSettings === null) {
     return null;
@@ -129,8 +203,6 @@ export function AutoSettleSettingsRows(props: {
     patch: Partial<AutoSettleSettings> & {
       autoResumeLimitedThreads?: boolean;
       snoozeLimitedThreads?: boolean;
-      autoRetryOverloadedThreads?: boolean;
-      overloadRetryWindow?: { start: string; end: string };
     },
   ) => props.write(patch);
 
@@ -150,7 +222,7 @@ export function AutoSettleSettingsRows(props: {
 
   const disabled = !canWriteSettings || props.pending;
   const disabledFor = (...keys: string[]) =>
-    disabled || managedSettingReason(displayTargets, keys) !== undefined;
+    disabled || managedSettingReason(displayTargets, keys, m) !== undefined;
   const afterDays = referenceSettings.sidebarAutoSettleAfterDays;
   const singleFleetTarget =
     !projectSelected && selectedTargets.length === 1 ? (selectedTargets[0] ?? null) : null;
@@ -193,55 +265,6 @@ export function AutoSettleSettingsRows(props: {
           {singleFleetSnapshot?.fleetConnected ? (
             <View className="flex-row justify-end px-4 pb-2">
               {fleetBadge(["snoozeLimitedThreads"])}
-            </View>
-          ) : null}
-          <SettingsSwitchRow
-            icon="moon"
-            label={gt`Retry provider overloads`}
-            subtitle={gt`Automatically retry overloaded providers during the hours below. The server keeps working while mTalk is closed.`}
-            value={uniformMobileSetting(displayTargets, "autoRetryOverloadedThreads")}
-            disabled={disabledFor("autoRetryOverloadedThreads")}
-            onValueChange={(value) => writeToAll({ autoRetryOverloadedThreads: value })}
-          />
-          {uniformMobileSetting(displayTargets, "autoRetryOverloadedThreads") ? (
-            <View className="flex-row items-center gap-3 px-4 pb-4">
-              <View className="w-[22px] android:w-6" />
-              <Text className="flex-1 text-sm text-foreground-muted">
-                <T>Retry hours</T>
-              </Text>
-              <AppTextInput
-                className="min-h-10 w-20 rounded-xl px-2 py-2 text-center text-sm"
-                value={retryStart}
-                editable={!disabledFor("overloadRetryWindow")}
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-                accessibilityLabel={gt`Retry window start`}
-                onChangeText={(start) => {
-                  setRetryStart(start);
-                  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(start)) {
-                    writeToAll({
-                      overloadRetryWindow: { ...referenceSettings.overloadRetryWindow, start },
-                    });
-                  }
-                }}
-              />
-              <Text className="text-sm text-foreground-muted">–</Text>
-              <AppTextInput
-                className="min-h-10 w-20 rounded-xl px-2 py-2 text-center text-sm"
-                value={retryEnd}
-                editable={!disabledFor("overloadRetryWindow")}
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-                accessibilityLabel={gt`Retry window end`}
-                onChangeText={(end) => {
-                  setRetryEnd(end);
-                  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) {
-                    writeToAll({
-                      overloadRetryWindow: { ...referenceSettings.overloadRetryWindow, end },
-                    });
-                  }
-                }}
-              />
             </View>
           ) : null}
         </SettingsSection>
@@ -309,7 +332,10 @@ export function AutoSettleSettingsRows(props: {
   );
 }
 
-type MachineBetaSetting = "linkedEnvironmentsEnabled" | "fastWorktreeCheckout";
+type MachineBetaSetting =
+  | "fastWorktreeCheckout"
+  | "threadGroupsEnabled"
+  | "backgroundCompactionEnabled";
 
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly mode: AgentFeedbackMode;
@@ -405,7 +431,7 @@ function MachineBetaSection({
 }: {
   readonly title: string;
   readonly icon: ComponentProps<typeof SettingsSwitchRow>["icon"];
-  readonly capability: "peerLinks" | "fastWorktreeCheckout";
+  readonly capability?: "fastWorktreeCheckout" | "threadGroups";
   readonly setting: MachineBetaSetting;
   readonly description: string;
 }) {
@@ -414,7 +440,9 @@ function MachineBetaSection({
   const supported = environments.filter(
     (environment) =>
       environment.connection.phase === "connected" &&
-      environment.serverConfig?.environment.capabilities[capability] === true,
+      environment.serverConfig != null &&
+      (capability === undefined ||
+        environment.serverConfig.environment.capabilities[capability] === true),
   );
   const writable = useEnvironmentsWithScope(supported, AuthSettingsWriteScope);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {

@@ -41,11 +41,25 @@ export const pruneRuntimesOnStart = Effect.fn("cloud.server_self_update.prune_on
   },
 );
 
+// Keep the newer helper's export shape for callers compiled against the upstream service.
+// mTalk deliberately never removes runtimes as part of its disabled updater surface.
+export const pruneRuntimes = Effect.fn("cloud.server_self_update.prune")(function (_input: {
+  readonly baseDir: string;
+  readonly managed: boolean;
+  readonly staged?: string;
+}) {
+  return Effect.succeed([] as ReadonlyArray<string>);
+});
+
 export function trackSwitchBlockReason(_input: {
   readonly serverVersion: string;
   readonly targetVersion: string;
-  readonly currentMigration: number;
-  readonly targetMigration: number | undefined;
+  /** Kept for callers from the pre-disabled updater contract. */
+  readonly currentMigration?: number;
+  readonly targetMigration?: number | undefined;
+  /** Kept for callers from the upstream updater contract. */
+  readonly databaseMigration?: () => number | undefined;
+  readonly targetDatabaseMigration?: number;
 }): string | null {
   return "Auto-updates are disabled in mTalk.";
 }

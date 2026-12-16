@@ -1,6 +1,7 @@
 import * as DesktopServiceAttach from "../mtalk/DesktopServiceAttach.ts";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -257,8 +258,7 @@ const startLocalBackend = Effect.gen(function* () {
   if (
     serviceAttach === "owned" ||
     (!(settings.wslOnly && settings.wslBackendEnabled) &&
-      !(yield* DesktopHomeOwner.reclaimHomeFromSshServer()) &&
-      !(yield* DesktopHomeOwner.awaitHomeOwnershipRelease()))
+      !(yield* DesktopHomeOwner.awaitHomeAvailable()))
   ) {
     const owner = yield* DesktopHomeOwner.readLiveHomeOwner();
     yield* logBootstrapWarning("bootstrap found another server owning the mTalk data folder", {
@@ -445,7 +445,16 @@ const startup = Effect.gen(function* () {
 
   yield* appIdentity.configure;
   yield* lifecycle.register;
-  yield* clerk.configure;
+  const languageReady = yield* Deferred.make<void>();
+  const lifecycleContext =
+    yield* Effect.context<DesktopLifecycle.DesktopLifecycleRuntimeServices>();
+  yield* clerk.configure({
+    relaunch: (reason, execPath, reportFailure) =>
+      lifecycle
+        .relaunch(reason, { execPath, reportFailure })
+        .pipe(Effect.provideContext(lifecycleContext)),
+    awaitLanguageReady: Deferred.await(languageReady),
+  });
 
   yield* electronApp.whenReady.pipe(
     Effect.withSpan("desktop.electron.whenReady"),
@@ -473,7 +482,9 @@ const startup = Effect.gen(function* () {
   );
   yield* previewPasskeys.configure;
   yield* Fiber.join(frontendStarted);
-  yield* applicationMenu.configure;
+  yield* applicationMenu.configure.pipe(
+    Effect.ensuring(Deferred.succeed(languageReady, undefined)),
+  );
   // Portal identity is prepared pre-ready; MIME helpers must not gate the backend or window.
   yield* linuxUrlHandler.register.pipe(Effect.forkScoped);
   yield* bootstrap(backendStarted).pipe(

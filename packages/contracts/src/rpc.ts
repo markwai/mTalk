@@ -301,6 +301,7 @@ import {
   ProviderMcpSignInStartInput,
   ProviderMcpSignInStartResult,
   McpGatewayServerInput,
+  McpGatewaySignOutInput,
   McpGatewayServers,
   McpServerIcons,
   McpGatewaySignInCompleteInput,
@@ -327,6 +328,8 @@ import {
   IssueReactionInput,
   IssueScopeRef,
   IssueSetStateInput,
+  IssueSummariesInput,
+  IssueSummary,
   IssueTemplateList,
   IssueTrackerBindProjectInput,
   IssueTrackerConnectInput,
@@ -843,6 +846,7 @@ export const WS_METHODS = {
   // Issue tracking methods
   issuesList: "issues.list",
   issuesDetail: "issues.detail",
+  issuesSummaries: "issues.summaries",
   issuesComments: "issues.comments",
   issuesTemplates: "issues.templates",
   issuesCandidates: "issues.candidates",
@@ -1236,10 +1240,10 @@ const WsThreadHandoffRetryRpc = Rpc.make(WS_METHODS.threadHandoffRetry, {
 
 const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
   /**
-   * With `turnItemId` it declines that request; without, it cancels a move waiting on its turn,
-   * and with `handoffId` only while that move is still the one waiting. With `handoffId` and
-   * `messageId` of a move that failed, the caller has taken that message back, so the thread
-   * stops holding it.
+   * With `turnItemId` it declines that request; without, it cancels a move waiting on its turn
+   * or clears a failed one. `handoffId` limits it to that move, so a stale dismiss can't end a
+   * newer one. With `handoffId` and `messageId` of a move that failed, the caller has taken that
+   * message back, so the thread stops holding it.
    */
   payload: Schema.Struct({
     threadId: ThreadId,
@@ -1761,6 +1765,12 @@ const WsIssuesListRpc = Rpc.make(WS_METHODS.issuesList, {
   error: IssueRpcError,
 });
 
+const WsIssuesSummariesRpc = Rpc.make(WS_METHODS.issuesSummaries, {
+  payload: IssueSummariesInput,
+  success: Schema.Array(IssueSummary),
+  error: IssueRpcError,
+});
+
 const WsIssuesDetailRpc = Rpc.make(WS_METHODS.issuesDetail, {
   payload: IssueDetailInput,
   success: IssueDetail,
@@ -2179,7 +2189,7 @@ const WsMcpGatewaySignInCompleteRpc = Rpc.make(WS_METHODS.mcpGatewaySignInComple
 });
 
 const WsMcpGatewaySignOutRpc = Rpc.make(WS_METHODS.mcpGatewaySignOut, {
-  payload: McpGatewayServerInput,
+  payload: McpGatewaySignOutInput,
   success: Schema.Void,
   error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
 });
@@ -3166,6 +3176,7 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
 
 export const WsRpcGroup = RpcGroup.make(
   WsIssuesListRpc,
+  WsIssuesSummariesRpc,
   WsIssuesDetailRpc,
   WsIssuesCommentsRpc,
   WsIssuesTemplatesRpc,

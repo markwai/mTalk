@@ -152,7 +152,9 @@ it.effect.each([{ emulatorTooling: false, adbFails: false }])(
 
 const fixture = Effect.fn("fixture")(function* (
   onBoot: Effect.Effect<void> = Effect.void,
-  bootError?: string | { error?: string; errors?: Array<{ message: string; error?: string }> },
+  bootError?:
+    | string
+    | { error?: string; serial?: string; errors?: Array<{ message: string; error?: string }> },
   failListAfterShutdown = false,
   runtimeFailure?:
     | NodeRuntimeUnavailableError
@@ -195,7 +197,11 @@ const fixture = Effect.fn("fixture")(function* (
   const iosAvailable = yield* Ref.make(true);
   const encoderResult = yield* Ref.make({ code: 0, stdout: " V....D libx264", stderr: "" });
   const screenshotBody = yield* Ref.make(minimalPng);
-  const listing = { hangs: false, requested: yield* Deferred.make<void>() };
+  const listing = {
+    hangs: false,
+    requested: yield* Deferred.make<void>(),
+    afterNextResult: undefined as Effect.Effect<void> | undefined,
+  };
   let booted = false;
   let shutDown = false;
   const connection = {
@@ -318,61 +324,40 @@ const fixture = Effect.fn("fixture")(function* (
     }),
   );
   const run = (command: string, args: ReadonlyArray<string>) =>
-    command === "/usr/bin/xcrun" && options.cleanup
-      ? Effect.gen(function* () {
-          yield* onBoot;
-          const code = options.processStatus?.(command) ?? 0;
-          if (code) return { code, stdout: "", stderr: "already booted" };
-          const index = devices.findIndex((d) => d.id === args[2]);
-          const device = devices[index];
-          if (device) devices[index] = { ...device, booted: true };
-          return { code: 0, stdout: "", stderr: "" };
-        })
-      : command === "/usr/bin/pgrep"
-        ? Effect.sync(() => {
-            if (args[0] === "-fl") {
-              const pattern = new RegExp(args[1]!);
-              const stdout = (options.hubs?.() ?? [])
-                .filter((line) => pattern.test(line))
-                .join("\n");
-              const code = options.processStatus?.("pgrep -fl") || (stdout ? 0 : 1);
-              return { code, stdout, stderr: "" };
-            }
-            return { code: options.processStatus?.(command) ?? 0, stdout: "123", stderr: "" };
-          })
-        : command === "/usr/bin/env" && args[0] === "LC_ALL=C" && args[1] === "/bin/ps"
-          ? Effect.sync(() => ({
-              code: options.processStatus?.("/bin/ps") ?? 0,
-              stdout: options.processes?.() ?? "",
-              stderr: "",
-            }))
-          : command === "emulator"
-            ? Effect.succeed({ code: 0, stdout: "Pixel_API_35\n", stderr: "" })
-            : command === "adb" && args.join(" ") === "devices"
-              ? Effect.sync(
-                  () =>
-                    connection.adbDevices ?? {
-                      code: 0,
-                      stdout: `List of devices attached\n${booted ? "emulator-5554\tdevice\n" : ""}`,
-                      stderr: "",
-                    },
-                )
-              : command === "adb" && args.includes("sys.boot_completed")
-                ? Effect.succeed({ code: 0, stdout: "1\n", stderr: "" })
-                : Ref.get(encoderResult);
+    command === "emulator"
+      ? Effect.succeed({ code: 0, stdout: "Pixel_API_35\n", stderr: "" })
+      : command === "adb" && args.join(" ") === "devices"
+        ? Effect.sync(
+            () =>
+              connection.adbDevices ?? {
+                code: 0,
+                stdout: `List of devices attached\n${booted ? "emulator-5554\tdevice\n" : ""}`,
+                stderr: "",
+              },
+          )
+        : command === "adb" && args.includes("sys.boot_completed")
+          ? Effect.succeed({ code: 0, stdout: "1\n", stderr: "" })
+          : Ref.get(encoderResult);
+  const hubDevices = makeDeviceHubOperations({
+    hostId: LOCAL_DEVICE_HOST_ID,
+    origin: "http://device.test",
+    http,
+    run,
+    platformAvailable: (platform) => Ref.get(platform === "ios" ? iosAvailable : androidAvailable),
+  });
   const ready: DeviceHost.DeviceHostReady = {
     ...(options.cleanup ? { hubPid: 410, agentDaemonPid: 222 } : {}),
     nodePath: process.execPath,
     hub: { origin: "http://device.test" },
     devices: {
-      ...makeDeviceHubOperations({
-        hostId: LOCAL_DEVICE_HOST_ID,
-        origin: "http://device.test",
-        http,
-        run,
-        platformAvailable: (platform) =>
-          Ref.get(platform === "ios" ? iosAvailable : androidAvailable),
-      }),
+      ...hubDevices,
+      list: hubDevices.list.pipe(
+        Effect.tap(() => {
+          const afterResult = listing.afterNextResult;
+          listing.afterNextResult = undefined;
+          return afterResult ?? Effect.void;
+        }),
+      ),
       ...(options.endsDevices ? { endsDevices: true } : {}),
     },
     helpers: { serveSimAxSettings: null, serveSimCli: null },
@@ -1383,8 +1368,15 @@ describe("device setup consent", () => {
 
   it.effect("boots a stopped Android AVD and uses its emulator serial without duplicating it", () =>
     Effect.gen(function* () {
-      const { service, requests } = yield* fixture();
+      const { service, listing, requests } = yield* fixture();
       yield* service.configure({ enabled: true });
+      const oldListingReady = yield* Deferred.make<void>();
+      const releaseOldListing = yield* Deferred.make<void>();
+      listing.afterNextResult = Deferred.succeed(oldListingReady, undefined).pipe(
+        Effect.andThen(Deferred.await(releaseOldListing)),
+      );
+      const oldList = yield* Effect.forkChild(service.list);
+      yield* Deferred.await(oldListingReady);
       const session = yield* service.open({
         threadId: ThreadId.make("thread-1"),
         deviceId: "Pixel_API_35",
@@ -1392,6 +1384,8 @@ describe("device setup consent", () => {
       });
       expect(session.deviceId).toBe("emulator-5554");
       expect(requests.filter((url) => url.endsWith("/boot"))).toHaveLength(1);
+      yield* Deferred.succeed(releaseOldListing, undefined);
+      yield* Fiber.join(oldList);
       const state = yield* service.state;
       expect(state.devices.map((device) => device.id)).toEqual(["emulator-5554"]);
       expect(state.bootingDevices).toEqual([]);
@@ -1648,6 +1642,27 @@ it.effect.each([
     expect(error.message).toContain(message);
     expect(error.message).toContain(diagnostic);
     expect((yield* service.state).bootingDevices).toEqual([]);
+  }),
+);
+
+it.effect("stops the emulator its failed boot left running", () =>
+  Effect.gen(function* () {
+    // The hub reports this when its wait for adb fails while the emulator it spawned keeps running.
+    const { service, requests } = yield* fixture(Effect.void, {
+      error: "Failed while waiting for Pixel_API_35 to come online",
+      serial: "emulator-5554",
+      errors: [{ message: "[android-utils] Failed to run `avdmanager list avd`:" }],
+    });
+    yield* service.configure({ enabled: true });
+    const error = yield* service
+      .open({
+        threadId: ThreadId.make("boot-left-running"),
+        deviceId: "Pixel_API_35",
+        platform: "android",
+      })
+      .pipe(Effect.flip);
+    expect(error._tag).toBe("DeviceBootError");
+    expect(requests.some((url) => url.endsWith("/shutdown"))).toBe(true);
   }),
 );
 
@@ -2267,7 +2282,7 @@ it.effect.each(["exit"] as const)("a failed tool update reports a safe %s failur
     expect(error.message).toBe(
       failure === "exit"
         ? "Device update device tool failed: The device command failed (exit code 243)."
-        : "Device update device tool failed: Device support needs npm, which is not on the T3 server's PATH. Install npm (it comes with Node.js from nodejs.org), restart T3 Code, then retry.",
+        : "Device update device tool failed: Device support needs npm, which is not on the T3 server's PATH. Install npm (it comes with Node.js from nodejs.org), restart mTalk, then retry.",
     );
   }).pipe(
     Effect.provide(
@@ -3167,6 +3182,56 @@ describe("Android boot and stream readiness", () => {
 
       expect(yield* Fiber.join(booting)).toBe("emulator-5554");
       expect(warmed).toBe(true);
+    }),
+  );
+
+  it.effect("stops a failed boot's emulator only once adb lists it", () =>
+    Effect.gen(function* () {
+      let registered = false;
+      const shutdowns: string[] = [];
+      const firstListing = yield* Deferred.make<void>();
+      const operations = makeOps(
+        HttpClient.make((request) =>
+          // oxlint-disable-next-line eslint/require-yield -- a fake HTTP handler: the generator turns its thrown "Missing shutdown body" into a defect and needs no effect to yield
+          Effect.gen(function* () {
+            if (new URL(request.url).pathname === "/api/devices/shutdown") {
+              if (request.body._tag !== "Uint8Array") throw new Error("Missing shutdown body");
+              shutdowns.push(new TextDecoder().decode(request.body.body));
+              return HttpClientResponse.fromWeb(request, Response.json({ ok: true }));
+            }
+            return HttpClientResponse.fromWeb(
+              request,
+              Response.json({
+                ok: false,
+                id: "emulator-5554",
+                serial: "emulator-5554",
+                error: `Failed while waiting for ${avd.id} to come online`,
+              }),
+            );
+          }),
+        ),
+        () =>
+          Effect.gen(function* () {
+            yield* Deferred.succeed(firstListing, undefined);
+            return {
+              code: 0,
+              stdout: `List of devices attached\n${registered ? "emulator-5554\toffline\n" : ""}`,
+              stderr: "",
+            };
+          }),
+      );
+      const booting = yield* Effect.forkChild(operations.boot(avd));
+      yield* Deferred.await(firstListing);
+      yield* TestClock.adjust(Duration.millis(1_500));
+      expect(shutdowns).toEqual([]);
+
+      registered = true;
+      yield* TestClock.adjust(Duration.millis(1_500));
+      const error = yield* Effect.flip(Fiber.join(booting));
+      expect(error._tag).toBe("DeviceBootError");
+      expect(shutdowns.map((body) => decodeJson(body))).toEqual([
+        { platform: "android", id: "emulator-5554" },
+      ]);
     }),
   );
 

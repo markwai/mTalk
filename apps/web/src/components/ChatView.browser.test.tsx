@@ -1,6 +1,11 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ORCHESTRATION_V2_WS_METHODS, ThreadId } from "@t3tools/contracts";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  ThreadId,
+  WS_METHODS,
+  type OrchestrationV2ThreadLaunchInput,
+} from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
@@ -29,6 +34,9 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useWorkstreamDrafts } from "~/mtalk/workstreams/actionState";
 import { useWorkstreamState } from "~/mtalk/workstreams/state";
 import { getRouter } from "~/router";
+import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
+import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
+import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
 import {
   ENVIRONMENT_ID,
   PROJECT_ID,
@@ -93,11 +101,6 @@ vi.mock(import("~/lib/imageCompression"), async (original) => {
     },
   };
 });
-
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 it("a new draft does not load its reserved thread before the server lists it", async () => {
   using _environment = installFakeEnvironment([]);
@@ -473,6 +476,52 @@ it("a stashed prompt ending in a file chip restores with the chip", async () => 
   await expect.element(chip).toBeVisible();
 });
 
+// regression: #52584 "Ask a question" left the caret before the pull request chip, so `/` opened no menu
+it("a draft opened with a pull request chip starts with the caret after the chip", async () => {
+  using _environment = installFakeEnvironment([]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(createMemoryHistory({ initialEntries: ["/"] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+
+  // Mirrors "Ask a question": open a new draft, then write the handoff once navigation resolves.
+  const draftId = DraftId.make("draft-52584");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: ThreadId.make("thread-52584"),
+    });
+  await act(async () => {
+    await router.navigate({ to: "/draft/$draftId", params: { draftId } });
+    writeHandoffToComposer(
+      draftId,
+      buildAskAboutPullRequestHandoff({
+        number: 7,
+        title: "Change README",
+        url: "https://github.com/acme/widgets/pull/7",
+        headBranch: "feature",
+        baseBranch: "main",
+        state: "open",
+        isDraft: false,
+      }),
+    );
+  });
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor.getByRole("button", { name: /#7/ })).toBeVisible();
+  await expect.element(editor).toHaveFocus();
+
+  await insertText("/");
+  // Typed text belongs after the chip; before it, `/` touches the chip's link and reads as a path.
+  await vi.waitFor(() => expect(editor.element().textContent?.trimEnd().endsWith("/")).toBe(true));
+});
+
 it("a rejected send leaves the timeline when a new draft was typed meanwhile", async () => {
   const thread = threadWithHistory("rejected-send", 1);
   using _environment = installFakeEnvironment([thread], {
@@ -687,6 +736,132 @@ it("/side sends the draft's attachments and context, and keeps them when it does
   );
 });
 
+it("/side in a thread pop-out starts nothing and keeps the draft", async () => {
+  const thread = threadWithHistory("side-popout", 1);
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const prompt = "/side what is this?";
+  useComposerDraftStore.getState().setPrompt(threadRef, prompt);
+
+  expect(await openThreadPopout(threadRef, () => import("./threadPopoutChat"))).toBe(true);
+  const popout = threadPopoutWindow(threadRef)!.document;
+  const send = await vi.waitFor(() => {
+    const button = popout.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(button?.disabled).toBe(false);
+    return button!;
+  });
+  send.click();
+
+  // The text once went to the thread as an ordinary message.
+  await vi.waitFor(() =>
+    expect(`${document.body.textContent}${popout.body.textContent}`).toContain(
+      "Side chat not started",
+    ),
+  );
+  expect(dispatchedCommands().map((sent) => sent.type)).not.toContain("message.dispatch");
+  expect(readComposerDraftPrompt(threadRef)).toBe(prompt);
+});
+
+it("returns focus to the pop-out composer when one of its menus closes", async () => {
+  const thread = threadWithHistory("menu-focus-popout", 1);
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+
+  expect(await openThreadPopout(threadRef, () => import("./threadPopoutChat"))).toBe(true);
+  const popoutWindow = threadPopoutWindow(threadRef)!;
+  const popout = popoutWindow.document;
+  const trigger = await vi.waitFor(() => {
+    const button = popout.querySelector<HTMLButtonElement>('button[aria-label="GPT-5.4"]');
+    expect(button).not.toBeNull();
+    return button!;
+  });
+  // The main window keeps focus on its own field while the user works in the pop-out.
+  const mainInput = document.body.appendChild(document.createElement("input"));
+  using _mainInput = { [Symbol.dispose]: () => mainInput.remove() };
+  mainInput.focus();
+
+  await act(async () => {
+    trigger.focus();
+    trigger.click();
+  });
+  await vi.waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("true"));
+  const PopoutKeyboardEvent = (popoutWindow as typeof window).KeyboardEvent;
+  await act(async () => {
+    popout.activeElement?.dispatchEvent(
+      new PopoutKeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    );
+  });
+
+  await vi.waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
+  await vi.waitFor(() =>
+    expect(popout.activeElement?.getAttribute("contenteditable")).toBe("true"),
+  );
+});
+
+it("copies the Markdown selected in a thread pop-out", async () => {
+  const thread = threadWithHistory("copy-popout", 1);
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const answer = `Answer 0 for ${thread.id}.`;
+  await expect.element(page.getByText(answer)).toBeVisible();
+
+  expect(await openThreadPopout(threadRef, () => import("./threadPopoutChat"))).toBe(true);
+  const popout = threadPopoutWindow(threadRef)!.document;
+  const paragraph = await vi.waitFor(() => {
+    const match = [...popout.querySelectorAll("p")].find((p) => p.textContent === answer);
+    expect(match).toBeDefined();
+    return match!;
+  });
+  const range = popout.createRange();
+  range.selectNodeContents(paragraph);
+  const selection = popout.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  const clipboardData = new DataTransfer();
+  paragraph.dispatchEvent(new ClipboardEvent("copy", { bubbles: true, clipboardData }));
+
+  // The handler once read the main window's selection and left the copy to the browser.
+  expect(clipboardData.getData("text/plain")).toBe(answer);
+});
+
 it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone composers", async () => {
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   await using _viewport = {
@@ -899,6 +1074,33 @@ it("pastes oversized local files as path chips in full access and keeps the limi
     .not.toBeInTheDocument();
 });
 
+it("opening the right panel keeps the chat on screen", async () => {
+  const thread = threadWithHistory("thread-panel", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1400, 900);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+
+  act(() => useRightPanelStore.getState().open(scopeThreadRef(ENVIRONMENT_ID, thread.id), "diff"));
+
+  // The chat once rendered forever here, and the app's error screen replaced both.
+  await vi.waitFor(() =>
+    expect(document.querySelector("[data-active-tab='true']")).toHaveTextContent("Diff"),
+  );
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+});
+
 it("leaves a deleted thread's link when the environment has no other threads", async () => {
   const deleted = { ...threadWithHistory("thread-deleted", 1), deleted: true as const };
   using _environment = installFakeEnvironment([deleted]);
@@ -929,7 +1131,7 @@ it("a delegated thread names its source by the environment's current name in bot
   // The source was renamed after it delegated, and this client is connected to it.
   const delegated = {
     ...threadWithHistory("thread-delegated", 1),
-    linkOrigin: { sessionId: "session-source", label: "T3 Code · old-name", access: "full-access" },
+    linkOrigin: { sessionId: "session-source", label: "mTalk · old-name", access: "full-access" },
     delegatedFrom: {
       environmentId: ENVIRONMENT_ID,
       threadId: ThreadId.make("parent"),
@@ -992,75 +1194,32 @@ it("keeps an unsent workstream attachment on its machine through an organizer sw
     // AppRoot brings its own router.
     router: false,
   });
-  await expect.element(page.getByText(member.title, { exact: true }).first()).toBeInTheDocument();
-  await updateShellThread(member.id, { tags: ["ws:Private"] });
-  await page.getByLabelText("Send to", { exact: true }).click();
-  await page.getByRole("option").filter({ hasText: member.title }).click();
-  using _uploads = acceptAttachmentUploads();
-  using uploads = vi.spyOn(attachmentEnvironment.createUploadUrl, "run");
-  const destinations = () => uploads.mock.calls.map(([, input]) => input.environmentId);
+  using _mint = answerRpc(WS_METHODS.attachmentsCreateUploadUrl, () =>
+    Effect.succeed({ attachmentId: "upload-1", relativeUrl: "/upload", expiresAt: 0 }),
+  );
+  // The upload never finishes, as on a slow link when the page reloads.
+  using _send = vi.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(() => {});
   const editor = page.getByTestId("composer-editor");
-  await expect.element(editor).toBeVisible();
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   await userEvent.click(editor);
-  const clipboardData = new DataTransfer();
-  clipboardData.items.add(new File([PNG], "private.png", { type: "image/png" }));
-  editor
-    .element()
-    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-  const id = useWorkstreamDrafts.getState().chatDrafts.Private!;
-  const store = useComposerDraftStore.getState();
-  await vi.waitFor(() => expect(store.getComposerDraft(id)?.persistedAttachments).toHaveLength(1));
-  await vi.waitFor(() => expect(destinations()).toEqual([ENVIRONMENT_ID]));
+  const input = document.querySelector<HTMLInputElement>(
+    'form[data-chat-composer-form] input[type="file"]',
+  );
+  const files = new DataTransfer();
+  files.items.add(new File(["step 1 took 9s\n"], "build.log", { type: "text/plain" }));
+  input!.files = files.files;
+  input!.dispatchEvent(new Event("change", { bubbles: true }));
+  await expect.element(page.getByText("build.log").first()).toBeVisible();
 
-  const other = EnvironmentId.make("environment-second");
-  const target = new BearerConnectionTarget({
-    environmentId: other,
-    label: "Second",
-    connectionId: "bearer:second",
-  });
-  const registration = new BearerConnectionRegistration({
-    target,
-    profile: new BearerConnectionProfile({
-      environmentId: other,
-      connectionId: target.connectionId,
-      label: target.label,
-      httpBaseUrl: window.location.origin,
-      wsBaseUrl: window.location.origin.replace(/^http/, "ws"),
-    }),
-    credential: new BearerConnectionCredential({ token: "fake" }),
-  });
-  cleanup.defer(async () => {
-    await runAtomCommand(appAtomRegistry, environmentCatalog.remove, other);
-  });
-  expect(
-    (await runAtomCommand(appAtomRegistry, environmentCatalog.register, registration))._tag,
-  ).toBe("Success");
-  await vi.waitFor(() =>
-    expect(useWorkstreamState.getState().machineStatuses.has(other)).toBe(true),
-  );
-  await vi.waitFor(() => expect(readThreadShell(scopeThreadRef(other, member.id))).toBeTruthy());
-  await updateShellThread(member.id, { tags: ["ws:Private"] });
-  await vi.waitFor(() =>
-    expect(readThreadShell(scopeThreadRef(other, member.id))?.source.tags).toEqual(["ws:Private"]),
-  );
-  useWorkstreamState.setState({ organizer: other });
-  const picker = page.getByLabelText(/^Move to /);
-  await vi.waitFor(() => expect(destinations().includes(other) || !!picker.query()).toBe(true));
-  expect(destinations()).toEqual([ENVIRONMENT_ID]);
-  expect(store.getDraftThread(id)?.environmentId).toBe(ENVIRONMENT_ID);
-  await router.navigate({ to: "/workstreams" });
-  await expect.element(picker).not.toBeInTheDocument();
+  await userEvent.click(editor);
+  await insertText("Summarise the slowest steps");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText("Sending…").first()).toBeVisible();
+
+  expect(dispatchedCommands().map((sent) => sent.type)).not.toContain("message.dispatch");
+  // The composer is empty again; a reload must still bring back the unsent prompt.
+  expect(readComposerDraftPrompt(threadRef)).toBe("");
+  window.dispatchEvent(new Event("beforeunload"));
   await useComposerDraftStore.persist.rehydrate();
-  await useWorkstreamDrafts.persist.rehydrate();
-  await router.navigate({ to: "/workstreams/$workstream", params: { workstream: "Private" } });
-  await expect.element(picker).toBeVisible();
-  expect(store.getComposerDraft(id)?.images[0]?.previewUrl).toMatch(/^data:/);
-  expect(destinations()).toEqual([ENVIRONMENT_ID]);
-  expect(store.getDraftThread(id)?.environmentId).toBe(ENVIRONMENT_ID);
-  await picker.click();
-  await page.getByRole("option", { name: /New thread · new worktree/ }).click();
-  await expect.element(page.getByRole("img", { name: "private.png" })).toBeVisible();
-  await vi.waitFor(() => expect(destinations()).toEqual([ENVIRONMENT_ID, other]));
-  expect(store.getDraftThread(id)?.environmentId).toBe(other);
-  expect(useWorkstreamDrafts.getState().sendTargets.Private).toEqual({ type: "new" });
+  expect(readComposerDraftPrompt(threadRef)).toContain("Summarise the slowest steps");
 });

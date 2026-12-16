@@ -1,5 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { getMessages, msg, useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import {
@@ -13,7 +13,6 @@ import { serverEnvironment } from "../../state/server";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import * as Notifications from "expo-notifications";
-import { useNavigation } from "@react-navigation/native";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -22,7 +21,6 @@ import { AsyncResult } from "effect/reactivity";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Linking, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { m as resolveMessage } from "../../i18n/messages";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import {
@@ -48,6 +46,7 @@ import {
   getAgentAwarenessRegistrationStatus,
   refreshAgentAwarenessRegistration,
   subscribeAgentAwarenessRegistrationStatus,
+  updateAgentAwarenessRegistrationPreferences,
 } from "../agent-awareness/remoteRegistration";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import {
@@ -60,12 +59,14 @@ import { hasCloudPublicConfig, resolveRelayClerkTokenOptions } from "../cloud/pu
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { runtime } from "../../lib/runtime";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { resolveAgentAwarenessPlatformPresentation } from "./SettingsRouteScreen.logic";
+import { openAccount } from "../layout/account-presentation";
 
 const updateLiveActivityPreference = createEnvironmentCommand(connectionAtomRuntime, {
   label: "updateLiveActivityPreference",
@@ -90,6 +91,7 @@ const updateEnvironmentPreference = Effect.fn("updateEnvironmentPreference")(fun
   environmentId: EnvironmentId,
   enabled: boolean,
 ) {
+  const resolveMessage = yield* Effect.promise(() => getMessages());
   const exit = yield* Effect.exit(
     updateLiveActivityPreference.run(appAtomRegistry, { environmentId, input: enabled }),
   );
@@ -107,6 +109,7 @@ const linkEnvironmentWithPreference = Effect.fn("linkEnvironmentWithPreference")
   environmentId: EnvironmentId,
   input: { readonly clerkToken: string; readonly liveActivitiesEnabled: boolean },
 ) {
+  const resolveMessage = yield* Effect.promise(() => getMessages());
   const exit = yield* Effect.exit(
     linkLiveActivityEnvironment.run(appAtomRegistry, { environmentId, input }),
   );
@@ -217,10 +220,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
       ? gt`Install a newer app build to enable notifications`
       : agentAwarenessPlatform.subtitle;
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
-  const getToken = async (_options?: unknown): Promise<string | null> => null;
-  const isLoaded = true;
-  const isSignedIn = false;
+  const { getToken, isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const { savedConnectionsById } = useSavedRemoteConnections();
   const notificationStatus = useAtomValue(notificationStatusAtom);
   const setNotificationStatus = useAtomSet(notificationStatusAtom);
@@ -246,6 +246,12 @@ function ConfiguredSettingsNotificationsRouteScreen() {
   const liveActivitiesPreferenceEnabled = AsyncResult.isSuccess(preferencesResult)
     ? preferencesResult.value.liveActivitiesEnabled !== false
     : true;
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const [savingOnlyWhenNeeded, setSavingOnlyWhenNeeded] = useState(false);
+  const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
+  const notificationsOnlyWhenNeeded =
+    AsyncResult.isSuccess(preferencesResult) &&
+    preferencesResult.value.notificationsOnlyWhenNeeded === true;
   const canClearLiveActivitiesPreference =
     AsyncResult.isSuccess(preferencesResult) &&
     preferencesResult.value.liveActivitiesEnabled !== false;
@@ -269,7 +275,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
         Dialog.alert(
           gt`Notifications unavailable`,
           error instanceof Error
-            ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
+            ? (errorDisplayMessage(error, m) ?? error.message)
             : gt`Could not request notification permission.`,
         );
       }
@@ -308,6 +314,23 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     );
   };
 
+  const handleOnlyWhenNeededChange = async (value: boolean) => {
+    setSavingOnlyWhenNeeded(true);
+    const saved = await savePreferences({ notificationsOnlyWhenNeeded: value });
+    if (saved._tag === "Success") {
+      const registered = await runtime.runPromiseExit(
+        updateAgentAwarenessRegistrationPreferences({ notificationsOnlyWhenNeeded: value }),
+      );
+      if (Exit.isFailure(registered) && !Cause.hasInterruptsOnly(registered.cause)) {
+        Dialog.alert(
+          gt`Couldn't update notifications`,
+          gt`Your choice is saved, but this device could not reach ${{ product: "T3 Connect" }}. It will apply the next time you open the app.`,
+        );
+      }
+    }
+    setSavingOnlyWhenNeeded(false);
+  };
+
   const promptSignIn = () => {
     Dialog.alert(
       gt`Sign in to ${{ product: "T3 Connect" }}`,
@@ -316,7 +339,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
         { text: gt`Cancel`, style: "cancel" },
         {
           text: gt`Continue`,
-          onPress: () => navigation.navigate("SettingsAuth"),
+          onPress: openAccount,
         },
       ],
     );
@@ -339,7 +362,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
         Dialog.alert(
           gt`Ongoing activity unavailable`,
           error instanceof Error
-            ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
+            ? (errorDisplayMessage(error, m) ?? error.message)
             : gt`Could not enable agent notifications.`,
         );
         return;
@@ -367,7 +390,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
           ? gt`Ongoing activity unavailable`
           : gt`Live Activities unavailable`,
         error instanceof Error
-          ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
+          ? (errorDisplayMessage(error, m) ?? error.message)
           : gt`Could not enable agent activity updates.`,
       );
       return;
@@ -405,7 +428,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
             ? gt`Ongoing activity unavailable`
             : gt`Live Activities unavailable`,
           error instanceof Error
-            ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
+            ? (errorDisplayMessage(error, m) ?? error.message)
             : gt`Could not enable agent activity updates.`,
         );
       }
@@ -497,7 +520,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
           ? gt`Ongoing activity unavailable`
           : gt`Live Activities unavailable`,
         error instanceof Error
-          ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
+          ? (errorDisplayMessage(error, m) ?? error.message)
           : gt`Could not turn off agent activity updates.`,
       );
       return;
@@ -569,6 +592,19 @@ function ConfiguredSettingsNotificationsRouteScreen() {
               agentAwarenessPushAvailable && notificationStatus === "enabled" && notificationsReady
             }
             onValueChange={handleDeviceNotificationsChange}
+          />
+          <SettingsSwitchRow
+            icon="person.badge.clock"
+            label={gt`Only when a thread needs you`}
+            subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
+            disabled={
+              !agentAwarenessPlatform.supported ||
+              !agentAwarenessPushAvailable ||
+              !preferencesReady ||
+              savingOnlyWhenNeeded
+            }
+            value={notificationsOnlyWhenNeeded}
+            onValueChange={(value) => void handleOnlyWhenNeededChange(value)}
           />
           <SettingsSwitchRow
             disabled={

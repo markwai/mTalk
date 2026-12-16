@@ -9,10 +9,10 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";
-import { m } from "../i18n/messages";
+
 import { stackedThreadToast } from "../components/ui/toastHelpers";
 import { relayFailureReason } from "./relayFailureReason";
 import { relayEnvironmentDiscovery } from "../state/relay";
@@ -53,8 +53,8 @@ function tunnelLimitFromLinkFailure(cause: unknown): number | null {
 }
 
 export function useCloudLinkController(environmentId: EnvironmentId | null) {
-  const getToken = async (_options?: unknown): Promise<string | null> => null;
-  const isSignedIn = false;
+  const m = useMessages();
+  const { getToken, isSignedIn } = useAuth();
   const refreshRelayEnvironments = useAtomCommand(relayEnvironmentDiscovery.refresh, {
     reportFailure: false,
   });
@@ -84,7 +84,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       stackedThreadToast({
         type: "error",
         title: m(msg("Could not update T3 Connect")),
-        description: reason ?? relayFailureReason(cause) ?? message,
+        description: reason ?? relayFailureReason(cause, m) ?? message,
         ...(traceId
           ? {
               actionProps: {

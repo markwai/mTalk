@@ -11,22 +11,35 @@ import { useContext, useEffect, useEffectEvent, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironments } from "./environments";
+import {
+  connectedEnvironmentIdsAtom,
+  environmentIdentitiesAtom,
+  environmentPresentations,
+} from "./presentation";
 import { relayEnvironmentDiscovery } from "./relay";
 import { useEnvironmentQuery } from "./query";
 import { useAtomCommand } from "./use-atom-command";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
 
-/** Each listed machine's own links, keyed by the ids joined with newlines so equal lists share one atom. */
-export const peerLinkListsAtom = Atom.family((key: string) =>
+const offersLinkedEnvironmentsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>
-    key === ""
-      ? []
-      : (key.split("\n") as EnvironmentId[]).map((environmentId) =>
-          get(peerLinkEnvironment.list({ environmentId, input: {} })),
-        ),
-  ).pipe(Atom.withLabel(`peer-links:lists:${key}`)),
+    offersLinkedEnvironments(
+      get(environmentPresentations.presentationAtom(environmentId))?.serverConfig,
+    ),
+  ).pipe(Atom.withLabel(`mobile-peer-links:offered:${environmentId}`)),
 );
+
+const OFFERS_NO_LINKS_ATOM = Atom.make(false).pipe(
+  Atom.withLabel("mobile-peer-links:offered:none"),
+);
+const EMPTY_IDENTITIES_ATOM = Atom.make<
+  ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>
+>([]).pipe(Atom.withLabel("mobile-peer-links:identities:empty"));
+const EMPTY_CONNECTED_IDS_ATOM = Atom.make<ReadonlyArray<EnvironmentId>>([]).pipe(
+  Atom.withLabel("mobile-peer-links:connected:empty"),
+);
+const EMPTY_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
 
 /**
  * The machines `environmentId` links to, by name, while it offers links, and none otherwise.
@@ -37,52 +50,43 @@ export function useLinkedEnvironments(
   environmentId: EnvironmentId | null,
   wanted: ReadonlyArray<EnvironmentId> = [],
 ): ReadonlyMap<EnvironmentId, string> {
-  return useLinkedEnvironmentsRead(environmentId, wanted).names;
-}
-
-/**
- * `useLinkedEnvironments`, and whether the names are known: not while this app lacks that
- * machine's config or its list has not answered.
- */
-export function useLinkedEnvironmentsRead(
-  environmentId: EnvironmentId | null,
-  wanted: ReadonlyArray<EnvironmentId> = [],
-): { readonly names: ReadonlyMap<EnvironmentId, string>; readonly known: boolean } {
-  const { environments } = useEnvironments();
-  const serverConfig = environments.find(
-    (environment) => environment.environmentId === environmentId,
-  )?.serverConfig;
-  const offered = offersLinkedEnvironments(serverConfig);
+  const offered = useAtomValue(
+    environmentId === null ? OFFERS_NO_LINKS_ATOM : offersLinkedEnvironmentsAtom(environmentId),
+  );
   const queried = offered ? environmentId : null;
+  const identities = useAtomValue(offered ? environmentIdentitiesAtom : EMPTY_IDENTITIES_ATOM);
   const links = useEnvironmentQuery(
     queried === null ? null : peerLinkEnvironment.names({ environmentId: queried, input: {} }),
   );
-  const connected = new Set(
-    environments
-      .filter((environment) => environment.connection.phase === "connected")
-      .map((environment) => environment.environmentId),
+  const wantedOthers =
+    queried === null ? [] : [...new Set(wanted)].filter((id) => id !== queried).sort();
+  // Select only the disconnected subset of `wanted` as a primitive so unrelated host churn does not re-render callers.
+  const missingKey = useAtomValue(
+    wantedOthers.length > 0 ? connectedEnvironmentIdsAtom : EMPTY_CONNECTED_IDS_ATOM,
+    (connectedIds) =>
+      wantedOthers.length === 0
+        ? ""
+        : wantedOthers.filter((id) => !connectedIds.includes(id)).join("\0"),
   );
-  const missing = [...new Set(wanted)].filter((id) => id !== environmentId && !connected.has(id));
-  const refreshKey =
-    queried === null || missing.length === 0 ? "" : [queried, ...[...missing].sort()].join(" ");
+  const refreshKey = queried === null || missingKey === "" ? "" : `${queried}\0${missingKey}`;
   const registry = useContext(RegistryContext);
   const refreshLacking = useEffectEvent(() => {
-    if (queried !== null) peerLinkEnvironment.refreshNamesLacking(registry, queried, missing);
+    if (queried === null || wantedOthers.length === 0) return;
+    const connectedIds = registry.get(connectedEnvironmentIdsAtom);
+    const missing = wantedOthers.filter((id) => !connectedIds.includes(id));
+    if (missing.length > 0) peerLinkEnvironment.refreshNamesLacking(registry, queried, missing);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- links made outside this app are not pushed, so meeting an unknown machine asks the server again
   useEffect(() => {
     if (refreshKey !== "") refreshLacking();
   }, [refreshKey]);
+  const linkRows = links.data?.links;
   return useMemo(
     () =>
-      linkedEnvironmentsRead({
-        environmentId,
-        configKnown: serverConfig != null,
-        offered,
-        links: links.data?.links ?? null,
-        environments,
-      }),
-    [environmentId, serverConfig, environments, links.data, offered],
+      offered && linkRows && linkRows.length > 0
+        ? linkedEnvironmentNames({ links: linkRows, environments: identities })
+        : EMPTY_LINKED_ENVIRONMENTS,
+    [identities, linkRows, offered],
   );
 }
 

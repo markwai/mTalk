@@ -90,6 +90,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
                 render={item}
                 label={option.unavailable}
                 side="right"
+                disabled={false}
               />
             );
           })}

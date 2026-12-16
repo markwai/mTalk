@@ -2361,8 +2361,8 @@ const make = Effect.gen(function* () {
             });
             const previous = existing.exitCode === 0 ? existing.stdout.trim() : null;
             if (!(yield* branchAvailable)) {
-              if (isThreadBranch) {
-                targetBranch = yield* allocateMovedBranch(name, commit);
+              if (name === targetBranch) {
+                targetBranch = null;
                 continue;
               }
               if (previous === commit) continue;

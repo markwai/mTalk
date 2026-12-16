@@ -22,7 +22,8 @@ import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { EnvironmentName } from "../EnvironmentName";
 import { MachineLoadPill } from "../../mtalk/machines/MachineLoadIndicator";
-import { type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
+import { textDirection } from "~/textDirection";
 
 export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): string {
   const host =
@@ -118,7 +119,10 @@ export function EnvironmentRow({
         className={cn("size-4 text-muted-foreground", dimmed && "opacity-60")}
       />
       <div className={cn("min-w-0", dimmed && "opacity-60")}>
-        <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
+        <p
+          className="flex min-w-0 items-center gap-1.5 text-left text-sm font-medium text-foreground"
+          dir={textDirection(label)}
+        >
           <EnvironmentName environmentId={environmentId} label={label} />
           {!dimmed && environmentId ? <MachineLoadPill environmentId={environmentId} /> : null}
         </p>

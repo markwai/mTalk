@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { getCloneDirectoryName } from "@t3tools/client-runtime/operations/projects";
+import {
+  getCloneDirectoryName,
+  projectSubdirectory,
+} from "@t3tools/client-runtime/operations/projects";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
@@ -147,11 +150,10 @@ export function useHandoffProject(
                 remoteUrl,
                 repositoryTitle: source?.title,
                 repositoryName: getCloneDirectoryName(remoteUrl),
-                handoff: {
-                  ...threadRef,
-                  turnItemId,
-                  ...(holdUntilSend === undefined ? {} : { holdUntilSend }),
-                },
+                subdirectory: source
+                  ? projectSubdirectory(source.repositoryIdentity?.rootPath, source.workspaceRoot)
+                  : "",
+                handoff: { ...threadRef, turnItemId },
               }),
             )
         : undefined,

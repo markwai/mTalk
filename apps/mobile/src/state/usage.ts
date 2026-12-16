@@ -1,24 +1,25 @@
 import {
   AuthProvidersManageScope,
   AuthDiagnosticsReadScope,
-  type UsageProviderKind,
+  USAGE_CONTRACT_VERSION,
   type EnvironmentId,
   type UsageAccessRequest,
+  type UsageProviderKind,
   type UsageSummary,
   type UsageSummaryInput,
 } from "@t3tools/contracts";
-import { refreshUsage, usageSummaryInput } from "@t3tools/client-runtime/state/usage";
+import {
+  refreshUsage,
+  usageSummaryInput,
+  withoutUsageProviders,
+} from "@t3tools/client-runtime/state/usage";
 import {
   resolveUsageAccess,
   unansweredUsageAccessRequests,
 } from "@t3tools/client-runtime/state/usage-access";
-import {
-  mergeAnsweredUsage,
-  withoutProviders,
-} from "@t3tools/client-runtime/mtalk/usage/breakdown";
-import { type MergedUsage } from "@t3tools/shared/usageMerge";
+import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@t3tools/shared/usageMerge";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { mFallback, msg, useMessages } from "gt-react-native";
+import { mSource, msg, useMessages } from "gt-react-native";
 import { use, useCallback, useMemo } from "react";
 
 import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
@@ -55,7 +56,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           hasSessionError: sessionResult._tag === "Failure",
         },
         // English: the screen resolves it, and this atom outlives a language switch.
-        mFallback,
+        mSource,
       );
       if (!access.canReadDiagnostics) {
         statuses.push({
@@ -125,14 +126,12 @@ export interface UsageView {
   readonly refresh: (input?: UsageSummaryInput) => Promise<void>;
 }
 
-const ALL_PROVIDERS = new Set<UsageProviderKind>();
-
 export function useUsage(
   input: UsageSummaryInput,
-  selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null = null,
+  selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null,
+  hiddenProviders: ReadonlySet<UsageProviderKind>,
   /** Off, it lists the environments without loading their usage. */
   load = true,
-  hiddenProviders: ReadonlySet<UsageProviderKind> = ALL_PROVIDERS,
 ): UsageView {
   const windowKey = useMemo(
     () =>
@@ -171,7 +170,7 @@ export function useUsage(
   );
   const selectedEnvironments = useMemo(
     () =>
-      withoutProviders(
+      withoutUsageProviders(
         selectedEnvironmentIds === null
           ? environments
           : environments.filter(({ environmentId }) => selectedEnvironmentIds.has(environmentId)),
@@ -199,7 +198,20 @@ export function useUsage(
     [selectedEnvironments, windowKey],
   );
 
-  const merged = useMemo(() => mergeAnsweredUsage(selectedEnvironments), [selectedEnvironments]);
+  const merged = useMemo(() => {
+    const answered: EnvironmentUsage[] = selectedEnvironments.flatMap((environment) =>
+      environment.summary === null
+        ? []
+        : [
+            {
+              environmentId: environment.environmentId,
+              label: environment.label,
+              summary: environment.summary,
+            },
+          ],
+    );
+    return mergeUsage(answered, USAGE_CONTRACT_VERSION);
+  }, [selectedEnvironments]);
 
   const answeredCount = selectedEnvironments.filter(
     (environment) => environment.summary !== null,

@@ -1,26 +1,36 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@t3tools/contracts";
+import type { Atom } from "effect/reactivity";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-const runtimeMocks = vi.hoisted(() => ({
-  executeAtomQuery: vi.fn(),
-  runAtomCommand: vi.fn(),
-}));
-
-vi.mock("@t3tools/client-runtime/state/runtime", async (original) => ({
-  ...(await original()),
-  executeAtomQuery: runtimeMocks.executeAtomQuery,
-  runAtomCommand: runtimeMocks.runAtomCommand,
-}));
-vi.mock("../components/sourceControlAppAccessToast", () => ({
-  suggestAppAccessForRemote: vi.fn(),
-}));
-
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { addProjectToMachine, withDecodedBom } from "./addProjectToMachine";
 
-beforeEach(() => {
-  runtimeMocks.executeAtomQuery.mockReset();
-  runtimeMocks.runAtomCommand.mockReset();
+const { clonesAtom, startReply, startHandled } = vi.hoisted(() => ({
+  clonesAtom: { current: null as Atom.Writable<ReadonlyArray<ProjectCloneSnapshot>> | null },
+  startReply: { projectId: "" },
+  startHandled: { resolve: () => {} },
+}));
+
+vi.mock("@t3tools/client-runtime/state/runtime", async () => {
+  const { AsyncResult } = await import("effect/reactivity");
+  return {
+    executeAtomQuery: vi.fn(),
+    squashAtomCommandFailure: vi.fn(),
+    runAtomCommand: vi.fn(async () =>
+      AsyncResult.success({ projectId: startReply.projectId, cwd: "/work/repo" }),
+    ),
+  };
 });
+vi.mock("../state/projectClones", async () => {
+  const { Atom } = await import("effect/reactivity");
+  clonesAtom.current = Atom.make<ReadonlyArray<ProjectCloneSnapshot>>([]);
+  return { environmentProjectClonesAtom: () => clonesAtom.current };
+});
+vi.mock("../state/sourceControl", () => ({ sourceControlEnvironment: {} }));
+vi.mock("../state/projects", () => ({ projectEnvironment: {} }));
+vi.mock("../components/sourceControlAppAccessToast", () => ({
+  suggestAppAccessForRemote: vi.fn(() => startHandled.resolve()),
+}));
 
 describe("withDecodedBom", () => {
   it.each([
@@ -33,42 +43,50 @@ describe("withDecodedBom", () => {
 });
 
 describe("addProjectToMachine", () => {
-  it("returns immediately without copying ignored files when the server attaches an existing checkout", async () => {
-    const returnedProjectId = ProjectId.make("existing-project");
-    runtimeMocks.executeAtomQuery.mockResolvedValue({
-      _tag: "Success",
-      value: { contents: "SECRET=1\n", byteLength: 9, truncated: false },
+  it("waits for the new clone when the start reply beats the list for a reused project", async () => {
+    const reusedId = ProjectId.make("project-reused");
+    startReply.projectId = reusedId;
+    const snapshot = (
+      phase: ProjectCloneSnapshot["phase"],
+      startedAt: string,
+      sequence: number,
+    ): ProjectCloneSnapshot => ({
+      projectId: reusedId,
+      remoteUrl: "https://github.com/acme/repo.git",
+      destinationPath: "/work/repo",
+      repository: null,
+      phase,
+      stage: "connecting",
+      percent: null,
+      detail: null,
+      error: phase === "failed" ? "Authentication failed" : null,
+      startedAt,
+      endedAt: null,
+      sequence,
     });
-    runtimeMocks.runAtomCommand.mockResolvedValue({
-      _tag: "Success",
-      value: {
-        projectId: returnedProjectId,
-        cwd: "/Users/markwai/Documents/pkmn-sleep",
-        remoteUrl: "https://github.com/markwai/pkmn-sleep",
-        repository: null,
-        existingCheckout: true,
-      },
+    const atom = clonesAtom.current!;
+    appAtomRegistry.set(atom, [snapshot("failed", "2026-12-09T10:00:00.000Z", 7)]);
+    const handled = new Promise<void>((resolve) => {
+      startHandled.resolve = resolve;
     });
 
-    const projectId = await addProjectToMachine(
+    const added = addProjectToMachine(
       {
-        source: {
-          environmentId: EnvironmentId.make("env-1"),
-          cwd: "/Users/markwai/Documents/pkmn-sleep",
-        },
+        source: { environmentId: EnvironmentId.make("source"), cwd: "/src/repo" },
         subdirectory: "",
-        target: { environmentId: EnvironmentId.make("env-2"), label: "M2 MacBook Pro" },
-        projectId: ProjectId.make("requested-project"),
-        title: "pkmn-sleep",
-        remoteUrl: "https://github.com/markwai/pkmn-sleep",
-        destinationPath: "~/Documents/pkmn-sleep",
-        files: [".env"],
+        target: { environmentId: EnvironmentId.make("target"), label: "Target" },
+        projectId: ProjectId.make("project-requested"),
+        title: "repo",
+        remoteUrl: "https://github.com/acme/repo.git",
+        destinationPath: "/work/repo",
+        files: [],
       },
       { waitUntilReady: true },
     );
+    await handled;
+    appAtomRegistry.set(atom, [snapshot("running", "2026-12-09T10:05:00.000Z", 8)]);
+    appAtomRegistry.set(atom, [snapshot("done", "2026-12-09T10:05:00.000Z", 9)]);
 
-    expect(projectId).toBe(returnedProjectId);
-    // Only startProjectClone runs; writeFile is never called on an existing checkout.
-    expect(runtimeMocks.runAtomCommand).toHaveBeenCalledTimes(1);
+    await expect(added).resolves.toBe(reusedId);
   });
 });

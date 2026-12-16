@@ -7,15 +7,15 @@ import {
   EnvironmentId,
   GuestMessageId,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
-  RunId,
   ThreadId,
   THREAD_MOVE_MESSAGE_NOT_SENT_CODE,
   isThreadMoveMessage,
   threadMoveMessageId,
   threadMoveUserMessageId,
 } from "@t3tools/contracts";
-import * as Deferred from "effect/Deferred";
+import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -27,14 +27,13 @@ import { createPendingAttachmentId, resolveAttachmentPath } from "../attachmentS
 
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as DocumentText from "../provider/DocumentText.ts";
-import * as EventSink from "./EventSink.ts";
-import * as EventStore from "./EventStore.ts";
-import * as ImportedHistory from "./importedHistory.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
 import { OrchestratorDispatchError } from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ThreadImportService from "./ThreadImportService.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 
 // A thread handed off from another environment arrives with its conversation as run-less
 // imported history, which the orchestrator hands to the first run here. The run itself is
@@ -65,151 +64,64 @@ const request = {
   modelSelection,
   runtimeMode: "full-access" as const,
   interactionMode: "default" as const,
-  linkOrigin: { sessionId: "session-laptop", label: "T3 Code · Laptop" },
+  linkOrigin: { sessionId: "session-laptop", label: "mTalk · Laptop" },
   messages: history,
   continuationPrompt: "Carry on from where you stopped on the laptop.",
 };
 
-const stores = Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
-  Layer.provideMerge(SqlitePersistence.layerMemory),
-);
+const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
+  instanceId: ProviderInstanceId.make("codex"),
+  driver: ProviderDriverKind.make("codex"),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
+  openSession: () => Effect.die("ThreadImportService test does not run the effect worker"),
+};
 
-interface Fakes {
-  /** Fails a dispatch instead of sending it. */
-  readonly rejectDispatch?: boolean;
-  /** Fails a dispatch after it recorded the message, as a reply lost after the commit. */
-  readonly failAfterRecord?: boolean;
-  /** Runs before the first dispatch, to hold it mid-flight. */
-  readonly holdFirstDispatch?: Effect.Effect<void>;
-  /** Fails the write of a message recorded as not sent. */
-  readonly failNotSentWrite?: Ref.Ref<boolean>;
-  /** Each message a dispatch recorded, with the attachments it carried. */
-  readonly recorded?: Ref.Ref<ReadonlyArray<ReadonlyArray<ChatAttachment>>>;
-}
-
-const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, fakes: Fakes = {}) =>
-  ThreadImportService.layer.pipe(
-    Layer.provide(
-      Layer.unwrap(
-        Effect.gen(function* () {
-          const projections = yield* ProjectionStore.ProjectionStoreV2;
-          const sink = yield* EventSink.EventSinkV2;
-          return Layer.mock(ThreadManagement.ThreadManagementService)({
-            getThreadShell: (threadId) => projections.getThreadShell(threadId).pipe(Effect.orDie),
-            dispatch: (command) =>
-              Effect.gen(function* () {
-                const seen = yield* Ref.getAndUpdate(dispatched, (before) => [
-                  ...before,
-                  command.commandId,
-                ]);
-                if (seen.length === 0 && fakes.holdFirstDispatch !== undefined) {
-                  yield* fakes.holdFirstDispatch;
-                }
-                if (fakes.rejectDispatch === true) {
-                  return yield* new OrchestratorDispatchError({
-                    commandId: command.commandId,
-                    commandType: command.type,
-                    cause: "The model is unavailable.",
-                  });
-                }
-                // A sent message lands in the thread once, as the orchestrator records it.
-                const recorded =
-                  command.type === "message.dispatch" &&
-                  (yield* projections.getThreadProjection(command.threadId).pipe(
-                    Effect.map((projection) =>
-                      projection.messages.some((message) => message.id === command.messageId),
-                    ),
-                    Effect.orDie,
-                  ));
-                if (command.type === "message.dispatch" && !recorded) {
-                  if (fakes.recorded !== undefined) {
-                    yield* Ref.update(fakes.recorded, (before) => [...before, command.attachments]);
-                  }
-                  const events = ImportedHistory.importedMessageEvents({
-                    prefix: "test-dispatch",
-                    threadId: command.threadId,
-                    index: 1_000,
-                    message: {
-                      role: "user",
-                      text: command.text,
-                      createdAt: "2026-10-06T10:02:00.000Z",
-                    },
-                    messageId: command.messageId,
-                  });
-                  // Recorded as the command's sender, as the orchestrator does.
-                  const { createdBy, creationSource } = command;
-                  yield* sink
-                    .write({
-                      events: events.map((event) =>
-                        event.type === "message.updated"
-                          ? { ...event, payload: { ...event.payload, createdBy, creationSource } }
-                          : event,
-                      ),
-                    })
-                    .pipe(Effect.orDie);
-                }
-                if (fakes.failAfterRecord === true) {
-                  return yield* new OrchestratorDispatchError({
-                    commandId: command.commandId,
-                    commandType: command.type,
-                    cause: "The reply was lost.",
-                  });
-                }
-                return {} as never;
-              }),
-            getThreadRecords: (threadId) =>
-              Effect.succeed({
-                runs: [
-                  { id: RunId.make("run:continued"), userMessageId: threadMoveMessageId(threadId) },
-                  { id: RunId.make("run:later"), userMessageId: "message:later" },
-                ],
-              } as never),
-            getMessagesById: (threadId, ids) =>
-              projections.getThreadProjection(threadId).pipe(
-                Effect.map(
-                  (projection) =>
-                    new Map(
-                      projection.messages
-                        .filter((message) => ids.includes(message.id))
-                        .map((message) => [message.id, message]),
-                    ),
-                ),
-                Effect.orElseSucceed(() => new Map()),
-              ),
-          });
-        }),
-      ),
-    ),
-    Layer.provide(
-      Layer.effect(
-        EventSink.EventSinkV2,
-        Effect.gen(function* () {
-          const sink = yield* EventSink.EventSinkV2;
-          return EventSink.EventSinkV2.of({
-            ...sink,
-            write: (input) =>
-              Effect.gen(function* () {
-                const failing =
-                  fakes.failNotSentWrite !== undefined &&
-                  (yield* Ref.get(fakes.failNotSentWrite)) &&
-                  input.events.some((event) => event.id.endsWith(":not-sent"));
-                if (failing) {
-                  return yield* new EventSink.EventSinkWriteError({
-                    eventCount: input.events.length,
-                  });
-                }
-                return yield* sink.write(input);
-              }),
-          });
-        }),
-      ).pipe(Layer.provide(EventSink.layer)),
-    ),
-    Layer.provideMerge(stores),
-    Layer.provide(NodeCrypto.layer),
-    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-thread-import-" })),
-    Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
-    Layer.provideMerge(NodeServices.layer),
+const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuation = false) => {
+  const baseRuntime = ProviderReplayHarness.layerWithRegistry(
+    { name: "thread-import-service" },
+    ProviderAdapterRegistry.layerFromAdapters([codexAdapter]),
+    {
+      databaseLayer: SqlitePersistence.layerMemory,
+      runEffectWorker: false,
+      settings: {
+        providerInstances: {
+          [modelSelection.instanceId]: { driver: codexAdapter.driver, enabled: true },
+        },
+      },
+    },
   );
+  const decoratedThreads = Layer.effect(
+    ThreadManagement.ThreadManagementService,
+    Effect.gen(function* () {
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      return ThreadManagement.ThreadManagementService.of({
+        ...threads,
+        dispatch: (command) =>
+          Ref.update(dispatched, (seen) => [...seen, command.commandId]).pipe(
+            Effect.andThen(
+              rejectContinuation
+                ? Effect.fail(
+                    new OrchestratorDispatchError({
+                      commandId: command.commandId,
+                      commandType: command.type,
+                      cause: "The model is unavailable.",
+                    }),
+                  )
+                : threads.dispatch(command),
+            ),
+          ),
+      });
+    }),
+  ).pipe(Layer.provide(baseRuntime));
+
+  return Layer.mergeAll(
+    baseRuntime,
+    ThreadImportService.layer.pipe(
+      Layer.provide(Layer.mergeAll(baseRuntime, decoratedThreads, NodeCrypto.layer)),
+    ),
+  );
+};
 
 it.effect("an import writes the conversation as imported history, once", () =>
   Effect.gen(function* () {
@@ -220,25 +132,28 @@ it.effect("an import writes the conversation as imported history, once", () =>
 
       const first = yield* imports.importThread(request);
       assert.isTrue(first.created);
-      assert.equal(first.runId, RunId.make("run:continued"));
+      assert.isNotNull(first.runId);
       const projection = yield* projections.getThreadProjection(first.threadId);
       assert.equal(projection.thread.historyOrigin, "v1_import");
       assert.deepEqual(projection.thread.linkOrigin, request.linkOrigin);
       // The history, then the continuation prompt the import sent.
       assert.deepEqual(
-        projection.messages.map((message) => [message.role, message.text, message.runId]),
-        [...history, { role: "user", text: request.continuationPrompt }].map((message) => [
-          message.role,
-          message.text,
-          null,
-        ]),
+        projection.messages
+          .filter((message) => message.runId === null)
+          .map((message) => [message.role, message.text, message.runId]),
+        history.map((message) => [message.role, message.text, null]),
       );
+      const continuedRun = projection.runs.find((run) => run.id === first.runId);
+      assert.equal(continuedRun?.userMessageId, threadMoveMessageId(first.threadId));
 
       // A retry returns the same thread, writes nothing, and replays the same command.
       const retried = yield* imports.importThread(request);
       assert.deepEqual(retried, { ...first, created: false });
       const after = yield* projections.getThreadProjection(first.threadId);
-      assert.equal(after.messages.length, history.length + 1);
+      assert.equal(
+        after.messages.filter((message) => message.runId === null).length,
+        history.length,
+      );
       const commands = yield* Ref.get(dispatched);
       assert.equal(commands.length, 2);
       assert.equal(commands[0], commands[1]);
@@ -253,7 +168,7 @@ it.effect("an import writes the conversation as imported history, once", () =>
       const foreign = yield* imports
         .importThread({
           ...request,
-          linkOrigin: { sessionId: "session-other", label: "T3 Code · Other" },
+          linkOrigin: { sessionId: "session-other", label: "mTalk · Other" },
         })
         .pipe(Effect.flip);
       assert.equal(foreign._tag, "ThreadImportOtherLinkError");

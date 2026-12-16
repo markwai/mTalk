@@ -1,7 +1,7 @@
 import { useMessages } from "gt-react";
 import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
 
-import { orderItemsByPreferredIds, sortSidebarV2ProjectGroups } from "../components/Sidebar.logic";
+import { orderItemsByPreferredIds, sortSidebarProjectGroups } from "../components/Sidebar.logic";
 import {
   getProjectOrderKey,
   selectProjectGroupingSettings,
@@ -46,5 +46,5 @@ export function useSidebarProjectGroups() {
     },
     resolve,
   );
-  return sortSidebarV2ProjectGroups(unsortedGroups, threads, sortOrder, delegatedUnderParent);
+  return sortSidebarProjectGroups(unsortedGroups, threads, sortOrder, delegatedUnderParent);
 }

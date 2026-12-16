@@ -1,91 +1,231 @@
 {
-  "cf35a8ce0f1d250c": "mTalk failed to start",
-  "0484898551f2854e": "Enter the root URL of a running mTalk development server on this device, your LAN or your tailnet.",
+  "a296e790f9a214aa": [
+    "Switch to ",
+    [
+      "requestedApp"
+    ],
+    "?"
+  ],
+  "0ce4afa127b42905": [
+    "Switching will close ",
+    [
+      "runningApp"
+    ],
+    ". Commands in local terminals will stop, and running agents may be interrupted."
+  ],
+  "ca6445ddae9080f7": [
+    "Switch to ",
+    [
+      "requestedApp"
+    ]
+  ],
+  "a1f25b9eb19f653d": [
+    "Can't switch to ",
+    [
+      "requestedApp"
+    ]
+  ],
+  "e596d72661bcd5cc": "Check that the app is still installed and you have permission to open it.",
+  "bc6141a0927f0417": [
+    [
+      "runningApp"
+    ],
+    " will close after this message. Open ",
+    [
+      "requestedApp"
+    ],
+    " yourself to continue."
+  ],
   "be9c862bf6362cf6": "Enter the full path to a build folder containing index.html.",
   "2fcf62b16083c240": "Could not save the frontend preference",
   "e65bbe9fcd576a10": "OK",
   "0d4569fb5cff90e0": "Checking for a newer version…",
-  "be924a534cb8ecc5": ["Version ", ["version"], " is available. It can contain a fix."],
-  "72dea87608e4858d": ["Update to ", ["version"]],
-  "6baf8c978abf3491": ["Downloading ", ["version"], ". mTalk restarts when the download is done."],
-  "afd2c810f5598cf5": [
-    "Downloading ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). mTalk restarts when the download is done."
-  ],
-  "bf2b26aeee1552f1": [
+  "be924a534cb8ecc5": [
     "Version ",
-    ["version"],
-    " started correctly on this computer. Download it and install it to go back."
+    [
+      "version"
+    ],
+    " is available. It can contain a fix."
   ],
-  "518893f91e445430": ["Download ", ["version"]],
-  "60372d4553a730fd": "Get a different version from the releases page.",
+  "72dea87608e4858d": [
+    "Update to ",
+    [
+      "version"
+    ]
+  ],
+  "6c20f0e321c37953": [
+    "Downloading ",
+    [
+      "version"
+    ],
+    "."
+  ],
+  "c94fd55a1205c79a": [
+    "Downloading ",
+    [
+      "version"
+    ],
+    " (",
+    [
+      "percent"
+    ],
+    "%)."
+  ],
+  "542df728e6d87def": "Check the releases page for updates.",
   "c53bda742e62e95f": "Open releases",
-  "ad36878a8158ab67": "Your organization's managed policy stopped mTalk from starting. Send the details below to your IT administrator.",
-  "69a36a5868b14cc0": "mTalk could not start",
+  "1b72f23fba113a64": "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "2a1bb6d6e945a5e9": "Copy details",
   "36376190a4b2e0fa": "Quit",
   "8ac85f6f6b935f15": "The server wrote no output.",
-  "59682fdf6384038e": [
+  "4b99117c06a10209": [
     "Version ",
-    ["version"],
-    ". mTalk tries again in the background. Logs: ",
-    ["logDir"]
+    [
+      "version"
+    ],
+    ". Logs: ",
+    [
+      "logDir"
+    ]
   ],
   "4f12f349194f1c68": "WSL backend is still unavailable",
-  "b08d148006722102": "mTalk will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
-  "dc8e55a86badbd37": "Falling back to the Windows backend so mTalk can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
+  "8d0e24a49eef1cd1": "Check the dev server, then try again.",
+  "84da4a267b180590": "Build the web app into this folder. The window reloads when index.html appears.",
+  "248cca9d2ff58753": "Custom frontend unavailable",
+  "54aa046892677e0e": "Try again",
+  "986a47a9a75b3176": "Use bundled frontend",
   "90ccaf218f2b1927": "Set up Screen Recording",
   "bec9cd92b8557fb9": "Set up Accessibility",
   "b4083a48aa3b4572": "Set up Full Disk Access",
   "399c67c8d01fcfa7": "Close permission helper",
-  "622225fdaa63c062": "↑ Drag mTalk into the list above",
-  "dd1a110e37e4dbe7": "Drag mTalk to System Settings, or click to reveal in Finder",
   "8930286b4c6e67d8": "No trusted authority issued this certificate.",
   "fafa28a9a0c86ad8": "This certificate is not for this address.",
   "534feb3050ddeb82": "This certificate has expired or is not valid yet.",
-  "b5c3a0e2519a5be0": [["origin"], " wants to use your camera and microphone"],
-  "b1ae3d5ae4066f18": [["origin"], " wants to use your microphone"],
-  "fae6dfa023d0a4a4": [["origin"], " wants to use your camera"],
-  "086a283884518d42": "macOS blocked mTalk from using your camera and microphone",
-  "ba0ba59aa7168fb5": "macOS blocked mTalk from using your microphone",
-  "9c6b82fbc40ec059": "macOS blocked mTalk from using your camera",
+  "b5c3a0e2519a5be0": [
+    [
+      "origin"
+    ],
+    " wants to use your camera and microphone"
+  ],
+  "b1ae3d5ae4066f18": [
+    [
+      "origin"
+    ],
+    " wants to use your microphone"
+  ],
+  "fae6dfa023d0a4a4": [
+    [
+      "origin"
+    ],
+    " wants to use your camera"
+  ],
   "c345d00924a92be1": "Open",
   "744985ab3a0d1e4e": "Cancel",
-  "7fbe6d61df6b59b8": ["Open this ", ["protocol"], " link?"],
-  "e2bde7802b0fb8b2": ["A page in the browser wants to open another application:\n\n", ["url"]],
+  "7fbe6d61df6b59b8": [
+    "Open this ",
+    [
+      "protocol"
+    ],
+    " link?"
+  ],
+  "e2bde7802b0fb8b2": [
+    "A page in the browser wants to open another application:\n\n",
+    [
+      "url"
+    ]
+  ],
   "c4e4ae0b8fe1b147": "Trust and Remember",
-  "1c99bdb4ea717497": [["host"], " has an untrusted certificate"],
-  "cf80c5ce72c27154": ["Issued to: ", ["name"]],
-  "b6276c40af82225c": ["Issued by: ", ["name"]],
-  "d6aea91e5a2a33c0": ["Valid: ", ["start"], " – ", ["end"]],
-  "b6885e2f5a4dda1a": ["Fingerprint: ", ["fingerprint"]],
+  "1c99bdb4ea717497": [
+    [
+      "host"
+    ],
+    " has an untrusted certificate"
+  ],
+  "cf80c5ce72c27154": [
+    "Issued to: ",
+    [
+      "name"
+    ]
+  ],
+  "b6276c40af82225c": [
+    "Issued by: ",
+    [
+      "name"
+    ]
+  ],
+  "d6aea91e5a2a33c0": [
+    "Valid: ",
+    [
+      "start"
+    ],
+    " – ",
+    [
+      "end"
+    ]
+  ],
+  "b6885e2f5a4dda1a": [
+    "Fingerprint: ",
+    [
+      "fingerprint"
+    ]
+  ],
   "adb80c5e0028772a": "Trust it only if you know this certificate belongs to the site. Clearing this browser profile's cookies forgets it.",
-  "08b5d738539b7463": ["Could not trust the certificate for ", ["host"]],
-  "4a30165294f99bac": "mTalk could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
+  "08b5d738539b7463": [
+    "Could not trust the certificate for ",
+    [
+      "host"
+    ]
+  ],
   "68efd8afc5acda41": "Allow",
   "b99b41c2bbd45a69": "Block",
-  "50f30c68d9047924": [["origin"], " wants to know your location"],
-  "d2531b5fc19c58b3": [["origin"], " wants to see text and images copied to the clipboard"],
-  "74d4711a4b0cb1a9": "Allow mTalk in System Settings › Privacy & Security, then restart mTalk.",
+  "50f30c68d9047924": [
+    [
+      "origin"
+    ],
+    " wants to know your location"
+  ],
+  "d2531b5fc19c58b3": [
+    [
+      "origin"
+    ],
+    " wants to see text and images copied to the clipboard"
+  ],
   "3dc72d36f773ee32": "Leave",
   "21da1557b49dac2b": "Stay",
   "91e43e48467582a4": "Leave this page?",
   "024cc23f99870bbd": "Changes you made may not be saved.",
-  "2605288cfd106cc8": ["Preview · ", ["title"]],
+  "2605288cfd106cc8": [
+    "Preview · ",
+    [
+      "title"
+    ]
+  ],
   "5fc83e63e028cfed": "Browser preview",
   "9a977b37cce7d9ea": "Unnamed passkey",
   "8cfcc2b2943aae3e": "Choose a passkey",
-  "461d2709ee66419a": ["About ", ["appName"]],
+  "1cf3eda3c00343a1": "If you extracted an AppImage, point your shortcut to the original AppImage or install the .deb on Ubuntu or Debian. If you used a package manager, update through it.",
+  "461d2709ee66419a": [
+    "About ",
+    [
+      "appName"
+    ]
+  ],
   "87111169e6f002e4": "Settings...",
   "4a68edd86ac8138e": "Services",
-  "ea5807311cde5ccb": ["Hide ", ["appName"]],
+  "ea5807311cde5ccb": [
+    "Hide ",
+    [
+      "appName"
+    ]
+  ],
   "ed6261c81e85b1be": "Hide Others",
   "683ee862a8f20cb3": "Show All",
-  "3b81d07d6c446645": ["Quit ", ["appName"]],
+  "3b81d07d6c446645": [
+    "Quit ",
+    [
+      "appName"
+    ]
+  ],
   "0d91c5bf1f88e860": "File",
   "3d4f5cfdfbc1ee83": "Close Developer Tools",
   "2fc9e196cf9b50a6": "Close Window",
@@ -121,42 +261,87 @@
   "212f81a832f97856": "Bring All to Front",
   "b6cdad5a66a21f36": "Help",
   "cfbdf75fdb0c8102": "Custom frontend",
-  "7b739a2a533bb50a": "mTalk will load this frontend at startup. Switch back anytime from View.",
   "8186594f19285dea": "Development server URL or build folder",
   "d0e24bc088b596e9": "Browse…",
   "823f1de841139edb": "Only use code you trust.",
   "bcc8af7701664bbc": "This frontend and future edits can access your connected environments and run commands with your permissions.",
   "da5fddb339325f89": "Custom frontend guide",
   "cb27bf7770f47446": "Trust and Use",
-  "248cca9d2ff58753": "Custom frontend unavailable",
-  "8d0e24a49eef1cd1": "Check the dev server, then try again.",
-  "84da4a267b180590": "Build the web app into this folder. The window reloads when index.html appears.",
-  "54aa046892677e0e": "Try again",
-  "986a47a9a75b3176": "Use bundled frontend",
-  "b98a6454af6f04d4": "Plain HTTP can expose your code and hot reload traffic. Use HTTPS or Tailscale on shared networks.",
-  "4a406815f8830c75": "Compare this fingerprint with the one printed in the server terminal. Only continue if they match and you trust the network.",
   "0b5b18ce5695dd0c": "The frontend server identity has changed",
   "15966797423d9820": "Trust this frontend server?",
+  "b98a6454af6f04d4": "Plain HTTP can expose your code and hot reload traffic. Use HTTPS or Tailscale on shared networks.",
+  "4a406815f8830c75": "Compare this fingerprint with the one printed in the server terminal. Only continue if they match and you trust the network.",
   "45e4a6de6b15817b": "No suggestions",
   "65f3b974446a77d7": "Copy Link",
   "699e785bd8e7ccee": "Copy Email Address",
   "7b82ecc522028dbb": "Copy Image",
   "a99041bf11de0677": "Desktop config",
   "4188ef53a7b02ef1": "Images",
-  "8550315b75873815": "This mTalk data folder is unavailable",
-  "44aef7dd07d5c44e": "Another mTalk server is using this data folder. Stop that server and reopen mTalk, or set a separate T3CODE_HOME and pair with it.",
-  "58c0e6cf21c26f65": [
-    "Another mTalk server (for example `mtalk serve`, or one started over SSH) is using this mTalk data folder (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). If another mTalk app started it over SSH, disconnect that SSH environment there first. Then stop the server and reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server."
+  "c38ec1ad5100c82e": "Manual update required",
+  "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
+  "9836bb67559ddebc": "Open downloads",
+  "dc8e55a86badbd37": "Falling back to the Windows backend so mTalk can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
+  "0484898551f2854e": "Enter the root URL of a running mTalk development server on this device, your LAN or your tailnet.",
+  "6958c12e7c5bf16f": "Retry",
+  "59682fdf6384038e": [
+    "Version ",
+    [
+      "version"
+    ],
+    ". mTalk tries again in the background. Logs: ",
+    [
+      "logDir"
+    ]
   ],
-  "f5924994f90e83c8": "mTalk background service is unavailable",
-  "b144ef102db531ac": "Could not connect to the mTalk background service.",
+  "dd1a110e37e4dbe7": "Drag mTalk to System Settings, or click to reveal in Finder",
+  "afd2c810f5598cf5": [
+    "Downloading ",
+    [
+      "version"
+    ],
+    " (",
+    [
+      "percent"
+    ],
+    "%). mTalk restarts when the download is done."
+  ],
+  "086a283884518d42": "macOS blocked mTalk from using your camera and microphone",
+  "622225fdaa63c062": "↑ Drag mTalk into the list above",
+  "b08d148006722102": "mTalk will use the Windows backend for this launch and retry WSL the next time the app starts.",
+  "cf35a8ce0f1d250c": "mTalk failed to start",
+  "69a36a5868b14cc0": "mTalk could not start",
+  "74d4711a4b0cb1a9": "Allow mTalk in System Settings › Privacy & Security, then restart mTalk.",
   "46166c123281a697": [
     "The service may still be starting. If T3CODE_HOST is set in service.env, use a loopback address (127.0.0.1, localhost or ::1), then restart the service. For network sharing, use mtalk up --lan. Service log: ",
-    ["logPath"]
+    [
+      "logPath"
+    ]
   ],
-  "6958c12e7c5bf16f": "Retry"
+  "8550315b75873815": "This mTalk data folder is unavailable",
+  "4a30165294f99bac": "mTalk could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
+  "6baf8c978abf3491": [
+    "Downloading ",
+    [
+      "version"
+    ],
+    ". mTalk restarts when the download is done."
+  ],
+  "58c0e6cf21c26f65": [
+    "Another mTalk server (for example `mtalk serve`, or one started over SSH) is using this mTalk data folder (PID ",
+    [
+      "pid"
+    ],
+    ", port ",
+    [
+      "port"
+    ],
+    "). If another mTalk app started it over SSH, disconnect that SSH environment there first. Then stop the server and reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "44aef7dd07d5c44e": "Another mTalk server is using this data folder. Stop that server and reopen mTalk, or set a separate T3CODE_HOME and pair with it.",
+  "9c6b82fbc40ec059": "macOS blocked mTalk from using your camera",
+  "ba0ba59aa7168fb5": "macOS blocked mTalk from using your microphone",
+  "f5924994f90e83c8": "mTalk background service is unavailable",
+  "ad36878a8158ab67": "Your organization's managed policy stopped mTalk from starting. Send the details below to your IT administrator.",
+  "b144ef102db531ac": "Could not connect to the mTalk background service.",
+  "7b739a2a533bb50a": "mTalk will load this frontend at startup. Switch back anytime from View."
 }

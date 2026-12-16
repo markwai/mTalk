@@ -1,7 +1,14 @@
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { CommonActions, StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
+import { useState } from "react";
+import { View } from "react-native";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import {
+  threadTitleSnoozes,
+  threadTitleActions,
+  threadTitleDeadline,
+} from "@t3tools/client-runtime/state/thread-list";
+import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { use, useLayoutEffect } from "react";
@@ -14,7 +21,15 @@ import { isExcludedWorkstreamShell } from "../../mtalk/workstreams/logic";
 import { workstreamsEnabledAtom } from "../../mtalk/workstreams/state";
 import { serverEnvironment } from "../../state/server";
 import { shellEnvironment } from "../../state/shell";
-import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentScopeDenied,
+} from "../../state/session";
+import { useNowAfter } from "../../lib/clock";
+import { useThreadListActions } from "../home/useThreadListActions";
+import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
+import { useThreadListNow } from "./use-thread-list-now";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -48,10 +63,12 @@ const EMPTY_THREAD_SHELL_ATOM =
   >(null);
 
 export function ThreadHeader(props: {
+  readonly thread?: EnvironmentThreadShell;
   readonly title: string;
   readonly subtitle: string;
   readonly subtitleAccent?: boolean;
   readonly gitControls: ThreadGitControlsProps;
+  readonly activityMenu?: AppBarMenu | null;
   readonly onReturnToThread?: () => void;
   readonly draft?: boolean;
   readonly hasThreadCwd: boolean;
@@ -84,46 +101,63 @@ export function ThreadHeader(props: {
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
+  const thread = !denied && serverConfig ? props.thread : undefined;
+  const triage = useThreadListActions();
+  const [customFor, setCustomFor] = useState<string | null>(null);
+  const listNow = useThreadListNow(thread ? [thread] : []);
+  const gateNow = useNowAfter(threadTitleDeadline(thread ?? null));
+  const now = new Date(Math.max(Date.parse(listNow), gateNow)).toISOString();
+  const menu = thread && threadTitleActions(thread, now);
+  const snoozeKey = thread && menu?.snooze ? `${environmentId}:${thread.id}` : null;
+  if (customFor !== null && customFor !== snoozeKey) setCustomFor(null);
+  const titleMenu: AppBarMenuItem[] = [];
+  if (thread && menu && serverConfig) {
+    if (snoozeKey) {
+      const date = new Date(now);
+      const choices = threadTitleSnoozes(date, serverConfig.settings.snoozePresets, m);
+      titleMenu.push({
+        id: `${snoozeKey}:${date.toDateString()}`,
+        title: gt`Snooze until`,
+        icon: "clock",
+        items: [
+          ...choices.map(({ pick, ...item }) => ({
+            ...item,
+            onPress: () => {
+              const until = pick();
+              if (until) void triage.snoozeThread(thread, until);
+              else
+                Dialog.alert(
+                  gt`Could not snooze thread`,
+                  gt`That snooze time has passed. Choose another time.`,
+                );
+            },
+          })),
+          {
+            id: "custom",
+            title: gt({ context: "custom snooze time" })`Custom…`,
+            onPress: () => setCustomFor(snoozeKey),
+          },
+        ],
+      });
+    }
+    const id = menu.primary;
+    const action =
+      id === "unsnoozeThread"
+        ? { title: gt`Wake thread`, icon: "clock" }
+        : id === "unsettleThread"
+          ? {
+              title: gt({ context: "verb, thread action" })`Un-settle`,
+              icon: "arrow.uturn.backward",
+            }
+          : { title: gt({ context: "verb, thread action" })`Settle`, icon: "checkmark" };
+    titleMenu.push({ id, ...action, onPress: () => void triage[id](thread) });
+  }
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const workstreamsEnabled = useAtomValue(workstreamsEnabledAtom);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
-  // A folded Duo thread has no workspace tabs beside it, whether it spans or reserves the rail.
-  const actions: AppBarAction[] = canSpanRail
-    ? [
-        {
-          accessibilityLabel: gt`Search threads`,
-          icon: "magnifyingglass",
-          onPress: () => {
-            const atList = navigation.getState()?.routes[0]?.name === "Home";
-            navigation.dispatch(
-              atList
-                ? StackActions.popToTop()
-                : CommonActions.reset({ index: 0, routes: [{ name: "Home" }] }),
-            );
-            // A draft that is sending refuses to leave; its tab and search stay as they are.
-            if (navigation.isFocused()) return;
-            workspaceTabs?.dispatch({
-              type: "scroll",
-              tab: "threads",
-              offset: workspaceTabs.getScrollOffset("threads"),
-            });
-            workspaceTabs?.dispatch({ type: "select", tab: "threads" });
-            // The list focuses an active search itself once it is back on screen.
-            workspaceTabs?.dispatch({ type: "search", tab: "threads" });
-          },
-        },
-        ...(props.draft
-          ? []
-          : [
-              {
-                accessibilityLabel: gt`New task`,
-                icon: "square.and.pencil" as const,
-                onPress: startNewTask,
-              },
-            ]),
-      ]
-    : [];
+  const actions: AppBarAction[] = [];
   if (props.hasThreadCwd) {
     actions.push({
       accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
@@ -154,62 +188,16 @@ export function ThreadHeader(props: {
       },
     });
   }
-  actions.push({
-    accessibilityLabel: gt({ context: "screen title" })`Usage`,
-    icon: "chart.bar.xaxis",
-    overflowOnly: true,
-    onPress: () => navigation.dispatch(StackActions.push("SettingsUsage")),
-  });
-  const threadShellRef =
-    !props.draft && workstreamsEnabled && props.gitControls.threadId
-      ? scopeThreadRef(environmentId, ThreadId.make(String(props.gitControls.threadId)))
-      : null;
-  const threadShell = useAtomValue(
-    threadShellRef
-      ? environmentThreadShells.threadShellAtom(threadShellRef)
-      : EMPTY_THREAD_SHELL_ATOM,
-  );
-  if (threadShellRef && (!threadShell || !isExcludedWorkstreamShell(threadShell))) {
-    const currentWs = readWorkstreamTag(threadShell?.source.tags ?? []);
-    actions.push({
-      accessibilityLabel: gt`Move to workstream…`,
-      icon: "target",
-      subtitle: typeof currentWs === "string" ? currentWs : undefined,
-      overflowOnly: true,
-      disabled: !canOperate,
-      onPress: () => {
-        navigation.navigate("WorkstreamOrganize", {
-          threads: [
-            {
-              environmentId: String(threadShellRef.environmentId),
-              threadId: String(threadShellRef.threadId),
-            },
-          ],
-          ...(typeof currentWs === "string" ? { currentName: currentWs } : {}),
-        });
-      },
-    });
-  }
-  const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
-  const duoRailLayoutToggle = canSpanRail ? (
-    <Toolbar.Button
-      identifier="duo-rail-layout-toggle"
-      accessibilityLabel={
-        fitToScreen
-          ? gt({ context: "button to expand thread over the iPhone Duo rail" })`Expand`
-          : gt`Fit to screen`
-      }
-      icon={
-        fitToScreen ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left"
-      }
-      onPress={toggleFitToScreen}
-      separateBackground
-    />
-  ) : undefined;
+  const threadMenu =
+    gitMenu && props.activityMenu
+      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
+      : (gitMenu ?? props.activityMenu);
+  const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
 
-  return (
+  const bar = (
     <AppBar
       title={props.title}
+      titleMenu={{ items: titleMenu, paneWidth: panes.contentPaneWidth }}
       subtitle={props.subtitle}
       subtitleAccent={props.subtitleAccent}
       onBackToList={goBack}
@@ -229,5 +217,17 @@ export function ThreadHeader(props: {
       nativeHeaderMinimizationBehavior={canSpanRail && fitToScreen ? "never" : "onScrollUp"}
       hideBottomBorder
     />
+  );
+  if (!thread || !customFor || customFor !== snoozeKey) return bar;
+  return (
+    <>
+      {bar}
+      <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1 }}>
+        <CustomSnoozeSheet
+          onClose={() => setCustomFor(null)}
+          onSnooze={(until) => void triage.snoozeThread(thread, until)}
+        />
+      </View>
+    </>
   );
 }

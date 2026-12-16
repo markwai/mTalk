@@ -149,7 +149,7 @@ it("renders tier match preview, warns on zero-match patterns, and saves routing 
   };
 
   await using _screen = await render(
-    <AdvancedSettings targetIds={["usage-providers"]} preserveContent>
+    <AdvancedSettings targetIds={["usage-providers"]} keepsState>
       <FoldedSettingsSection id="usage-providers" title="Usage sources" preserveContent>
         <HubRoutingSettings environmentId={ENV_ID} readOnly={false} />
       </FoldedSettingsSection>

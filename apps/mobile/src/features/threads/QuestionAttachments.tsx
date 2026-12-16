@@ -14,18 +14,19 @@ import {
   type RuntimeRequestId,
   type UserInputQuestion,
 } from "@t3tools/contracts";
+import { loadResizeImageAttachments } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
-import { View, type TextInputInstance, type ViewInstance } from "react-native";
-import { useEffect, useEffectEvent, useRef, useState, type Ref } from "react";
+import { View, type TextInputInstance } from "react-native";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { readQuestionAnswer, writeQuestionAnswer } from "../../state/use-selected-thread-requests";
-import { ComposerDictationStartAction } from "../voice-input/ComposerDictationControl";
+import { ComposerDictationButton } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { useMessages, useGT } from "gt-react-native";
+
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { useServerConfigs } from "../../state/entities";
@@ -42,12 +43,10 @@ import {
 } from "../../state/question-attachment-preparation";
 
 export function QuestionAttachments({
-  micRef,
   ...props
 }: {
   requestId: RuntimeRequestId;
   ownerKey: string;
-  micRef: Ref<ViewInstance> | undefined;
   collapsed: boolean;
   canDictate: boolean;
   question: UserInputQuestion;
@@ -57,6 +56,7 @@ export function QuestionAttachments({
   onChangeText: (value: string) => void;
   onInputFocusChange?: ((focused: boolean) => void) | undefined;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { selectedThread } = useThreadSelection();
   const navigation = useNavigation();
@@ -174,7 +174,8 @@ export function QuestionAttachments({
       props.question.id,
     );
     const preparation = startQuestionImagePreparation(key);
-    void convertPastedImagesToAttachments({ uris })
+    void loadResizeImageAttachments()
+      .then((resizeImages) => convertPastedImagesToAttachments({ uris, resizeImages }))
       .then((result) =>
         preparation.complete(result, {
           isActive: () => scope.active,
@@ -211,6 +212,7 @@ export function QuestionAttachments({
         key,
         kind,
         maxUploadBytes: capabilities?.fileAttachments?.maxUploadBytes,
+        resizeImages: await loadResizeImageAttachments(),
         isActive: () => scope.active,
         append: (attachments) => append(key, attachments),
       });
@@ -283,11 +285,12 @@ export function QuestionAttachments({
           />
         </TextInputWrapper>
         {props.canDictate ? (
-          <ComposerDictationStartAction
-            ref={micRef}
+          <ComposerDictationButton
             state={voice.state}
-            targetLabel={label}
-            disabled={voice.busyElsewhere || voice.isBusy}
+            statusLabel={null}
+            isAvailable={voice.isAvailable}
+            onStop={voice.stop}
+            disabled={voice.isBusy}
             onStart={() => {
               inputRef.current?.blur();
               voice.start();

@@ -540,11 +540,12 @@ const make = Effect.gen(function* () {
       ? scratchProjectRoot(probed.success).pipe(Effect.asSome)
       : Effect.succeedNone;
   const scratchRoot = scratchProbe.pipe(Effect.flatMap(rootFromProbe));
-  const settledScratchRoot = scratchProbe.pipe(
-    Effect.repeat({
-      while: (result) => Result.isFailure(result) && result.failure.transientPath !== undefined,
-      schedule: settledProbeRetry,
-    }),
+  const settledScratchRoot = probe.pipe(
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- the scratch folder can appear at any time; backs off to a minute until the scope closes
+    Effect.retry({ schedule: settledProbeRetry }),
+    Effect.orElseSucceed(() =>
+      Result.fail(new ScratchUnavailableError({ baseDir: config.baseDir })),
+    ),
     Effect.onInterrupt(() => invalidate),
     Effect.flatMap(rootFromProbe),
   );
@@ -733,7 +734,7 @@ const make = Effect.gen(function* () {
       random
         .uuidV4()
         .pipe(Effect.mapError((cause) => new NamedProjectCreateError({ workspaceRoot, cause }))),
-    ]).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : removeFolder)));
+    ]).pipe(Effect.onError(() => removeFolder));
     const [commitError, id] = prepared;
     const project = yield* projects
       .create({

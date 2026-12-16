@@ -19,6 +19,7 @@ import type {
   PullRequestMergeCapabilities,
   PullRequestMergeMethod,
   PullRequestMergeQueueRemoval,
+  PullRequestMergeQueueEntry,
   PullRequestOmittedFileStat,
   PullRequestMergeability,
   PullRequestReaction,
@@ -50,15 +51,16 @@ import type { ProviderChangeRequestSummary } from "@t3tools/source-control-core/
 
 import type * as GitHubSchema from "../../schema/github.graphql.ts";
 import type {
-  PullRequestOpenThreads,
-  PullRequestSummaryRepositoryPullRequestPullRequest as SummarizedPullRequest,
+  PullRequestSummaryFields,
   PullRequestWatchFingerprintRepositoryPullRequestPullRequest as WatchedPullRequest,
 } from "./pullRequestBatches.graphql.ts";
 import {
   SearchPageInfoPageInfo as ListingPageInfo,
   PullRequestList,
   PullRequestRow,
+  PullRequestRowStack,
   PullRequestSearch,
+  PullRequestSearchWithStacks,
 } from "./pullRequestListings.graphql.ts";
 import type { PullRequestActionSummary } from "./pullRequestMutations.graphql.ts";
 import type {
@@ -71,16 +73,22 @@ import type {
   PullRequestFilesViewed,
   PullRequestFileStats,
   PullRequestHeads,
+  PullRequestMergeRules,
   PullRequestPreview as PullRequestPreviewQuery,
   PullRequestSubject,
   RepositoryAuthors,
   RepositoryLabels,
+  RepositoryMergeMethods,
   RepositoryReferences,
   ReferenceCandidate,
   ReviewerCandidates,
   ViewerPermissions,
 } from "./pullRequestReads.graphql.ts";
 import type {
+  ConversationComment,
+  ConversationThreads,
+  ConversationThreadComments,
+  PullRequestConversation,
   ReactionGroup,
   ReviewDismissals,
   ReviewThreadComments,
@@ -359,8 +367,7 @@ export function buildReviewSubmission(input: {
 }
 
 export interface GitHubPullRequestListItem {
-  readonly gateOpinion?: PullRequestGateOpinion;
-  readonly headSha?: string | null;
+  readonly nodeId?: string;
   readonly stack?: PullRequestStackMembership;
   readonly number: number;
   readonly title: string;
@@ -393,6 +400,7 @@ export interface GitHubPullRequestDetail extends GitHubPullRequestListItem {
   readonly checks: ReadonlyArray<PullRequestCheck>;
   readonly autoMergeEnabled?: boolean;
   readonly autoMergeMethod?: PullRequestMergeMethod;
+  readonly mergeQueue?: PullRequestMergeQueueEntry;
 }
 
 export interface GitHubWorkflowRunApproval {
@@ -494,7 +502,7 @@ function toState(raw: {
   return "open";
 }
 
-function toMergeability(value: string | null | undefined): PullRequestMergeability {
+export function toMergeability(value: string | null | undefined): PullRequestMergeability {
   switch (value?.trim().toUpperCase()) {
     case "MERGEABLE":
       return "mergeable";
@@ -518,11 +526,40 @@ function toMergeMethod(value: string | null | undefined): PullRequestMergeMethod
   }
 }
 
+const MERGE_QUEUE_STATES = {
+  QUEUED: "queued",
+  AWAITING_CHECKS: "awaiting-checks",
+  MERGEABLE: "mergeable",
+  UNMERGEABLE: "unmergeable",
+  LOCKED: "locked",
+} as const satisfies Record<GitHubSchema.MergeQueueEntryState, PullRequestMergeQueueEntry["state"]>;
+
+interface MergeQueueEntryFields {
+  readonly state: GitHubSchema.MergeQueueEntryState;
+  readonly position: number;
+}
+
+// GitHub can enqueue a ready pull request without creating an auto-merge request.
+function autoMergeFields(
+  raw: Pick<DetailFields, "autoMergeRequest" | "isInMergeQueue" | "mergeQueueEntry">,
+) {
+  const autoMergeMethod = toMergeMethod(raw.autoMergeRequest?.mergeMethod);
+  const entry = raw.isInMergeQueue ? raw.mergeQueueEntry : null;
+  return {
+    ...(raw.autoMergeRequest === undefined
+      ? {}
+      : { autoMergeEnabled: raw.autoMergeRequest !== null || raw.isInMergeQueue === true }),
+    ...(autoMergeMethod === undefined ? {} : { autoMergeMethod }),
+    ...(entry
+      ? { mergeQueue: { state: MERGE_QUEUE_STATES[entry.state], position: entry.position } }
+      : {}),
+  };
+}
+
 export function toPullRequestActionSummary(
   raw: PullRequestActionSummary | null | undefined,
 ): ProviderChangeRequestSummary | undefined {
   if (raw == null) return undefined;
-  const autoMergeMethod = toMergeMethod(raw.autoMergeRequest?.mergeMethod);
   return {
     number: raw.number,
     title: raw.title,
@@ -536,8 +573,7 @@ export function toPullRequestActionSummary(
     closedAt: trimmed(raw.closedAt),
     author: toActor(raw.author),
     headSha: raw.headRefOid,
-    autoMergeEnabled: raw.autoMergeRequest !== null,
-    ...(autoMergeMethod === undefined ? {} : { autoMergeMethod }),
+    ...autoMergeFields(raw),
   };
 }
 
@@ -833,10 +869,11 @@ interface DetailFields extends ListItemFields {
     | { readonly mergeMethod?: string | null | undefined }
     | null
     | undefined;
+  readonly isInMergeQueue?: boolean | undefined;
+  readonly mergeQueueEntry?: MergeQueueEntryFields | null | undefined;
 }
 
 function toDetail(raw: DetailFields): GitHubPullRequestDetail {
-  const autoMergeMethod = toMergeMethod(raw.autoMergeRequest?.mergeMethod);
   return {
     ...toListItem(raw),
     ...(typeof raw.isCrossRepository === "boolean"
@@ -849,10 +886,7 @@ function toDetail(raw: DetailFields): GitHubPullRequestDetail {
     mergedAt: trimmed(raw.mergedAt),
     closedAt: trimmed(raw.closedAt),
     checks: toChecks(raw.statusCheckRollup),
-    ...(raw.autoMergeRequest === undefined
-      ? {}
-      : { autoMergeEnabled: raw.autoMergeRequest !== null }),
-    ...(autoMergeMethod === undefined ? {} : { autoMergeMethod }),
+    ...autoMergeFields(raw),
   };
 }
 
@@ -860,6 +894,7 @@ const decodeUnknownList = decodeJsonResult(Schema.Array(Schema.Unknown));
 const decodeWorkflowRuns = decodeJsonResult(RawWorkflowRunsSchema);
 const decodeFileEntry = Schema.decodeUnknownExit(RawPullRequestFileSchema);
 const decodeRow = Schema.decodeUnknownExit(PullRequestRow);
+const decodeRowStack = Schema.decodeUnknownExit(PullRequestRowStack);
 
 /** Decode rows individually so one invalid node cannot blank the entire listing. */
 const LenientRows = Schema.Struct({
@@ -870,6 +905,12 @@ const LenientRows = Schema.Struct({
 export const LenientPullRequestSearch = GraphQL.query(PullRequestSearch.name, {
   document: PullRequestSearch.document,
   variables: PullRequestSearch.variables,
+  result: Schema.Struct({ search: LenientRows }),
+});
+
+export const LenientPullRequestSearchWithStacks = GraphQL.query(PullRequestSearchWithStacks.name, {
+  document: PullRequestSearchWithStacks.document,
+  variables: PullRequestSearchWithStacks.variables,
   result: Schema.Struct({ search: LenientRows }),
 });
 
@@ -935,8 +976,8 @@ function toRow(
   const decodedNode = decodeRow(entry);
   if (!Exit.isSuccess(decodedNode)) return null;
   const node = decodedNode.value;
-  const stack = toStackMembership(node);
-  const gateOpinion = gateOpinionFor(node.latestOpinionatedReviews);
+  const decodedStack = decodeRowStack(entry);
+  const stack = Exit.isSuccess(decodedStack) ? toStackMembership(decodedStack.value) : undefined;
   const reviewRequests = nodesOf(node.reviewRequests).flatMap(
     (request): ReadonlyArray<ReviewRequestFields> => {
       const reviewer = request.requestedReviewer;
@@ -949,7 +990,7 @@ function toRow(
   );
   return {
     item: {
-      ...(gateOpinion ? { gateOpinion } : {}),
+      nodeId: node.id,
       ...toListItem({
         ...node,
         latestReviews: nodesOf(node.latestReviews),
@@ -1035,214 +1076,9 @@ export interface GitHubPullRequestSummary {
   readonly stack?: PullRequestStackMembership | null;
 }
 
-function toMergeState(value: string): PullRequestMergeState {
-  switch (value) {
-    case "CLEAN":
-      return "clean";
-    case "UNSTABLE":
-      return "unstable";
-    case "HAS_HOOKS":
-      return "has-hooks";
-    case "BEHIND":
-      return "behind";
-    case "BLOCKED":
-      return "blocked";
-    case "DIRTY":
-      return "dirty";
-    case "DRAFT":
-      return "draft";
-    default:
-      return "unknown";
-  }
-}
-
-const compareLogins = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
-
-function toReviewSummary(
-  pr: SummarizedPullRequest,
-  requiredChecksState: PullRequestChecksState | null,
-  threads: OpenThreadsRead | undefined,
-): PullRequestReviewSummary | undefined {
-  if (
-    pr.mergeStateStatus === undefined ||
-    pr.createdAt === undefined ||
-    pr.headRefOid === undefined ||
-    pr.reviewRequests == null ||
-    pr.autoMergeRequest === undefined ||
-    pr.isInMergeQueue === undefined
-  )
-    return undefined;
-  const author = trimmed(pr.author?.login)?.toLowerCase();
-  const others = new Set<string>();
-  const requested = nodesOf(pr.reviewRequests)
-    .flatMap<PullRequestReviewSummary["requested"][number]>(({ requestedReviewer: reviewer }) => {
-      if (reviewer == null) return [];
-      if (reviewer.__typename === "Team") {
-        const login = trimmed(reviewer.combinedSlug);
-        return login === null ? [] : [{ login, kind: "team" as const }];
-      }
-      if ("login" in reviewer) {
-        const login = trimmed(reviewer.login);
-        return login === null
-          ? []
-          : [
-              {
-                login,
-                kind: reviewer.__typename === "Bot" ? ("bot" as const) : ("user" as const),
-              },
-            ];
-      }
-      return [];
-    })
-    .sort((left, right) => compareLogins(left.login, right.login));
-  const verdicts = nodesOf(pr.latestOpinionatedReviews).flatMap((review) => {
-    const login = trimmed(review.author?.login);
-    if (login === null || login.toLowerCase() === author) return [];
-    if (review.author?.__typename === "Bot") {
-      others.add(login.toLowerCase());
-      return [];
-    }
-    if (review.isMinimized) return [];
-    const state =
-      review.state === "APPROVED"
-        ? ("approved" as const)
-        : review.state === "CHANGES_REQUESTED"
-          ? ("changes-requested" as const)
-          : review.state === "DISMISSED"
-            ? ("dismissed" as const)
-            : null;
-    if (state === null) return [];
-    const at = trimmed(review.submittedAt);
-    return [{ login, state, onHead: review.commit?.oid === pr.headRefOid, ...(at ? { at } : {}) }];
-  });
-  const verdictLogins = new Set(verdicts.map(({ login }) => login.toLowerCase()));
-  const commented = new Set<string>();
-  for (const review of nodesOf(pr.latestReviews)) {
-    const login = trimmed(review.author?.login);
-    if (login === null || login.toLowerCase() === author) continue;
-    const teammate =
-      review.author?.__typename !== "Bot" &&
-      ["OWNER", "MEMBER", "COLLABORATOR"].includes(review.authorAssociation ?? "");
-    if (!teammate) others.add(login.toLowerCase());
-    else if (!review.isMinimized && !verdictLogins.has(login.toLowerCase())) {
-      if (review.state === "DISMISSED") {
-        verdicts.push({ login, state: "dismissed", onHead: false });
-        verdictLogins.add(login.toLowerCase());
-        commented.delete(login);
-      } else if (review.state === "COMMENTED") commented.add(login);
-    }
-  }
-  const waitingSince =
-    nodesOf(pr.timelineItems)
-      .flatMap((event) => ("createdAt" in event ? [event.createdAt] : []))
-      .toSorted()
-      .at(-1) ?? pr.createdAt;
-  return {
-    hostDecision: toReviewDecision(pr.reviewDecision),
-    mergeState: toMergeState(pr.mergeStateStatus),
-    requested,
-    requestedCount: pr.reviewRequests.totalCount,
-    verdicts: verdicts.sort((left, right) => compareLogins(left.login, right.login)),
-    commented: [...commented].sort(compareLogins).slice(0, PULL_REQUEST_REVIEW_SUMMARY_LIMIT),
-    otherReviewerCount: others.size,
-    waitingSince,
-    requiredChecksState,
-    autoMergeEnabled: pr.autoMergeRequest !== null,
-    inMergeQueue: pr.isInMergeQueue,
-    checksSettledAt: checksSettledAt(pr),
-    ...(!readsOpenThreads(pr)
-      ? { openThreads: { count: 0, lastReplyAt: null } }
-      : threads
-        ? { openThreads: openThreads(threads, author) }
-        : {}),
-  };
-}
-
-const latestOf = (times: ReadonlyArray<string | null>) =>
-  times.reduce<string | null>(
-    (latest, at) => (at !== null && (latest === null || at > latest) ? at : latest),
-    null,
-  );
-
-// Skipped and neutral suites can settle long after the run, as when a workflow skips on merge.
-const UNTIMED_CONCLUSIONS = new Set(["SKIPPED", "NEUTRAL", "STALE"]);
-
-function checksSettledAt(pr: SummarizedPullRequest): string | null {
-  const commit = nodesOf(pr.commits)[0]?.commit;
-  const state = commit?.statusCheckRollup?.state;
-  if (!commit?.checkSuites || commit.checkSuites.pageInfo.hasNextPage) return null;
-  if (state !== "SUCCESS") return null;
-  return latestOf([
-    ...nodesOf(commit.checkSuites).map((suite) =>
-      suite.status === "COMPLETED" && !UNTIMED_CONCLUSIONS.has(suite.conclusion ?? "")
-        ? trimmed(suite.updatedAt)
-        : null,
-    ),
-    ...(commit.status?.contexts ?? []).map((context) => trimmed(context.createdAt)),
-  ]);
-}
-
-export type OpenThreadsRead = NonNullable<
-  NonNullable<PullRequestOpenThreads.Result["repository"]>["pullRequest"]
->["reviewThreads"];
-
-const human = <A extends { readonly __typename: string }>(
-  actor: A | null | undefined,
-): actor is A => !!actor && actor.__typename !== "Bot";
-
-/**
- * Whether an unresolved thread could be a human's. Every thread a human opens belongs to one of
- * their reviews, so without one, or without an unresolved thread, there is nothing to read.
- */
-export function readsOpenThreads(pr: SummarizedPullRequest) {
-  const author = trimmed(pr.author?.login)?.toLowerCase();
-  return (
-    nodesOf(pr.reviewThreads).some((thread) => !thread.isResolved) &&
-    [
-      ...nodesOf(pr.reviews),
-      ...nodesOf(pr.latestReviews),
-      ...nodesOf(pr.latestOpinionatedReviews),
-    ].some((review) => human(review.author) && review.author.login.toLowerCase() !== author)
-  );
-}
-
-function openThreads(threads: OpenThreadsRead, author: string | undefined) {
-  const open = nodesOf(threads).flatMap((thread) => {
-    const opener = nodesOf(thread.opener)[0];
-    return !thread.isResolved &&
-      human(opener?.author) &&
-      opener.author.login.toLowerCase() !== author
-      ? [{ opener, latest: nodesOf(thread.latest)[0] }]
-      : [];
-  });
-  return {
-    count: open.length,
-    lastReplyAt: latestOf(
-      open.map(({ opener, latest }) =>
-        trimmed(human(latest?.author) ? latest.createdAt : opener.createdAt),
-      ),
-    ),
-  };
-}
-
-export function toSummaryRequiredChecksState(
-  contexts: ReadonlyArray<GitHubCheckContext>,
-): PullRequestChecksState | null {
-  if (contexts.some((check) => typeof check.isRequired !== "boolean")) return null;
-  return rollupChecksState(contexts.filter((check) => check.isRequired)) ?? "passing";
-}
-
 export function toPullRequestSummary(
-  pr: SummarizedPullRequest,
-  requiredChecksState: PullRequestChecksState | null = null,
-  threads?: OpenThreadsRead,
+  pr: PullRequestSummaryFields & Parameters<typeof toStackMembership>[0],
 ): GitHubPullRequestSummary {
-  const checksState = rollupChecksState(rollupStates(pr.commits));
-  const review = toReviewSummary(
-    pr,
-    checksState === "failing" ? requiredChecksState : checksState,
-    threads,
-  );
   return {
     number: pr.number,
     title: pr.title,
@@ -1318,7 +1154,9 @@ export interface GitHubPullRequestCore extends GitHubPullRequestDetail {
   readonly mergeCommitSha?: string | null;
   readonly mergedBy?: PullRequestActor | null;
   readonly reviewRequestTeams: ReadonlyArray<PullRequestActor>;
-  readonly viewerAccess: GitHubViewerAccess & GitHubRepositoryAccess;
+  readonly viewerAccess: GitHubViewerAccess & {
+    readonly mergeCapabilities: PullRequestMergeCapabilities;
+  };
   readonly comparison: GitHubBaseComparison | null;
   readonly checksTruncated: boolean;
 }
@@ -1328,6 +1166,33 @@ type CoreRequestedReviewer = NonNullable<
     NonNullable<NonNullable<PullRequestCore.Result["repository"]>["pullRequest"]>["reviewRequests"]
   >["nodes"]
 >[number];
+
+export function applyPullRequestMergeRules(
+  capabilities: PullRequestMergeCapabilities,
+  rules: PullRequestMergeRules | null | undefined,
+): PullRequestMergeCapabilities {
+  let { merge, squash, rebase } = capabilities;
+  for (const { type, parameters } of nodesOf(rules)) {
+    if (type === "REQUIRED_LINEAR_HISTORY") merge = false;
+    if (parameters?.__typename !== "PullRequestParameters") continue;
+    const { allowedMergeMethods } = parameters;
+    if (allowedMergeMethods === null) continue;
+    merge &&= allowedMergeMethods.includes("MERGE");
+    squash &&= allowedMergeMethods.includes("SQUASH");
+    rebase &&= allowedMergeMethods.includes("REBASE");
+  }
+  return { merge, squash, rebase };
+}
+
+export function toRepositoryMergeCapabilities(
+  repository: RepositoryMergeMethods,
+): PullRequestMergeCapabilities {
+  return {
+    merge: repository.mergeCommitAllowed,
+    squash: repository.squashMergeAllowed,
+    rebase: repository.rebaseMergeAllowed,
+  };
+}
 
 export function toPullRequestCore(result: PullRequestCore.Result): GitHubPullRequestCore | null {
   const repository = result.repository;
@@ -1384,15 +1249,13 @@ export function toPullRequestCore(result: PullRequestCore.Result): GitHubPullReq
     mergedBy: toActor(pr.mergedBy),
     viewerAccess: {
       canWrite: toCanWrite(repository.viewerPermission),
+      approvalAdvisory:
+        repository.viewerPermission === "READ" || repository.viewerPermission === "TRIAGE",
       canDeleteBranch: toCanWrite(pr.headRepository?.viewerPermission) && pr.headRef !== null,
       canTriage: toCanTriage(repository.viewerPermission),
       ...toPullRequestViewerFields(pr),
       canMergeNow: IMMEDIATELY_MERGEABLE.has(pr.mergeStateStatus),
-      mergeCapabilities: {
-        merge: repository.mergeCommitAllowed,
-        squash: repository.squashMergeAllowed,
-        rebase: repository.rebaseMergeAllowed,
-      },
+      mergeCapabilities: toRepositoryMergeCapabilities(repository),
       autoMergeAllowed: repository.autoMergeAllowed,
     },
     comparison:
@@ -1630,7 +1493,7 @@ export function reviewThreadConversation(
 }
 
 function toDismissalEntries(
-  connection: ReviewThreadsPullRequest["reviewDismissals"],
+  connection: ReviewThreadsPullRequest["reviewDismissals"] | undefined,
 ): Map<string, string> {
   const entries = new Map<string, string>();
   for (const node of nodesOf(connection)) {
@@ -1654,8 +1517,11 @@ export function toReviewDismissalsPage(result: ReviewDismissals.Result): {
   };
 }
 
-function toThreadComment(comment: ThreadComment, viewer: string | null): PullRequestThreadComment {
-  const reviewUrl = trimmed(comment.pullRequestReview?.url);
+function toThreadComment(
+  comment: ThreadComment | ConversationComment,
+  viewer: string | null,
+): PullRequestThreadComment {
+  const reviewUrl = "pullRequestReview" in comment ? trimmed(comment.pullRequestReview?.url) : null;
   return {
     id: comment.id,
     author: toActor(comment.author),
@@ -1664,7 +1530,9 @@ function toThreadComment(comment: ThreadComment, viewer: string | null): PullReq
     editedAt: comment.lastEditedAt,
     url: trimmed(comment.url),
     ...(reviewUrl === null ? {} : { reviewUrl }),
-    reactions: toReactions(comment.reactionGroups, viewer),
+    ...("reactionGroups" in comment
+      ? { reactions: toReactions(comment.reactionGroups, viewer) }
+      : {}),
   };
 }
 
@@ -1673,7 +1541,10 @@ type ReviewThreadsPullRequest = NonNullable<
 >;
 
 /** A page of threads and the people commenting on them, whichever query carried it. */
-function toReviewThreadEntries(threads: ReviewThreadPage, viewer: string | null) {
+function toReviewThreadEntries(
+  threads: ReviewThreadPage | ConversationThreads,
+  viewer: string | null,
+) {
   const threadNodes = nodesOf(threads);
   const entries = threadNodes.flatMap((thread): ReadonlyArray<GitHubReviewThreadEntry> => {
     const path = thread.path || null;
@@ -1796,13 +1667,41 @@ export function toReviewThreadPage(result: ReviewThreads.Result): GitHubReviewTh
   };
 }
 
-export function toReviewThreadCommentsPage(result: ReviewThreadComments.Result): {
+export function toConversationPage(result: PullRequestConversation.Result) {
+  const pr = result.repository?.pullRequest;
+  if (pr == null) return null;
+  return {
+    missingCursor: [pr.comments, pr.reviews, pr.reviewThreads, pr.reviewDismissals].some(
+      (connection) => connection?.pageInfo.hasNextPage && !trimmed(connection.pageInfo.endCursor),
+    ),
+    remarks: toComments({ comments: nodesOf(pr.comments), reviews: nodesOf(pr.reviews) }),
+    threads: pr.reviewThreads ? toReviewThreadEntries(pr.reviewThreads, null).entries : [],
+    dismissals: toDismissalEntries(pr.reviewDismissals),
+    commentsAfter: nextCursorOf(pr.comments?.pageInfo),
+    reviewsAfter: nextCursorOf(pr.reviews?.pageInfo),
+    threadsAfter: nextCursorOf(pr.reviewThreads?.pageInfo),
+    dismissalsAfter: nextCursorOf(pr.reviewDismissals?.pageInfo),
+  };
+}
+
+export function reviewBody(comment: PullRequestComment, dismissals: ReadonlyMap<string, string>) {
+  // GitHub stores dismissal reasons on timeline events. Some bot reviews contain only HTML comments.
+  return comment.kind === "review" &&
+    comment.reviewState?.toUpperCase() === "DISMISSED" &&
+    comment.body.replace(/<!--[\s\S]*?-->/g, "").trim().length === 0
+    ? (dismissals.get(comment.id) ?? comment.body)
+    : comment.body;
+}
+
+export function toReviewThreadCommentsPage(
+  result: ReviewThreadComments.Result | ConversationThreadComments.Result,
+): {
   readonly belongsToPullRequest: boolean;
   readonly comments: ReadonlyArray<PullRequestThreadComment>;
   readonly hiddenCount: number;
   readonly nextCursor: string | null;
 } {
-  const viewer = trimmed(result.viewer.login);
+  const viewer = "viewer" in result ? trimmed(result.viewer.login) : null;
   const thread = result.node?.__typename === "PullRequestReviewThread" ? result.node : null;
   const pullRequestId = result.repository?.pullRequest?.id;
   const loaded = nodesOf(thread?.comments);
@@ -1813,12 +1712,6 @@ export function toReviewThreadCommentsPage(result: ReviewThreadComments.Result):
     hiddenCount: loaded.length - comments.length,
     nextCursor: nextCursorOf(thread?.comments.pageInfo),
   };
-}
-
-export interface GitHubRepositoryAccess {
-  readonly mergeCapabilities: PullRequestMergeCapabilities;
-  readonly autoMergeAllowed: boolean;
-  readonly canWrite: boolean;
 }
 
 /** States in which `gh pr merge --auto` merges at once instead of arming auto-merge. */
@@ -2043,6 +1936,7 @@ export function buildLabelRequest(labels: ReadonlyArray<string>): {
 }
 
 export interface GitHubViewerAccess {
+  readonly autoMergeAllowed: boolean;
   readonly canWrite: boolean;
   readonly canDeleteBranch?: boolean;
   readonly canTriage: boolean;
@@ -2052,19 +1946,13 @@ export interface GitHubViewerAccess {
   readonly canUpdateBranch?: boolean;
   /** Detail-only readiness; omitted by the lightweight action permission read. */
   readonly canMergeNow?: boolean;
+  readonly approvalAdvisory?: boolean;
 }
 
-export function toViewerPermissions(
-  result: ViewerPermissions.Result,
-): (GitHubViewerAccess & GitHubRepositoryAccess) | null {
+export function toViewerPermissions(result: ViewerPermissions.Result): GitHubViewerAccess | null {
   const repository = result.repository;
   if (repository == null) return null;
   return {
-    mergeCapabilities: {
-      merge: repository.mergeCommitAllowed,
-      squash: repository.squashMergeAllowed,
-      rebase: repository.rebaseMergeAllowed,
-    },
     autoMergeAllowed: repository.autoMergeAllowed,
     canWrite: toCanWrite(repository.viewerPermission),
     canDeleteBranch: toCanWrite(repository.pullRequest?.headRepository?.viewerPermission),

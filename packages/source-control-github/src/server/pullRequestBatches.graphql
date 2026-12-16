@@ -1,157 +1,90 @@
 # One pull request per operation. `GraphQLResolver.aliased` repeats each under an alias per
 # pull request, so a batch is one request and a missing pull request fails only its own slice.
-# `stacks` is false off github.com: Enterprise Server has no pull request stacks.
 
-query PullRequestSummary(
-  $owner: String!
-  $name: String!
-  $number: Int!
-  $stacks: Boolean!
-  $review: Boolean!
-) {
-  repository(owner: $owner, name: $name) {
-    pullRequest(number: $number) {
-      number
-      title
-      url
+fragment PullRequestSummaryFields on PullRequest {
+  number
+  title
+  url
+  state
+  isDraft
+  mergeable
+  reviewDecision
+  additions
+  deletions
+  changedFiles
+  updatedAt
+  mergedAt
+  closedAt
+  headRefName
+  baseRefName
+  author {
+    login
+    avatarUrl
+    ... on User {
+      name
+    }
+  }
+  latestReviews(first: 20) {
+    nodes {
       state
-      isDraft
-      mergeable
-      reviewDecision
-      mergeStateStatus @include(if: $review)
-      createdAt @include(if: $review)
-      headRefOid @include(if: $review)
-      autoMergeRequest @include(if: $review) {
-        enabledAt
-      }
-      isInMergeQueue @include(if: $review)
-      reviewRequests(first: 20) @include(if: $review) {
-        totalCount
-        nodes {
-          requestedReviewer {
-            ... on User {
-              login
-            }
-            ... on Team {
-              combinedSlug
-            }
-            ... on Bot {
-              login
-            }
-            ... on Mannequin {
-              login
-            }
-          }
-        }
-      }
-      latestOpinionatedReviews(first: 30, writersOnly: true) @include(if: $review) {
-        nodes {
-          state
-          isMinimized
-          submittedAt
-          author {
-            __typename
-            login
-          }
-          commit {
-            oid
-          }
-        }
-      }
-      # Every submitted review, unlike latestReviews, which drops a re-requested reviewer: any
-      # human among them may have opened review threads.
-      reviews(last: 50) @include(if: $review) {
-        nodes {
-          author {
-            __typename
-            login
-          }
-        }
-      }
-      # Flat, so it costs one request per pull request; who opened each thread is a second read.
-      reviewThreads(last: 50) @include(if: $review) {
-        nodes {
-          isResolved
-        }
-      }
-      timelineItems(last: 1, itemTypes: [REVIEW_REQUESTED_EVENT, READY_FOR_REVIEW_EVENT])
-        @include(if: $review) {
-        nodes {
-          ... on ReviewRequestedEvent {
-            createdAt
-          }
-          ... on ReadyForReviewEvent {
-            createdAt
-          }
-        }
-      }
-      additions
-      deletions
-      changedFiles
-      updatedAt
-      mergedAt
-      closedAt
-      headRefName
-      baseRefName
+      isMinimized
       author {
         login
-        avatarUrl
-        ... on User {
-          name
-        }
       }
-      latestReviews(first: 20) {
-        nodes {
+    }
+  }
+  commits(last: 1) {
+    nodes {
+      commit {
+        statusCheckRollup {
           state
-          isMinimized
-          authorAssociation @include(if: $review)
-          author {
-            login
-          }
         }
       }
-      commits(last: 1) {
-        nodes {
-          commit {
-            statusCheckRollup {
-              state
-            }
-            # When checks last finished. Suites, not check runs: a repository can run hundreds of
-            # checks per commit but has one suite per app or workflow.
-            checkSuites(first: 100) @include(if: $review) {
-              pageInfo {
-                hasNextPage
-              }
-              nodes {
-                status
-                conclusion
-                updatedAt
-              }
-            }
-            status @include(if: $review) {
-              contexts {
-                createdAt
-              }
-            }
-          }
-        }
-      }
-      stack @include(if: $stacks) {
+    }
+  }
+}
+
+query PullRequestSummary($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      ...PullRequestSummaryFields
+    }
+  }
+}
+
+# github.com only: Enterprise Server has no pull request stacks.
+query PullRequestSummaryWithStacks($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      ...PullRequestSummaryFields
+      stack {
         number
         size
         baseRefName
       }
-      stackEntry @include(if: $stacks) {
+      stackEntry {
         position
       }
     }
   }
 }
 
+# Recheck a cold listing in one read without reviews, checks or diff stats.
+query PullRequestMergeability($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on PullRequest {
+      id
+      state
+      mergeable
+      updatedAt
+      headRefName
+      baseRefName
+    }
+  }
+}
+
 # Open review threads and their latest reply, read only for an open, ready pull request with an
-# unresolved thread and a review from a human other than the author: every thread a human opens
-# belongs to one of their reviews. Each thread nests two one-comment connections, so a ten-alias
-# batch of this costs about ten rate-limit points.
+# unresolved thread and a review from a human other than the author.
 query PullRequestOpenThreads($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
