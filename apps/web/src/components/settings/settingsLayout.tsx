@@ -392,6 +392,15 @@ export function SettingsRow({
   const fleetSnapshot = fleetTargetEnvironmentId
     ? (fleetSnapshots.get(fleetTargetEnvironmentId) ?? null)
     : null;
+  const fleetMultiEnvironments =
+    fleetTargetEnvironmentId === null && context
+      ? context.connectedEnvironments.flatMap((env) => {
+          const snap = fleetSnapshots.get(env.environmentId);
+          return snap
+            ? [{ environmentId: env.environmentId, label: env.label, snapshot: snap }]
+            : [];
+        })
+      : [];
   const clearOverrides = useClearScopedSettings();
   const clearProjectOverrides = useClearProjectOverrides();
   const mixed =
@@ -549,6 +558,7 @@ export function SettingsRow({
               <FleetSettingOverridePill
                 environmentId={fleetTargetEnvironmentId}
                 snapshot={fleetSnapshot}
+                multiEnvironments={fleetMultiEnvironments}
                 settingKeys={settingKeys}
                 serverScoped={serverScoped}
                 canWrite={canWriteSettings && managedBy === undefined && managed === undefined}

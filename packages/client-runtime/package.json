@@ -866,6 +866,10 @@
     "./mtalk/fleetSettings": {
       "types": "./src/mtalk/fleetSettings/atoms.ts",
       "default": "./src/mtalk/fleetSettings/atoms.ts"
+    },
+    "./mtalk/fleetSettings/presentation": {
+      "types": "./src/mtalk/fleetSettings/presentation.ts",
+      "default": "./src/mtalk/fleetSettings/presentation.ts"
     }
   },
   "scripts": {

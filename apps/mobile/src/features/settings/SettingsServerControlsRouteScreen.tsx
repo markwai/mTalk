@@ -335,6 +335,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     <FleetSettingBadge
       environmentId={singleFleetTarget?.environmentId ?? null}
       snapshot={singleFleetSnapshot}
+      multiTargets={selectedTargets}
       settingKeys={settingKeys}
       serverScoped={!projectSelected}
       canWrite={canWriteSettings}
