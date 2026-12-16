@@ -14,7 +14,7 @@ import {
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
 import { useAtomValue } from "@effect/atom-react";
-import { part, plural, T, useGT } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import { MonitorUpIcon, PencilIcon, PlayIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -85,6 +85,7 @@ export function QueuedMoveMessage(props: {
   readonly handoff: MessageMove;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const cancelQueued = useCancelQueuedMove();
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue, { reportFailure: false });
   const [busy, setBusy] = useState(false);
@@ -154,7 +155,7 @@ export function QueuedMoveMessage(props: {
         replaceOptions: true,
       });
     }
-    warnReturnedMessage(restoreMoveMessageToDraft(threadRef, message));
+    warnReturnedMessage(restoreMoveMessageToDraft(threadRef, message), m);
   };
 
   return (

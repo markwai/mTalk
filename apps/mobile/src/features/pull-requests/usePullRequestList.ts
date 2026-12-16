@@ -23,6 +23,12 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { type M, getMessages, msg, useMessages } from "gt-react-native";
 import { use, useMemo, useState } from "react";
 import { environmentCatalog } from "../../connection/catalog";
+import { workspaceConnections } from "../../state/workspace";
+import {
+  pullRequestIsAuthoredByViewer,
+  sameGitHubGateEvidence,
+  selectGateEntry,
+} from "./reviewGateQueue";
 import {
   composerPullRequests,
   recheckPullRequestPage,

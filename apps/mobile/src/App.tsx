@@ -1,6 +1,7 @@
 import { UsageGatherer } from "./mtalk/usage/UsageGatherer";
 import { WorkstreamReader } from "./mtalk/workstreams/WorkstreamReader";
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
+import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
 import * as Linking from "expo-linking";
@@ -352,6 +353,7 @@ const appServiceDisposers = [
     pendingThreadIdsAtom: threadEnvironment.pendingThreadIdsAtom,
   }),
   installAppearanceRuntime(),
+  installAgentThreadRowLayout(),
   installSubscriptionUsageRefresh(),
   installPermissionUpdateNotice(),
   installThreadOutboxDelivery(),

@@ -724,15 +724,17 @@ function SimulatorSettings({
   disabledFor: (key: string) => boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const state = useEnvironmentQuery(deviceEnvironment.state({ environmentId, input: {} }));
   const control = useAtomCommand(deviceEnvironment.simulatorCleanup, { reportFailure: false });
   const applyControl = async (input: Parameters<typeof control>[0]["input"], title: string) => {
     const result = await control({ environmentId, input });
-    if (result._tag === "Failure") Dialog.alert(title, formatEnvironmentQueryError(result.cause));
+    if (result._tag === "Failure")
+      Dialog.alert(title, formatEnvironmentQueryError(result.cause, m));
   };
   const operate = useAtomValue(deviceEnvironment.simulatorCleanup.permissionAtom(environmentId));
   const minutes = settings.simulatorIdleMinutes;
-  const ui = simulatorControls(mac, state.data, useMessages(), minutes);
+  const ui = simulatorControls(mac, state.data, m, minutes);
   const disabled = !operate || disabledFor("simulatorIdleMinutes");
   return (
     <SettingsSection title={mac}>

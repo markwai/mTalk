@@ -160,9 +160,7 @@ function ProjectLocationDescription(props: {
             className={COMMAND_PALETTE_META_ICON_CLASS}
           />
         ) : null}
-        <span className="truncate" dir={textDirection(location.label)}>
-          {location.label}
-        </span>
+        <EnvironmentName environmentId={location.environmentId} label={location.label} />
       </span>
       <CommandPaletteMetaDot />
       <span className="min-w-0 flex-1 truncate">{props.workspaceRoot}</span>

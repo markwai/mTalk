@@ -12,7 +12,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { resolveProjectEnvironmentLocation } from "../components/CommandPaletteLookups";
 import { environmentTransportLabel } from "../components/settings/EnvironmentRow";
-import { m } from "../i18n/messages";
+import { mSource as m } from "gt-react";
 import type { EnvironmentPresentation } from "./environments";
 import { createLocalEnvironmentIdAtom } from "./primaryEnvironment";
 

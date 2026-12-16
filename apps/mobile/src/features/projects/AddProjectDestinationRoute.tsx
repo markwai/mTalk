@@ -11,7 +11,10 @@ type AddProjectDestinationRouteParams = {
   readonly returnToSettings?: boolean;
   readonly prompt?: string | string[];
   readonly subdirectory?: string;
-  readonly handoff?: ScopedThreadRef & { readonly turnItemId?: TurnItemId };
+  readonly handoff?: ScopedThreadRef & {
+    readonly turnItemId?: TurnItemId;
+    readonly holdUntilSend?: { readonly linksOnSend: boolean };
+  };
 };
 
 export function AddProjectDestinationRoute({

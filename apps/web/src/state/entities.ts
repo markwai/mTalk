@@ -359,6 +359,14 @@ export function readThreadTurnItems(ref: ScopedThreadRef) {
   );
 }
 
+/** The thread's move as its loaded projection has it now, with the message it carries. */
+export function readThreadHandoff(ref: ScopedThreadRef) {
+  return (
+    appAtomRegistry.get(environmentThreadDetails.quietThreadAtom(ref))?.projection.thread.handoff ??
+    null
+  );
+}
+
 export function readThreadCheckpointSummaries(ref: ScopedThreadRef) {
   return appAtomRegistry.get(environmentThreadDetails.checkpointSummariesAtom(ref));
 }
@@ -415,7 +423,7 @@ export function readEnvironmentSupportsAutoSettleOptOut(environmentId: Environme
   );
 }
 
-/** Whether the environment's Labs → Thread groups setting is on. */
+/** Whether the environment supports thread groups. */
 export function readEnvironmentThreadGroupsEnabled(environmentId: EnvironmentId): boolean {
   return (
     appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.settings

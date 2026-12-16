@@ -26,7 +26,6 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { ensureLocalApi } from "~/localApi";
-import { filterFanoutPatchForFleet } from "../mtalk/settings/fleetSettingsStore";
 import { isSidebarArtworkEnabled } from "../components/SidebarStageBackdrop";
 import { subscribeBrowserClientSettingsWrites } from "~/clientPersistenceStorage";
 import {
@@ -655,129 +654,6 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
           title: m(msg("Setting not saved")),
           description: m(PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE),
         });
-      };
-      if (Object.keys(localPatch).length > 0) {
-        if (environmentId) {
-          void persistServerSettings(
-            { environmentId, input: { patch: localPatch } },
-            options?.onFailed,
-          ).then((result) => {
-            if (result._tag === "Success") options?.onSaved?.();
-          });
-        } else {
-          warnUnsaved();
-        }
-      }
-      if (Object.keys(sharedPatch).length > 0) {
-        const sourceEnv = environments.find((target) => target.environmentId === environmentId);
-        const sourceSettings = sourceEnv?.serverConfig?.settings;
-        const targets = new Set(sharedSettingsSyncTargetIds);
-        if (environmentId) {
-          targets.add(environmentId);
-        }
-        const writes: Array<Parameters<typeof persist>[0]> = [];
-        const deniedLabels: string[] = [];
-        for (const targetId of targets) {
-          const target = environments.find((candidate) => candidate.environmentId === targetId);
-          const targetPatch =
-            targetId === environmentId
-              ? filterSharedServerPatch(
-                  sharedPatch,
-                  target?.serverConfig?.settings,
-                  sourceSettings,
-                  true,
-                )
-              : filterFanoutPatchForFleet({
-                  sourceId: environmentId,
-                  targetId,
-                  sourceConfig: sourceEnv?.serverConfig,
-                  targetConfig: target?.serverConfig,
-                  patch: filterSharedServerPatch(
-                    sharedPatch,
-                    target?.serverConfig?.settings,
-                    sourceSettings,
-                    false,
-                  ),
-                });
-          if (Object.keys(targetPatch).length === 0) continue;
-          const session = appAtomRegistry.get(environmentSession.sessionStateAtom(targetId));
-          if (
-            session._tag !== "Initial" &&
-            !requiredScopesForServerSettingsPatch(sharedPatch).every((scope) =>
-              readEnvironmentScope(targetId, scope),
-            )
-          ) {
-            deniedLabels.push(target?.label ?? targetId);
-            continue;
-          }
-          writes.push({
-            environmentId: targetId,
-            input: { patch: targetPatch },
-          });
-        }
-        if (writes.length === 0) {
-          warnUnsaved(
-            deniedLabels.length > 0
-              ? m(
-                  msg`This connection lacks permission to change settings on ${{ environments: deniedLabels.join(", ") }}.`,
-                )
-              : targets.size > 0
-                ? m(msg("Update older servers to save this setting."))
-                : undefined,
-          );
-        } else {
-          void Promise.all(
-            writes.map(async (request) => ({
-              label:
-                environments.find((target) => target.environmentId === request.environmentId)
-                  ?.label ?? request.environmentId,
-              result: await persist(request),
-            })),
-          ).then((outcomes) => {
-            if (
-              deniedLabels.length > 0 ||
-              outcomes.some(({ result }) => result._tag === "Failure")
-            ) {
-              options?.onFailed?.();
-            }
-            const failures = outcomes.flatMap(({ label, result }) => {
-              if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return [];
-              const error = squashAtomCommandFailure(result);
-              return [
-                m(
-                  msg`Could not save on ${{ label }}: ${{
-                    error:
-                      (error instanceof Error ? thrownErrorMessage(error, m) : null) ??
-                      m(msg("The save failed. Try reconnecting and saving again.")),
-                  }}`,
-                ),
-              ];
-            });
-            if (
-              deniedLabels.length === 0 &&
-              outcomes.every(({ result }) => result._tag === "Success")
-            ) {
-              options?.onSaved?.();
-            }
-            if (failures.length === 0) return;
-            const saved = outcomes
-              .filter(({ result }) => result._tag === "Success")
-              .map(({ label }) => label);
-            toastManager.add({
-              type: "error",
-              title:
-                saved.length > 0
-                  ? m(msg("Setting saved on some environments"))
-                  : m(msg("Setting not saved")),
-              description: [
-                ...failures,
-                ...(saved.length > 0
-                  ? [m(msg`Saved on ${{ environments: saved.join(", ") }}.`)]
-                  : []),
-              ].join("\n"),
-            });
-          });
-        }
       }
     }
     if (Object.keys(clientPatch).length > 0) {

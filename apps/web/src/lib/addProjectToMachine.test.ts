@@ -1,5 +1,6 @@
 import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@t3tools/contracts";
-import type { Atom } from "effect/reactivity";
+import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { AsyncResult, type Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -7,7 +8,7 @@ import { addProjectToMachine, withDecodedBom } from "./addProjectToMachine";
 
 const { clonesAtom, startReply, startHandled } = vi.hoisted(() => ({
   clonesAtom: { current: null as Atom.Writable<ReadonlyArray<ProjectCloneSnapshot>> | null },
-  startReply: { projectId: "" },
+  startReply: { projectId: "", existingCheckout: false },
   startHandled: { resolve: () => {} },
 }));
 
@@ -17,7 +18,11 @@ vi.mock("@t3tools/client-runtime/state/runtime", async () => {
     executeAtomQuery: vi.fn(),
     squashAtomCommandFailure: vi.fn(),
     runAtomCommand: vi.fn(async () =>
-      AsyncResult.success({ projectId: startReply.projectId, cwd: "/work/repo" }),
+      AsyncResult.success({
+        projectId: startReply.projectId,
+        cwd: "/work/repo",
+        ...(startReply.existingCheckout ? { existingCheckout: true } : {}),
+      }),
     ),
   };
 });
@@ -27,7 +32,7 @@ vi.mock("../state/projectClones", async () => {
   return { environmentProjectClonesAtom: () => clonesAtom.current };
 });
 vi.mock("../state/sourceControl", () => ({ sourceControlEnvironment: {} }));
-vi.mock("../state/projects", () => ({ projectEnvironment: {} }));
+vi.mock("../state/projects", () => ({ projectEnvironment: { readFile: vi.fn() } }));
 vi.mock("../components/sourceControlAppAccessToast", () => ({
   suggestAppAccessForRemote: vi.fn(() => startHandled.resolve()),
 }));
@@ -88,5 +93,33 @@ describe("addProjectToMachine", () => {
     appAtomRegistry.set(atom, [snapshot("done", "2026-12-09T10:05:00.000Z", 9)]);
 
     await expect(added).resolves.toBe(reusedId);
+  });
+
+  it("returns at once without copying files when the server attaches an existing checkout", async () => {
+    const existingId = ProjectId.make("project-existing");
+    startReply.projectId = existingId;
+    startReply.existingCheckout = true;
+    vi.mocked(runAtomCommand).mockClear();
+    vi.mocked(executeAtomQuery).mockResolvedValueOnce(
+      AsyncResult.success({ contents: "SECRET=1\n", byteLength: 9, truncated: false }),
+    );
+
+    const added = addProjectToMachine(
+      {
+        source: { environmentId: EnvironmentId.make("source"), cwd: "/src/repo" },
+        subdirectory: "",
+        target: { environmentId: EnvironmentId.make("target"), label: "Target" },
+        projectId: ProjectId.make("project-requested"),
+        title: "repo",
+        remoteUrl: "https://github.com/acme/repo.git",
+        destinationPath: "/work/repo",
+        files: [".env"],
+      },
+      { waitUntilReady: true },
+    );
+
+    await expect(added).resolves.toBe(existingId);
+    // Only the clone start runs; nothing is written into an existing checkout.
+    expect(runAtomCommand).toHaveBeenCalledTimes(1);
   });
 });

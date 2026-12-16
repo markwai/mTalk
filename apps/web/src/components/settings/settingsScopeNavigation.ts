@@ -1,6 +1,7 @@
 import { redirect, type ParsedLocation, type SearchMiddleware } from "@tanstack/react-router";
 
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
+import { settingsDestination } from "./settingsResume";
 import { movedSettingsPath } from "./settingsSearch";
 
 export function validateSettingsRouteSearch(raw: Record<string, unknown>) {
@@ -35,7 +36,10 @@ export const retainSettingsScope: SearchMiddleware<SettingsScopeSearch> = ({ sea
 export function redirectSettingsEntry({ location }: { location: ParsedLocation }) {
   const pathname = location.pathname.replace(/\/+$/, "");
   if (pathname === "/settings") {
-    throw redirect({ to: "/settings/general", replace: true });
+    if (location.searchStr || location.hash) {
+      throw redirect({ to: "/settings/general", search: true, hash: true, replace: true });
+    }
+    throw redirect({ ...settingsDestination(), replace: true });
   }
   const moved = movedSettingsPath(pathname, location.hash);
   if (moved) throw redirect({ to: moved, search: true, hash: true, replace: true });

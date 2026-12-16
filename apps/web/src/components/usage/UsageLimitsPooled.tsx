@@ -844,15 +844,17 @@ export function UsageLimitsPooled({
         </p>
       ) : null}
       <SegmentPopoverContext value={segmentPopover}>
-        {pools.map((pool) => (
-          <Fragment key={pool.driver}>
-            <PoolSection
-              pool={pool}
-              now={now}
-              links={externalLinks.filter((link) => link.driver === pool.driver)}
-            />
-          </Fragment>
-        ))}
+        {pools
+          .filter((pool) => !isUsageCardDriver(pool.driver))
+          .map((pool) => (
+            <Fragment key={pool.driver}>
+              <PoolSection
+                pool={pool}
+                now={now}
+                links={externalLinks.filter((link) => link.driver === pool.driver)}
+              />
+            </Fragment>
+          ))}
       </SegmentPopoverContext>
       <Popover handle={segmentPopover} actionsRef={segmentPopoverActions}>
         {({ payload }) =>

@@ -1,5 +1,4 @@
 import { useWorkstreamFullThreadOpen } from "../mtalk/workstreams/chatContext";
-import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
@@ -724,7 +723,10 @@ function useChatMarkdownState(
           environmentId === null ? undefined : readPreparedConnection(environmentId)?.httpBaseUrl,
         createAssetUrl,
         onOpenFile: threadRef
-          ? (path) => useRightPanelStore.getState().openFile(threadRef, path)
+          ? (path) => {
+              openWorkstreamFullThread?.();
+              useRightPanelStore.getState().openFile(threadRef, path);
+            }
           : undefined,
       });
     void resolvePreview().then(

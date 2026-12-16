@@ -292,7 +292,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
             tone="text"
             onPress={() => {
               // Hidden here at once; clearing it on the environment closes it on every device.
-              setDismissed(handoff.handoffId);
+              setDismissed(new Set([...dismissed, handoff.handoffId]));
               void cancel({
                 environmentId: thread.environmentId,
                 input: { threadId: thread.id, handoffId: handoff.handoffId },

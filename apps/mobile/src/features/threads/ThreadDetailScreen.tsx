@@ -946,7 +946,40 @@ function ThreadDetailBody(
       },
     };
   })();
-  const statusLines = [userActionLine, lifecycleLine].filter((line) => line !== null);
+  const machinePickNotice = props.machinePickNotice ?? null;
+  const machinePickLine: ThreadStatusLineModel | null =
+    machinePickNotice === null
+      ? null
+      : {
+          key: "machine-pick",
+          icon: "arrow.left.arrow.right",
+          label:
+            machinePickNotice.blocked ??
+            (machinePickNotice.linksOnSend
+              ? `${gt`Moves to ${{ machine: machinePickNotice.to }} on next send`} · ${gt`links both machines with full access`}`
+              : gt`Moves to ${{ machine: machinePickNotice.to }} on next send`),
+          // The link disclosure is never cut off on a narrow phone.
+          lines: 3,
+          accessibilityLabel:
+            machinePickNotice.blocked ??
+            [
+              gt`Moves to another machine on next send`,
+              `${machinePickNotice.from ?? gt`This machine`} → ${machinePickNotice.to}`,
+              machinePickNotice.linksOnSend ? gt`links both machines with full access` : null,
+            ]
+              .filter((part) => part !== null)
+              .join(" · "),
+          action: {
+            label: gt`Keep it here`,
+            accessibilityLabel: gt`Keep it here`,
+            // The message is already on its way; keeping the thread here now would not stop it.
+            disabled: (props.composerLockedReason ?? null) !== null,
+            onPress: machinePickNotice.onKeepHere,
+          },
+        };
+  const statusLines = [machinePickLine, userActionLine, lifecycleLine].filter(
+    (line) => line !== null,
+  );
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
       ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
@@ -1966,6 +1999,9 @@ function ThreadDetailBody(
                       key={props.selectedThread.latestRun?.runId}
                       thread={props.selectedThread}
                       environmentId={props.environmentId}
+                      autoRetryEnabled={
+                        props.serverConfig?.settings.autoRetryOverloadedThreads === true
+                      }
                     />
                     <ChildThreadApprovals
                       threadRef={props.selectedThreadDetailRef}

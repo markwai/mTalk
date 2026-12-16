@@ -9,8 +9,8 @@ import type {
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import { ArrowUpRight, CircleAlert, Play, Smartphone, Square, X } from "lucide-react";
-import { useAtomMount } from "@effect/atom-react";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
 
 import { usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
@@ -264,7 +264,7 @@ export function DevicePanel(props: {
       }),
     );
     const failure = results.find((result) => result._tag === "Failure");
-    if (failure?._tag === "Failure") settleOperation(formatEnvironmentQueryError(failure.cause));
+    if (failure?._tag === "Failure") settleOperation(formatEnvironmentQueryError(failure.cause, m));
     else settleOperation(null);
   };
 

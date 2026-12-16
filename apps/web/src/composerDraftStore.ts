@@ -173,16 +173,23 @@ function mergeDraftRecord<V>(
   local: Readonly<Record<string, V>>,
   baseline: Readonly<Record<string, V>>,
   mergeChanged?: (value: V, previous: V, stored: V | undefined) => V,
+  /** Combines this tab's changed entry with what another tab saved under its key. */
+  combine?: (local: V, stored: V) => V,
 ): Record<string, V> {
   const merged = { ...stored };
   for (const key of new Set([...Object.keys(local), ...Object.keys(baseline)])) {
     if (Equal.equals(local[key], baseline[key])) continue;
     const value = local[key];
     const saved = stored?.[key];
-    if (value === undefined) delete merged[key];
-    else if (mergeChanged && baseline[key] !== undefined)
-      merged[key] = mergeChanged(value, baseline[key], stored?.[key]);
-    else merged[key] = value;
+    if (value === undefined) {
+      delete merged[key];
+      continue;
+    }
+    const changed =
+      mergeChanged && baseline[key] !== undefined
+        ? mergeChanged(value, baseline[key], saved)
+        : value;
+    merged[key] = combine === undefined || saved === undefined ? changed : combine(changed, saved);
   }
   return merged;
 }
@@ -220,6 +227,7 @@ function mergeComposerDraftStates(
         draft.attachments.length > 0 && Equal.equals(draft.attachments, previous.attachments)
           ? { ...draft, attachments: saved?.attachments ?? [] }
           : draft,
+      keepReturnedMoveMessages,
     ),
     draftThreadsByThreadKey: mergeDraftRecord(
       stored.draftThreadsByThreadKey,

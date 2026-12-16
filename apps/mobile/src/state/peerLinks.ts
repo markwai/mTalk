@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   linkableMachines,
-  linkedEnvironmentsRead,
+  linkedEnvironmentNames,
   offersLinkedEnvironments,
 } from "@t3tools/client-runtime/link-request";
 import { createPeerLinkEnvironmentAtoms } from "@t3tools/client-runtime/state/peerLinks";
@@ -22,15 +22,30 @@ import { useAtomCommand } from "./use-atom-command";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
 
-const offersLinkedEnvironmentsAtom = Atom.family((environmentId: EnvironmentId) =>
+/** Each listed machine's own links, keyed by the ids joined with newlines so equal lists share one atom. */
+export const peerLinkListsAtom = Atom.family((key: string) =>
   Atom.make((get) =>
-    offersLinkedEnvironments(
-      get(environmentPresentations.presentationAtom(environmentId))?.serverConfig,
-    ),
-  ).pipe(Atom.withLabel(`mobile-peer-links:offered:${environmentId}`)),
+    key === ""
+      ? []
+      : (key.split("\n") as EnvironmentId[]).map((environmentId) =>
+          get(peerLinkEnvironment.list({ environmentId, input: {} })),
+        ),
+  ).pipe(Atom.withLabel(`peer-links:lists:${key}`)),
 );
 
-const OFFERS_NO_LINKS_ATOM = Atom.make(false).pipe(
+type LinkOffer = "unknown" | "offered" | "none";
+
+const linkOfferAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get): LinkOffer => {
+    const serverConfig = get(
+      environmentPresentations.presentationAtom(environmentId),
+    )?.serverConfig;
+    if (serverConfig == null) return "unknown";
+    return offersLinkedEnvironments(serverConfig) ? "offered" : "none";
+  }).pipe(Atom.withLabel(`mobile-peer-links:offered:${environmentId}`)),
+);
+
+const OFFERS_NO_LINKS_ATOM = Atom.make<LinkOffer>("none").pipe(
   Atom.withLabel("mobile-peer-links:offered:none"),
 );
 const EMPTY_IDENTITIES_ATOM = Atom.make<
@@ -50,9 +65,21 @@ export function useLinkedEnvironments(
   environmentId: EnvironmentId | null,
   wanted: ReadonlyArray<EnvironmentId> = [],
 ): ReadonlyMap<EnvironmentId, string> {
-  const offered = useAtomValue(
-    environmentId === null ? OFFERS_NO_LINKS_ATOM : offersLinkedEnvironmentsAtom(environmentId),
+  return useLinkedEnvironmentsRead(environmentId, wanted).names;
+}
+
+/**
+ * `useLinkedEnvironments`, and whether the names are known: not while this app lacks that
+ * machine's config or its list has not answered.
+ */
+export function useLinkedEnvironmentsRead(
+  environmentId: EnvironmentId | null,
+  wanted: ReadonlyArray<EnvironmentId> = [],
+): { readonly names: ReadonlyMap<EnvironmentId, string>; readonly known: boolean } {
+  const offer = useAtomValue(
+    environmentId === null ? OFFERS_NO_LINKS_ATOM : linkOfferAtom(environmentId),
   );
+  const offered = offer === "offered";
   const queried = offered ? environmentId : null;
   const identities = useAtomValue(offered ? environmentIdentitiesAtom : EMPTY_IDENTITIES_ATOM);
   const links = useEnvironmentQuery(
@@ -81,13 +108,16 @@ export function useLinkedEnvironments(
     if (refreshKey !== "") refreshLacking();
   }, [refreshKey]);
   const linkRows = links.data?.links;
-  return useMemo(
+  const names = useMemo(
     () =>
       offered && linkRows && linkRows.length > 0
         ? linkedEnvironmentNames({ links: linkRows, environments: identities })
         : EMPTY_LINKED_ENVIRONMENTS,
     [identities, linkRows, offered],
   );
+  const known =
+    environmentId === null || (offer !== "unknown" && (!offered || linkRows !== undefined));
+  return useMemo(() => ({ names, known }), [names, known]);
 }
 
 /**

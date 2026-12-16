@@ -1764,6 +1764,15 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       title: m(action.title),
     });
     const quickTail: MenuAction[] = [
+      ...(canOpenWindows
+        ? [
+            {
+              id: "open-in-new-window",
+              title: gt`Open in New Window`,
+              image: "macwindow.badge.plus",
+            },
+          ]
+        : []),
       ...(onStartMultiSelect
         ? [
             {
@@ -2483,11 +2492,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             ) : null}
           </View>
         ) : (
-          <View>
+          <View className={props.workingGroupEdge ? "bg-border-subtle/20" : undefined}>
             <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{selectableCardContent}</View>
-            {THREAD_LIST_ROW_DIVIDERS &&
-            props.showTrailingDivider !== false &&
-            (!grouped || props.groupEnd) ? (
+            {props.workingGroupEdge === "last" ? (
+              <View className="mx-4 mt-1.5 mb-2 h-px bg-border" />
+            ) : THREAD_LIST_ROW_DIVIDERS &&
+              props.showTrailingDivider !== false &&
+              (!grouped || props.groupEnd) ? (
               <View className="ml-5 h-px bg-border-subtle" />
             ) : null}
           </View>

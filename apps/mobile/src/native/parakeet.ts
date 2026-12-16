@@ -1,4 +1,5 @@
 import type { VoiceTranscriber } from "@t3tools/client-runtime/voice-input";
+import type { Msg } from "gt-react-native";
 
 export type ParakeetStatus =
   | "unsupported"
@@ -21,7 +22,7 @@ export type ParakeetModel = {
   readonly getState: () => ParakeetState;
   readonly subscribe: (listener: (state: ParakeetState) => void) => () => void;
   /** Resolves with a message to show when it failed, or null when it finished or was stopped. */
-  readonly download: () => Promise<string | null>;
+  readonly download: () => Promise<string | Msg | null>;
   readonly cancelDownload: () => Promise<void>;
   readonly remove: () => Promise<void>;
   /** True while a dictation that started on Parakeet is recording or transcribing. */

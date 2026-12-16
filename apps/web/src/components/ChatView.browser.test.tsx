@@ -1,6 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
+  EnvironmentId,
   ORCHESTRATION_V2_WS_METHODS,
   ThreadId,
   WS_METHODS,
@@ -33,6 +34,7 @@ import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/compo
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useWorkstreamDrafts } from "~/mtalk/workstreams/actionState";
 import { useWorkstreamState } from "~/mtalk/workstreams/state";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
@@ -223,6 +225,50 @@ it("keeps a workstream draft and attachment on Enter until the destination is av
     );
     await expect.element(image).toBeVisible();
   }
+});
+
+it("a first New worktree send reaches launch while Git status is pending", async () => {
+  using _environment = installFakeEnvironment([]);
+  using _layoutCommands = answerRpc(WS_METHODS.workspaceLayoutCommands, () =>
+    Effect.succeed({ commands: [] }),
+  );
+  using launch = holdRpc<OrchestrationV2ThreadLaunchInput>(
+    ORCHESTRATION_V2_WS_METHODS.launchThread,
+    Effect.fail(new LaunchRefused()),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const draftId = DraftId.make("draft-git-status-pending");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: ThreadId.make("thread-git-status-pending"),
+      envMode: "worktree",
+      workspaceExplicit: true,
+    });
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toBeVisible();
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+  await userEvent.click(editor);
+  await insertText("Start without waiting for status");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(launch.calls).toHaveLength(1));
+  expect(launch.calls[0]?.workspaceStrategy).toEqual({ type: "worktree" });
+  const projectCheck = page.getByText("Check project and base branch", { exact: true }).first();
+  await expect.element(projectCheck).toBeVisible();
+  const setup = page.getByRole("region", { name: "Worktree setup" });
+  await expect.element(setup.getByText("Check out files")).toBeVisible();
+  await expect.element(setup.getByText("Start agent")).toBeVisible();
+  await userEvent.click(setup.getByRole("button", { name: "Details" }));
+  await expect.element(setup.getByText("Project", { exact: true })).toBeVisible();
+  launch.release();
+  await expect.element(projectCheck).not.toBeInTheDocument();
+  await expect.element(editor).toHaveTextContent("Start without waiting for status");
 });
 
 it.each(["image only", "text with an image"] as const)(
@@ -1131,7 +1177,7 @@ it("a delegated thread names its source by the environment's current name in bot
   // The source was renamed after it delegated, and this client is connected to it.
   const delegated = {
     ...threadWithHistory("thread-delegated", 1),
-    linkOrigin: { sessionId: "session-source", label: "mTalk · old-name", access: "full-access" },
+    linkOrigin: { sessionId: "session-source", label: "T3 Code · old-name", access: "full-access" },
     delegatedFrom: {
       environmentId: ENVIRONMENT_ID,
       threadId: ThreadId.make("parent"),
@@ -1157,6 +1203,52 @@ it("a delegated thread names its source by the environment's current name in bot
   await expect
     .element(page.getByText(/^From /), { timeout: 5_000 })
     .toHaveTextContent("From Render scenarios");
+});
+
+it("a sent message keeps its prompt in the saved draft until its file finishes uploading", async () => {
+  const thread = threadWithHistory("thread-56383", 1);
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  using _mint = answerRpc(WS_METHODS.attachmentsCreateUploadUrl, () =>
+    Effect.succeed({ attachmentId: "upload-1", relativeUrl: "/upload", expiresAt: 0 }),
+  );
+  // The upload never finishes, as on a slow link when the page reloads.
+  using _send = vi.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(() => {});
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  await userEvent.click(editor);
+  const input = document.querySelector<HTMLInputElement>(
+    'form[data-chat-composer-form] input[type="file"]',
+  );
+  const files = new DataTransfer();
+  files.items.add(new File(["step 1 took 9s\n"], "build.log", { type: "text/plain" }));
+  input!.files = files.files;
+  input!.dispatchEvent(new Event("change", { bubbles: true }));
+  await expect.element(page.getByText("build.log").first()).toBeVisible();
+
+  await userEvent.click(editor);
+  await insertText("Summarise the slowest steps");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText("Sending…").first()).toBeVisible();
+
+  expect(dispatchedCommands().map((sent) => sent.type)).not.toContain("message.dispatch");
+  // The composer is empty again; a reload must still bring back the unsent prompt.
+  expect(readComposerDraftPrompt(threadRef)).toBe("");
+  window.dispatchEvent(new Event("beforeunload"));
+  await useComposerDraftStore.persist.rehydrate();
+  expect(readComposerDraftPrompt(threadRef)).toContain("Summarise the slowest steps");
 });
 
 it("keeps an unsent workstream attachment on its machine through an organizer switch and reload", async () => {
@@ -1194,32 +1286,75 @@ it("keeps an unsent workstream attachment on its machine through an organizer sw
     // AppRoot brings its own router.
     router: false,
   });
-  using _mint = answerRpc(WS_METHODS.attachmentsCreateUploadUrl, () =>
-    Effect.succeed({ attachmentId: "upload-1", relativeUrl: "/upload", expiresAt: 0 }),
-  );
-  // The upload never finishes, as on a slow link when the page reloads.
-  using _send = vi.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(() => {});
+  await expect.element(page.getByText(member.title, { exact: true }).first()).toBeInTheDocument();
+  await updateShellThread(member.id, { tags: ["ws:Private"] });
+  await page.getByLabelText("Send to", { exact: true }).click();
+  await page.getByRole("option").filter({ hasText: member.title }).click();
+  using _uploads = acceptAttachmentUploads();
+  using uploads = vi.spyOn(attachmentEnvironment.createUploadUrl, "run");
+  const destinations = () => uploads.mock.calls.map(([, input]) => input.environmentId);
   const editor = page.getByTestId("composer-editor");
-  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  await expect.element(editor).toBeVisible();
   await userEvent.click(editor);
-  const input = document.querySelector<HTMLInputElement>(
-    'form[data-chat-composer-form] input[type="file"]',
+  const clipboardData = new DataTransfer();
+  clipboardData.items.add(new File([PNG], "private.png", { type: "image/png" }));
+  editor
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  const id = useWorkstreamDrafts.getState().chatDrafts.Private!;
+  const store = useComposerDraftStore.getState();
+  await vi.waitFor(() => expect(store.getComposerDraft(id)?.persistedAttachments).toHaveLength(1));
+  await vi.waitFor(() => expect(destinations()).toEqual([ENVIRONMENT_ID]));
+
+  const other = EnvironmentId.make("environment-second");
+  const target = new BearerConnectionTarget({
+    environmentId: other,
+    label: "Second",
+    connectionId: "bearer:second",
+  });
+  const registration = new BearerConnectionRegistration({
+    target,
+    profile: new BearerConnectionProfile({
+      environmentId: other,
+      connectionId: target.connectionId,
+      label: target.label,
+      httpBaseUrl: window.location.origin,
+      wsBaseUrl: window.location.origin.replace(/^http/, "ws"),
+    }),
+    credential: new BearerConnectionCredential({ token: "fake" }),
+  });
+  cleanup.defer(async () => {
+    await runAtomCommand(appAtomRegistry, environmentCatalog.remove, other);
+  });
+  expect(
+    (await runAtomCommand(appAtomRegistry, environmentCatalog.register, registration))._tag,
+  ).toBe("Success");
+  await vi.waitFor(() =>
+    expect(useWorkstreamState.getState().machineStatuses.has(other)).toBe(true),
   );
-  const files = new DataTransfer();
-  files.items.add(new File(["step 1 took 9s\n"], "build.log", { type: "text/plain" }));
-  input!.files = files.files;
-  input!.dispatchEvent(new Event("change", { bubbles: true }));
-  await expect.element(page.getByText("build.log").first()).toBeVisible();
-
-  await userEvent.click(editor);
-  await insertText("Summarise the slowest steps");
-  await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByText("Sending…").first()).toBeVisible();
-
-  expect(dispatchedCommands().map((sent) => sent.type)).not.toContain("message.dispatch");
-  // The composer is empty again; a reload must still bring back the unsent prompt.
-  expect(readComposerDraftPrompt(threadRef)).toBe("");
-  window.dispatchEvent(new Event("beforeunload"));
+  await vi.waitFor(() => expect(readThreadShell(scopeThreadRef(other, member.id))).toBeTruthy());
+  await updateShellThread(member.id, { tags: ["ws:Private"] });
+  await vi.waitFor(() =>
+    expect(readThreadShell(scopeThreadRef(other, member.id))?.source.tags).toEqual(["ws:Private"]),
+  );
+  useWorkstreamState.setState({ organizer: other });
+  const picker = page.getByLabelText(/^Move to /);
+  await vi.waitFor(() => expect(destinations().includes(other) || !!picker.query()).toBe(true));
+  expect(destinations()).toEqual([ENVIRONMENT_ID]);
+  expect(store.getDraftThread(id)?.environmentId).toBe(ENVIRONMENT_ID);
+  await router.navigate({ to: "/workstreams" });
+  await expect.element(picker).not.toBeInTheDocument();
   await useComposerDraftStore.persist.rehydrate();
-  expect(readComposerDraftPrompt(threadRef)).toContain("Summarise the slowest steps");
+  await useWorkstreamDrafts.persist.rehydrate();
+  await router.navigate({ to: "/workstreams/$workstream", params: { workstream: "Private" } });
+  await expect.element(picker).toBeVisible();
+  expect(store.getComposerDraft(id)?.images[0]?.previewUrl).toMatch(/^data:/);
+  expect(destinations()).toEqual([ENVIRONMENT_ID]);
+  expect(store.getDraftThread(id)?.environmentId).toBe(ENVIRONMENT_ID);
+  await picker.click();
+  await page.getByRole("option", { name: /New thread · new worktree/ }).click();
+  await expect.element(page.getByRole("img", { name: "private.png" })).toBeVisible();
+  await vi.waitFor(() => expect(destinations()).toEqual([ENVIRONMENT_ID, other]));
+  expect(store.getDraftThread(id)?.environmentId).toBe(other);
+  expect(useWorkstreamDrafts.getState().sendTargets.Private).toEqual({ type: "new" });
 });

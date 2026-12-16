@@ -605,6 +605,7 @@ export function CommandPalette(props: {
     selectTab,
     activeThread,
     activeThreadRef,
+    canOpenWindows,
     boringSidebarEnabled,
     savePreferences,
     environments.length,

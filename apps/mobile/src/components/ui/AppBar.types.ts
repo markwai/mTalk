@@ -79,6 +79,10 @@ export interface AppBarSearch {
 
 export interface AppBarProps {
   readonly title: string;
+  /** Hides this page's native rail actions while keeping the keyboard dismiss action available. */
+  readonly nativeHeaderItemsHidden?: boolean;
+  /** Overrides the route's Duo scroll-minimization behavior when a screen toggles rail spanning. */
+  readonly nativeHeaderMinimizationBehavior?: "never" | "onScrollUp";
   readonly titleMenu?: {
     readonly items: ReadonlyArray<AppBarMenuItem>;
     readonly paneWidth: number;

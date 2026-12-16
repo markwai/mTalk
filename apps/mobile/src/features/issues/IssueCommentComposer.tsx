@@ -207,7 +207,7 @@ export function IssueCommentComposer(props: {
       state={voiceInput.state}
       statusLabel={voicePresentation.statusLabel}
       isAvailable={voiceInput.isAvailable}
-      disabled={locked}
+      disabled={locked || voiceInput.busyElsewhere}
       onStart={voiceInput.start}
       onStop={voiceInput.stop}
       onCancel={voiceInput.cancel}

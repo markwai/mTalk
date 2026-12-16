@@ -12,7 +12,6 @@ import { useState } from "react";
 import { useMessages, msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";
-
 import { stackedThreadToast } from "../components/ui/toastHelpers";
 import { relayFailureReason } from "./relayFailureReason";
 import { relayEnvironmentDiscovery } from "../state/relay";
@@ -54,7 +53,8 @@ function tunnelLimitFromLinkFailure(cause: unknown): number | null {
 
 export function useCloudLinkController(environmentId: EnvironmentId | null) {
   const m = useMessages();
-  const { getToken, isSignedIn } = useAuth();
+  const getToken = async (_options?: unknown): Promise<string | null> => null;
+  const isSignedIn = false;
   const refreshRelayEnvironments = useAtomCommand(relayEnvironmentDiscovery.refresh, {
     reportFailure: false,
   });

@@ -81,7 +81,7 @@ const layerCapabilities = Layer.effectContext(
           if (session === null) {
             return yield* new ConnectionBlockedError({
               reason: "authentication",
-              detail: m(
+              ...translatableDetail(
                 msg(
                   "Cloud connections are not available in mTalk. Pair this environment directly instead.",
                 ),

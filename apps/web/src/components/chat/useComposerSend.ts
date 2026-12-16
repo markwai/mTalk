@@ -748,7 +748,7 @@ export function useComposerSend(input: ComposerSendInput) {
         sendableTerminalContexts,
         replyTo,
       });
-      const capabilities = liveAttachmentCapabilities(environmentId, snapshot.files);
+      const capabilities = liveAttachmentCapabilities(environmentId, snapshot.files, m);
       if (capabilities.fileBlockReason) {
         setThreadError(activeThread.id, capabilities.fileBlockReason);
         return;
@@ -1301,7 +1301,11 @@ export function useComposerSend(input: ComposerSendInput) {
       ) {
         return;
       }
-      const movingCapabilities = liveAttachmentCapabilities(environmentId, composerFilesSnapshot);
+      const movingCapabilities = liveAttachmentCapabilities(
+        environmentId,
+        composerFilesSnapshot,
+        m,
+      );
       if (movingCapabilities.fileBlockReason !== null) {
         setThreadError(threadIdForSend, movingCapabilities.fileBlockReason);
         return;

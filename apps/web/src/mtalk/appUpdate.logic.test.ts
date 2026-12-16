@@ -1,4 +1,4 @@
-import { EnvironmentId, type MtalkUpdateCheckResult } from "@t3tools/contracts";
+import { EnvironmentId, type MtalkUpdateCheckResult, ProviderDriverKind } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -24,6 +24,9 @@ import {
   type MtalkAppCheck,
   type MtalkAppUpdateTarget,
 } from "./appUpdate.logic";
+
+const CODEX = ProviderDriverKind.make("codex");
+const CLAUDE = ProviderDriverKind.make("claudeAgent");
 
 const check: MtalkUpdateCheckResult = {
   current: {
@@ -102,7 +105,11 @@ describe("mTalk update everything", () => {
       appUpdates: [],
       skipped: plan.skipped,
       providerMachines: [
-        { environmentId: EnvironmentId.make("manual"), label: "manual", providers: ["Codex"] },
+        {
+          environmentId: EnvironmentId.make("manual"),
+          label: "manual",
+          candidates: [{ driver: CODEX }],
+        },
       ],
     });
     expect(view.rows.find(({ label }) => label === "manual")).toMatchObject({
@@ -123,7 +130,11 @@ describe("mTalk update everything", () => {
       appUpdates: targets,
       skipped: [],
       providerMachines: [
-        { environmentId: EnvironmentId.make("remote"), label: "remote", providers: ["Claude"] },
+        {
+          environmentId: EnvironmentId.make("remote"),
+          label: "remote",
+          candidates: [{ driver: CLAUDE }],
+        },
       ],
     });
     expect(view.rows).toEqual([
@@ -220,7 +231,11 @@ it("skips only applicable app updates and keeps provider-only plans unchanged", 
       appUpdates: plan.targets,
       skipped: plan.skipped,
       providerMachines: [
-        { environmentId: EnvironmentId.make("current"), label: "current", providers: ["Codex"] },
+        {
+          environmentId: EnvironmentId.make("current"),
+          label: "current",
+          candidates: [{ driver: CODEX }],
+        },
       ],
     }).rows,
   ).toEqual([

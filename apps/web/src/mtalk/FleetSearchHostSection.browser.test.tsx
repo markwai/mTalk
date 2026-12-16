@@ -6,13 +6,10 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { render } from "../../test/render";
-import {
-  completeConfirmDialogClose,
-  readConfirmDialogState,
-  respondToConfirmDialog,
-  subscribeConfirmDialogHost,
-} from "../confirmDialog";
+import { confirmDialogsFor } from "../confirmDialog";
 import { FleetSearchHostSection } from "./FleetSearchHostSection";
+
+const dialogs = confirmDialogsFor(globalThis.window);
 
 const fixture = vi.hoisted(() => {
   const choice = (environmentId: string) => ({
@@ -107,10 +104,10 @@ async function runCommand(name: string, value: unknown) {
 
 /** Stands in for the themed dialog host, answering the next confirmation with `confirmed`. */
 async function answerConfirm(confirmed: boolean) {
-  await vi.waitFor(() => expect(readConfirmDialogState().status).toBe("confirming"));
-  const state = readConfirmDialogState();
-  respondToConfirmDialog(confirmed);
-  completeConfirmDialogClose();
+  await vi.waitFor(() => expect(dialogs.read().status).toBe("confirming"));
+  const state = dialogs.read();
+  dialogs.respond(state, confirmed);
+  dialogs.completeClose(dialogs.read());
   return state;
 }
 
@@ -146,7 +143,7 @@ it("says the search host is offline, reads this Mac's index, and confirms before
     input: {},
   });
 
-  using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
+  using _host = { [Symbol.dispose]: dialogs.subscribe(() => {}) };
   await page.getByRole("button", { name: "Make search host" }).click();
   const asked = await answerConfirm(false);
   expect(asked).toMatchObject({ variant: "default" });
@@ -198,7 +195,7 @@ it("shows what the connected search host mirrored from each Mac, with errors", a
     )
     .toBeVisible();
 
-  using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
+  using _host = { [Symbol.dispose]: dialogs.subscribe(() => {}) };
   await page.getByRole("button", { name: "Use automatic" }).click();
   expect(await answerConfirm(true)).toMatchObject({ variant: "default" });
   await vi.waitFor(() =>
@@ -221,7 +218,7 @@ it("switches to automatic search host even when the fleet list is empty and show
     </RegistryContext.Provider>,
   );
 
-  using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
+  using _host = { [Symbol.dispose]: dialogs.subscribe(() => {}) };
   await page.getByRole("button", { name: "Use automatic" }).click();
   expect(await answerConfirm(true)).toMatchObject({ variant: "default" });
   await vi.waitFor(() => expect(fixture.calls.some((call) => call.command === "clear")).toBe(true));

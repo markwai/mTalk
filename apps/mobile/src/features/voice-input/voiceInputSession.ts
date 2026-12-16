@@ -177,10 +177,11 @@ export class VoiceInputSession {
   }
 
   retry(): Promise<void> {
-    // A fresh recording needs the composer's current model and attachment limits.
     if (!this.target || this.target.recordingHandler || this.snapshot.state.phase !== "error")
       return Promise.resolve();
-    return this.start(this.target);
+    if (!this.dependencies.canStart(false)) return Promise.resolve();
+    // Retry keeps the original selection, so keep the matching text snapshot too.
+    return this.controller.start();
   }
 
   /** Finish recording and send once the audio or transcript is in the owner's draft. */

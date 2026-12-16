@@ -62,7 +62,6 @@ import { Label } from "./ui/label";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./ui/select";
 import { Toggle, ToggleGroup } from "./ui/toggle-group";
-import { textDirection } from "~/textDirection";
 
 interface AddProjectToMachineRequest {
   readonly projectRef: ScopedProjectRef;
@@ -311,9 +310,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     kind={resolveEnvironmentMachineKind(source?.serverConfig ?? null)}
                     className="size-3.5 shrink-0"
                   />
-                  <span className="truncate" dir={source ? textDirection(source.label) : undefined}>
-                    {source?.label ?? gt`This machine`}
-                  </span>
+                  <EnvironmentName
+                    environmentId={source?.environmentId}
+                    label={source?.label ?? gt`This machine`}
+                  />
                 </span>
                 <span className="flex min-w-0 font-mono text-muted-foreground text-xs">
                   <MiddleTruncate value={project?.workspaceRoot ?? ""} />
@@ -381,12 +381,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     {target ? (
                       <EnvironmentMachineIcon kind={target.machine} className="size-3.5 shrink-0" />
                     ) : null}
-                    <span
-                      className="truncate"
-                      dir={target ? textDirection(target.label) : undefined}
-                    >
-                      {target?.label ?? gt`No machine available`}
-                    </span>
+                    <EnvironmentName
+                      environmentId={target?.environmentId}
+                      label={target?.label ?? gt`No machine available`}
+                    />
                   </span>
                 )}
                 <span className="flex min-w-0 font-mono text-muted-foreground text-xs">

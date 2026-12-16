@@ -1,15 +1,14 @@
 import * as Schema from "effect/Schema";
 import { requireOptionalNativeModule } from "expo";
-import { msg } from "gt-react-native";
+import { getNativeLocales, msg, type Msg } from "gt-react-native";
+import { translatableMessage } from "@t3tools/client-runtime/errors";
 
 import {
   VoiceTranscriptionError,
   throwIfVoiceTranscriptionAborted,
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
-import { m } from "../i18n/messages";
 import type { ParakeetModel, ParakeetState } from "./parakeet";
-import { getPreferredLocales } from "./voiceTranscription.ios";
 
 export type { ParakeetModel, ParakeetState, ParakeetStatus } from "./parakeet";
 
@@ -46,7 +45,7 @@ function nativeCode(error: unknown): string | null {
   return typeof error === "object" && error !== null && "code" in error ? String(error.code) : null;
 }
 
-const downloadMessage = () => m(msg("Download Parakeet in Settings → Voice."));
+const downloadMessage = () => msg("Download Parakeet in Settings → Voice.");
 
 /** What a failed Parakeet call means for a dictation. No speech becomes an empty transcript. */
 export function parakeetDictationError(error: unknown): VoiceTranscriptionError | "no-speech" {
@@ -56,41 +55,44 @@ export function parakeetDictationError(error: unknown): VoiceTranscriptionError 
       return "no-speech";
     case "ERR_PARAKEET_NOT_DOWNLOADED":
     case "ERR_PARAKEET_DAMAGED":
-      return new VoiceTranscriptionError({ code: "unavailable", message: downloadMessage() });
+      return new VoiceTranscriptionError({
+        code: "unavailable",
+        ...translatableMessage(downloadMessage()),
+      });
     case "ERR_PARAKEET_LOAD_FAILED":
       return new VoiceTranscriptionError({
         code: "transcription-failed",
-        message: m(msg("Parakeet could not be loaded. Try again.")),
+        ...translatableMessage(msg("Parakeet could not be loaded. Try again.")),
         cause: error,
       });
     case "ERR_PARAKEET_UNSUPPORTED":
       return new VoiceTranscriptionError({
         code: "unavailable",
-        message: m(msg("Parakeet needs a newer device. See Settings → Voice.")),
+        ...translatableMessage(msg("Parakeet needs a newer device. See Settings → Voice.")),
       });
     default:
       return new VoiceTranscriptionError({
         code: "transcription-failed",
-        message: m(msg("Voice transcription failed.")),
+        ...translatableMessage(msg("Voice transcription failed.")),
         cause: error,
       });
   }
 }
 
 /** The message a failed download shows; null when it was stopped and the row says so. */
-export function parakeetDownloadError(error: unknown): string | null {
+export function parakeetDownloadError(error: unknown): string | Msg | null {
   switch (nativeCode(error)) {
     case "ERR_PARAKEET_CANCELLED":
     case "ERR_PARAKEET_INTERRUPTED":
       return null;
     case "ERR_PARAKEET_STORAGE":
-      return m(msg("Not enough free storage. Parakeet needs about 480 MB."));
+      return msg("Not enough free storage. Parakeet needs about 480 MB.");
     case "ERR_PARAKEET_DAMAGED":
-      return m(msg("Parakeet could not be prepared on this device. Try downloading it again."));
+      return msg("Parakeet could not be prepared on this device. Try downloading it again.");
     case "ERR_PARAKEET_UNSUPPORTED":
-      return m(msg("Parakeet needs a newer device."));
+      return msg("Parakeet needs a newer device.");
     default:
-      return m(msg("Parakeet could not be downloaded. Check your connection and try again."));
+      return msg("Parakeet could not be downloaded. Check your connection and try again.");
   }
 }
 
@@ -120,7 +122,10 @@ function createParakeetModel(native: ParakeetNative): ParakeetModel {
         // Loads while the user speaks; a load failure surfaces when they finish (A17).
         void native.prepareParakeet().catch(() => {});
         return {
-          locale: parakeetSpacingLocale(getPreferredLocales()),
+          locale: parakeetSpacingLocale([
+            ...getNativeLocales(),
+            Intl.DateTimeFormat().resolvedOptions().locale,
+          ]),
           transcribe: async (uri, { signal }) => {
             try {
               throwIfVoiceTranscriptionAborted(signal);

@@ -58,7 +58,7 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
       return {
         selecting: state.selecting && next.size > 0,
         selectedThreadKeys: next,
-        anchorThreadKey: next.has(threadKey) ? threadKey : keptAnchor,
+        anchorThreadKey: next.size === 0 ? null : next.has(threadKey) ? threadKey : keptAnchor,
       };
     });
   },

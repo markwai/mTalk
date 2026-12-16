@@ -9,6 +9,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   isManagedDriverAllowed,
+  defaultInstanceIdForDriver,
   PROVIDER_DISPLAY_NAMES,
   type ProviderAuthResponse,
   type ServerProvider,
@@ -172,6 +173,15 @@ function EnvironmentProviders({
           environment={environment}
           provider={provider}
           divider={accounts.length + index > 0}
+          hubAccountRow={
+            hubs(provider).length > 0 ? (
+              <ProviderHubAccountsRow
+                environment={environment}
+                provider={provider}
+                sources={hubs(provider)}
+              />
+            ) : undefined
+          }
         />
       ))}
       {canAddClaude ? <AddClaudeAccount environment={environment} /> : null}

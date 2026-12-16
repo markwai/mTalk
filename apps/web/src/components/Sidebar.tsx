@@ -840,7 +840,7 @@ function isOptimisticDropReleased(input: {
     return true;
   }
   // The group write goes last, so the drop holds its place until that write lands.
-  // With thread groups off the shells list no group, so the write could never show here.
+  // Older servers may hide groups from the shell, so the write could never show here.
   if (
     optimisticDrop.group &&
     (thread.group?.id ?? null) === optimisticDrop.group.from &&
@@ -3635,6 +3635,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       {showingWorkstreams ? <WorkstreamSidebar onNewThread={() => handleNewThreadClick()} /> : null}
       <SidebarContent
         ref={sidebarContentRef}
+        hidden={showingWorkstreams}
         className={cn(
           "min-h-full",
           // dnd-kit scrolls by the labels that open above the lifted row; a short list must have that room.
@@ -3950,6 +3951,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               : null
                           }
                           activeGroup={outline?.active}
+                          workingGroupEdge={
+                            section === "working"
+                              ? threadKey === lastVisibleWorkingKey
+                                ? "last"
+                                : "middle"
+                              : undefined
+                          }
                           groupTint={
                             groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
                           }

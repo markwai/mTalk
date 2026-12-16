@@ -54,7 +54,6 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
-import { useAtomValue } from "@effect/atom-react";
 import { workstreamLeadName } from "@t3tools/shared/mtalk/workstreamChat";
 import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
 import { workstreamsEnabledAtom } from "../../mtalk/workstreams/state";

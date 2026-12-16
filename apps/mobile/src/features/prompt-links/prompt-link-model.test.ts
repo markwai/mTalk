@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   linkedThreadDraftAction,
   promptLinkSearchFromParams,
+  promptLinkScratchEnvironmentIds,
   stepPendingPromptLink,
 } from "./prompt-link-model";
 
@@ -55,5 +56,30 @@ describe("linkedThreadDraftAction", () => {
     expect(linkedThreadDraftAction("Hello", "Hello", false)).toBe("keep");
     expect(linkedThreadDraftAction("", "Hello", true)).toBe("ask");
     expect(linkedThreadDraftAction("Hello", "Hello", true)).toBe("ask");
+  });
+});
+
+describe("promptLinkScratchEnvironmentIds", () => {
+  const first = EnvironmentId.make("first");
+  const second = EnvironmentId.make("second");
+  const offline = EnvironmentId.make("offline");
+  const environments = [
+    { environmentId: first, connectionState: "connected" as const },
+    { environmentId: second, connectionState: "connected" as const },
+    { environmentId: offline, connectionState: "reconnecting" as const },
+  ];
+  it("prefers connected machines that report a root", () => {
+    expect(
+      promptLinkScratchEnvironmentIds(
+        environments,
+        new Map([
+          [second, { scratchWorkspaceRoot: "/scratch" }],
+          [offline, { scratchWorkspaceRoot: "/scratch" }],
+        ]),
+      ),
+    ).toEqual([second]);
+  });
+  it("offers every connected machine when none reports a root", () => {
+    expect(promptLinkScratchEnvironmentIds(environments, new Map())).toEqual([first, second]);
   });
 });

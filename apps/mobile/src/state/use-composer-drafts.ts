@@ -2175,6 +2175,18 @@ export function newWorktreeBase(selection: ComposerDraftWorkspaceSelection | und
     : null;
 }
 
+export function renameNewTaskDraftWorkstream(from: string, to: string): void {
+  updateComposerDrafts((current) => {
+    let next = current;
+    for (const [key, draft] of Object.entries(current)) {
+      if (!isNewTaskDraftKey(key) || draft.project?.workstreamName !== from) continue;
+      if (next === current) next = { ...current };
+      next[key] = { ...draft, project: { ...draft.project, workstreamName: to } };
+    }
+    return next;
+  });
+}
+
 export function retargetNewTaskDraft(
   draftKey: string,
   project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },

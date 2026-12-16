@@ -1639,7 +1639,13 @@ export function AddProjectDestinationScreen(props: {
   readonly repositoryName?: string | string[];
   readonly returnToSettings?: boolean;
   readonly prompt?: string | string[];
-  readonly handoff?: (ScopedThreadRef & { readonly turnItemId?: TurnItemId }) | undefined;
+  readonly handoff?:
+    | (ScopedThreadRef & {
+        readonly turnItemId?: TurnItemId;
+        /** From the composer's machine pick: the project is set on the pick, nothing moves yet. */
+        readonly holdUntilSend?: { readonly linksOnSend: boolean };
+      })
+    | undefined;
   /** Folder below the repository root the cloned project opens at. */
   readonly subdirectory?: string;
 }) {
@@ -1768,6 +1774,7 @@ export function AddProjectDestinationScreen(props: {
         createdAt: new Date().toISOString(),
         remoteUrl,
         destinationPath: resolved.path,
+        reuseExistingCheckout: true,
         ...(props.subdirectory ? { subdirectory: props.subdirectory } : {}),
       },
     });

@@ -120,10 +120,16 @@ export function useVoiceInputController(input: {
   const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
   const state = owns && !globalNote ? global.state : IDLE_STATE;
   const isBusy = voiceInputBlocksSubmission(state);
-  const isAvailable =
-    isBusy || ((global.isAvailable || !!input.recordingHandler) && !global.isBusy);
+  /** Another text box is dictating: one microphone, one dictation at a time. */
+  const busyElsewhere = global.isBusy && !owns;
+  const isAvailable = isBusy || global.isAvailable || !!input.recordingHandler;
   const micVisible =
-    isAvailable && !isBusy && input.ownerKey !== null && !input.hidden && !input.recordingHandler;
+    isAvailable &&
+    !isBusy &&
+    !busyElsewhere &&
+    input.ownerKey !== null &&
+    !input.hidden &&
+    !input.recordingHandler;
   const prewarmConnection = useAtomValue(voicePrewarmConnectionAtom);
   useFocusEffect(
     useCallback(() => {
@@ -136,6 +142,7 @@ export function useVoiceInputController(input: {
   );
   return {
     isAvailable,
+    busyElsewhere,
     state,
     audioLevels: global.audioLevels,
     elapsedSeconds: global.elapsedSeconds,

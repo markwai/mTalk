@@ -181,6 +181,7 @@ export function ProjectActionsSettings() {
     <SettingsSection
       id="project-actions"
       title={isEnvironmentScope ? gt`Default actions` : gt`Actions`}
+      hideTitle={!isEnvironmentScope}
       description={
         isEnvironmentScope
           ? gt`Inherited by every project on this environment unless overridden.`

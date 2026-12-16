@@ -90,6 +90,7 @@ vi.mock("../../components/ui/AppText", () => ({
   AppText: Children,
   AppTextInput: () => null,
 }));
+vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert }));
 vi.mock("../../mtalk/fleetState", () => ({
   mtalkFleetEnvironment: {

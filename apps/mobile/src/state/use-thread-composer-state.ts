@@ -960,14 +960,14 @@ export function useThreadComposerState(input: {
       if (!sameSentComposerDraft(current, draft)) {
         setThreadComposerError(
           threadKey,
-          m(msg("Draft changed while preparing this message. Review it and send again.")),
+          resolve(msg("Draft changed while preparing this message. Review it and send again.")),
         );
         return null;
       }
       // A message that moves the thread is read there, so its thread chips are checked there.
       const stranded = machinePick.strandedThreadReason(draft.text, draft.context?.records ?? []);
       if (stranded !== null) {
-        Dialog.alert(m(msg("Attached thread is on another machine")), stranded);
+        Dialog.alert(resolve(msg("Attached thread is on another machine")), stranded);
         return null;
       }
       onWillEnqueue?.();
@@ -992,7 +992,10 @@ export function useThreadComposerState(input: {
               )
             : [];
         if (prepared.status !== "ready" || uploaded.length !== prepared.attachments.length) {
-          return { outcome: "failed" as const, reason: m(msg("The thread could not be moved.")) };
+          return {
+            outcome: "failed" as const,
+            reason: resolve(msg("The thread could not be moved.")),
+          };
         }
         const content = serializeComposerMessageForServer(
           restoreAttachmentOnlyBootstrapPrompt(text, prepared.attachments.length > 0),
@@ -1017,8 +1020,8 @@ export function useThreadComposerState(input: {
         : {
             outcome: "failed" as const,
             reason:
-              errorDisplayMessage(squashAtomCommandFailure(moved), m) ??
-              m(msg("The thread could not be moved.")),
+              errorDisplayMessage(squashAtomCommandFailure(moved), resolve) ??
+              resolve(msg("The thread could not be moved.")),
           };
       // The server has the message: it runs on the other machine, or a failed move keeps it for
       // desktop or web. Either way it never shows in this thread, so nothing anchors to it here.
@@ -1042,7 +1045,7 @@ export function useThreadComposerState(input: {
       if (queuedMove?.state !== "pending" || queuedMove.message === undefined) return false;
       setThreadComposerError(
         threadKey,
-        m(msg`Moving to ${{ machine: queuedMove.label }} after this turn`),
+        resolve(msg`Moving to ${{ machine: queuedMove.label }} after this turn`),
       );
       return true;
     };
@@ -1062,8 +1065,8 @@ export function useThreadComposerState(input: {
       if (AsyncResult.isFailure(sent)) {
         setThreadComposerError(
           threadKey,
-          errorDisplayMessage(squashAtomCommandFailure(sent), m) ??
-            m(msg("The thread could not be moved.")),
+          errorDisplayMessage(squashAtomCommandFailure(sent), resolve) ??
+            resolve(msg("The thread could not be moved.")),
         );
       }
       return null;

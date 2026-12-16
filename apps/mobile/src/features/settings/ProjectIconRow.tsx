@@ -4,13 +4,12 @@ import { projectFaviconResource } from "@t3tools/client-runtime/state/assets";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope, type ProjectIconOverride } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { AppText } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { isAutomaticProjectIcon } from "../../lib/projectIcon";
 import { assetEnvironment } from "../../state/assets";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -46,6 +45,7 @@ export function ProjectIconRow(props: {
   readonly renderOverview: (iconRow: ReactNode) => ReactNode;
 }) {
   const gt = useGT();
+  const m = useMessages();
   // A filter change can change the icon targets without changing the rename targets.
   const scope = JSON.stringify(props.members.map(({ environmentId, id }) => [environmentId, id]));
   const [openScope, setOpenScope] = useState<string | null>(null);

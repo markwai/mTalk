@@ -77,9 +77,11 @@ export function ThreadCommandSubtitle(props: {
       ) : null}
       {projectLabel && environmentLabel ? <CommandPaletteMetaDot /> : null}
       {environmentLabel ? (
-        <span className="max-w-max flex-1 truncate" dir={textDirection(environmentLabel)}>
-          {environmentLabel}
-        </span>
+        <EnvironmentName
+          environmentId={props.environmentId}
+          label={environmentLabel}
+          className="max-w-max flex-1"
+        />
       ) : null}
 
       {branchLabel ? (

@@ -206,14 +206,7 @@ function environmentTranscriber(
           )
         : "auto";
     },
-    decode: (uri) => {
-      if (!native?.decodeRecording)
-        throw new VoiceTranscriptionError({
-          code: "unavailable",
-          message: m(msg("Update mTalk to transcribe on an environment.")),
-        });
-      return native.decodeRecording(uri);
-    },
+    decode: decodeRecording,
     upload: async (pcm, signal) =>
       (
         await runSpeech(

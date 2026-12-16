@@ -353,6 +353,13 @@ function SidebarThreadTooltip({
   workstreamName?: string | null | undefined;
 }) {
   const driverKind = providerEntry?.driverKind ?? null;
+  const recovery = thread.runtime?.limitRecovery;
+  const providerBusyRetrying =
+    thread.runtime?.providerRecoveryKind === "provider_overload" &&
+    recovery?.kind === "provider_overload" &&
+    recovery.autoResume === true &&
+    recovery.runId === thread.latestRun?.runId &&
+    Date.parse(recovery.resetAt) > Date.parse(thread.latestRun?.completedAt ?? "");
   const worktreePath = thread.worktreePath?.trim();
   const previousProviderNames = thread.providerInstanceHistory
     .filter((instanceId) => instanceId !== modelInstanceId)
@@ -399,12 +406,11 @@ function SidebarThreadTooltip({
               kind={environmentMachine}
               className="size-3 shrink-0 stroke-muted-foreground"
             />
-            <div
-              className="min-w-0 truncate text-foreground/75"
-              dir={textDirection(environmentLabel)}
-            >
-              {environmentLabel}
-            </div>
+            <EnvironmentName
+              environmentId={thread.environmentId}
+              label={environmentLabel}
+              labelClassName="text-foreground/75"
+            />
           </div>
         ) : null}
         {workstreamName !== undefined ? <WorkstreamHoverLine name={workstreamName} /> : null}
@@ -476,14 +482,18 @@ function SidebarThreadTooltip({
           <div
             className={cn(
               "flex min-w-0 items-center gap-2",
-              thread.runtime.lastErrorClass === "usage_limit" ? "text-warning" : "text-error",
+              providerBusyRetrying || thread.runtime.lastErrorClass === "usage_limit"
+                ? "text-warning"
+                : "text-error",
             )}
           >
             <CircleAlertIcon className="size-3 shrink-0 stroke-current" />
             <div className="min-w-0 truncate">
-              {thread.runtime.lastErrorClass === "usage_limit"
-                ? gt`Usage limit reached`
-                : gt`Error occurred`}
+              {providerBusyRetrying
+                ? gt`Provider busy; retrying`
+                : thread.runtime.lastErrorClass === "usage_limit"
+                  ? gt`Usage limit reached`
+                  : gt`Error occurred`}
             </div>
           </div>
         ) : null}
@@ -1688,9 +1698,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
           >
             {environmentIcon}
-            <span className="min-w-0 truncate" dir={textDirection(props.environmentLabel)}>
-              {props.environmentLabel}
-            </span>
+            {environmentName}
           </span>
         );
       case "branch":
@@ -1807,7 +1815,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             bottom: withoutStraySpacers(
               (["top", "middle", "bottom"] as const)
                 .filter((line) => line !== titleLine)
-                .flatMap((line) => withoutFolderItems(props.layout[line]))
+                .flatMap((line) => withoutFolderItems(rowLines[line]))
                 .concat(
                   (["pullRequest", "agents"] as const).flatMap((id) =>
                     [...props.layout.top, ...props.layout.middle, ...props.layout.bottom].filter(

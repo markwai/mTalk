@@ -11,6 +11,7 @@ import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AppSymbolName } from "../../components/ui/AppSymbol";
+import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import {
@@ -34,6 +35,7 @@ import {
   hasEnvironmentVoiceCapture,
 } from "../voice-input/voiceDestination";
 import { EnvironmentVoiceStatus, LocalModelChoice, VoiceStatusRow } from "./VoiceModelSection";
+import { DeviceVoiceMethodSection } from "./DeviceVoiceMethodSection";
 import { CloudVoiceChoice, CloudVoiceSheet, CloudVoiceStatus } from "./CloudVoiceSection";
 import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -332,6 +334,7 @@ export function SettingsVoiceRouteScreen() {
             {status}
           </SettingsSection>
         ) : null}
+        {!grant && !sheetEnvironment ? <DeviceVoiceMethodSection /> : null}
         {sheetEnvironment ? (
           <CloudVoiceSheet
             environment={sheetEnvironment}
@@ -442,75 +445,18 @@ export function SettingsVoiceAdvancedRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-3 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection
-          title={gt`Transcribe on`}
-          footer={!grant && transcriber === null ? m(UNAVAILABLE_EXPLANATION) : undefined}
-        >
-          <ListChoiceRow
-            label={gt`This device`}
-            description={gt`Audio stays on this device and is transcribed here.`}
-            selected={!grant && !sheetEnvironment}
-            onPress={() => {
-              setCloudSheet(null);
-              saveDestination(null);
-            }}
-          />
-          {hasEnvironmentVoiceCapture &&
-            environments.map((environment) => (
-              <EnvironmentChoice
-                key={environment.environmentId}
-                environment={environment}
-                selected={
-                  sheetEnvironment
-                    ? sheetEnvironment.environmentId === environment.environmentId
-                    : grant?.destination.environmentId === environment.environmentId
-                }
-                onCloudOnly={() => setCloudSheet(environment.environmentId)}
-              />
-            ))}
-          {isReady && grant && !grantEnvironment ? (
-            <ListChoiceRow
-              label={gt`Previously selected environment`}
-              description={gt`No longer paired`}
-              separated
-              selected
-              disabled
-              onPress={() => {}}
-            />
-          ) : null}
-        </SettingsSection>
-        {hasEnvironmentVoiceCapture && methodEnvironment ? (
-          <EnvironmentMethodSection
-            environment={methodEnvironment}
-            grant={grant}
-            cloudOpen={cloudSheet === methodEnvironment.environmentId}
-            onCloudOpenChange={(open) =>
-              setCloudSheet(open ? methodEnvironment.environmentId : null)
-            }
-          />
-        ) : null}
-        {!grant && !sheetEnvironment ? <DeviceVoiceMethodSection /> : null}
-        {permission === "ask" || permission === "denied" ? (
-          <SettingsSection
-            title={gt`Microphone access`}
-            footer={
-              permission === "ask"
-                ? gt`Allow microphone access to record and to see your microphones.`
-                : gt`Turn on microphone access for ${{ product: "mTalk" }} in Settings to use voice input.`
-            }
-          >
-            <SettingsActionRow
-              icon="mic"
-              label={permission === "ask" ? gt`Allow microphone access` : gt`Open Settings`}
-              onPress={permission === "ask" ? requestPermission : () => void Linking.openSettings()}
-            />
-          </SettingsSection>
+        {!hasEnvironmentVoiceCapture ? null : grantEnvironment ? (
+          <EnvironmentMethodSections environment={grantEnvironment} grant={grant} />
+        ) : environments.length > 0 ? (
+          <Text className="px-2 text-sm text-foreground-muted">
+            {gt`Choose an environment under Transcribe on to manage its models and cloud provider.`}
+          </Text>
         ) : null}
         <SettingsSection
-          title={gt`Preferred order`}
+          title={gt`Microphones`}
           footer={
             Platform.OS === "android"
               ? gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.`

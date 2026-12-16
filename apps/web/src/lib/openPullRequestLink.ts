@@ -95,6 +95,7 @@ export function useOpenChangeRequestLink(
   onCommitUnavailable?: () => void,
 ) => boolean {
   const m = useMessages();
+  const openFullThread = useWorkstreamFullThreadOpen();
   const navigate = useNavigate();
   const router = useRouter();
   const primaryEnvironmentId = usePrimaryEnvironmentId();

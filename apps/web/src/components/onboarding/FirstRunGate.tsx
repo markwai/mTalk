@@ -66,6 +66,11 @@ const SETTLED_ZERO_ATOM = Atom.make(0);
 const SETTLED_NULL_ATOM = Atom.make(null);
 const SETTLED_PROJECTS_ATOM = Atom.make<ReadonlyArray<EnvironmentProject>>(Object.freeze([]));
 
+// The server adds Your mTalk App on its own, so it never makes a fresh install look used.
+const firstRunProjectsAtom = Atom.make((get) =>
+  get(environmentProjects.projectsAtom).filter((project) => !isMtalkAppProject(project)),
+).pipe(Atom.withLabel("web-onboarding-projects"));
+
 const environmentCatalogReadyAtom = Atom.make(
   (get) => get(environmentCatalog.catalogValueAtom).isReady,
 ).pipe(Atom.withLabel("web-onboarding-catalog-ready"));
@@ -120,16 +125,30 @@ export function FirstRunGate({
   const hydrationStatus = useClientSettingsHydrationStatus();
   const hydrated = hydrationStatus === "ready";
   const onboardingCompletedAt = useClientSettings((settings) => settings.onboardingCompletedAt);
-  const bootstrapped = useAllEnvironmentShellsBootstrapped();
-  const { isReady: environmentCatalogReady } = useEnvironments();
-  // The server adds Your mTalk App on its own, so it never makes a fresh install look used.
-  const projects = useProjects().filter((project) => !isMtalkAppProject(project));
-  const threadCount = useAtomValue(threadCountAtom);
-  const soleThread = useAtomValue(soleThreadAtom);
-  const serverConfig = useAtomValue(primaryServerConfigAtom);
-  const serverWelcome = useAtomValue(primaryServerWelcomeAtom);
-  const primaryShellLive = useAtomValue(primaryShellLiveAtom);
-  const workspaceEvidenceLive = useAtomValue(workspaceEvidenceLiveAtom);
+  const settled =
+    (!enabled && !hostedStatic) ||
+    (hostedStatic && hydrated) ||
+    (hydrated && onboardingCompletedAt !== null);
+  // Setup opens by itself only from the home route. A direct link, such as
+  // Settings, opens as asked so setup can never lock a user out of the app.
+  const wizardOwnsRoute = useLocation({
+    select: (location) => !settled && location.pathname === "/",
+  });
+  const bootstrapped = useAtomValue(
+    settled ? SETTLED_TRUE_ATOM : allEnvironmentShellsBootstrappedAtom,
+  );
+  const environmentCatalogReady = useAtomValue(
+    settled ? SETTLED_TRUE_ATOM : environmentCatalogReadyAtom,
+  );
+  const projects = useAtomValue(settled ? SETTLED_PROJECTS_ATOM : firstRunProjectsAtom);
+  const threadCount = useAtomValue(settled ? SETTLED_ZERO_ATOM : threadCountAtom);
+  const soleThread = useAtomValue(settled ? SETTLED_NULL_ATOM : soleThreadAtom);
+  const serverConfig = useAtomValue(settled ? SETTLED_NULL_ATOM : primaryServerConfigAtom);
+  const serverWelcome = useAtomValue(settled ? SETTLED_NULL_ATOM : primaryServerWelcomeAtom);
+  const primaryShellLive = useAtomValue(settled ? SETTLED_TRUE_ATOM : primaryShellLiveAtom);
+  const workspaceEvidenceLive = useAtomValue(
+    settled ? SETTLED_TRUE_ATOM : workspaceEvidenceLiveAtom,
+  );
   const [gateState, setGateState] = useState<FirstRunGateState>(() => ({
     decision: settled ? "app" : "pending",
     stalled: false,

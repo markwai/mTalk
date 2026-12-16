@@ -914,6 +914,7 @@ function DeviceIntegrationSettings() {
 }
 
 function SimulatorSettings({ environmentId, mac }: { environmentId: EnvironmentId; mac: string }) {
+  const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const { state } = useDeviceState(environmentId);
   const { simulatorIdleMinutes: minutes, simulatorMemoryPressure } = useScopedSettings();
@@ -925,7 +926,7 @@ function SimulatorSettings({ environmentId, mac }: { environmentId: EnvironmentI
       toastManager.add({
         type: "error",
         title,
-        description: formatEnvironmentQueryError(result.cause),
+        description: formatEnvironmentQueryError(result.cause, m),
       });
     }
   };

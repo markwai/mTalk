@@ -11,6 +11,7 @@ import {
   type ServerProvider,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
+import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 import {
   buildSubscriptionUsageSnapshot,
@@ -273,7 +274,7 @@ it("widget merges all direct and gathered accounts regardless of host preference
   expect(retained.providers[0]?.windows[0]?.accounts).toHaveLength(2);
   expect(retained.providers[0]?.expiresAt).toBe(now + 15 * 60_000);
   expect(selectUsageHost(fleet).reason).toBeNull();
-  const timeline = subscriptionUsageTimeline(retained, now + 14 * 60_000);
+  const timeline = subscriptionUsageTimeline(retained, now + 14 * 60_000, mSource);
   expect(timeline[0]?.props.providers[0]?.windows[0]?.remaining).toBe(55);
   expect(timeline.at(-1)?.props.providers[0]?.windows).toEqual([]);
   fleet.set(cedar, {

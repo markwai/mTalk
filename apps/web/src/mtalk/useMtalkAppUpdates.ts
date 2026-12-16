@@ -14,7 +14,7 @@ import {
   setUpdateEverythingRun,
   settleUpdateRunMachine,
 } from "~/components/sidebar/updateEverythingRun";
-import { m } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { useEnvironments } from "~/state/environments";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
@@ -85,11 +85,12 @@ export function useMtalkAppUpdates(enabled: boolean, lookUpNewest: boolean) {
     ),
     resolve,
   );
-  return { ...plan, run: runMtalkUpdateEverything.bind(null, plan.targets) };
+  return { ...plan, run: runMtalkUpdateEverything.bind(null, plan.targets, resolve) };
 }
 
 export async function runMtalkUpdateEverything(
   targets: ReadonlyArray<MtalkAppUpdateTarget>,
+  m: MessageResolver,
   providers: ReturnType<typeof useProviderUpdates>,
 ) {
   const startedAt = mtalkAppUpdateDependencies.clock.now();
@@ -120,8 +121,9 @@ export async function runMtalkUpdateEverything(
   try {
     const failures = await runMtalkAppUpdates({
       targets,
+      resolve: m,
       applyAndWait: (target, onStarted) =>
-        applyAndWaitForMtalkUpdate(target, mtalkAppUpdateDependencies, { onStarted }),
+        applyAndWaitForMtalkUpdate(target, mtalkAppUpdateDependencies, { onStarted, resolve: m }),
       updateProviders: async () =>
         (await providers.updateAll({ quiet: true })).flatMap((run): AppUpdateFailure[] => {
           const outcome = getProviderUpdateRunOutcome(run);
@@ -181,7 +183,7 @@ export async function runMtalkUpdateEverything(
       },
     });
     setUpdateEverythingRun((run) => run && closeFinishedUpdateRun(run));
-    showMtalkAppUpdateResult(failures, landed);
+    showMtalkAppUpdateResult(failures, landed, m);
   } catch (error) {
     setUpdateEverythingRun(() => null);
     throw error;

@@ -290,7 +290,8 @@ export function QuestionAttachments({
             statusLabel={null}
             isAvailable={voice.isAvailable}
             onStop={voice.stop}
-            disabled={voice.isBusy}
+            disabled={voice.busyElsewhere || voice.isBusy}
+            targetLabel={label}
             onStart={() => {
               inputRef.current?.blur();
               voice.start();

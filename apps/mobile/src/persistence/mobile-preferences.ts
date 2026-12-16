@@ -1,5 +1,5 @@
 import { ThreadSwipePreferences } from "@t3tools/client-runtime/state/thread-list";
-import { ReadAloudSettings } from "@t3tools/contracts";
+import { ReadAloudSettings, UsageProviderKind } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -194,6 +194,9 @@ export interface Preferences {
   /** The client `language` setting: a locale code or "system". Unset means English. */
   readonly language?: string;
   readonly microphones?: ReadonlyArray<MicrophoneEntry>;
+  /** On-device dictation model; unset or null means Apple Speech. */
+  readonly deviceVoiceModelId?: string | null;
+  readonly projectParityMachines?: readonly string[];
   readonly dictationEnabled?: boolean;
   readonly rawAudioEnabled?: boolean;
   readonly projectGroupingEnabled?: boolean;
@@ -208,6 +211,13 @@ export interface Preferences {
   readonly threadRowLayoutSetAt?: string;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
+  readonly workstreamsEnabled?: boolean;
+  readonly workstreamDismissedUpdates?: ReadonlyArray<string>;
+  readonly workstreamPendingDraftTags?: ReadonlyArray<{
+    readonly environmentId: string;
+    readonly threadId: string;
+    readonly workstreamName: string;
+  }>;
   /** Set once the Labs page's unstable-features warning is accepted. */
   readonly labsWarningAccepted?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
@@ -224,6 +234,7 @@ export interface Preferences {
   readonly threadListCollapsedProjectFolders?: readonly string[];
   /** Thread groups collapsed or expanded away from how their section starts. */
   readonly threadListToggledGroups?: readonly string[];
+  readonly usage?: typeof UsagePreferences.Type;
   readonly threadListFilters?: ThreadListFilters;
   readonly threadSearchHistory?: ReadonlyArray<string>;
   readonly pullRequestListFilters?: PullRequestListPreferences;
@@ -317,6 +328,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     resizeImageAttachments?: boolean;
     language?: string;
     microphones?: ReadonlyArray<MicrophoneEntry>;
+    deviceVoiceModelId?: string | null;
+    projectParityMachines?: readonly string[];
     dictationEnabled?: boolean;
     rawAudioEnabled?: boolean;
     projectGroupingEnabled?: boolean;
@@ -328,6 +341,13 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadRowLayoutSetAt?: string;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
+    workstreamsEnabled?: boolean;
+    workstreamDismissedUpdates?: ReadonlyArray<string>;
+    workstreamPendingDraftTags?: ReadonlyArray<{
+      readonly environmentId: string;
+      readonly threadId: string;
+      readonly workstreamName: string;
+    }>;
     labsWarningAccepted?: boolean;
     workflowQuestionKind?: string;
     useLastProjectForNewThreads?: boolean;
@@ -338,6 +358,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListWorkingShelfExpanded?: boolean;
     threadListCollapsedProjectFolders?: readonly string[];
     threadListToggledGroups?: readonly string[];
+    usage?: typeof UsagePreferences.Type;
     threadListFilters?: ThreadListFilters;
     threadSearchHistory?: ReadonlyArray<string>;
     pullRequestListFilters?: PullRequestListPreferences;
@@ -495,6 +516,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.resizeImageAttachments = parsed.resizeImageAttachments;
   }
   if (typeof parsed.language === "string") preferences.language = parsed.language;
+  if (typeof parsed.deviceVoiceModelId === "string" || parsed.deviceVoiceModelId === null) {
+    preferences.deviceVoiceModelId = parsed.deviceVoiceModelId;
+  }
   if (typeof parsed.dictationEnabled === "boolean") {
     preferences.dictationEnabled = parsed.dictationEnabled;
   }

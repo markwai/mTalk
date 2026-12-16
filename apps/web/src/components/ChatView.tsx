@@ -1,7 +1,6 @@
 import { hideLeadSetup } from "../mtalk/workstreams/chatTimeline";
-import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { useGT, useMessages, plural, part as gtPart } from "gt-react";
+import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { useWorkstreamFullThreadOpen } from "../mtalk/workstreams/chatContext";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
@@ -48,6 +47,7 @@ import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
 import { useUsageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
+import { useProviderOverloadRecoveryBannerItem } from "./chat/ProviderOverloadRecoveryBanner";
 import {
   isThreadEnvironmentLocked,
   resolveDraftHeroState,
@@ -612,6 +612,9 @@ export default function ChatView(props: ChatViewProps) {
     embedded: parentPanel,
   } = props;
   const embedded = parentPanel !== undefined;
+  const redirectSend = routeKind === "draft" ? props.redirectSend : undefined;
+  const redirectSendDisabledReason =
+    routeKind === "draft" ? (props.redirectSendDisabledReason ?? null) : null;
   const view = useOwnerWindow();
   // A thread pop-out draws the whole workspace in its own window. It is pinned to its thread:
   // only the main window's chat follows the app's route and takes app-wide actions.
@@ -1321,6 +1324,11 @@ export default function ChatView(props: ChatViewProps) {
     serverRuntime?.status === "failed" && serverRuntime.lastErrorClass === "usage_limit"
       ? (activeThreadShell?.latestRun ?? null)
       : null;
+  const providerOverloadRecoveryRun =
+    serverRuntime?.status === "failed" && serverRuntime.providerRecoveryKind === "provider_overload"
+      ? (activeThreadShell?.latestRun ?? null)
+      : null;
+  const onResumeRef = useRef<(() => void) | null>(null);
   // The recovery banner offers Wake now for a snooze it set.
   const limitRecoveryHoldsSnooze = limitRecoveryOwnsSnooze({
     runId: limitRecoveryRun?.runId,
@@ -1329,7 +1337,8 @@ export default function ChatView(props: ChatViewProps) {
     snoozedUntil: activeThreadShell?.snoozedUntil,
   });
   const timelineThreadError =
-    limitRecoveryRun !== null && visibleThreadError === serverRuntime?.lastError
+    (limitRecoveryRun !== null || providerOverloadRecoveryRun !== null) &&
+    visibleThreadError === serverRuntime?.lastError
       ? null
       : visibleThreadError;
 
@@ -3188,6 +3197,30 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     messages,
   );
+  const providerOverloadRecoveryBanner = useProviderOverloadRecoveryBannerItem(
+    providerOverloadRecoveryRun !== null && activeThreadShell !== null
+      ? {
+          runId: providerOverloadRecoveryRun.runId,
+          resetAt: serverRuntime?.providerRecoveryAt ?? null,
+          stoppedAt: providerOverloadRecoveryRun.completedAt ?? activeThreadShell.updatedAt,
+          settled: activeThreadShell.settledOverride === "settled",
+          requestPending: pendingApprovals.length > 0 || pendingUserInputs.length > 0,
+          autoRetryEnabled: settings.autoRetryOverloadedThreads,
+          canResume: canResume && missingWorkspace === null,
+          recovery: activeThreadShell.limitRecovery ?? null,
+          timestampFormat,
+          onChange: async (limitRecovery) => {
+            const result = await updateThreadMetadata({
+              environmentId,
+              input: { threadId: activeThreadShell.id, limitRecovery },
+            });
+            if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+          },
+          onRetry: () => onResumeRef.current?.(),
+        }
+      : null,
+    messages,
+  );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(
     activeThreadShell,
     serverProjection?.thread.handoff,
@@ -3243,6 +3276,8 @@ export default function ChatView(props: ChatViewProps) {
           ]
         : [];
     const limitRecoveryItems = limitRecoveryBanner === null ? [] : [limitRecoveryBanner];
+    const providerOverloadRecoveryItems =
+      providerOverloadRecoveryBanner === null ? [] : [providerOverloadRecoveryBanner];
     const extensionStatusBanner = extensionStatusBannerItem(
       deriveProviderExtensionStatuses(serverProjection),
     );
@@ -3267,6 +3302,7 @@ export default function ChatView(props: ChatViewProps) {
         ...feedbackBannerItems,
         ...fallbackItems,
         ...limitRecoveryItems,
+        ...providerOverloadRecoveryItems,
         ...extensionStatusItems,
         ...usageLimitsItems,
         ...projectCloneItems,
@@ -3280,6 +3316,7 @@ export default function ChatView(props: ChatViewProps) {
       ...feedbackBannerItems,
       ...fallbackItems,
       ...limitRecoveryItems,
+      ...providerOverloadRecoveryItems,
       ...extensionStatusItems,
       ...usageLimitsItems,
       ...projectCloneItems,
@@ -3520,15 +3557,17 @@ export default function ChatView(props: ChatViewProps) {
           ? gt`Side chats are not ready yet. Try again in a moment.`
           : serverConfig.environment.capabilities.sideChats !== true
             ? gt`Update this environment's mTalk server to use side chats.`
-            : sideChatsOffered && !isServerThread
-              ? gt`Side chats start after the first message.`
-              : sideChat.available &&
-                  orchestrationV2WorktreePending(
-                    activeThread?.worktreePath ?? null,
-                    serverProjection?.runs ?? [],
-                  )
-                ? gt`Available once the thread's worktree is set up.`
-                : null;
+            : poppedOut
+              ? gt`Return to the main window to start a side chat.`
+              : sideChatsOffered && !isServerThread
+                ? gt`Side chats start after the first message.`
+                : sideChat.available &&
+                    orchestrationV2WorktreePending(
+                      activeThread?.worktreePath ?? null,
+                      serverProjection?.runs ?? [],
+                    )
+                  ? gt`Available once the thread's worktree is set up.`
+                  : null;
   const openSideChatStable = useStableCallback(() => void sideChat.open());
   // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
   const askInSideChatStable = useStableCallback((citation: AssistantCitation) =>
@@ -3710,6 +3749,14 @@ export default function ChatView(props: ChatViewProps) {
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
   const onComposerResumeStable = useStableCallback(onResume);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The banner is created before the resume hook and needs the latest imperative action.
+  useEffect(() => {
+    onResumeRef.current = onResume;
+    return () => {
+      onResumeRef.current = null;
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The ref is stable and the callback is the only changing input.
+  }, [onResume]);
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   // Rebuilt on every item update but only read from key handlers, so the composer can skip those.
   const readPromptHistoryStable = useStableCallback(readPromptHistory);
@@ -3921,8 +3968,6 @@ export default function ChatView(props: ChatViewProps) {
         <TimelineSystemDivider
           label={gt`Moves to another machine on next send`}
           icon={ArrowRightLeftIcon}
-          showDetailSeparator
-          wrapDetail
           detail={`${machinePick.sourceLabel ?? gt`This machine`} → ${machinePick.held.label}${
             machinePick.held.linksOnSend === true
               ? ` · ${gt`links both machines with full access`}`
@@ -4979,6 +5024,7 @@ export default function ChatView(props: ChatViewProps) {
       {embedded || backgroundThread || poppedOut ? null : (
         <ThreadHandoffFollower shell={activeThreadShell} />
       )}
+      {machinePick.projectDialog}
       <ThreadVisitWatermark threadRef={routeThreadRef} />
       <ExpandedImageDialogHost
         threadKey={routeThreadKey}

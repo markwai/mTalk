@@ -153,7 +153,11 @@ export function useHandoffProject(
                 subdirectory: source
                   ? projectSubdirectory(source.repositoryIdentity?.rootPath, source.workspaceRoot)
                   : "",
-                handoff: { ...threadRef, turnItemId },
+                handoff: {
+                  ...threadRef,
+                  turnItemId,
+                  ...(holdUntilSend === undefined ? {} : { holdUntilSend }),
+                },
               }),
             )
         : undefined,

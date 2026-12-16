@@ -3,6 +3,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import {
   clientHostEnvironmentAtom,
   showClientHostHereBadgeAtom,
@@ -71,7 +72,9 @@ export function EnvironmentName({
 }) {
   return (
     <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5", className)}>
-      <span className={cn("min-w-0 truncate", labelClassName)}>{label}</span>
+      <span className={cn("min-w-0 truncate", labelClassName)} dir={textDirection(label)}>
+        {label}
+      </span>
       <EnvironmentHereBadge
         environmentId={environmentId}
         alwaysShowWhenSingle={alwaysShowWhenSingle}

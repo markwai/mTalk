@@ -12,11 +12,10 @@ import {
 } from "@t3tools/shared/composerContextReferences";
 import { restoreTrailingTokenSpace } from "@t3tools/shared/composerInlineTokens";
 import { stripClaudePromptEffortPrefix } from "@t3tools/shared/model";
-import { msg } from "gt-react";
+import { type M, msg } from "gt-react";
 
 import { collectComposerPromptInlineTokens } from "~/composer-editor-mentions";
 import { terminalContextDedupKey, useComposerDraftStore } from "~/composerDraftStore";
-import { m } from "~/i18n/messages";
 import {
   asKnownContextRecord,
   isResponseContextRecord,
@@ -148,7 +147,7 @@ export function restoreMoveMessageToDraft(
 }
 
 /** Tells the user what of a returned message they must add again. */
-export function warnReturnedMessage(returned: ReturnedMoveMessage | null) {
+export function warnReturnedMessage(returned: ReturnedMoveMessage | null, m: M) {
   if (returned === null || (returned.filesLeft === 0 && !returned.replyLeft)) return;
   const replyLeft = m(msg("It replied to a message; the composer keeps the reply it already had."));
   toastManager.add(

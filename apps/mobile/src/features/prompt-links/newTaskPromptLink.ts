@@ -393,10 +393,14 @@ function cloneRepository(repository: PromptLinkRepository, request: LinkedDraftR
 }
 
 async function resolveLink(linkSearch: string) {
+  const windowId = rootNavigationWindowId();
+  if (windowId === null) return;
   const m = await getMessages();
+  const navigation = rootNavigationForWindow(windowId);
   if (
     pendingLink !== null ||
-    !findStackRoute(rootNavigationRef.getRootState(), NEW_TASK_ROUTE)?.focused
+    navigation === null ||
+    !findStackRoute(navigation.getRootState(), NEW_TASK_ROUTE)?.focused
   )
     return;
   const threads = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);

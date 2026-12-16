@@ -12,7 +12,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { Navigate, useNavigate } from "@tanstack/react-router";
-import { mSource, msg, useGT } from "gt-react";
+import { mSource, msg, useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, MonitorUpIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -92,7 +92,9 @@ export function useThreadHandoffBannerItem(
 ): ComposerBannerStackItem | null {
   const gt = useGT();
   const navigate = useNavigate();
+  const m = useMessages();
   const cancelQueued = useCancelQueuedMove();
+  const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
   const adopt = useAtomCommand(threadHandoffEnvironment.adopt, { reportFailure: false });
   const [adopting, setAdopting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -193,7 +195,7 @@ export function useThreadHandoffBannerItem(
                 const restore = outcome.status !== "kept" && carried !== undefined;
                 if (restore) {
                   useComposerDraftStore.getState().setMachinePick(threadRef, null);
-                  warnReturnedMessage(restoreMoveMessageToDraft(threadRef, carried));
+                  warnReturnedMessage(restoreMoveMessageToDraft(threadRef, carried), m);
                 }
                 if (outcome.status === "cancelled" || isAtomCommandInterrupted(outcome.failure)) {
                   return;
@@ -249,7 +251,7 @@ export function useThreadHandoffBannerItem(
                         const restore = outcome.status !== "kept" && carried !== undefined;
                         if (restore) {
                           useComposerDraftStore.getState().setMachinePick(threadRef, null);
-                          warnReturnedMessage(restoreMoveMessageToDraft(threadRef, carried));
+                          warnReturnedMessage(restoreMoveMessageToDraft(threadRef, carried), m);
                         }
                         if (
                           outcome.status === "cancelled" ||

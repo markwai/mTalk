@@ -1,6 +1,6 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
-import { msg, useGT } from "gt-react-native";
+import { getMessages, msg, useGT } from "gt-react-native";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import { View } from "react-native";
@@ -9,7 +9,6 @@ import * as Dialog from "../../components/ui/Dialog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { Progress } from "../../components/ui/Progress";
-import { m } from "../../i18n/messages";
 import { parakeetModel, type ParakeetState } from "../../native/parakeet";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
@@ -33,9 +32,10 @@ function setDeviceVoiceModel(modelId: string | null) {
 
 // Module-level so a download keeps going, and selects Parakeet, after Settings closes (A3).
 function startDownload() {
-  void parakeetModel?.download().then((failure) => {
+  void parakeetModel?.download().then(async (failure) => {
     if (failure) {
-      Dialog.alert(m(msg("Could not download Parakeet")), failure);
+      const m = await getMessages();
+      Dialog.alert(m(msg("Could not download Parakeet")), m(failure));
     } else if (appAtomRegistry.get(parakeetStateAtom)?.status === "ready") {
       setDeviceVoiceModel(PARAKEET_V3_MODEL_ID);
     }

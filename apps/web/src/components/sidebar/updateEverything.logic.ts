@@ -1044,6 +1044,12 @@ export function describeUpdateEverything(
       app: server.selfUpdate === "desktop-managed" ? "desktop-app" : "server",
     });
   }
+  for (const target of plan.appUpdates ?? []) {
+    update(target.environmentId, target.label, {
+      app: target.local ? "this-app" : "desktop-app",
+      appTag: target.tag,
+    });
+  }
   const drivers = new Set<ProviderDriverKind>();
   for (const machine of plan.providerMachines) {
     const providers = machine.candidates.map(({ driver }) => {
@@ -1058,6 +1064,7 @@ export function describeUpdateEverything(
 
   const providerCount = drivers.size;
   const summary =
+    (plan.appUpdates?.length ? resolve(msg("Update everything")) : null) ??
     updateTargetsSentence(
       "update",
       {
@@ -1067,7 +1074,8 @@ export function describeUpdateEverything(
         providerMachines: plan.providerMachines.length,
       },
       resolve,
-    ) ?? resolve(msg`Update ${{ items: "" }}`);
+    ) ??
+    resolve(msg`Update ${{ items: "" }}`);
 
   return {
     summary,

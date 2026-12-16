@@ -8,7 +8,8 @@ import {
   threadTitleActions,
   threadTitleDeadline,
 } from "@t3tools/client-runtime/state/thread-list";
-import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { CommonActions, StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { use, useLayoutEffect } from "react";
@@ -42,7 +43,7 @@ import { useCanSpanRail, useSpannedRail } from "../../native/native-layout-metri
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { ThreadRailVisibilityContext } from "./ThreadRailVisibilityContext";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
-import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
+import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
@@ -157,7 +158,42 @@ export function ThreadHeader(props: {
   const workstreamsEnabled = useAtomValue(workstreamsEnabledAtom);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
-  const actions: AppBarAction[] = [];
+  // A folded Duo thread has no workspace tabs beside it, whether it spans or reserves the rail.
+  const actions: AppBarAction[] = canSpanRail
+    ? [
+        {
+          accessibilityLabel: gt`Search threads`,
+          icon: "magnifyingglass",
+          onPress: () => {
+            const atList = navigation.getState()?.routes[0]?.name === "Home";
+            navigation.dispatch(
+              atList
+                ? StackActions.popToTop()
+                : CommonActions.reset({ index: 0, routes: [{ name: "Home" }] }),
+            );
+            // A draft that is sending refuses to leave; its tab and search stay as they are.
+            if (navigation.isFocused()) return;
+            workspaceTabs?.dispatch({
+              type: "scroll",
+              tab: "threads",
+              offset: workspaceTabs.getScrollOffset("threads"),
+            });
+            workspaceTabs?.dispatch({ type: "select", tab: "threads" });
+            // The list focuses an active search itself once it is back on screen.
+            workspaceTabs?.dispatch({ type: "search", tab: "threads" });
+          },
+        },
+        ...(props.draft
+          ? []
+          : [
+              {
+                accessibilityLabel: gt`New task`,
+                icon: "square.and.pencil" as const,
+                onPress: startNewTask,
+              },
+            ]),
+      ]
+    : [];
   if (props.hasThreadCwd) {
     actions.push({
       accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
@@ -188,11 +224,62 @@ export function ThreadHeader(props: {
       },
     });
   }
+  actions.push({
+    accessibilityLabel: gt({ context: "screen title" })`Usage`,
+    icon: "chart.bar.xaxis",
+    overflowOnly: true,
+    onPress: () => navigation.dispatch(StackActions.push("SettingsUsage")),
+  });
+  const threadShellRef =
+    !props.draft && workstreamsEnabled && props.gitControls.threadId
+      ? scopeThreadRef(environmentId, ThreadId.make(String(props.gitControls.threadId)))
+      : null;
+  const threadShell = useAtomValue(
+    threadShellRef
+      ? environmentThreadShells.threadShellAtom(threadShellRef)
+      : EMPTY_THREAD_SHELL_ATOM,
+  );
+  if (threadShellRef && (!threadShell || !isExcludedWorkstreamShell(threadShell))) {
+    const currentWs = readWorkstreamTag(threadShell?.source.tags ?? []);
+    actions.push({
+      accessibilityLabel: gt`Move to workstream…`,
+      icon: "target",
+      subtitle: typeof currentWs === "string" ? currentWs : undefined,
+      overflowOnly: true,
+      disabled: !canOperate,
+      onPress: () => {
+        navigation.navigate("WorkstreamOrganize", {
+          threads: [
+            {
+              environmentId: String(threadShellRef.environmentId),
+              threadId: String(threadShellRef.threadId),
+            },
+          ],
+          ...(typeof currentWs === "string" ? { currentName: currentWs } : {}),
+        });
+      },
+    });
+  }
   const threadMenu =
     gitMenu && props.activityMenu
       ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
       : (gitMenu ?? props.activityMenu);
   const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
+  const duoRailLayoutToggle = canSpanRail ? (
+    <Toolbar.Button
+      identifier="duo-rail-layout-toggle"
+      accessibilityLabel={
+        fitToScreen
+          ? gt({ context: "button to expand thread over the iPhone Duo rail" })`Expand`
+          : gt`Fit to screen`
+      }
+      icon={
+        fitToScreen ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left"
+      }
+      onPress={toggleFitToScreen}
+      separateBackground
+    />
+  ) : undefined;
 
   const bar = (
     <AppBar

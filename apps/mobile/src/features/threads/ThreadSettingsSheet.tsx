@@ -143,7 +143,6 @@ const EMPTY_MODEL_FAVORITES: ReadonlyArray<{
   readonly model: string;
 }> = [];
 const FAVORITES_SECTION_KEY = "section:favorites";
-const OPTIONS_SECTION_KEY = "section:options";
 // Servers that predate `migrateModelPreferences` drop it and keep reporting null favorites.
 const attemptedMigrationGenerations = new Map<EnvironmentId, number>();
 function ProviderHeader(props: {
@@ -673,10 +672,6 @@ type ThreadSettingsCatalogItem =
   | {
       readonly kind: "options";
       readonly key: "options";
-    }
-  | {
-      readonly kind: "catalog";
-      readonly key: "catalog";
     };
 
 function ThreadSettingsModelListRow(props: {
@@ -835,8 +830,6 @@ function ThreadSettingsOptionsItem(props: {
         .get(session.environmentId)
         ?.providers.find((provider) => provider.instanceId === session.providerInstanceId) ?? null)
     : null;
-
-  const collapsed = session.providerExpansionOverrides.has(OPTIONS_SECTION_KEY);
 
   return (
     <View className="px-[10px] pt-[10px] pb-[12px]">

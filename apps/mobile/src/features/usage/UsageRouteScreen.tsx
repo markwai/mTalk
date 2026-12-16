@@ -21,6 +21,7 @@ import {
 import {
   isCompatibleUsageContractVersion,
   isModelCostUnknown,
+  splitOutputTokens,
   type DailyTotals,
   type MergedUsage,
   type ModelTotals,
@@ -182,8 +183,8 @@ function UsageScreen(props: {
   const { merged, environments, selectedEnvironments, isPending, refresh } = useUsage(
     window,
     selectedEnvironmentIds,
-    !headerOnly,
     hiddenProviders,
+    !headerOnly,
   );
   const isFocused = useIsFocused();
   const limits = useRefreshLimits(
@@ -810,6 +811,7 @@ function TotalsSection(props: {
   const periodAverage = activePeriods === 0 ? 0 : merged.totalTokens / activePeriods;
   const observedInput = merged.uncachedInputTokens + merged.cachedInputTokens;
   const cachedShare = observedInput === 0 ? 0 : merged.cachedInputTokens / observedInput;
+  const { thinking } = splitOutputTokens(merged);
 
   return (
     <SettingsSection title={gt`Totals`}>
@@ -863,7 +865,9 @@ function TotalsSection(props: {
           columns={props.columns}
           label={gt({ context: "output tokens" })`Output`}
           value={formatTokens(merged.outputTokens, locale)}
-          detail={gt`incl. ${{ tokens: formatTokens(merged.reasoningTokens, locale) }} reasoning`}
+          detail={
+            thinking > 0 ? gt`incl. ${{ tokens: formatTokens(thinking, locale) }} reasoning` : null
+          }
         />
         <MetricCell
           columns={props.columns}
@@ -996,14 +1000,16 @@ function ShareBar(props: {
 function MetricCell(props: {
   readonly label: string;
   readonly value: string;
-  readonly detail: string;
+  readonly detail: string | null;
   readonly columns: number;
 }) {
   return (
     <View className="gap-0.5 p-4" style={{ width: `${100 / props.columns}%` }}>
       <Text className="text-sm text-foreground-muted">{props.label}</Text>
       <Text className="text-xl font-t3-medium tabular-nums text-foreground">{props.value}</Text>
-      <Text className="text-xs text-foreground-tertiary">{props.detail}</Text>
+      {props.detail === null ? null : (
+        <Text className="text-xs text-foreground-tertiary">{props.detail}</Text>
+      )}
     </View>
   );
 }
@@ -1123,6 +1129,7 @@ function ModelDetails({
     (bucket) => bucket.provider === model.provider && bucket.model === model.model,
   );
   const chartMetric = isModelCostUnknown(model) ? "tokens" : metric;
+  const modelOutput = splitOutputTokens(model.tokens);
   const rate = costPerMillionTokens(model);
   const hit = cacheHitRate(model);
   const daily = hourly
@@ -1192,9 +1199,13 @@ function ModelDetails({
             value: model.tokens.cacheCreationTokens,
             color: colors.cacheWrite,
           },
+          { label: gt`Thinking`, value: modelOutput.thinking, color: colors.other },
           {
-            label: gt({ context: "output tokens" })`Output`,
-            value: model.tokens.outputTokens,
+            label:
+              modelOutput.thinking > 0
+                ? gt`Other output`
+                : gt({ context: "output tokens" })`Output`,
+            value: modelOutput.otherOutput,
             color: colors.output,
           },
         ]}

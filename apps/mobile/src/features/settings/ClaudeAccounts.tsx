@@ -69,10 +69,12 @@ export function ClaudeAccount({
   environment,
   provider,
   divider,
+  hubAccountRow,
 }: {
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
   readonly divider: boolean;
+  readonly hubAccountRow?: ReactNode;
 }) {
   const gt = useGT();
   const [editing, setEditing] = useState(false);

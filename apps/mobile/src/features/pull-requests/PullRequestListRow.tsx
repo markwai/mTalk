@@ -231,6 +231,11 @@ export const PullRequestListRow = memo(
               >
                 {item.title}
               </Text>
+              {props.gateStatusLabel ? (
+                <Text className={cn("text-2xs font-t3-medium", foreground)}>
+                  {props.gateStatusLabel}
+                </Text>
+              ) : null}
               <View className="min-h-[20px] flex-row items-center gap-1.5">
                 <View className="min-w-0 flex-1 flex-row items-center gap-1">
                   {item.labels.slice(0, 2).map((label) => (

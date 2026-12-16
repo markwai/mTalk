@@ -204,6 +204,11 @@ export function AppBar(props: AppBarProps) {
           actions.length + visibleMenus.length,
         )
       : props;
+  const baseHeaderBackVisible =
+    props.onClose === undefined &&
+    splitBack === null &&
+    !listBeside &&
+    !(props.guardBack && props.onBack);
   return (
     <>
       <NativeStackScreenOptions
@@ -211,11 +216,14 @@ export function AppBar(props: AppBarProps) {
         options={{
           // The Duo needs its bar to dismiss the keyboard, and iPad may place search there.
           headerShown: !(props.hideBarWithBottomSearch && compactSearch && deviceType === "phone"),
-          headerBackVisible:
-            props.onClose === undefined &&
-            splitBack === null &&
-            !listBeside &&
-            !(props.guardBack && props.onBack),
+          unstable_hideHeaderItems: props.nativeHeaderItemsHidden,
+          unstable_allowBackSwipeWhenBackHidden: Boolean(
+            props.nativeHeaderItemsHidden && baseHeaderBackVisible,
+          ),
+          ...(props.nativeHeaderMinimizationBehavior === undefined
+            ? undefined
+            : { unstable_headerMinimizationBehavior: props.nativeHeaderMinimizationBehavior }),
+          headerBackVisible: !props.nativeHeaderItemsHidden && baseHeaderBackVisible,
           // Header options merge, so a guard that ends must turn swipe-back on again.
           ...(props.guardBack !== undefined ? { gestureEnabled: !props.guardBack } : undefined),
           title,

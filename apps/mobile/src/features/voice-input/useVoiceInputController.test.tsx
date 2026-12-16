@@ -11,15 +11,36 @@ const harness = vi.hoisted(() => ({
 }));
 
 vi.mock("@react-navigation/native", () => ({
+  StackActions: { pop: () => ({}), push: () => ({}) },
   useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
+  useRoute: () => ({ key: "thread", name: "Thread", params: undefined }),
 }));
-vi.mock("./VoiceInputProvider", () => ({
-  useGlobalVoiceInput: () => {
-    const session = harness.session!;
-    const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
-    return { ...snapshot, isBusy: voiceInputBlocksSubmission(snapshot.state), session };
-  },
+vi.mock("../../lib/rootNavigation", () => ({
+  rootNavigationRef: { getRootState: () => undefined, dispatch: () => {} },
 }));
+vi.mock("./voiceDestination", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return { prewarmVoiceDestination: () => {}, voicePrewarmConnectionAtom: Atom.make(null) };
+});
+vi.mock("./VoiceInputProvider", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return {
+    voiceInputAvailableAtom: Atom.make(true),
+    useGlobalVoiceInput: () => {
+      const session = harness.session!;
+      const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
+      return {
+        ...snapshot,
+        ownerFocused: snapshot.ownerKey !== null && snapshot.focusedOwners.has(snapshot.ownerKey),
+        isAvailable: true,
+        isBusy: voiceInputBlocksSubmission(snapshot.state),
+        session,
+        stop: () => session.controller.stop(),
+        cancel: () => session.cancel(snapshot.ownerKey),
+      };
+    },
+  };
+});
 
 import { useVoiceInputController } from "./useVoiceInputController";
 import { VoiceInputSession } from "./voiceInputSession";
@@ -55,6 +76,7 @@ function setup(prepare = idlePrepare) {
       record: () => {},
       stop: async () => {},
     },
+    canStart: () => true,
     getTranscriber: () => ({ prepare }),
     requestPermission: async () => ({ granted: true, canAskAgain: true }),
     configureRecording: async () => {},

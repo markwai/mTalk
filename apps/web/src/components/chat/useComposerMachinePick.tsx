@@ -174,7 +174,7 @@ export function useComposerMachinePick(input: {
     if (drafts.getComposerDraft(threadRef)?.machinePick === undefined) {
       drafts.setMachinePick(threadRef, returned.pick);
     }
-    warnReturnedMessage(restored);
+    warnReturnedMessage(restored, m);
   });
   // A message that came back while another send was in flight is taken back once that settles.
   const [sendsSettled, setSendsSettled] = useState(0);

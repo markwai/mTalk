@@ -1,7 +1,7 @@
 import type { EnvironmentId, MtalkUpdateCheckResult } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 export interface MtalkAppUpdateTarget {
   readonly environmentId: EnvironmentId;
@@ -25,7 +25,7 @@ export interface MtalkAppUpdateMachine {
 
 export function collectMtalkAppUpdates(
   machines: ReadonlyArray<MtalkAppUpdateMachine>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const targets: MtalkAppUpdateTarget[] = [];
   const skipped: Array<{ environmentId: EnvironmentId; label: string; reason: string }> = [];
@@ -57,7 +57,7 @@ export function collectMtalkAppUpdates(
   return { targets: targets.toSorted((a, b) => Number(a.local) - Number(b.local)), skipped };
 }
 
-export function mtalkAppUpdateTimeout(tag: string, resolve: MessageResolver = m): string {
+export function mtalkAppUpdateTimeout(tag: string, resolve: MessageResolver = mSource): string {
   return resolve(msg`did not come back on ${{ tag }} within 10 minutes after the restart started`);
 }
 
@@ -101,8 +101,10 @@ export function applyAndWaitForMtalkUpdate(
   deps: AppUpdateDependencies,
   options: {
     readonly onStarted?: () => void;
+    readonly resolve?: MessageResolver;
   } = {},
 ): Promise<AppUpdateOutcome> {
+  const m = options.resolve ?? mSource;
   return new Promise((finish) => {
     const controller = new AbortController();
     let settled = false;
@@ -160,7 +162,7 @@ export function applyAndWaitForMtalkUpdate(
       options.onStarted?.();
       stopDeadline();
       stopDeadline = deps.clock.schedule(
-        () => settle(mtalkAppUpdateTimeout(target.tag)),
+        () => settle(mtalkAppUpdateTimeout(target.tag, m)),
         APP_LANDING_TIMEOUT_MS,
       );
       unsubscribe = deps.subscribe(target.environmentId, (next) => {
@@ -219,7 +221,9 @@ export async function runMtalkAppUpdates(input: {
     failures: ReadonlyArray<AppUpdateFailure>,
     outcome: AppUpdateOutcome,
   ) => void;
+  readonly resolve?: MessageResolver;
 }) {
+  const m = input.resolve ?? mSource;
   const failures = [...(await input.updateProviders())];
   input.startApps(failures);
   const remotes = input.targets.filter((target) => !target.local);
@@ -262,6 +266,7 @@ export function getMtalkAppUpdateToast(
   landed?:
     | { readonly label: string; readonly tag: string }
     | ReadonlyArray<{ readonly label: string; readonly tag: string }>,
+  m: MessageResolver = mSource,
 ) {
   const lines = failures.map(({ label, message }) =>
     m(msg`${{ machine: label }}: ${{ failure: message }}`),

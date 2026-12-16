@@ -292,6 +292,23 @@ export function useSelectedThreadRequests() {
   const activePendingApproval = activePendingApprovals[0] ?? null;
   const activePendingUserInputs = pendingRequests?.userInputs ?? EMPTY_PENDING_REQUESTS.userInputs;
   const activePendingUserInput = activePendingUserInputs[0] ?? null;
+  const activeUserInputResponseKey =
+    selectedThreadShell && activePendingUserInput
+      ? questionAttachmentDraftKey(
+          selectedThreadShell.environmentId,
+          selectedThreadShell.id,
+          activePendingUserInput.requestId,
+          "",
+        )
+      : null;
+  const respondingUserInputAction =
+    activeUserInputResponseKey !== null
+      ? (userInputInFlightByKey[activeUserInputResponseKey] ?? null)
+      : null;
+  const respondingUserInputId =
+    activePendingUserInput && respondingUserInputAction !== null
+      ? activePendingUserInput.requestId
+      : null;
   const questionServerConfig = useEnvironmentServerConfig(
     activePendingUserInput ? (selectedThreadShell?.environmentId ?? null) : null,
   );

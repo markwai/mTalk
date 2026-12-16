@@ -7,7 +7,6 @@ import {
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { describe, expect, it } from "vite-plus/test";
 
-import { filterFanoutPatchForFleet } from "../../mtalk/settings/fleetSettingsStore";
 import { filterWebScopedFleetWrites } from "./useScopedSettings";
 import { isEnvironmentSettingCustomized, settingInheritanceLayers } from "./SettingInheritance";
 
@@ -205,6 +204,7 @@ describe("settingInheritanceLayers fleet layer", () => {
       settings,
       "worktreeCleanup",
       undefined,
+      undefined,
       makeFleetSnapshot({
         entries: {
           cleanup: { status: "fleet", fleetValue: cleanupEntry, pendingSync: false },
@@ -226,6 +226,7 @@ describe("settingInheritanceLayers fleet layer", () => {
       settings,
       "worktreeCleanup",
       undefined,
+      undefined,
       makeFleetSnapshot({
         entries: {
           cleanup: { status: "fleet", fleetValue: cleanupEntry, pendingSync: true },
@@ -245,6 +246,7 @@ describe("settingInheritanceLayers fleet layer", () => {
       settings,
       "worktreeCleanup",
       undefined,
+      undefined,
       makeFleetSnapshot({
         entries: {
           cleanup: { status: "not-applicable", fleetValue: cleanupEntry, pendingSync: false },
@@ -255,36 +257,7 @@ describe("settingInheritanceLayers fleet layer", () => {
   });
 });
 
-describe("filterFanoutPatchForFleet", () => {
-  const macA = EnvironmentId.make("mac-a");
-  const macB = EnvironmentId.make("mac-b");
-  const legacyMac = EnvironmentId.make("legacy");
-
-  it("drops Fleet-synced keys between fleet-capable Macs (including cold snapshots) and protects source overrides", () => {
-    // Two fleet-capable Macs with cold (undefined) snapshots fail closed for fleet keys, keeping local-only keys.
-    const coldResult = filterFanoutPatchForFleet({
-      sourceId: macA,
-      targetId: macB,
-      sourceConfig: { mtalkFleetSettings: true },
-      targetConfig: { mtalkFleetSettings: true },
-      patch: { branchNamePrefix: "mw", keepAwakeWhileAgentsWork: true },
-    });
-    expect(coldResult).toEqual({ keepAwakeWhileAgentsWork: true });
-
-    // Source Mac has a local override -> never fan it out even to a legacy Mac without fleet settings.
-    const overrideResult = filterFanoutPatchForFleet({
-      sourceId: macA,
-      targetId: legacyMac,
-      sourceConfig: {
-        mtalkFleetSettings: true,
-        mtalkFleetSettingsSnapshot: makeFleetSnapshot({ overrideKeys: ["branchNamePrefix"] }),
-      },
-      targetConfig: { mtalkFleetSettings: false },
-      patch: { branchNamePrefix: "laptop-only", defaultAutoPull: false },
-    });
-    expect(overrideResult).toEqual({ defaultAutoPull: false });
-  });
-
+describe("filterWebScopedFleetWrites", () => {
   it("keeps both raw keys of composite fleet entries on the first healthy Mac and skips paused targets when deduplicating", () => {
     const macPaused = EnvironmentId.make("mac-paused");
     const macHealthy1 = EnvironmentId.make("mac-healthy-1");

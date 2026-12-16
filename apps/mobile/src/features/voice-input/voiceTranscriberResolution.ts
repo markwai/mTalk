@@ -1,4 +1,5 @@
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
+import { translatableMessage } from "@t3tools/client-runtime/errors";
 import { Platform } from "react-native";
 
 import {
@@ -6,7 +7,6 @@ import {
   throwIfVoiceTranscriptionAborted,
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
-import { m } from "../../i18n/messages";
 import type { ParakeetState } from "../../native/parakeet";
 import type { DeviceVoiceMethod } from "./deviceVoiceMethod";
 
@@ -31,21 +31,19 @@ export type VoiceTranscriberSources = {
   readonly systemTranscriber: (signal: AbortSignal) => Promise<VoiceTranscriber | null>;
 };
 
-function unavailable(message: string): VoiceTranscriptionError {
-  return new VoiceTranscriptionError({ code: "unavailable", message });
+function unavailable(message: string | Msg): VoiceTranscriptionError {
+  return new VoiceTranscriptionError({ code: "unavailable", ...translatableMessage(message) });
 }
 
 // Short enough for the floating dictation control's single line.
-function routeMessage(problem: VoiceRouteProblem): string {
+function routeMessage(problem: VoiceRouteProblem): string | Msg {
   switch (problem.kind) {
     case "unpaired":
-      return m(msg("Your voice environment is no longer paired. See Settings → Voice."));
+      return msg("Your voice environment is no longer paired. See Settings → Voice.");
     case "disconnected":
-      return m(msg`${{ environment: problem.label }} isn't connected. See Settings → Voice.`);
+      return msg`${{ environment: problem.label }} isn't connected. See Settings → Voice.`;
     case "unable":
-      return m(
-        msg`${{ environment: problem.label }} can't transcribe right now. See Settings → Voice.`,
-      );
+      return msg`${{ environment: problem.label }} can't transcribe right now. See Settings → Voice.`;
   }
 }
 
@@ -54,17 +52,17 @@ export function appleSpeechNeedsNewerSystem(): boolean {
   return Platform.OS === "ios" && Number.parseInt(String(Platform.Version), 10) < 26;
 }
 
-function deviceMessage(parakeet: ParakeetState | null): string {
+function deviceMessage(parakeet: ParakeetState | null): string | Msg {
   if (Platform.OS !== "ios" || !parakeet || parakeet.status === "unsupported")
-    return m(msg("This device can't transcribe speech. See Settings → Voice."));
+    return msg("This device can't transcribe speech. See Settings → Voice.");
   const ready = parakeet.status === "ready";
   if (appleSpeechNeedsNewerSystem())
     return ready
-      ? m(msg("Apple Speech needs iOS 26. Choose Parakeet in Settings → Voice."))
-      : m(msg("Apple Speech needs iOS 26. Download Parakeet in Settings → Voice."));
+      ? msg("Apple Speech needs iOS 26. Choose Parakeet in Settings → Voice.")
+      : msg("Apple Speech needs iOS 26. Download Parakeet in Settings → Voice.");
   return ready
-    ? m(msg("Apple Speech isn't available here. Choose Parakeet in Settings → Voice."))
-    : m(msg("Apple Speech isn't available here. Download Parakeet in Settings → Voice."));
+    ? msg("Apple Speech isn't available here. Choose Parakeet in Settings → Voice.")
+    : msg("Apple Speech isn't available here. Download Parakeet in Settings → Voice.");
 }
 
 /**
@@ -90,8 +88,8 @@ export async function resolveVoiceTranscriber(
     if (transcriber) return transcriber;
     throw unavailable(
       parakeet.status === "unsupported"
-        ? m(msg("Parakeet needs a newer device. See Settings → Voice."))
-        : m(msg("Download Parakeet in Settings → Voice.")),
+        ? msg("Parakeet needs a newer device. See Settings → Voice.")
+        : msg("Download Parakeet in Settings → Voice."),
     );
   }
 

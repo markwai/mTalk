@@ -1,7 +1,6 @@
 import {
   createFleetSettingsAtoms,
   fleetSettingsSnapshotOf,
-  supportsFleetSettings,
 } from "@t3tools/client-runtime/mtalk/fleetSettings";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -11,8 +10,6 @@ import {
   type FleetSettingsResolveJoinInput,
   type FleetSettingsSetOverrideInput,
   type FleetSettingsSnapshot,
-  type ServerConfig,
-  type ServerSettingsPatch,
 } from "@t3tools/contracts";
 import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/mtalk/fleetSettings";
 import { AsyncResult } from "effect/reactivity";
@@ -27,57 +24,6 @@ export function getLiveFleetSettingsSnapshot(
   environmentId: EnvironmentId,
 ): FleetSettingsSnapshot | null {
   return fleetSettingsSnapshotOf(readEnvironment(environmentId)?.serverConfig);
-}
-
-/**
- * Drops Fleet-synced keys from client fan-out between fleet-capable Macs (poke-and-pull handles
- * them) and never fans out source-overridden keys even toward older Macs.
- */
-export function filterFanoutPatchForFleet(input: {
-  readonly sourceId: EnvironmentId | null;
-  readonly targetId: EnvironmentId;
-  readonly sourceConfig:
-    | Pick<ServerConfig, "mtalkFleetSettings" | "mtalkFleetSettingsSnapshot">
-    | null
-    | undefined;
-  readonly targetConfig:
-    | Pick<ServerConfig, "mtalkFleetSettings" | "mtalkFleetSettingsSnapshot">
-    | null
-    | undefined;
-  readonly patch: ServerSettingsPatch;
-}): ServerSettingsPatch {
-  if (input.sourceId === input.targetId) return input.patch;
-
-  const sourceSupports = supportsFleetSettings(input.sourceConfig);
-  const targetSupports = supportsFleetSettings(input.targetConfig);
-  const sourceSnap = fleetSettingsSnapshotOf(input.sourceConfig);
-  const targetSnap = fleetSettingsSnapshotOf(input.targetConfig);
-
-  // Fail closed when fleet settings are supported and connected (or snapshot not yet hydrated).
-  const dropAllFleetKeys =
-    sourceSupports &&
-    targetSupports &&
-    (sourceSnap === null || sourceSnap.fleetConnected) &&
-    (targetSnap === null || targetSnap.fleetConnected);
-
-  const sourceOverrides = new Set<string>(sourceSnap?.overrideKeys ?? []);
-  const targetOverrides = new Set<string>(targetSnap?.overrideKeys ?? []);
-  const filtered: Record<string, unknown> = {};
-  let changed = false;
-
-  for (const [key, value] of Object.entries(input.patch)) {
-    const entryKey = rawServerSettingKeyToFleetEntryKey(key);
-    if (
-      entryKey !== null &&
-      (dropAllFleetKeys || sourceOverrides.has(entryKey) || targetOverrides.has(entryKey))
-    ) {
-      changed = true;
-      continue;
-    }
-    filtered[key] = value;
-  }
-
-  return changed ? (filtered as ServerSettingsPatch) : input.patch;
 }
 
 export async function setFleetSettingOverride(

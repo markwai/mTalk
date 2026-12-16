@@ -71,7 +71,7 @@ function IndexDraftLanding() {
   const timedOut = useDeadlinePassed(waitingForPrimary ? deadline : null);
 
   const recentProjects = sortScopedProjectsForSidebar(
-    projects.filter((project) => project.archivedAt == null),
+    projects.filter((project) => project.archivedAt == null && !isMtalkAppProject(project)),
     threads,
     "updated_at",
   );
@@ -83,11 +83,7 @@ function IndexDraftLanding() {
       (starting && project.environmentId === primary?.environmentId),
   );
   const mostRecentProject =
-    sortScopedProjectsForSidebar(
-      projects.filter((project) => project.archivedAt == null && !isMtalkAppProject(project)),
-      threads,
-      "updated_at",
-    )[0] ?? null;
+    waitingForPrimary && !timedOut ? null : (availableProject ?? recentProjects[0] ?? null);
   const attempt = startState.retryRequest;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a draft thread in the most recent project and navigates to it while still on the index

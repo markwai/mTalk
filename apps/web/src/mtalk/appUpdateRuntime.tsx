@@ -8,7 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { nudgeReconnectDuringUpdateRestart } from "@t3tools/client-runtime/state/server";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { getMessages, mSource, msg } from "gt-react";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
@@ -16,7 +16,7 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { readUpdateEverythingRun } from "~/components/sidebar/updateEverythingRun";
 import { toastManager, stackedThreadToast } from "~/components/ui/toast";
 import { environmentCatalog } from "~/connection/catalog";
-import { m } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   createMtalkAppUpdatePoller,
@@ -69,6 +69,7 @@ export const mtalkAppUpdateDependencies: AppUpdateDependencies = {
       { reportFailure: false, signal },
     );
     if (result._tag === "Success") return result.value;
+    const m = await getMessages();
     if (isAtomCommandOutcomeUnknown(result))
       return {
         started: false,
@@ -101,8 +102,9 @@ export function showMtalkAppUpdateResult(
   landed?:
     | { readonly label: string; readonly tag: string }
     | ReadonlyArray<{ readonly label: string; readonly tag: string }>,
+  m: MessageResolver = mSource,
 ) {
-  const view = getMtalkAppUpdateToast(failures, landed);
+  const view = getMtalkAppUpdateToast(failures, landed, m);
   toastManager.add(
     stackedThreadToast({
       type: view.type,
@@ -114,7 +116,7 @@ export function showMtalkAppUpdateResult(
   );
 }
 
-export function showMtalkAppUpdateBusy() {
+export function showMtalkAppUpdateBusy(m: MessageResolver = mSource) {
   toastManager.add({ type: "error", title: m(msg("An update is already running in this window")) });
 }
 
@@ -133,17 +135,21 @@ export function isMtalkAppUpdateBusy() {
 
 export async function updateMtalkAppFromSettings(target: MtalkAppUpdateTarget) {
   if (isMtalkAppUpdateBusy()) {
-    showMtalkAppUpdateBusy();
+    showMtalkAppUpdateBusy(await getMessages());
     return null;
   }
   appAtomRegistry.set(settingsUpdateInFlightAtom, true);
   try {
-    const outcome = await applyAndWaitForMtalkUpdate(target, mtalkAppUpdateDependencies);
+    const m = await getMessages();
+    const outcome = await applyAndWaitForMtalkUpdate(target, mtalkAppUpdateDependencies, {
+      resolve: m,
+    });
     showMtalkAppUpdateResult(
       outcome.failure
         ? [{ environmentId: target.environmentId, label: target.label, message: outcome.failure }]
         : [],
       outcome.failure ? undefined : target,
+      m,
     );
     return outcome;
   } finally {

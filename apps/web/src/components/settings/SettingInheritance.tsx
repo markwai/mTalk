@@ -180,8 +180,8 @@ export function settingInheritanceLayers(
   environmentSettings: ServerSettings,
   key: keyof ServerSettings,
   resolve: MessageResolver = mSource,
-  fleetSnapshot?: FleetSettingsSnapshot | null,
   field?: SettingField,
+  fleetSnapshot?: FleetSettingsSnapshot | null,
 ): readonly InheritanceLayer[] {
   const pick = (value: unknown): unknown => pickSettingField(value, field);
   const environmentValue = pick(settingValueForLayer(environmentSettings, key));
@@ -348,10 +348,10 @@ export function SettingInheritance({
       environment.serverConfig.settings,
       key,
       messages,
+      field,
       fleetSnapshots?.get(target.environmentId) ??
         environment.serverConfig.mtalkFleetSettingsSnapshot ??
         null,
-      field,
     );
     const winningLayer = layers.find((layer) => layer.effective);
     return [

@@ -181,6 +181,7 @@ export async function addProjectToMachine(
         remoteUrl: input.remoteUrl,
         destinationPath: input.destinationPath,
         ...(input.subdirectory ? { subdirectory: input.subdirectory } : {}),
+        reuseExistingCheckout: true,
       },
     },
     { label: "Add project to machine", reportFailure: false },
@@ -189,8 +190,14 @@ export async function addProjectToMachine(
     setFileCopy(requestedKey, null);
     throw new Error(failureMessage(started, await getMessages()));
   }
-  // The server clones for the existing project when one already owns the empty destination.
-  const { projectId } = started.value;
+  // The server clones for the existing project when one already owns the empty destination,
+  // or points straight at an existing checkout of the same repository without cloning.
+  const { projectId, existingCheckout } = started.value;
+  if (existingCheckout) {
+    setFileCopy(requestedKey, null);
+    void suggestAppAccessForRemote(input.target.environmentId, input.remoteUrl);
+    return projectId;
+  }
   const earlierStart = earlierClones.find((clone) => clone.projectId === projectId)?.startedAt;
   const targetRef = { environmentId: input.target.environmentId, projectId };
   const copyKey = scopedProjectKey(targetRef);

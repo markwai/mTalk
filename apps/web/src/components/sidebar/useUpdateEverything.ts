@@ -166,7 +166,7 @@ export function useUpdateEverything(
       installLocal?: (reportError: ReportLocalUpdateError, version: string) => Promise<boolean>;
     }) => {
       if (isMtalkAppUpdateBusy()) {
-        showMtalkAppUpdateBusy();
+        showMtalkAppUpdateBusy(resolve);
         return;
       }
       if (!channelSwitch && appUpdates.targets.length > 0) {

@@ -81,7 +81,7 @@ export function ScheduledTaskPromptField(props: {
           state={voice.state}
           statusLabel={presentation.statusLabel}
           isAvailable={voice.isAvailable}
-          disabled={props.disabled}
+          disabled={props.disabled || voice.busyElsewhere}
           onStart={voice.start}
           onStop={voice.stop}
           onCancel={voice.cancel}

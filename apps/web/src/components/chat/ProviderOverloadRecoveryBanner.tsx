@@ -1,4 +1,4 @@
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import type {
   OrchestrationV2LimitRecovery,
   OrchestrationV2LimitRecoveryUpdate,
@@ -13,7 +13,7 @@ import { Button, InlineButton } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 type RecoveryProps = {
   runId: RunId;
@@ -52,8 +52,10 @@ function state(props: RecoveryProps) {
 
 export function useProviderOverloadRecoveryBannerItem(
   props: RecoveryProps | null,
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ): ComposerBannerStackItem | null {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   const resetPassed = useDeadlinePassed(parseEpochMs(props?.resetAt ?? null));
   if (props === null) return null;
   return providerOverloadRecoveryBannerItem(props, resetPassed, resolve);
@@ -98,6 +100,7 @@ function OverloadRecoveryToggle(
   props: RecoveryProps & { scheduled: boolean; resetPassed: boolean },
 ) {
   const gt = useGT();
+  const m = useMessages();
   const [pending, setPending] = useState(false);
   async function toggle() {
     const resetAt = props.scheduled ? (props.recovery?.resetAt ?? props.resetAt) : props.resetAt;

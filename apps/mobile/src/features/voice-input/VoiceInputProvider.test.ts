@@ -32,13 +32,17 @@ vi.mock("../../state/preferences", async () => {
   return { mobilePreferencesAtom: Atom.make(AsyncResult.initial()) };
 });
 vi.mock("./voiceDestination", async () => {
-  const { Atom } = await import("effect/reactivity");
+  const { AsyncResult, Atom } = await import("effect/reactivity");
+  const unanswered = Atom.make(AsyncResult.initial());
   return {
+    cloudVoiceKeysAtom: () => unanswered,
     voiceGrantAtom: Atom.make(null),
     voiceGrantLoadedAtom: Atom.make(true),
     voiceRouteAtom: Atom.make(null),
+    voiceSpeechStatusAtom: () => unanswered,
   };
 });
+vi.mock("../showcase/nativeShowcaseScene", () => ({ getNativeShowcaseScene: () => null }));
 vi.mock("../../connection/catalog", async () => {
   const { Atom } = await import("effect/reactivity");
   return { environmentCatalog: { catalogValueAtom: Atom.make({ isReady: true }) } };
@@ -88,7 +92,6 @@ describe("a chosen environment", () => {
     readonly grantLoaded?: boolean;
     readonly phase?: EnvironmentConnectionPhase | null;
     readonly catalogReady?: boolean;
-    readonly preferencesLoaded?: boolean;
   }) {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const registry = AtomRegistry.make();
@@ -108,9 +111,7 @@ describe("a chosen environment", () => {
     } as never);
     registry.set(
       mobilePreferencesAtom as Atom.Writable<unknown, unknown>,
-      input.preferencesLoaded === false
-        ? AsyncResult.initial()
-        : AsyncResult.success({ microphones: [] }),
+      AsyncResult.success({ microphones: [] }),
     );
     const loaded = input.grantLoaded ?? true;
     registry.set(grantLoadedAtom, loaded);
@@ -211,21 +212,6 @@ describe("a chosen environment", () => {
 
     expect(voice.state()).toMatchObject({ phase: "recording", error: null });
     expect(voice.devicePrepare).toHaveBeenCalledOnce();
-  });
-
-  it("cancels a tap that chose this device when an environment is picked before it starts", async () => {
-    await using voice = setup({ grantLoaded: false, preferencesLoaded: false });
-    voice.registry.set(grantLoadedAtom, true);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(voice.state().phase).toBe("preparing");
-
-    voice.registry.set(grantAtom, grant);
-    voice.connect();
-    await voice.start;
-
-    expect(voice.state()).toMatchObject({ phase: "idle", error: null });
-    expect(voice.devicePrepare).not.toHaveBeenCalled();
-    expect(voice.environmentPrepare).not.toHaveBeenCalled();
   });
 
   it("says the environment isn't connected once the wait runs out", async () => {
