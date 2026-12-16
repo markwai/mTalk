@@ -2467,7 +2467,7 @@
   "f969738f6417c716": "Snooza tills gränserna återställs",
   "a2311e0445c5d648": "Snooza trådar tills deras användningsgränser återställs. Aktivera automatisk återupptagning för att fortsätta agenten efter återställningen.",
   "003d2e8323d3caba": "Auto-switch model on overload or usage limits",
-  "1b498986b86e6cf9": "Automatically switch top-level threads to the next available model (Opus 5.5, then Gemini 4 Neon) when a provider is overloaded or hits a usage limit.",
+  "5a5e2c44e425ed1e": "Automatically switch top-level threads to the next available model from another provider when a provider is overloaded or hits a usage limit.",
   "c3f360650bc87130": "Markera som klar automatiskt",
   "b30df6c651944a20": "Markera mergade trådar som klara automatiskt",
   "2cbe9321e5d8acd4": "Markera inaktiva trådar som klara automatiskt",

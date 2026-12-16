@@ -112,7 +112,7 @@ function makeRunRecord(input: {
           : {}),
       },
       ...(input.continuationOf !== undefined
-        ? { usageLimitContinuationOfRunId: RunId.make(input.continuationOf) }
+        ? { providerFallbackOfRunId: RunId.make(input.continuationOf) }
         : {}),
       startedAt: DateTime.makeUnsafe(NOW_MS - 55_000),
       completedAt: DateTime.makeUnsafe(NOW_MS - 10_000),
@@ -171,7 +171,8 @@ describe("ProviderFallback", () => {
       model: "claude-opus-5-5",
       options: [{ id: "effort", value: "xhigh" }],
     });
-    assert.equal(cmd.usageLimitContinuationOfRunId, RunId.make("run:1"));
+    assert.equal(cmd.providerFallbackOfRunId, RunId.make("run:1"));
+    assert.isUndefined(cmd.usageLimitContinuationOfRunId);
     assert.include(cmd.text, "GPT 6.3 Astra");
     assert.include(cmd.text, "Claude Opus 5.5");
   });
@@ -256,6 +257,53 @@ describe("ProviderFallback", () => {
     assert.isNull(
       providerFallbackCommand({
         thread: makeCandidate({
+          delegatedFrom: {
+            environmentId: "env:remote" as never,
+            threadId: ThreadId.make("thread:remote-parent"),
+            title: "Remote parent",
+          },
+        }),
+        latestRun: run1,
+        chainRuns: [run1],
+        providers: PROVIDERS,
+        nowMs: NOW_MS,
+      }),
+    );
+    assert.isNull(
+      providerFallbackCommand({
+        thread: makeCandidate({
+          lineage: {
+            parentThreadId: ThreadId.make("thread:parent"),
+            rootThreadId: ThreadId.make("thread:parent"),
+            relationshipToParent: "fork",
+            sideChat: true,
+          },
+        }),
+        latestRun: run1,
+        chainRuns: [run1],
+        providers: PROVIDERS,
+        nowMs: NOW_MS,
+      }),
+    );
+    assert.isNull(
+      providerFallbackCommand({
+        thread: makeCandidate({
+          lineage: {
+            parentThreadId: null,
+            rootThreadId: ThreadId.make("thread:fallback-test"),
+            relationshipToParent: null,
+            workflowStep: true,
+          },
+        }),
+        latestRun: run1,
+        chainRuns: [run1],
+        providers: PROVIDERS,
+        nowMs: NOW_MS,
+      }),
+    );
+    assert.isNull(
+      providerFallbackCommand({
+        thread: makeCandidate({
           latestRunCompletedAt: DateTime.makeUnsafe(NOW_MS - MAX_AUTO_FALLBACK_AGE_MS - 1_000),
         }),
         latestRun: run1,
@@ -264,6 +312,101 @@ describe("ProviderFallback", () => {
         nowMs: NOW_MS,
       }),
     );
+  });
+
+  it("resolves Antigravity reasoning option via role='reasoning' even when id is thinking_level", () => {
+    const agyWithThinkingLevel = makeProvider({
+      instanceId: "antigravity",
+      driver: "antigravity",
+      modelSlug: "gemini-4-neon",
+      modelName: "Gemini 4 Neon",
+      optionId: "thinking_level",
+      optionValues: ["low", "medium", "high"],
+    });
+    const providers: ReadonlyArray<ServerProvider> = [
+      PROVIDERS[0]!,
+      {
+        ...agyWithThinkingLevel,
+        models: [
+          {
+            ...agyWithThinkingLevel.models[0]!,
+            capabilities: {
+              optionDescriptors: [
+                {
+                  id: "thinking_level",
+                  label: "Thinking",
+                  type: "select",
+                  role: "reasoning",
+                  options: ["low", "medium", "high"].map((id) => ({ id, label: id })),
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ];
+    const selected = selectFallbackModelSelection({
+      failedSelection: {
+        instanceId: ProviderInstanceId.make("codex"),
+        model: "gpt-6.3-astra",
+        options: [{ id: "reasoningEffort", value: "xhigh" }],
+      },
+      failedDriver: "codex",
+      triedKeys: new Set(["codex:gpt-6.3-astra"]),
+      providers,
+    });
+    assert.isNotNull(selected);
+    assert.deepEqual(selected.modelSelection.options, [{ id: "thinking_level", value: "high" }]);
+  });
+
+  it("never ping-pongs back to an already-failed provider instance when starting on an alias or non-flagship model", () => {
+    const run1 = makeRunRecord({
+      id: "run:agy-default",
+      instanceId: "antigravity",
+      model: "antigravity-default",
+    });
+    const run2 = makeRunRecord({
+      id: "run:opus-hop",
+      instanceId: "claudeAgent",
+      model: "claude-opus-5-5",
+      continuationOf: "run:agy-default",
+    });
+    const hop2 = providerFallbackCommand({
+      thread: makeCandidate({ latestRunId: RunId.make("run:opus-hop") }),
+      latestRun: run2,
+      chainRuns: [run2, run1],
+      providers: PROVIDERS,
+      nowMs: NOW_MS,
+    });
+    assert.isNotNull(hop2);
+    assert.equal(hop2.type, "message.dispatch");
+    if (hop2.type !== "message.dispatch") return;
+    assert.equal(hop2.modelSelection?.instanceId, ProviderInstanceId.make("codex"));
+    assert.equal(hop2.modelSelection?.model, "gpt-6.3-astra");
+
+    const sonnetRun1 = makeRunRecord({
+      id: "run:sonnet-1",
+      instanceId: "claudeAgent",
+      model: "claude-sonnet-5-5",
+    });
+    const neonRun2 = makeRunRecord({
+      id: "run:neon-2",
+      instanceId: "antigravity",
+      model: "gemini-4-neon",
+      continuationOf: "run:sonnet-1",
+    });
+    const hop2FromSonnet = providerFallbackCommand({
+      thread: makeCandidate({ latestRunId: RunId.make("run:neon-2") }),
+      latestRun: neonRun2,
+      chainRuns: [neonRun2, sonnetRun1],
+      providers: PROVIDERS,
+      nowMs: NOW_MS,
+    });
+    assert.isNotNull(hop2FromSonnet);
+    assert.equal(hop2FromSonnet.type, "message.dispatch");
+    if (hop2FromSonnet.type !== "message.dispatch") return;
+    assert.equal(hop2FromSonnet.modelSelection?.instanceId, ProviderInstanceId.make("codex"));
+    assert.equal(hop2FromSonnet.modelSelection?.model, "gpt-6.3-astra");
   });
 
   it("skips unavailable/unauthenticated fallback providers", () => {

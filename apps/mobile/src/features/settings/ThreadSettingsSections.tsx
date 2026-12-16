@@ -274,7 +274,7 @@ export function AutoSettleSettingsRows(props: {
           <SettingsSwitchRow
             icon="arrow.triangle.2.circlepath"
             label={gt`Auto-switch model on overload or usage limits`}
-            subtitle={gt`Automatically switch top-level threads to the next available model (Opus 5.5, then Gemini 4 Neon) when a provider is overloaded or hits a usage limit.`}
+            subtitle={gt`Automatically switch top-level threads to the next available model from another provider when a provider is overloaded or hits a usage limit.`}
             value={uniformMobileSetting(displayTargets, "autoFallbackOverloadedThreads")}
             disabled={disabledFor("autoFallbackOverloadedThreads")}
             onValueChange={(value) => writeToAll({ autoFallbackOverloadedThreads: value })}

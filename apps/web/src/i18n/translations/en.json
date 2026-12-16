@@ -18430,7 +18430,7 @@
   "487cb8e319034ca3": "Snooze",
   "537b13fd9a0e132a": "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
   "a2311e0445c5d648": "Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.",
-  "1b498986b86e6cf9": "Automatically switch top-level threads to the next available model (Opus 5.5, then Gemini 4 Neon) when a provider is overloaded or hits a usage limit.",
+  "5a5e2c44e425ed1e": "Automatically switch top-level threads to the next available model from another provider when a provider is overloaded or hits a usage limit.",
   "c3f360650bc87130": "Auto-settle",
   "228fbe1ed8abbc08": "Settle a thread when its pull request merges. Closed pull requests still settle automatically.",
   "044afcb0ca6a65e0": "Reset auto-settle on merge to default",

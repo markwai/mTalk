@@ -2501,7 +2501,7 @@
   "f969738f6417c716": "Reporter jusqu’à la réinitialisation des limites",
   "a2311e0445c5d648": "Reporte les fils jusqu’à la réinitialisation de leurs limites d’utilisation. Activez la reprise automatique pour que l’agent continue après la réinitialisation.",
   "003d2e8323d3caba": "Auto-switch model on overload or usage limits",
-  "1b498986b86e6cf9": "Automatically switch top-level threads to the next available model (Opus 5.5, then Gemini 4 Neon) when a provider is overloaded or hits a usage limit.",
+  "5a5e2c44e425ed1e": "Automatically switch top-level threads to the next available model from another provider when a provider is overloaded or hits a usage limit.",
   "c3f360650bc87130": "Clôture automatique",
   "b30df6c651944a20": "Clore automatiquement les fils fusionnés",
   "2cbe9321e5d8acd4": "Clore automatiquement les fils inactifs",

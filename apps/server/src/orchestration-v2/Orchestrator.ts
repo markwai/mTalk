@@ -255,6 +255,7 @@ import { newGroupFor } from "./threadGroups.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import { isAutoFallbackEligibleThread } from "./ProviderFallback.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 
 const HANDOFF_HELD_BY_STOP = "Stop is holding this move.";
@@ -1004,7 +1005,8 @@ function mayStartSubagentFollowup(
   return (
     command.createdBy === "user" ||
     command.creationSource === "mcp" ||
-    command.usageLimitContinuationOfRunId !== undefined
+    command.usageLimitContinuationOfRunId !== undefined ||
+    command.providerFallbackOfRunId !== undefined
   );
 }
 
@@ -8186,6 +8188,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.steerFollowUpOfRunId !== undefined ||
       command.restartContinuationOfRunId !== undefined ||
       command.usageLimitContinuationOfRunId !== undefined ||
+      command.providerFallbackOfRunId !== undefined ||
       command.manualContinuationOfRunId !== undefined ||
       command.delegatedCompletion !== undefined ||
       command.notification?.source.kind === "delegated_task" ||
@@ -8240,6 +8243,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.manualContinuationOfRunId,
       command.restartContinuationOfRunId,
       command.usageLimitContinuationOfRunId,
+      command.providerFallbackOfRunId,
       command.steerFollowUpOfRunId,
       command.delegatedCompletion?.parentRunId,
       ...(command.dispatchMode.type === "steer_active" ||
@@ -8401,6 +8405,32 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : {}),
           },
         });
+        return;
+      }
+    }
+
+    if (command.providerFallbackOfRunId !== undefined) {
+      const run = recoverableProviderBlockedRun(projection.runs, projection.turnItems, null);
+      const failure = latestRootProviderFailure(run, projection.turnItems);
+      const targetSelection = command.modelSelection;
+      const now = yield* DateTime.now;
+      if (
+        run?.id !== command.providerFallbackOfRunId ||
+        (failure?.class !== "usage_limit" && failure?.recoveryKind !== "provider_overload") ||
+        targetSelection === undefined ||
+        projection.thread.providerInstanceId !== run.providerInstanceId ||
+        (targetSelection.instanceId === run.modelSelection.instanceId &&
+          targetSelection.model === run.modelSelection.model) ||
+        !isAutoFallbackEligibleThread(projection.thread) ||
+        projection.thread.archivedAt !== null ||
+        projection.thread.deletedAt !== null ||
+        projection.thread.settledOverride === "settled" ||
+        projection.runtimeRequests.some((request) => request.status === "pending") ||
+        hasLiveRun(projection) ||
+        projection.runs.some((existing) => existing.status === "queued") ||
+        (projection.thread.snoozedUntil != null &&
+          DateTime.toEpochMillis(projection.thread.snoozedUntil) > DateTime.toEpochMillis(now))
+      ) {
         return;
       }
     }
@@ -8735,6 +8765,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const continuedRunId =
       command.restartContinuationOfRunId ??
       command.usageLimitContinuationOfRunId ??
+      command.providerFallbackOfRunId ??
       command.manualContinuationOfRunId;
     const outputSchema =
       command.outputSchema ??
@@ -9365,6 +9396,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.usageLimitContinuationOfRunId === undefined
           ? {}
           : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
+        ...(command.providerFallbackOfRunId === undefined
+          ? {}
+          : { providerFallbackOfRunId: command.providerFallbackOfRunId }),
         ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
         ...(freshContext ? { freshContext: true } : {}),
         ...output,
@@ -9783,6 +9817,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.usageLimitContinuationOfRunId === undefined
           ? {}
           : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
+        ...(command.providerFallbackOfRunId === undefined
+          ? {}
+          : { providerFallbackOfRunId: command.providerFallbackOfRunId }),
         ...(dispatchMode.type === "defer_start" && dispatchMode.workspaceStrategy !== undefined
           ? { workspacePreparation: dispatchMode.workspaceStrategy }
           : {}),
@@ -10624,6 +10661,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(command.usageLimitContinuationOfRunId === undefined
         ? {}
         : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
+      ...(command.providerFallbackOfRunId === undefined
+        ? {}
+        : { providerFallbackOfRunId: command.providerFallbackOfRunId }),
       ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
       ...wakeWorkStartedAt(projection, command),
       ...output,

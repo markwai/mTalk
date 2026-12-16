@@ -22,36 +22,52 @@ export const MAX_AUTO_FALLBACK_AGE_MS = 15 * 60 * 1000;
 interface FallbackCandidateSpec {
   readonly driver: string;
   readonly model: string;
-  readonly optionId: "effort" | "thought_level" | "reasoningEffort";
+  readonly optionIds: ReadonlyArray<string>;
 }
 
 const FALLBACK_LADDERS: Readonly<Record<string, ReadonlyArray<FallbackCandidateSpec>>> = {
   codex: [
-    { driver: "claudeAgent", model: "claude-opus-5-5", optionId: "effort" },
-    { driver: "antigravity", model: "gemini-4-neon", optionId: "thought_level" },
+    { driver: "claudeAgent", model: "claude-opus-5-5", optionIds: ["effort"] },
+    {
+      driver: "antigravity",
+      model: "gemini-4-neon",
+      optionIds: ["thought_level", "thinking_level"],
+    },
   ],
   claudeAgent: [
-    { driver: "antigravity", model: "gemini-4-neon", optionId: "thought_level" },
-    { driver: "codex", model: "gpt-6.3-astra", optionId: "reasoningEffort" },
+    {
+      driver: "antigravity",
+      model: "gemini-4-neon",
+      optionIds: ["thought_level", "thinking_level"],
+    },
+    { driver: "codex", model: "gpt-6.3-astra", optionIds: ["reasoningEffort"] },
   ],
   antigravity: [
-    { driver: "claudeAgent", model: "claude-opus-5-5", optionId: "effort" },
-    { driver: "codex", model: "gpt-6.3-astra", optionId: "reasoningEffort" },
+    { driver: "claudeAgent", model: "claude-opus-5-5", optionIds: ["effort"] },
+    { driver: "codex", model: "gpt-6.3-astra", optionIds: ["reasoningEffort"] },
   ],
 };
 
 const DEFAULT_FALLBACK_LADDER: ReadonlyArray<FallbackCandidateSpec> = [
-  { driver: "claudeAgent", model: "claude-opus-5-5", optionId: "effort" },
-  { driver: "antigravity", model: "gemini-4-neon", optionId: "thought_level" },
+  { driver: "claudeAgent", model: "claude-opus-5-5", optionIds: ["effort"] },
+  {
+    driver: "antigravity",
+    model: "gemini-4-neon",
+    optionIds: ["thought_level", "thinking_level"],
+  },
 ];
 
-type EffortTier = "xhigh" | "high" | "medium";
+const REASONING_OPTION_IDS: ReadonlySet<string> = new Set([
+  "reasoningEffort",
+  "effort",
+  "thought_level",
+  "thinking_level",
+]);
+
+type EffortTier = "xhigh" | "high" | "medium" | "low";
 
 function effortTierFromSelection(selection: ModelSelection): EffortTier {
-  const raw = selection.options?.find(
-    (option) =>
-      option.id === "reasoningEffort" || option.id === "effort" || option.id === "thought_level",
-  )?.value;
+  const raw = selection.options?.find((option) => REASONING_OPTION_IDS.has(option.id))?.value;
   if (typeof raw !== "string") return "high";
   const normalized = raw.toLowerCase();
   if (
@@ -63,39 +79,44 @@ function effortTierFromSelection(selection: ModelSelection): EffortTier {
   ) {
     return "xhigh";
   }
-  if (normalized === "high") return "high";
+  if (normalized === "high" || normalized === "default") return "high";
+  if (normalized === "low") return "low";
   return "medium";
 }
 
-function desiredOptionValue(optionId: FallbackCandidateSpec["optionId"], tier: EffortTier): string {
-  if (optionId === "thought_level") {
-    return tier === "medium" ? "medium" : "high";
+function desiredOptionValue(driver: string, tier: EffortTier): string {
+  if (driver === "antigravity") {
+    return tier === "xhigh" ? "high" : tier;
   }
   return tier;
 }
 
 function resolveOptionForModel(
   model: ServerProviderModel,
-  optionId: FallbackCandidateSpec["optionId"],
+  driver: string,
+  optionIds: ReadonlyArray<string>,
   tier: EffortTier,
 ): ReadonlyArray<ModelOptionEntry> | undefined {
-  const preferred = desiredOptionValue(optionId, tier);
+  const preferred = desiredOptionValue(driver, tier);
   const descriptors = model.capabilities?.optionDescriptors;
   if (descriptors === undefined) {
-    return [{ id: optionId, value: preferred }];
+    const fallbackId = optionIds[0];
+    return fallbackId === undefined ? undefined : [{ id: fallbackId, value: preferred }];
   }
-  const descriptor = descriptors.find((item) => item.id === optionId);
+  const descriptor =
+    descriptors.find((item) => item.role === "reasoning") ??
+    descriptors.find((item) => optionIds.includes(item.id));
   if (descriptor === undefined) return undefined;
   if (descriptor.type !== "select") {
-    return [{ id: optionId, value: preferred }];
+    return [{ id: descriptor.id, value: preferred }];
   }
   const allowed = descriptor.options.map((entry) => entry.id);
   if (allowed.includes(preferred)) {
-    return [{ id: optionId, value: preferred }];
+    return [{ id: descriptor.id, value: preferred }];
   }
   for (const fallbackValue of ["high", "medium", "low"]) {
     if (allowed.includes(fallbackValue)) {
-      return [{ id: optionId, value: fallbackValue }];
+      return [{ id: descriptor.id, value: fallbackValue }];
     }
   }
   return undefined;
@@ -121,7 +142,7 @@ function findMatchingModel(
   );
 }
 
-function selectionKey(providerInstanceId: string, model: string): string {
+export function fallbackTargetKey(providerInstanceId: string, model: string): string {
   return `${providerInstanceId}:${model}`;
 }
 
@@ -132,12 +153,15 @@ export interface SelectedFallbackTarget {
 
 /**
  * Picks the next healthy fallback `ModelSelection` for a failed run, skipping the failed
- * provider's driver and any `(instanceId, model)` already tried in the same failure chain.
+ * provider's driver, any provider instance/driver already tried in the failure chain, and any
+ * `(instanceId, model)` already rejected or tried.
  */
 export function selectFallbackModelSelection(input: {
   readonly failedSelection: ModelSelection;
   readonly failedDriver: string | null;
   readonly triedKeys: ReadonlySet<string>;
+  readonly triedInstanceIds?: ReadonlySet<string>;
+  readonly triedDrivers?: ReadonlySet<string>;
   readonly providers: ReadonlyArray<ServerProvider>;
 }): SelectedFallbackTarget | null {
   const ladder =
@@ -147,12 +171,14 @@ export function selectFallbackModelSelection(input: {
 
   for (const spec of ladder) {
     if (input.failedDriver !== null && spec.driver === input.failedDriver) continue;
+    if (input.triedDrivers?.has(spec.driver)) continue;
     for (const provider of input.providers) {
       if (provider.driver !== spec.driver || !isProviderReadyForFallback(provider)) continue;
+      if (input.triedInstanceIds?.has(provider.instanceId)) continue;
       const matchedModel = findMatchingModel(provider, spec.model);
       if (matchedModel === undefined) continue;
-      if (input.triedKeys.has(selectionKey(provider.instanceId, matchedModel.slug))) continue;
-      const options = resolveOptionForModel(matchedModel, spec.optionId, tier);
+      if (input.triedKeys.has(fallbackTargetKey(provider.instanceId, matchedModel.slug))) continue;
+      const options = resolveOptionForModel(matchedModel, spec.driver, spec.optionIds, tier);
       return {
         modelSelection: {
           instanceId: provider.instanceId,
@@ -167,12 +193,32 @@ export function selectFallbackModelSelection(input: {
 }
 
 export function isAutoFallbackEligibleThread(
-  thread: Pick<ProjectionStore.ProjectionLimitRecoveryCandidate, "id" | "lineage">,
+  thread: Pick<
+    ProjectionStore.ProjectionLimitRecoveryCandidate,
+    "id" | "lineage" | "delegatedFrom"
+  >,
 ): boolean {
   if (IdAllocator.isDelegatedTaskThread(thread.id)) return false;
+  if (thread.delegatedFrom != null) return false;
   if (thread.lineage?.relationshipToParent === "subagent") return false;
   if (thread.lineage?.workflowStep === true) return false;
+  if (thread.lineage?.sideChat === true) return false;
   return true;
+}
+
+export function isRecentEnoughForAutoFallback(
+  thread: Pick<
+    ProjectionStore.ProjectionLimitRecoveryCandidate,
+    "latestRunCompletedAt" | "updatedAt"
+  >,
+  nowMs: number,
+): boolean {
+  const completedAtMs = DateTime.toEpochMillis(thread.latestRunCompletedAt ?? thread.updatedAt);
+  return (
+    Number.isFinite(completedAtMs) &&
+    nowMs - completedAtMs <= MAX_AUTO_FALLBACK_AGE_MS &&
+    completedAtMs <= nowMs + 60_000
+  );
 }
 
 /**
@@ -184,9 +230,10 @@ export function providerFallbackCommand(input: {
   readonly latestRun: OrchestrationV2Run;
   readonly chainRuns: ReadonlyArray<OrchestrationV2Run>;
   readonly providers: ReadonlyArray<ServerProvider>;
+  readonly excludedKeys?: ReadonlySet<string>;
   readonly nowMs: number;
 }): OrchestrationV2Command | null {
-  const { thread, latestRun, chainRuns, providers, nowMs } = input;
+  const { thread, latestRun, chainRuns, providers, excludedKeys, nowMs } = input;
   const overload = thread.providerRecoveryKind === "provider_overload";
   const usageLimit = thread.lastErrorClass === "usage_limit";
   if (
@@ -198,34 +245,27 @@ export function providerFallbackCommand(input: {
     thread.archivedAt !== null ||
     thread.settledOverride === "settled" ||
     thread.pendingRuntimeRequest !== null ||
-    !isAutoFallbackEligibleThread(thread)
+    (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs) ||
+    !isAutoFallbackEligibleThread(thread) ||
+    !isRecentEnoughForAutoFallback(thread, nowMs)
   ) {
     return null;
   }
 
-  const completedAtMs = DateTime.toEpochMillis(thread.latestRunCompletedAt ?? thread.updatedAt);
-  if (
-    !Number.isFinite(completedAtMs) ||
-    nowMs - completedAtMs > MAX_AUTO_FALLBACK_AGE_MS ||
-    completedAtMs > nowMs + 60_000
-  ) {
-    return null;
-  }
-
-  const triedKeys = new Set<string>();
+  const triedKeys = new Set<string>(excludedKeys);
+  const triedInstanceIds = new Set<string>();
+  const triedDrivers = new Set<string>();
   let fallbackHops = 0;
-  const runsById = new Map(chainRuns.map((run) => [run.id, run]));
   for (const run of chainRuns) {
-    triedKeys.add(selectionKey(run.modelSelection.instanceId, run.modelSelection.model));
-    const parentRun =
-      run.usageLimitContinuationOfRunId === undefined
-        ? undefined
-        : runsById.get(run.usageLimitContinuationOfRunId);
-    if (
-      parentRun !== undefined &&
-      (parentRun.modelSelection.instanceId !== run.modelSelection.instanceId ||
-        parentRun.modelSelection.model !== run.modelSelection.model)
-    ) {
+    triedKeys.add(fallbackTargetKey(run.modelSelection.instanceId, run.modelSelection.model));
+    triedInstanceIds.add(run.modelSelection.instanceId);
+    const runProvider = providers.find(
+      (provider) => provider.instanceId === run.modelSelection.instanceId,
+    );
+    if (runProvider !== undefined) {
+      triedDrivers.add(runProvider.driver);
+    }
+    if (run.providerFallbackOfRunId !== undefined) {
       fallbackHops += 1;
     }
   }
@@ -239,6 +279,8 @@ export function providerFallbackCommand(input: {
     failedSelection: latestRun.modelSelection,
     failedDriver,
     triedKeys,
+    triedInstanceIds,
+    triedDrivers,
     providers,
   });
   if (selected === null) return null;
@@ -247,16 +289,15 @@ export function providerFallbackCommand(input: {
     failedProvider?.models.find((m) => m.slug === latestRun.modelSelection.model)?.name ??
     latestRun.modelSelection.model;
   const reasonLabel = usageLimit ? "hitting a usage limit" : "provider overload";
+  const dispatchIdentity = `provider-fallback:${thread.id}:${thread.latestRunId}:${selected.modelSelection.instanceId}:${selected.modelSelection.model}`;
 
   return {
     type: "message.dispatch",
-    commandId: CommandId.make(
-      `provider-fallback:${thread.id}:${thread.latestRunId}:${selected.modelSelection.instanceId}:${selected.modelSelection.model}`,
-    ),
-    messageId: MessageId.make(`provider-fallback:${thread.id}:${thread.latestRunId}`),
+    commandId: CommandId.make(dispatchIdentity),
+    messageId: MessageId.make(dispatchIdentity),
     threadId: thread.id,
     modelSelection: selected.modelSelection,
-    usageLimitContinuationOfRunId: thread.latestRunId,
+    providerFallbackOfRunId: thread.latestRunId,
     text: `Switched from ${failedModelLabel} to ${selected.label} after ${reasonLabel}. Continue where you left off.`,
     attachments: [],
     dispatchMode: { type: "start_immediately" },

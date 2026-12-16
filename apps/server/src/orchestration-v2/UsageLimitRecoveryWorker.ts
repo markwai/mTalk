@@ -18,7 +18,12 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import { routineSpan } from "@t3tools/shared/observability";
-import { isAutoFallbackEligibleThread, providerFallbackCommand } from "./ProviderFallback.ts";
+import {
+  fallbackTargetKey,
+  isAutoFallbackEligibleThread,
+  isRecentEnoughForAutoFallback,
+  providerFallbackCommand,
+} from "./ProviderFallback.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 
 // Events that can make a thread a candidate or change its command; streaming items cannot.
@@ -30,7 +35,7 @@ const affectsLimitRecovery = (event: OrchestrationV2DomainEvent) =>
   event.type.startsWith("provider-session.") ||
   (event.type === "turn-item.updated" && event.payload.type === "error");
 
-const MAX_ATTEMPTED_FALLBACK_RUNS = 512;
+const MAX_TRACKED_FALLBACK_RUNS = 512;
 
 const makeSweep = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -39,13 +44,19 @@ const makeSweep = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   const due = DueHint.make();
-  const attemptedFallbackRuns = new Set<string>();
+  const dispatchedFallbackRuns = new Set<string>();
+  const rejectedFallbackTargets = new Map<string, Set<string>>();
   yield* forkParked(
     Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
       affectsLimitRecovery(event) ? due.invalidate : Effect.void,
     ),
   );
   yield* forkParked(Stream.runForEach(settings.streamChanges, () => due.invalidate));
+  if (Option.isSome(providerRegistry)) {
+    yield* forkParked(
+      Stream.runForEach(providerRegistry.value.streamChanges, () => due.invalidate),
+    );
+  }
 
   const loadContinuationChain = Effect.fn("UsageLimitRecoveryWorker.loadContinuationChain")(
     function* (thread: ProjectionStore.ProjectionLimitRecoveryCandidate) {
@@ -58,7 +69,7 @@ const makeSweep = Effect.gen(function* () {
         const run = runs[0];
         if (run === undefined) break;
         chainRuns.push(run);
-        nextRunId = run.usageLimitContinuationOfRunId;
+        nextRunId = run.providerFallbackOfRunId ?? run.usageLimitContinuationOfRunId;
       }
       return chainRuns;
     },
@@ -83,12 +94,16 @@ const makeSweep = Effect.gen(function* () {
     let providersSnapshot: ReadonlyArray<ServerProvider> | null = null;
     let acted = false;
     for (const thread of candidates) {
+      if (thread.latestRunId !== null && dispatchedFallbackRuns.has(thread.latestRunId)) {
+        // Fallback dispatch already succeeded for this run; skip arming/snoozing while it starts.
+        continue;
+      }
       if (
         autoFallback &&
         Option.isSome(providerRegistry) &&
         isAutoFallbackEligibleThread(thread) &&
-        thread.latestRunId !== null &&
-        !attemptedFallbackRuns.has(thread.latestRunId)
+        isRecentEnoughForAutoFallback(thread, nowMs) &&
+        thread.latestRunId !== null
       ) {
         const chainRuns = yield* loadContinuationChain(thread).pipe(
           Effect.catchCause((cause) =>
@@ -103,28 +118,49 @@ const makeSweep = Effect.gen(function* () {
           providersSnapshot ??= yield* providerRegistry.value.getProviders.pipe(
             Effect.catchCause(() => Effect.succeed([] as ReadonlyArray<ServerProvider>)),
           );
+          const excludedKeys = rejectedFallbackTargets.get(thread.latestRunId);
           const fallbackCommand = providerFallbackCommand({
             thread,
             latestRun,
             chainRuns,
             providers: providersSnapshot,
+            ...(excludedKeys === undefined ? {} : { excludedKeys }),
             nowMs,
           });
-          if (fallbackCommand !== null) {
-            if (attemptedFallbackRuns.size >= MAX_ATTEMPTED_FALLBACK_RUNS) {
-              const oldest = attemptedFallbackRuns.values().next().value;
-              if (oldest !== undefined) attemptedFallbackRuns.delete(oldest);
-            }
-            attemptedFallbackRuns.add(thread.latestRunId);
+          if (fallbackCommand !== null && fallbackCommand.type === "message.dispatch") {
+            const targetKey =
+              fallbackCommand.modelSelection === undefined
+                ? null
+                : fallbackTargetKey(
+                    fallbackCommand.modelSelection.instanceId,
+                    fallbackCommand.modelSelection.model,
+                  );
             acted = true;
-            yield* threads.dispatch(fallbackCommand).pipe(
+            const ok = yield* threads.dispatch(fallbackCommand).pipe(
+              Effect.as(true),
               Effect.catchCause((cause) =>
                 Effect.logWarning("orchestration-v2.provider-fallback.dispatch-failed", {
                   threadId: thread.id,
                   cause,
-                }),
+                }).pipe(Effect.as(false)),
               ),
             );
+            if (ok) {
+              if (dispatchedFallbackRuns.size >= MAX_TRACKED_FALLBACK_RUNS) {
+                const oldest = dispatchedFallbackRuns.values().next().value;
+                if (oldest !== undefined) dispatchedFallbackRuns.delete(oldest);
+              }
+              dispatchedFallbackRuns.add(thread.latestRunId);
+              rejectedFallbackTargets.delete(thread.latestRunId);
+            } else if (targetKey !== null) {
+              if (rejectedFallbackTargets.size >= MAX_TRACKED_FALLBACK_RUNS) {
+                const oldest = rejectedFallbackTargets.keys().next().value;
+                if (oldest !== undefined) rejectedFallbackTargets.delete(oldest);
+              }
+              const rejected = rejectedFallbackTargets.get(thread.latestRunId) ?? new Set<string>();
+              rejected.add(targetKey);
+              rejectedFallbackTargets.set(thread.latestRunId, rejected);
+            }
             continue;
           }
         }

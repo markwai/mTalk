@@ -249,6 +249,7 @@ export type ProjectionLimitRecoveryCandidate = Pick<
   | "snoozedUntil"
 > & {
   readonly lineage?: OrchestrationV2ThreadShell["lineage"];
+  readonly delegatedFrom?: OrchestrationV2AppThread["delegatedFrom"];
 };
 
 export type ProjectionThreadPullRequests = Pick<
@@ -6524,6 +6525,19 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
 
     const getLimitRecoveryCandidates = Effect.fn("ProjectionStore.getLimitRecoveryCandidates")(
       function* (options: Parameters<ProjectionStoreV2Shape["getLimitRecoveryCandidates"]>[0]) {
+        const autoFallbackEligibleSql = sql`(
+          ${booleanInt(options.autoFallback === true)}
+          AND json_extract(t.payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
+          AND COALESCE(json_extract(t.payload_json, '$.lineage.workflowStep'), 0) = 0
+          AND COALESCE(json_extract(t.payload_json, '$.lineage.sideChat'), 0) = 0
+          AND json_extract(t.payload_json, '$.delegatedFrom') IS NULL
+          AND t.thread_id NOT LIKE 'thread:delegated-task:%'
+          AND (
+            json_extract(t.payload_json, '$.snoozedUntil') IS NULL
+            OR julianday(json_extract(t.payload_json, '$.snoozedUntil')) <= julianday(${DateTime.formatIso(options.now)})
+          )
+          AND julianday(COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt'))) >= julianday(${DateTime.formatIso(options.now)}) - (15.0 / 1440.0)
+        )`;
         const rows = yield* sql<{
           readonly payload_json: string;
           readonly run_id: string;
@@ -6598,12 +6612,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 json_extract(item.payload_json, '$.failure.resetAt') IS NOT NULL
                 AND julianday(json_extract(item.payload_json, '$.failure.resetAt')) > julianday(COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt')))
               )
-              OR (
-                ${booleanInt(options.autoFallback === true)}
-                AND json_extract(t.payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
-                AND COALESCE(json_extract(t.payload_json, '$.lineage.workflowStep'), 0) = 0
-                AND t.thread_id NOT LIKE 'thread:delegated-task:%'
-              )
+              OR ${autoFallbackEligibleSql}
             )
             AND (
               (
@@ -6679,13 +6688,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 AND json_extract(t.payload_json, '$.limitRecovery.requestId') LIKE 'limit-disarm:%'
                 AND ${booleanInt(options.overloadAutoResume ?? false)}
               )
-              OR (
-                ${booleanInt(options.autoFallback === true)}
-                AND json_extract(t.payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
-                AND COALESCE(json_extract(t.payload_json, '$.lineage.workflowStep'), 0) = 0
-                AND t.thread_id NOT LIKE 'thread:delegated-task:%'
-                AND julianday(COALESCE(r.completed_at, json_extract(t.payload_json, '$.updatedAt'))) >= julianday(${DateTime.formatIso(options.now)}) - (15.0 / 1440.0)
-              )
+              OR ${autoFallbackEligibleSql}
             )
             AND NOT EXISTS (
               SELECT 1 FROM orchestration_v2_projection_runtime_requests request
@@ -6727,6 +6730,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             limitRecovery: thread.limitRecovery ?? null,
             snoozedUntil: thread.snoozedUntil ?? null,
             lineage: thread.lineage ?? null,
+            ...(thread.delegatedFrom === undefined ? {} : { delegatedFrom: thread.delegatedFrom }),
           });
         }
         return candidates;

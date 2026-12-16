@@ -36,7 +36,6 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
 import {
   makeRun,
@@ -495,15 +494,13 @@ describe("limitRecoveryCommand arming", () => {
   );
 
   it.effect(
-    "auto-switches a failed top-level Codex thread to Opus 5.5 and skips delegated children",
+    "auto-switches a failed top-level Codex thread through the real Orchestrator and excludes delegated/sideChat/workflow/stale threads in SQL",
     () =>
       Effect.gen(function* () {
         const startMs = Date.parse("2026-12-16T20:00:00.000Z");
         yield* TestClock.setTime(startMs);
         const failedAt = DateTime.makeUnsafe(startMs - 5_000);
-        const dispatched: Array<
-          Parameters<ThreadManagement.ThreadManagementServiceShape["dispatch"]>[0]
-        > = [];
+        const staleAt = DateTime.makeUnsafe(startMs - 16 * 60 * 1000);
         const sweeps = new Map<string, Effect.Effect<void>>();
         const settings = {
           autoResumeLimitedThreads: false,
@@ -511,13 +508,32 @@ describe("limitRecoveryCommand arming", () => {
           autoRetryOverloadedThreads: false,
           autoFallbackOverloadedThreads: true,
         };
+        const cwd = yield* checkpointWorkspace("usage-limit-recovery-auto-fallback");
+        const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
+        const codexAdapter = McpToolkitSupport.makeScriptedProviderAdapter({
+          instanceId: ProviderInstanceId.make("codex"),
+          driver: ProviderDriverKind.make("codex"),
+          model: "gpt-6.3-astra",
+          cwd,
+          capabilities: ClaudeProviderCapabilities,
+          turns,
+        });
+        const claudeAdapter = McpToolkitSupport.makeScriptedProviderAdapter({
+          instanceId: ProviderInstanceId.make("claudeAgent"),
+          driver: ProviderDriverKind.make("claudeAgent"),
+          model: "claude-opus-5-5",
+          cwd,
+          capabilities: ClaudeProviderCapabilities,
+          turns,
+        });
         const databaseLayer = SqlitePersistence.layerMemory;
         const baseRuntime = ProviderReplayHarness.layerWithRegistry(
           { name: "usage-limit-recovery-auto-fallback" },
-          ProviderAdapterRegistry.layerFromAdapters([]),
+          ProviderAdapterRegistry.layerFromAdapters([codexAdapter, claudeAdapter]),
           { databaseLayer, runEffectWorker: false, settings },
         );
         const mockProviders = Layer.succeed(ProviderRegistry.ProviderRegistry, {
+          streamChanges: Stream.empty,
           getProviders: Effect.succeed([
             {
               instanceId: ProviderInstanceId.make("codex"),
@@ -561,22 +577,6 @@ describe("limitRecoveryCommand arming", () => {
             },
           ]),
         } as unknown as ProviderRegistry.ProviderRegistry["Service"]);
-        const captureThreads = Layer.effect(
-          ThreadManagement.ThreadManagementService,
-          Effect.gen(function* () {
-            const base = yield* ThreadManagement.ThreadManagementService;
-            return ThreadManagement.ThreadManagementService.of({
-              ...base,
-              dispatch: ((
-                command: Parameters<ThreadManagement.ThreadManagementServiceShape["dispatch"]>[0],
-              ) =>
-                Effect.sync(() => {
-                  dispatched.push(command);
-                  return {} as never;
-                })) as ThreadManagement.ThreadManagementServiceShape["dispatch"],
-            });
-          }),
-        ).pipe(Layer.provide(baseRuntime));
         const schedulerLayer = Layer.succeed(Scheduler.Scheduler, {
           register: <E, R>(name: string, effect: Effect.Effect<void, E, R>) =>
             Effect.context<R>().pipe(
@@ -589,124 +589,139 @@ describe("limitRecoveryCommand arming", () => {
         } as Scheduler.Scheduler["Service"]);
         const workerDeps = Layer.mergeAll(
           baseRuntime,
-          captureThreads,
           mockProviders,
           schedulerLayer,
           ServerSettings.layerTest(settings),
         );
         const topThreadId = ThreadId.make("thread:top-level-overload");
         const childThreadId = ThreadId.make("thread:delegated-overload");
+        const remoteChildId = ThreadId.make("thread:remote-delegated-overload");
+        const sideChatId = ThreadId.make("thread:side-chat-overload");
+        const workflowId = ThreadId.make("thread:workflow-overload");
+        const staleThreadId = ThreadId.make("thread:stale-overload");
         const topRunId = RunId.make("run:top-overload-1");
-        const childRunId = RunId.make("run:child-overload-1");
         const projectId = ProjectId.make("project:fallback-worker");
 
         yield* Effect.gen(function* () {
           const sink = yield* EventSink.EventSinkV2;
+          const projections = yield* ProjectionStore.ProjectionStoreV2;
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
           const codexId = ProviderInstanceId.make("codex");
           const modelSelection = {
             instanceId: codexId,
             model: "gpt-6.3-astra",
             options: [{ id: "reasoningEffort", value: "xhigh" }],
           };
-          const topThread = makeThread(topThreadId, failedAt, {
-            projectId,
-            providerInstanceId: codexId,
-            modelSelection,
-          });
-          const childThread = makeThread(childThreadId, failedAt, {
-            projectId,
-            providerInstanceId: codexId,
-            modelSelection,
-            lineage: {
-              parentThreadId: topThreadId,
-              rootThreadId: topThreadId,
-              relationshipToParent: "subagent",
-            },
-          });
-          const topRun = makeRun(topThreadId, topRunId, failedAt, {
-            providerInstanceId: codexId,
-            modelSelection,
-            status: "failed",
-            completedAt: failedAt,
-          });
-          const childRun = makeRun(childThreadId, childRunId, failedAt, {
-            providerInstanceId: codexId,
-            modelSelection,
-            status: "failed",
-            completedAt: failedAt,
-          });
+          const seedFailed = (
+            id: ThreadId,
+            runId: RunId,
+            at: DateTime.Utc,
+            overrides: Parameters<typeof makeThread>[2] = {},
+          ) => {
+            const thread = makeThread(id, at, {
+              projectId,
+              providerInstanceId: codexId,
+              modelSelection,
+              ...overrides,
+            });
+            const run = makeRun(id, runId, at, {
+              providerInstanceId: codexId,
+              modelSelection,
+              status: "failed",
+              completedAt: at,
+            });
+            return [
+              threadCreatedEvent(`event:fb:${id}:thread`, thread, at),
+              runEvent(`event:fb:${id}:run`, "run.created", run, at),
+              turnItemUpdatedEvent(
+                `event:fb:${id}:err`,
+                {
+                  id: TurnItemId.make(`item:${id}:err`),
+                  threadId: id,
+                  runId,
+                  nodeId: run.rootNodeId,
+                  providerThreadId: null,
+                  providerTurnId: null,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  type: "error",
+                  status: "failed",
+                  title: null,
+                  ordinal: 1,
+                  startedAt: at,
+                  completedAt: at,
+                  updatedAt: at,
+                  failure: {
+                    class: "usage_limit",
+                    code: "usage_limit_reached",
+                    message: "Out of usage.",
+                    retryable: false,
+                  },
+                },
+                at,
+              ),
+            ];
+          };
           yield* sink.write({
             events: [
-              threadCreatedEvent("event:fb:top-thread", topThread, failedAt),
-              runEvent("event:fb:top-run", "run.created", topRun, failedAt),
-              turnItemUpdatedEvent(
-                "event:fb:top-err",
-                {
-                  id: TurnItemId.make("item:top-err"),
-                  threadId: topThreadId,
-                  runId: topRunId,
-                  nodeId: topRun.rootNodeId,
-                  providerThreadId: null,
-                  providerTurnId: null,
-                  nativeItemRef: null,
-                  parentItemId: null,
-                  type: "error",
-                  status: "failed",
-                  title: null,
-                  ordinal: 1,
-                  startedAt: failedAt,
-                  completedAt: failedAt,
-                  updatedAt: failedAt,
-                  failure: {
-                    class: "usage_limit",
-                    code: "usage_limit_reached",
-                    message: "Out of usage.",
-                    retryable: false,
-                  },
+              ...seedFailed(topThreadId, topRunId, failedAt),
+              ...seedFailed(childThreadId, RunId.make("run:child-1"), failedAt, {
+                lineage: {
+                  parentThreadId: topThreadId,
+                  rootThreadId: topThreadId,
+                  relationshipToParent: "subagent",
                 },
-                failedAt,
-              ),
-              threadCreatedEvent("event:fb:child-thread", childThread, failedAt),
-              runEvent("event:fb:child-run", "run.created", childRun, failedAt),
-              turnItemUpdatedEvent(
-                "event:fb:child-err",
-                {
-                  id: TurnItemId.make("item:child-err"),
-                  threadId: childThreadId,
-                  runId: childRunId,
-                  nodeId: childRun.rootNodeId,
-                  providerThreadId: null,
-                  providerTurnId: null,
-                  nativeItemRef: null,
-                  parentItemId: null,
-                  type: "error",
-                  status: "failed",
-                  title: null,
-                  ordinal: 1,
-                  startedAt: failedAt,
-                  completedAt: failedAt,
-                  updatedAt: failedAt,
-                  failure: {
-                    class: "usage_limit",
-                    code: "usage_limit_reached",
-                    message: "Out of usage.",
-                    retryable: false,
-                  },
+              }),
+              ...seedFailed(remoteChildId, RunId.make("run:remote-1"), failedAt, {
+                delegatedFrom: {
+                  environmentId: EnvironmentId.make("env:remote"),
+                  threadId: ThreadId.make("thread:remote-parent"),
+                  title: "Remote parent",
                 },
-                failedAt,
-              ),
+              }),
+              ...seedFailed(sideChatId, RunId.make("run:side-1"), failedAt, {
+                lineage: {
+                  parentThreadId: topThreadId,
+                  rootThreadId: topThreadId,
+                  relationshipToParent: "fork",
+                  sideChat: true,
+                },
+              }),
+              ...seedFailed(workflowId, RunId.make("run:wf-1"), failedAt, {
+                lineage: {
+                  parentThreadId: null,
+                  rootThreadId: workflowId,
+                  relationshipToParent: null,
+                  workflowStep: true,
+                },
+              }),
+              ...seedFailed(staleThreadId, RunId.make("run:stale-1"), staleAt),
             ],
           });
+
+          // SQL layer must return ONLY the fresh top-level thread.
+          const sqlCandidates = yield* projections.getLimitRecoveryCandidates({
+            now: DateTime.makeUnsafe(startMs),
+            autoResume: false,
+            snooze: false,
+            autoFallback: true,
+          });
+          assert.deepEqual(
+            sqlCandidates.map((c) => c.id),
+            [topThreadId],
+          );
+
+          // Real Orchestrator dispatch must accept providerFallbackOfRunId and create a new run on Opus 5.5.
           const sweep = sweeps.get("usage-limit-recovery");
           assert.isDefined(sweep);
           yield* sweep;
-          assert.lengthOf(dispatched, 1);
-          const cmd = dispatched[0]!;
-          assert.equal(cmd.type, "message.dispatch");
-          if (cmd.type !== "message.dispatch") return;
-          assert.equal(cmd.threadId, topThreadId);
-          assert.equal(cmd.modelSelection?.instanceId, ProviderInstanceId.make("claudeAgent"));
-          assert.equal(cmd.modelSelection?.model, "claude-opus-5-5");
+          const after = yield* orchestrator.getThreadProjection(topThreadId);
+          assert.lengthOf(after.runs, 2);
+          const fallbackRun = after.runs.find((run) => run.id !== topRunId);
+          assert.isDefined(fallbackRun);
+          assert.equal(fallbackRun.providerFallbackOfRunId, topRunId);
+          assert.equal(fallbackRun.providerInstanceId, ProviderInstanceId.make("claudeAgent"));
+          assert.equal(fallbackRun.modelSelection.model, "claude-opus-5-5");
         }).pipe(
           Effect.provide(
             Layer.merge(workerDeps, UsageLimitRecoveryWorker.layer.pipe(Layer.provide(workerDeps))),
