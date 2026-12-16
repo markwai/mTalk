@@ -47,6 +47,7 @@ import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFind, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
 import { useUsageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
+import { useProviderOverloadRecoveryBannerItem } from "./chat/ProviderOverloadRecoveryBanner";
 import {
   isThreadEnvironmentLocked,
   resolveDraftHeroState,
@@ -1279,6 +1280,11 @@ export default function ChatView(props: ChatViewProps) {
     serverRuntime?.status === "failed" && serverRuntime.lastErrorClass === "usage_limit"
       ? (activeThreadShell?.latestRun ?? null)
       : null;
+  const providerOverloadRecoveryRun =
+    serverRuntime?.status === "failed" && serverRuntime.providerRecoveryKind === "provider_overload"
+      ? (activeThreadShell?.latestRun ?? null)
+      : null;
+  const onResumeRef = useRef<(() => void) | null>(null);
   // The recovery banner offers Wake now for a snooze it set.
   const limitRecoveryHoldsSnooze = limitRecoveryOwnsSnooze({
     runId: limitRecoveryRun?.runId,
@@ -1287,7 +1293,8 @@ export default function ChatView(props: ChatViewProps) {
     snoozedUntil: activeThreadShell?.snoozedUntil,
   });
   const timelineThreadError =
-    limitRecoveryRun !== null && visibleThreadError === serverRuntime?.lastError
+    (limitRecoveryRun !== null || providerOverloadRecoveryRun !== null) &&
+    visibleThreadError === serverRuntime?.lastError
       ? null
       : visibleThreadError;
 
@@ -3062,6 +3069,30 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     messages,
   );
+  const providerOverloadRecoveryBanner = useProviderOverloadRecoveryBannerItem(
+    providerOverloadRecoveryRun !== null && activeThreadShell !== null
+      ? {
+          runId: providerOverloadRecoveryRun.runId,
+          resetAt: serverRuntime?.providerRecoveryAt ?? null,
+          stoppedAt: providerOverloadRecoveryRun.completedAt ?? activeThreadShell.updatedAt,
+          settled: activeThreadShell.settledOverride === "settled",
+          requestPending: pendingApprovals.length > 0 || pendingUserInputs.length > 0,
+          autoRetryEnabled: settings.autoRetryOverloadedThreads,
+          canResume: canResume && missingWorkspace === null,
+          recovery: activeThreadShell.limitRecovery ?? null,
+          timestampFormat,
+          onChange: async (limitRecovery) => {
+            const result = await updateThreadMetadata({
+              environmentId,
+              input: { threadId: activeThreadShell.id, limitRecovery },
+            });
+            if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+          },
+          onRetry: () => onResumeRef.current?.(),
+        }
+      : null,
+    messages,
+  );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(
     activeThreadShell,
     serverProjection?.thread.handoff,
@@ -3117,6 +3148,8 @@ export default function ChatView(props: ChatViewProps) {
           ]
         : [];
     const limitRecoveryItems = limitRecoveryBanner === null ? [] : [limitRecoveryBanner];
+    const providerOverloadRecoveryItems =
+      providerOverloadRecoveryBanner === null ? [] : [providerOverloadRecoveryBanner];
     const extensionStatusBanner = extensionStatusBannerItem(
       deriveProviderExtensionStatuses(serverProjection),
     );
@@ -3141,6 +3174,7 @@ export default function ChatView(props: ChatViewProps) {
         ...feedbackBannerItems,
         ...fallbackItems,
         ...limitRecoveryItems,
+        ...providerOverloadRecoveryItems,
         ...extensionStatusItems,
         ...usageLimitsItems,
         ...projectCloneItems,
@@ -3154,6 +3188,7 @@ export default function ChatView(props: ChatViewProps) {
       ...feedbackBannerItems,
       ...fallbackItems,
       ...limitRecoveryItems,
+      ...providerOverloadRecoveryItems,
       ...extensionStatusItems,
       ...usageLimitsItems,
       ...projectCloneItems,
@@ -3571,6 +3606,14 @@ export default function ChatView(props: ChatViewProps) {
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
   const onComposerResumeStable = useStableCallback(onResume);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The banner is created before the resume hook and needs the latest imperative action.
+  useEffect(() => {
+    onResumeRef.current = onResume;
+    return () => {
+      onResumeRef.current = null;
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The ref is stable and the callback is the only changing input.
+  }, [onResume]);
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   // Read from the projection the footer renders, so the scroll below sees the new message.
   const pendingGuestMessageIds =

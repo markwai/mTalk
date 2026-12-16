@@ -576,6 +576,18 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
+    id: "auto-retry-overloaded-threads",
+    title: msg("Retry provider overloads"),
+    to: "/settings/threads",
+    searchTerms: [msg("provider busy overload retry overnight backoff")],
+  },
+  {
+    id: "overload-retry-window",
+    title: msg("Provider overload retry hours"),
+    to: "/settings/threads",
+    searchTerms: [msg("provider busy overload retry overnight hours")],
+  },
+  {
     id: "working-shelf",
     title: msg("Working section"),
     to: "/settings/general",

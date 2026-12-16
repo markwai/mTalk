@@ -53,6 +53,12 @@ export function threadErrorSummary(
   return {
     usageLimitResetAt:
       currentFailure?.class === "usage_limit" ? (currentFailure.resetAt ?? null) : null,
+    providerRecoveryAt:
+      currentFailure?.recoveryKind === "provider_overload"
+        ? (currentFailure.resetAt ?? null)
+        : null,
+    providerRecoveryKind:
+      currentFailure?.recoveryKind === "provider_overload" ? ("provider_overload" as const) : null,
     lastError: sessionError ?? failure?.message ?? null,
     lastErrorClass: currentFailure?.class ?? null,
     lastErrorCode: currentFailure?.code ?? null,
@@ -112,6 +118,21 @@ export function usageLimitBlockedRun(
   if (executed?.status !== "failed") return null;
   const summary = threadErrorSummary(latestRootProviderFailure(executed, turnItems), sessionError);
   return summary.lastErrorClass === "usage_limit" ? executed : null;
+}
+
+export function recoverableProviderBlockedRun(
+  runs: ReadonlyArray<OrchestrationV2Run>,
+  turnItems: ReadonlyArray<FailureScanTurnItem>,
+  sessionError: string | null,
+): OrchestrationV2Run | null {
+  const executed = latestExecutedRun(runs);
+  if (executed?.status !== "failed") return null;
+  const failure = latestRootProviderFailure(executed, turnItems);
+  const summary = threadErrorSummary(failure, sessionError);
+  return summary.lastErrorClass === "usage_limit" ||
+    summary.providerRecoveryKind === "provider_overload"
+    ? executed
+    : null;
 }
 
 /** Retains a limited run's outcome when higher-ordinal runs never started. */

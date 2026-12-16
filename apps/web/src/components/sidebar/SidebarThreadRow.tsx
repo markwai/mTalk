@@ -464,14 +464,29 @@ function SidebarThreadTooltip({
           <div
             className={cn(
               "flex min-w-0 items-center gap-2",
-              thread.runtime.lastErrorClass === "usage_limit" ? "text-warning" : "text-error",
+              (thread.runtime.providerRecoveryKind === "provider_overload" &&
+                thread.runtime.limitRecovery?.kind === "provider_overload" &&
+                thread.runtime.limitRecovery.autoResume === true &&
+                thread.runtime.limitRecovery.runId === thread.latestRun?.runId &&
+                Date.parse(thread.runtime.limitRecovery.resetAt) >
+                  Date.parse(thread.latestRun?.completedAt ?? "")) ||
+                thread.runtime.lastErrorClass === "usage_limit"
+                ? "text-warning"
+                : "text-error",
             )}
           >
             <CircleAlertIcon className="size-3 shrink-0 stroke-current" />
             <div className="min-w-0 truncate">
-              {thread.runtime.lastErrorClass === "usage_limit"
-                ? gt`Usage limit reached`
-                : gt`Error occurred`}
+              {thread.runtime.providerRecoveryKind === "provider_overload" &&
+              thread.runtime.limitRecovery?.kind === "provider_overload" &&
+              thread.runtime.limitRecovery.autoResume === true &&
+              thread.runtime.limitRecovery.runId === thread.latestRun?.runId &&
+              Date.parse(thread.runtime.limitRecovery.resetAt) >
+                Date.parse(thread.latestRun?.completedAt ?? "")
+                ? gt`Provider busy; retrying`
+                : thread.runtime.lastErrorClass === "usage_limit"
+                  ? gt`Usage limit reached`
+                  : gt`Error occurred`}
             </div>
           </div>
         ) : null}
