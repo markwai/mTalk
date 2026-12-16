@@ -41,6 +41,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
 import * as GitManager from "../git/GitManager.ts";
+import * as PreviewManager from "../preview/Manager.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
@@ -657,6 +658,7 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
     Layer.succeed(ServerSettings.ServerSettingsService, serverSettings),
     Layer.succeed(ServerActivation.ServerActivation, Deferred.await(activation)),
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
+    PreviewManager.layer.pipe(Layer.provide(Layer.succeed(SecureRandom.SecureRandom, testCrypto))),
     FileSystem.layerNoop({
       exists: (path) =>
         options.unreadablePaths?.includes(path)
@@ -1897,6 +1899,75 @@ describe("ThreadSettlementServiceV2 terminals", () => {
             .filter((id) => id === failing.id),
           [],
         );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("closes preview tabs for settled non-worktree threads and skips re-engaged ones", () =>
+    Effect.gen(function* () {
+      const settled = appThread("settled-preview-thread", "settled");
+      const reengaged = appThread("reengaged-preview-thread", "active");
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([]),
+        currentThreads: [settled, reengaged],
+      });
+
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadSettlementService.ThreadSettlementServiceV2;
+        const previews = yield* PreviewManager.PreviewManager;
+        const closed = yield* Queue.unbounded<string>();
+        yield* previews.registerBeforeClose((snapshots) =>
+          Effect.forEach(snapshots, (s) => Queue.offer(closed, s.threadId), { discard: true }),
+        );
+        yield* previews.open({ threadId: settled.id, url: "http://localhost:3000" });
+        yield* previews.open({ threadId: reengaged.id, url: "http://localhost:3001" });
+
+        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+        yield* fixture.publishEvent(settledEvent({ ...reengaged, settledOverride: "settled" }));
+        yield* fixture.publishEvent(settledEvent(settled));
+
+        assert.strictEqual(yield* Queue.take(closed), settled.id);
+        yield* Effect.yieldNow;
+        assert.strictEqual((yield* previews.list({ threadId: settled.id })).sessions.length, 0);
+        assert.strictEqual((yield* previews.list({ threadId: reengaged.id })).sessions.length, 1);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("does not block settle scripts behind a slow preview unload", () =>
+    Effect.gen(function* () {
+      const worktree = appThread("slow-preview-worktree", "settled", "/worktrees/slow-preview");
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([]),
+        currentThreads: [worktree],
+        existingWorktreePaths: ["/worktrees/slow-preview"],
+      });
+
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadSettlementService.ThreadSettlementServiceV2;
+        const previews = yield* PreviewManager.PreviewManager;
+        const releaseUnload = yield* Deferred.make<void>();
+        const unloadStarted = yield* Deferred.make<void>();
+        yield* previews.registerBeforeClose((snapshots) =>
+          snapshots.length === 0
+            ? Effect.void
+            : Deferred.succeed(unloadStarted, undefined).pipe(
+                Effect.andThen(Deferred.await(releaseUnload)),
+              ),
+        );
+        yield* previews.open({ threadId: worktree.id, url: "http://localhost:4000" });
+
+        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+        yield* fixture.publishEvent(settledEvent(worktree));
+
+        // The settle script starts even while preview unload is still blocked.
+        const run = yield* Queue.take(fixture.scriptRuns);
+        assert.strictEqual(run.threadId, worktree.id);
+        yield* Deferred.await(unloadStarted);
+        yield* Deferred.succeed(releaseUnload, undefined);
+        // Wait for the closed event to drain.
+        yield* Effect.yieldNow;
+        assert.strictEqual((yield* previews.list({ threadId: worktree.id })).sessions.length, 0);
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

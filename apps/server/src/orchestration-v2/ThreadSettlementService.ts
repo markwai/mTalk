@@ -31,6 +31,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as GitManager from "../git/GitManager.ts";
+import * as PreviewManager from "../preview/Manager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -360,6 +361,7 @@ export const make = Effect.gen(function* () {
     quietOpenReadAt.clear();
   });
   const terminals = yield* TerminalManager.TerminalManager;
+  const previews = yield* PreviewManager.PreviewManager;
   const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   // Repeated thread.settled retains settledAt; run the action only once per settlement.
   const settleActionRunAt = new Map<ThreadId, number>();
@@ -799,6 +801,7 @@ export const make = Effect.gen(function* () {
   // Settle scripts run one at a time: a script may clean up across the repository, and a burst of
   // settlements (a restart sweep, a bulk settle) would otherwise start one shell per thread at once.
   const settleScriptRuns = yield* FiberSet.make<void>();
+  const previewCloseRuns = yield* FiberSet.make<void>();
   const settleScriptSlot = yield* Semaphore.make(1);
   const pendingSettleScripts = yield* PendingSettleScripts.PendingSettleScripts;
 
@@ -904,6 +907,32 @@ export const make = Effect.gen(function* () {
       ),
   );
 
+  const closeSettledPreviews = Effect.fn("ThreadSettlementServiceV2.closeSettledPreviews")(
+    function* (threadId: ThreadId, expectedSettledAtMs: number | null) {
+      // Recheck right before closing: an unsettle or pin could arrive before this fiber runs.
+      const latest = yield* projections.getThread(threadId);
+      if (
+        latest.deletedAt !== null ||
+        latest.settledOverride !== "settled" ||
+        (expectedSettledAtMs !== null && toMillis(latest.settledAt) !== expectedSettledAtMs)
+      ) {
+        return;
+      }
+      yield* previews.close({ threadId });
+    },
+    (effect, threadId) =>
+      effect.pipe(
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterruptsOnly(cause),
+          (cause) =>
+            Effect.logWarning("closing previews for a settled thread failed", {
+              threadId,
+              cause: Cause.pretty(cause),
+            }),
+        ),
+      ),
+  );
+
   const cleanUpSettledThread = Effect.fn("ThreadSettlementServiceV2.cleanUpSettledThread")(
     function* (threadId: ThreadId) {
       const settled = yield* projections.getThread(threadId);
@@ -918,6 +947,10 @@ export const make = Effect.gen(function* () {
       // off the worktree while its terminals close.
       if (settledAt !== null) yield* pendingSettleScripts.enqueue(threadId, settledAt);
       yield* terminals.closeOnSettle({ threadId });
+      // Fork preview teardown so slow page unloads never stall the serial settlement stream or settle script.
+      yield* closeSettledPreviews(threadId, toMillis(settled.settledAt)).pipe(
+        FiberSet.run(previewCloseRuns),
+      );
       if (settledAt === null) return;
       yield* runSettleScript(threadId, settledAt).pipe(FiberSet.run(settleScriptRuns));
     },

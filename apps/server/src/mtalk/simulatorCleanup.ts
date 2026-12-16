@@ -14,13 +14,28 @@ import {
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import type { DeviceReadiness } from "../device/DeviceService.ts";
 import { threadHasQueuedTurnStart } from "../orchestration-v2/ThreadSettlementService.ts";
 import type { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
+import type { ProcessRunner } from "../processRunner.ts";
 
 type Row = NonNullable<DeviceServiceState["simulatorCleanup"]>[number];
+export interface PersistedSimulatorOwnership {
+  readonly deviceId: string;
+  readonly name: string;
+  readonly bootId: string;
+  readonly keepRunning: boolean;
+}
+export interface SimulatorOwnershipStore {
+  readonly load: Effect.Effect<ReadonlyArray<PersistedSimulatorOwnership>>;
+  readonly save: (entries: ReadonlyArray<PersistedSimulatorOwnership>) => Effect.Effect<void>;
+}
 export interface CleanupHost {
   readonly pressure: Effect.Effect<number | null>;
   readonly threadIdle: (id: ThreadId, since: number | null) => Effect.Effect<boolean>;
@@ -28,6 +43,90 @@ export interface CleanupHost {
     ready: DeviceReadiness,
     deviceId: string,
   ) => Effect.Effect<{ bootId: string | null; busy: boolean } | null>;
+  readonly inspectOffline?: (
+    deviceId: string,
+  ) => Effect.Effect<{ bootId: string | null; busy: boolean } | null>;
+  readonly ownership?: SimulatorOwnershipStore;
+}
+
+const SIMULATOR_UUID_RE = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
+export const SIMULATOR_OWNERSHIP_FILENAME = "simulator-cleanup-ownership.json";
+
+const PersistedSimulatorOwnershipSchema = Schema.Struct({
+  deviceId: Schema.String.check(Schema.isPattern(SIMULATOR_UUID_RE)),
+  name: Schema.String.check(Schema.isMinLength(1)),
+  bootId: Schema.String.check(Schema.isMinLength(1)),
+  keepRunning: Schema.Boolean,
+});
+const PersistedSimulatorOwnershipJsonSchema = Schema.fromJsonString(
+  Schema.Array(PersistedSimulatorOwnershipSchema),
+);
+const decodePersistedOwnership = Schema.decodeUnknownEffect(PersistedSimulatorOwnershipJsonSchema);
+const encodePersistedOwnership = Schema.encodeEffect(PersistedSimulatorOwnershipJsonSchema);
+
+function deduplicateOwnership(
+  entries: ReadonlyArray<PersistedSimulatorOwnership>,
+): ReadonlyArray<PersistedSimulatorOwnership> {
+  const seen = new Set<string>();
+  const unique: PersistedSimulatorOwnership[] = [];
+  for (const entry of entries) {
+    const key = entry.deviceId.toUpperCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(entry);
+  }
+  return unique;
+}
+
+export const makeFileSimulatorOwnershipStore = Effect.fn("SimulatorCleanup.makeOwnershipStore")(
+  function* (fs: FileSystem.FileSystem, path: Path.Path, stateDir: string) {
+    const filePath = path.join(stateDir, SIMULATOR_OWNERSHIP_FILENAME);
+    const writeLock = yield* Semaphore.make(1);
+    return {
+      load: fs.readFileString(filePath).pipe(
+        Effect.flatMap(decodePersistedOwnership),
+        Effect.map(deduplicateOwnership),
+        Effect.orElseSucceed(() => [] as ReadonlyArray<PersistedSimulatorOwnership>),
+      ),
+      save: (entries) =>
+        writeLock.withPermit(
+          Effect.gen(function* () {
+            const payload = `${yield* encodePersistedOwnership([...entries])}\n`;
+            const tmpPath = `${filePath}.tmp`;
+            yield* fs.makeDirectory(path.dirname(filePath), { recursive: true });
+            yield* fs.writeFileString(tmpPath, payload);
+            yield* fs.rename(tmpPath, filePath);
+          }).pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Could not persist simulator cleanup ownership", { cause }),
+            ),
+          ),
+        ),
+    } satisfies SimulatorOwnershipStore;
+  },
+);
+
+export function inspectSimulatorOffline(
+  runner: ProcessRunner["Service"],
+  deviceId: string,
+): Effect.Effect<{ bootId: string | null; busy: boolean } | null> {
+  const run: DeviceReadiness["run"] = (command, args, options) =>
+    runner
+      .run({
+        command,
+        args,
+        timeout: Duration.millis(options?.timeoutMs ?? 3000),
+        timeoutBehavior: "timedOutResult",
+      })
+      .pipe(
+        Effect.map((result) => ({
+          stdout: result.stdout,
+          stderr: result.stderr,
+          code: result.timedOut ? 124 : Number(result.code ?? 127),
+        })),
+        Effect.catch((cause) => Effect.succeed({ stdout: "", stderr: String(cause), code: 127 })),
+      );
+  return inspectSimulator({ run } as DeviceReadiness, deviceId);
 }
 
 // Look only at simulator and development tools. A new launchd_sim for the same UDID
@@ -136,10 +235,16 @@ export const inspectSimulator = Effect.fn("SimulatorCleanup.inspect")(function* 
 export function cleanupHost(
   projections: ProjectionStoreV2["Service"],
   pressure: CleanupHost["pressure"],
+  extras?: {
+    readonly ownership?: SimulatorOwnershipStore;
+    readonly inspectOffline?: CleanupHost["inspectOffline"];
+  },
 ): CleanupHost {
   return {
     pressure,
     inspect: inspectSimulator,
+    ...(extras?.inspectOffline ? { inspectOffline: extras.inspectOffline } : {}),
+    ...(extras?.ownership ? { ownership: extras.ownership } : {}),
     threadIdle: Effect.fn("SimulatorCleanup.threadIdle")(
       function* (id, since) {
         const thread = yield* projections.getThreadShell(id);
@@ -182,6 +287,7 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
   state: Effect.Effect<DeviceServiceState>;
   publish: (rows: ReadonlyArray<Row>) => Effect.Effect<void>;
   current: Effect.Effect<DeviceReadiness | null>;
+  ensureReady?: Effect.Effect<DeviceReadiness | null>;
   opening: (id: string) => boolean;
   retire: (sessions: ReadonlyArray<DeviceSession>) => Effect.Effect<void>;
   agentClaim: (name: string) => boolean;
@@ -197,6 +303,17 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
   const releasedOwners = new Map<string, Set<ThreadId>>();
   const sweeping = yield* Semaphore.make(1);
   let generation = 0;
+  const persistOwnership = () =>
+    host?.ownership
+      ? host.ownership.save(
+          [...rows.values()].map(({ deviceId, name, bootId, keepRunning }) => ({
+            deviceId,
+            name,
+            bootId,
+            keepRunning,
+          })),
+        )
+      : Effect.void;
   const update = (id: string, row?: Row, openGeneration = generation) =>
     Effect.suspend(() => {
       if (openGeneration !== generation) return Effect.void;
@@ -206,6 +323,10 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         reconnectUntil.delete(id);
         releasedOwners.delete(id);
       }
+      const ownershipChanged =
+        prior?.bootId !== row?.bootId ||
+        prior?.keepRunning !== row?.keepRunning ||
+        prior?.name !== row?.name;
       // Identity invalidates an in-flight check even when a short visit leaves no visible change.
       if (row) rows.set(id, row);
       else rows.delete(id);
@@ -216,8 +337,32 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         prior?.stopAt === row?.stopAt
       )
         return Effect.void;
-      return options.publish([...rows.values()]);
+      const publish = options.publish([...rows.values()]);
+      return ownershipChanged ? persistOwnership().pipe(Effect.andThen(publish)) : publish;
     });
+
+  // Restore boot-owned rows persisted across server restarts when device cleanup is still allowed.
+  if (host?.ownership) {
+    const saved = yield* host.ownership.load;
+    if (saved.length > 0) {
+      const settings = yield* options.settings.pipe(Effect.orElseSucceed(() => null));
+      if (settings?.enableDeviceSupport && settings.enableAgentDeviceAccess) {
+        for (const entry of saved) {
+          rows.set(entry.deviceId.toUpperCase(), {
+            deviceId: entry.deviceId,
+            name: entry.name,
+            bootId: entry.bootId,
+            keepRunning: entry.keepRunning,
+            idleSince: null,
+            stopAt: null,
+          });
+        }
+        yield* options.publish([...rows.values()]);
+      } else if (settings !== null) {
+        yield* host.ownership.save([]);
+      }
+    }
+  }
   const reset = (deviceId: string, expected?: Row) =>
     Effect.suspend(() => {
       const id = deviceId.toUpperCase();
@@ -335,7 +480,24 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
             : (row.idleSince ?? checkedAt);
         const level =
           !manual && minutes && settings.simulatorMemoryPressure ? yield* host.pressure : null;
-        const ready = yield* options.current;
+        let ready = yield* options.current;
+        if ((!ready?.listAgentSessions || !ready.releaseAgentSession) && host.inspectOffline) {
+          const offline = yield* host.inspectOffline(row.deviceId);
+          if (offline && offline.bootId !== row.bootId) {
+            if (rows.get(id) === row) yield* update(id);
+            return null;
+          }
+          // Only wake local readiness when a persisted boot is confirmed alive and cleanup needs daemon checks.
+          if (
+            offline?.bootId === row.bootId &&
+            options.ensureReady &&
+            settings.enableDeviceSupport &&
+            settings.enableAgentDeviceAccess &&
+            (manual || (!row.keepRunning && minutes !== null))
+          ) {
+            ready = yield* options.ensureReady;
+          }
+        }
         if (!ready?.listAgentSessions || !ready.releaseAgentSession || !unchanged()) return null;
         const daemon = yield* ready.listAgentSessions;
         const info = yield* host.inspect(ready, row.deviceId);
@@ -509,12 +671,13 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
     clear: () =>
       Effect.suspend(() => {
         generation++;
-        if (!rows.size) return Effect.void;
+        const hadRows = rows.size > 0;
         rows.clear();
         releasedOwners.clear();
         peers.clear();
         reconnectUntil.clear();
-        return options.publish([]);
+        const save = persistOwnership();
+        return hadRows ? save.pipe(Effect.andThen(options.publish([]))) : save;
       }),
   };
 });

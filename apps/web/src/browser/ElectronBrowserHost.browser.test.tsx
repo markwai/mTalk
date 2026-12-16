@@ -2,9 +2,11 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
+  INCOGNITO_BROWSER_PROFILE_ID,
   ThreadId,
   type ClientSettings,
   type DesktopPreviewBridge,
+  type DesktopPreviewTabState,
   type PreviewSessionSnapshot,
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -16,8 +18,12 @@ const mocks = vi.hoisted(() => ({
   setClientSettings: vi.fn<(settings: ClientSettings) => Promise<void>>(),
   createTab: vi.fn<DesktopPreviewBridge["createTab"]>(),
   closeTab: vi.fn<DesktopPreviewBridge["closeTab"]>(),
+  suspendTab: vi.fn<DesktopPreviewBridge["suspendTab"]>(),
   registerWebview: vi.fn<DesktopPreviewBridge["registerWebview"]>(),
   getPreviewConfig: vi.fn<DesktopPreviewBridge["getPreviewConfig"]>(),
+  setShown: vi.fn<DesktopPreviewBridge["setShown"]>(),
+  setCaptureDrawn: vi.fn<DesktopPreviewBridge["setCaptureDrawn"]>(),
+  stateListeners: new Set<(tabId: string, state: DesktopPreviewTabState) => void>(),
 }));
 
 vi.mock(import("~/env"), async (original) => ({ ...(await original()), isElectron: true }));
@@ -41,9 +47,17 @@ vi.mock(import("~/components/preview/previewBridge"), async (original) => ({
   previewBridge: {
     createTab: mocks.createTab,
     closeTab: mocks.closeTab,
+    suspendTab: mocks.suspendTab,
     registerWebview: mocks.registerWebview,
     getPreviewConfig: mocks.getPreviewConfig,
-    onStateChange: () => () => {},
+    setShown: mocks.setShown,
+    setCaptureDrawn: mocks.setCaptureDrawn,
+    onStateChange: (listener: (tabId: string, state: DesktopPreviewTabState) => void) => {
+      mocks.stateListeners.add(listener);
+      return () => {
+        mocks.stateListeners.delete(listener);
+      };
+    },
   } as never,
 }));
 
@@ -58,7 +72,10 @@ import {
 } from "~/hooks/useSettings";
 import { reconcilePreviewServerSessions, resetPreviewStateForTests } from "~/previewStateStore";
 import { AppAtomRegistryProvider } from "~/rpc/atomRegistry";
+import { useBrowserSurfaceStore } from "./browserSurfaceStore";
 import { ElectronBrowserHost } from "./ElectronBrowserHost";
+import { IDLE_WEBVIEW_HIBERNATION_MS } from "./HostedBrowserWebview";
+import { previewRuntimeTabId } from "./previewRuntimeTabId";
 
 const threadRef = scopeThreadRef(
   EnvironmentId.make("host-webview-order"),
@@ -80,7 +97,11 @@ function setup(): Disposable {
   mocks.setClientSettings.mockReset().mockResolvedValue(undefined);
   mocks.createTab.mockReset().mockResolvedValue(undefined);
   mocks.closeTab.mockReset().mockResolvedValue(undefined);
+  mocks.suspendTab.mockReset().mockResolvedValue({ suspended: false, resumeUrl: null });
   mocks.registerWebview.mockReset().mockResolvedValue(undefined);
+  mocks.setShown.mockReset().mockResolvedValue(undefined);
+  mocks.setCaptureDrawn.mockReset().mockResolvedValue(undefined);
+  mocks.stateListeners.clear();
   mocks.getPreviewConfig.mockReset().mockResolvedValue({
     partition: "persist:t3-preview-default",
     webPreferences: "contextIsolation=yes",
@@ -88,6 +109,7 @@ function setup(): Disposable {
   });
   return {
     [Symbol.dispose]() {
+      useBrowserSurfaceStore.setState({ byTabId: {}, activityByTabId: {} });
       resetPreviewStateForTests();
       __resetClientSettingsPersistenceForTests();
     },
@@ -160,5 +182,109 @@ describe("ElectronBrowserHost", () => {
     const after = webviews();
     expect(after).toHaveLength(2);
     expect(after.every((node, index) => node.isSameNode(before[index]!))).toBe(true);
+  });
+
+  it("hibernates an idle hidden human-opened tab without closing it and reloads its latest URL on revisit", async () => {
+    using _state = setup();
+    using _timers = fakeTimers();
+    const tabId = "tab_idle_hibernate";
+    const runtimeTabId = previewRuntimeTabId(threadRef, "server-a", tabId);
+    mocks.suspendTab.mockResolvedValue({
+      suspended: true,
+      resumeUrl: "https://example.com/navigated-page",
+    });
+
+    reconcilePreviewServerSessions(threadRef, {
+      sessions: [snapshot(tabId, "2026-01-01T00:00:01.000Z")],
+      serverEpoch: "server-a",
+      revision: 1,
+    });
+    await using screen = await renderHost();
+    const host = screen.container.querySelector("[data-electron-browser-host]")!;
+    expect(host.querySelectorAll("webview")).toHaveLength(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(IDLE_WEBVIEW_HIBERNATION_MS);
+    });
+
+    expect(mocks.suspendTab).toHaveBeenCalledWith(runtimeTabId);
+    expect(mocks.closeTab).not.toHaveBeenCalled();
+    expect(host.querySelectorAll("webview")).toHaveLength(0);
+    expect(
+      host
+        .querySelector(`[data-preview-viewport="${CSS.escape(runtimeTabId)}"]`)
+        ?.getAttribute("data-preview-hibernated"),
+    ).toBe("true");
+
+    // Showing the tab wakes the webview at the suspended resume URL.
+    await act(async () => {
+      const owner = Symbol("test-owner");
+      useBrowserSurfaceStore.getState().claim(runtimeTabId, owner, false);
+      useBrowserSurfaceStore
+        .getState()
+        .present(runtimeTabId, owner, { x: 0, y: 0, width: 800, height: 600 }, true, 0, 30);
+    });
+
+    const woken = host.querySelector("webview");
+    expect(woken).not.toBeNull();
+    expect(woken?.getAttribute("src")).toBe("https://example.com/navigated-page");
+    expect(
+      host
+        .querySelector(`[data-preview-viewport="${CSS.escape(runtimeTabId)}"]`)
+        ?.getAttribute("data-preview-hibernated"),
+    ).toBeNull();
+  });
+
+  it("never hibernates incognito tabs or tabs that become visible while suspend is in flight", async () => {
+    using _state = setup();
+    using _timers = fakeTimers();
+    const raceTabId = "tab_race_wake";
+    const incognitoTabId = "tab_incognito";
+    const raceRuntimeTabId = previewRuntimeTabId(threadRef, "server-a", raceTabId);
+
+    let resolveSuspend: ((value: { suspended: boolean; resumeUrl: string | null }) => void) | null =
+      null;
+    mocks.suspendTab.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSuspend = resolve;
+        }),
+    );
+
+    reconcilePreviewServerSessions(threadRef, {
+      sessions: [
+        snapshot(raceTabId, "2026-01-01T00:00:01.000Z"),
+        {
+          ...snapshot(incognitoTabId, "2026-01-01T00:00:02.000Z"),
+          profileId: INCOGNITO_BROWSER_PROFILE_ID,
+        },
+      ],
+      serverEpoch: "server-a",
+      revision: 1,
+    });
+    await using screen = await renderHost();
+    const host = screen.container.querySelector("[data-electron-browser-host]")!;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(IDLE_WEBVIEW_HIBERNATION_MS);
+    });
+
+    expect(mocks.suspendTab).toHaveBeenCalledTimes(1);
+    expect(mocks.suspendTab).toHaveBeenCalledWith(raceRuntimeTabId);
+
+    // User switches back to the tab while suspendTab is still in flight.
+    await act(async () => {
+      const owner = Symbol("test-owner-race");
+      useBrowserSurfaceStore.getState().claim(raceRuntimeTabId, owner, false);
+      useBrowserSurfaceStore
+        .getState()
+        .present(raceRuntimeTabId, owner, { x: 0, y: 0, width: 800, height: 600 }, true, 0, 30);
+      resolveSuspend?.({ suspended: true, resumeUrl: "https://example.com/fresh" });
+      await Promise.resolve();
+    });
+
+    const woken = host.querySelector(`[data-preview-tab="${CSS.escape(raceRuntimeTabId)}"]`);
+    expect(woken).not.toBeNull();
+    expect(woken?.getAttribute("src")).toBe("https://example.com/fresh");
   });
 });

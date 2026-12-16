@@ -1,7 +1,8 @@
-import type {
-  DesktopPreviewColorScheme,
-  PreviewViewportSetting,
-  ScopedThreadRef,
+import {
+  INCOGNITO_BROWSER_PROFILE_ID,
+  type DesktopPreviewColorScheme,
+  type PreviewViewportSetting,
+  type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { useShallow } from "zustand/react/shallow";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -59,6 +60,8 @@ declare global {
     webview: ElectronWebview;
   }
 }
+
+export const IDLE_WEBVIEW_HIBERNATION_MS = 30 * 60_000;
 
 export function HostedBrowserWebview(props: {
   readonly threadRef: ScopedThreadRef;
@@ -150,13 +153,81 @@ export function HostedBrowserWebview(props: {
 
   const [webviewGeneration, setWebviewGeneration] = useState(0);
   const [recoverySrc, setRecoverySrc] = useState(initialSrc);
+  const [suspended, setSuspended] = useState(false);
+  const unmountedRef = useRef(false);
+  const suspendingRef = useRef(false);
+  const suspendedRef = useRef(false);
   const active = presentation.visible && presentation.rect !== null;
   const shown = active || pictureInPicture;
+  const keepAlive = shown || backgroundActivity || recordingActive;
+  const canHibernate = !serverDriven && profileId !== INCOGNITO_BROWSER_PROFILE_ID;
+  if (suspended && (keepAlive || !canHibernate)) {
+    setSuspended(false);
+    setWebviewGeneration((generation) => generation + 1);
+  }
   const reportedShown = useEffectEvent(() => serverDriven && shown);
+  const readKeepAlive = useEffectEvent(() => keepAlive);
+  const readFallbackResumeUrl = useEffectEvent(() => initialUrl ?? initialSrc);
   const remountCrashedWebview = useEffectEvent(() => {
     setRecoverySrc(initialUrl ?? initialSrc);
     setWebviewGeneration((generation) => generation + 1);
   });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks component unmount so an in-flight hibernation does not update state after teardown
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+    };
+  }, []);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- suspends idle hidden human-opened webviews to reclaim renderer and GPU memory
+  useEffect(() => {
+    if (!clientSettingsHydrated || !config || !canHibernate || keepAlive || suspended) return;
+    const bridge = previewBridge;
+    if (!bridge?.suspendTab) return;
+    let effectCancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      timer = setTimeout(() => {
+        timer = null;
+        if (effectCancelled || unmountedRef.current || readKeepAlive()) return;
+        void (async () => {
+          const lease = tabLeaseRef.current;
+          if (!lease) return;
+          try {
+            await lease.ready;
+            if (effectCancelled || unmountedRef.current || readKeepAlive()) return;
+            suspendingRef.current = true;
+            const result = await bridge.suspendTab(runtimeTabId);
+            if (!result.suspended) {
+              if (!effectCancelled && !unmountedRef.current && !readKeepAlive()) schedule();
+              return;
+            }
+            if (unmountedRef.current) return;
+            const nextSrc = result.resumeUrl ?? readFallbackResumeUrl();
+            setRecoverySrc(nextSrc);
+            if (effectCancelled || readKeepAlive()) {
+              // Tab became active while main-process suspend was in flight; remount immediately.
+              setWebviewGeneration((generation) => generation + 1);
+              return;
+            }
+            suspendedRef.current = true;
+            setSuspended(true);
+          } catch {
+            if (!effectCancelled && !unmountedRef.current && !readKeepAlive()) schedule();
+          } finally {
+            suspendingRef.current = false;
+          }
+        })();
+      }, IDLE_WEBVIEW_HIBERNATION_MS);
+    };
+    schedule();
+    return () => {
+      effectCancelled = true;
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [canHibernate, clientSettingsHydrated, config, keepAlive, runtimeTabId, suspended]);
 
   const setWebviewRef = (node: HTMLElement | null) => {
     webviewRef.current = node as ElectronWebview | null;
@@ -166,7 +237,8 @@ export function HostedBrowserWebview(props: {
   useEffect(() => {
     const webview = webviewRef.current;
     const bridge = previewBridge;
-    if (!clientSettingsHydrated || !webview || !config || !bridge) return;
+    if (suspended || !clientSettingsHydrated || !webview || !config || !bridge) return;
+    suspendedRef.current = false;
     let disposed = false;
     let recoveryTimeout: ReturnType<typeof setTimeout> | null = null;
     let registeredWebContentsId: number | null = null;
@@ -188,7 +260,8 @@ export function HostedBrowserWebview(props: {
       })();
     };
     const recoverGuest = () => {
-      if (disposed || recoveryTimeout !== null) return;
+      if (disposed || recoveryTimeout !== null || suspendingRef.current || suspendedRef.current)
+        return;
       const recovery = planWebviewCrashRecovery(crashRecoveryRef.current, Date.now());
       if (!recovery) return;
       crashRecoveryRef.current = recovery.state;
@@ -215,6 +288,7 @@ export function HostedBrowserWebview(props: {
       if (changedTabId !== runtimeTabId || registeredWebContentsId === null) return;
       if (state.webContentsId !== null) return;
       registeredWebContentsId = null;
+      if (suspendingRef.current || suspendedRef.current) return;
       recoverGuest();
     });
     webview.addEventListener("did-attach", register);
@@ -237,6 +311,7 @@ export function HostedBrowserWebview(props: {
     clientSettingsHydrated,
     config,
     runtimeTabId,
+    suspended,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A crash recovery remounts the webview under a new key, so the listeners attach to the new element.
     webviewGeneration,
   ]);
@@ -390,6 +465,7 @@ export function HostedBrowserWebview(props: {
       onMouseDown={preventThumbButtonFocus}
       onMouseUp={(event) => takeThumbButtonNavigation(event, navigateThumb)}
       data-preview-rendering={renderingActive ? "active" : "suspended"}
+      data-preview-hibernated={suspended ? "true" : undefined}
       data-preview-viewport={runtimeTabId}
     >
       <div className="relative" style={{ width: layout.canvasWidth, height: layout.canvasHeight }}>
@@ -402,57 +478,59 @@ export function HostedBrowserWebview(props: {
             onChange={commitViewportChange}
           />
         ) : null}
-        <div
-          // Keyed here, not on the webview: a destroyed guest's element may already be detached.
-          key={webviewGeneration}
-          className="absolute"
-          style={{
-            left: layout.viewportX * fitScale,
-            top: layout.viewportY * fitScale,
-            width: layout.viewportWidth * fitScale,
-            height: layout.viewportHeight * fitScale,
-            transformStyle: viewportTransform && fullDetail ? "preserve-3d" : undefined,
-          }}
-        >
-          <webview
-            ref={setWebviewRef}
-            // Electron needs allowpopups at attachment. React drops boolean values for unknown attributes.
-            {...({ allowpopups: "true" } as unknown as { readonly allowpopups?: boolean })}
-            src={webviewGeneration === 0 ? initialSrc : recoverySrc}
-            partition={config.partition}
-            webpreferences={config.webPreferences}
-            {...(config.preloadUrl ? { preload: config.preloadUrl } : {})}
-            data-preview-tab={runtimeTabId}
-            data-preview-server-tab={tabId}
-            data-preview-viewport-mode={effectiveViewport._tag}
-            data-preview-viewport-key={browserViewportSettingKey(effectiveViewport)}
-            data-preview-css-width={
-              fittedSourceViewport
-                ? fittedSourceViewport.width
-                : effectiveViewport._tag === "fill"
-                  ? Math.max(1, Math.round(layout.viewportWidth / layoutZoomFactor))
-                  : effectiveViewport.width
-            }
-            data-preview-css-height={
-              fittedSourceViewport
-                ? fittedSourceViewport.height
-                : effectiveViewport._tag === "fill"
-                  ? Math.max(1, Math.round(layout.viewportHeight / layoutZoomFactor))
-                  : effectiveViewport.height
-            }
-            aria-hidden={active ? undefined : true}
-            className={cn(
-              "absolute top-0 left-0 flex overflow-hidden bg-white",
-              active && !layout.fillsPanel && "ring-1 ring-border/70 shadow-sm",
-            )}
+        {suspended ? null : (
+          <div
+            // Keyed here, not on the webview: a destroyed guest's element may already be detached.
+            key={webviewGeneration}
+            className="absolute"
             style={{
-              width: layout.viewportWidth / layout.viewportScale,
-              height: layout.viewportHeight / layout.viewportScale,
-              transform: viewportTransform,
-              transformOrigin: "top left",
+              left: layout.viewportX * fitScale,
+              top: layout.viewportY * fitScale,
+              width: layout.viewportWidth * fitScale,
+              height: layout.viewportHeight * fitScale,
+              transformStyle: viewportTransform && fullDetail ? "preserve-3d" : undefined,
             }}
-          />
-        </div>
+          >
+            <webview
+              ref={setWebviewRef}
+              // Electron needs allowpopups at attachment. React drops boolean values for unknown attributes.
+              {...({ allowpopups: "true" } as unknown as { readonly allowpopups?: boolean })}
+              src={webviewGeneration === 0 ? initialSrc : recoverySrc}
+              partition={config.partition}
+              webpreferences={config.webPreferences}
+              {...(config.preloadUrl ? { preload: config.preloadUrl } : {})}
+              data-preview-tab={runtimeTabId}
+              data-preview-server-tab={tabId}
+              data-preview-viewport-mode={effectiveViewport._tag}
+              data-preview-viewport-key={browserViewportSettingKey(effectiveViewport)}
+              data-preview-css-width={
+                fittedSourceViewport
+                  ? fittedSourceViewport.width
+                  : effectiveViewport._tag === "fill"
+                    ? Math.max(1, Math.round(layout.viewportWidth / layoutZoomFactor))
+                    : effectiveViewport.width
+              }
+              data-preview-css-height={
+                fittedSourceViewport
+                  ? fittedSourceViewport.height
+                  : effectiveViewport._tag === "fill"
+                    ? Math.max(1, Math.round(layout.viewportHeight / layoutZoomFactor))
+                    : effectiveViewport.height
+              }
+              aria-hidden={active ? undefined : true}
+              className={cn(
+                "absolute top-0 left-0 flex overflow-hidden bg-white",
+                active && !layout.fillsPanel && "ring-1 ring-border/70 shadow-sm",
+              )}
+              style={{
+                width: layout.viewportWidth / layout.viewportScale,
+                height: layout.viewportHeight / layout.viewportScale,
+                transform: viewportTransform,
+                transformOrigin: "top left",
+              }}
+            />
+          </div>
+        )}
         {active && effectiveViewport._tag !== "fill" && !fittedSourceViewport ? (
           <>
             <BrowserViewportResizeHandles

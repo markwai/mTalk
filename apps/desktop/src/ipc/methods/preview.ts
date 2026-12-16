@@ -22,6 +22,7 @@ import {
   DesktopPreviewClearDataInputSchema,
   DesktopPreviewImportCookiesInputSchema,
   DesktopPreviewCreateTabInputSchema,
+  DesktopPreviewSuspendTabResultSchema,
   DesktopPreviewTabInputSchema,
   DesktopPreviewTunnelAccessResolutionInputSchema,
   DesktopPortForwardInputSchema,
@@ -109,6 +110,16 @@ const closeTab = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.preview.closeTab")(function* ({ tabId }) {
     const manager = yield* PreviewManager.PreviewManager;
     yield* manager.closeTab(tabId);
+  }),
+});
+
+const suspendTab = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_SUSPEND_TAB_CHANNEL,
+  payload: DesktopPreviewTabInputSchema,
+  result: DesktopPreviewSuspendTabResultSchema,
+  handler: Effect.fn("desktop.ipc.preview.suspendTab")(function* ({ tabId }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    return yield* manager.suspendTab(tabId);
   }),
 });
 
@@ -561,6 +572,7 @@ export const methods = [
   updateAnnotationVoice,
   createTab,
   closeTab,
+  suspendTab,
   registerWebview,
   navigate,
   goBack,
