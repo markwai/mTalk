@@ -2049,7 +2049,12 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       wc.getURL(),
     ).pipe(Effect.orElseSucceed(() => ""));
     const navUrl = tab.navStatus.kind === "Idle" ? null : tab.navStatus.url;
-    const resumeUrl = liveUrl && liveUrl !== "about:blank" ? liveUrl : navUrl;
+    const resumeUrl =
+      tab.navStatus.kind === "LoadFailed"
+        ? navUrl
+        : liveUrl && liveUrl !== "about:blank" && !liveUrl.startsWith("chrome-error://")
+          ? liveUrl
+          : navUrl;
     yield* Effect.all([detachControlSession(webContentsId), detachListeners(webContentsId)], {
       concurrency: 2,
       discard: true,
@@ -2452,10 +2457,22 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
       else leavingGuests.delete(wc.id);
     });
-  const refresh = (tabId: string) => leavePage("refresh", tabId, (wc) => wc.reload());
+  const reloadOrWake = Effect.fn("PreviewManager.reloadOrWake")(function* (
+    operation: "refresh" | "hardReload",
+    tabId: string,
+    use: (wc: Electron.WebContents) => void,
+  ) {
+    const tab = (yield* SynchronizedRef.get(tabsRef)).get(tabId);
+    if (tab && tab.webContentsId == null && tab.navStatus.kind !== "Idle") {
+      yield* navigate(tabId, tab.navStatus.url);
+      return;
+    }
+    yield* leavePage(operation, tabId, use);
+  });
+  const refresh = (tabId: string) => reloadOrWake("refresh", tabId, (wc) => wc.reload());
   const stopLoading = (tabId: string) => withWebContents("stopLoading", tabId, (wc) => wc.stop());
   const hardReload = (tabId: string) =>
-    leavePage("hardReload", tabId, (wc) => wc.reloadIgnoringCache());
+    reloadOrWake("hardReload", tabId, (wc) => wc.reloadIgnoringCache());
   const findInPage = (
     tabId: string,
     text: string,
@@ -4403,6 +4420,8 @@ export const make = Effect.gen(function* PreviewManagerMake() {
       const finishDownload = () => {
         if (completed) return;
         completed = true;
+        item.off?.("done", finishDownload);
+        if (!source.isDestroyed?.()) source.off?.("destroyed", finishDownload);
         const remaining = (activeDownloadCounts.get(sourceId) ?? 1) - 1;
         if (remaining <= 0) activeDownloadCounts.delete(sourceId);
         else activeDownloadCounts.set(sourceId, remaining);

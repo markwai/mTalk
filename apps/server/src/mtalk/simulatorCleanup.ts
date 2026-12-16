@@ -126,13 +126,13 @@ export function inspectSimulatorOffline(
         })),
         Effect.catch((cause) => Effect.succeed({ stdout: "", stderr: String(cause), code: 127 })),
       );
-  return inspectSimulator({ run } as DeviceReadiness, deviceId);
+  return inspectSimulator({ run }, deviceId);
 }
 
 // Look only at simulator and development tools. A new launchd_sim for the same UDID
 // is a different boot, even when it appears between two successive device listings.
 export const inspectSimulator = Effect.fn("SimulatorCleanup.inspect")(function* (
-  ready: DeviceReadiness,
+  ready: Pick<DeviceReadiness, "run" | "hubPid" | "agentDaemonPid">,
   deviceId: string,
 ) {
   const ids = yield* ready.run(
@@ -302,18 +302,32 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
   const stopping = new Map<string, Deferred.Deferred<void>>();
   const releasedOwners = new Map<string, Set<ThreadId>>();
   const sweeping = yield* Semaphore.make(1);
+  const persistLock = yield* Semaphore.make(1);
+  const wakeFailedBoots = new Set<string>();
+  let persistedNonEmpty = false;
   let generation = 0;
+  const clearWakeFailure = (id: string) => {
+    const prefix = `${id}:`;
+    for (const key of wakeFailedBoots) {
+      if (key.startsWith(prefix)) wakeFailedBoots.delete(key);
+    }
+  };
   const persistOwnership = () =>
     host?.ownership
-      ? host.ownership.save(
-          [...rows.values()].map(({ deviceId, name, bootId, keepRunning }) => ({
-            deviceId,
-            name,
-            bootId,
-            keepRunning,
-          })),
+      ? persistLock.withPermit(
+          Effect.suspend(() => {
+            const snapshot = [...rows.values()].map(({ deviceId, name, bootId, keepRunning }) => ({
+              deviceId,
+              name,
+              bootId,
+              keepRunning,
+            }));
+            persistedNonEmpty = snapshot.length > 0;
+            return host.ownership!.save(snapshot);
+          }),
         )
       : Effect.void;
+  const publishCurrent = Effect.suspend(() => options.publish([...rows.values()]));
   const update = (id: string, row?: Row, openGeneration = generation) =>
     Effect.suspend(() => {
       if (openGeneration !== generation) return Effect.void;
@@ -322,29 +336,34 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         peers.delete(id);
         reconnectUntil.delete(id);
         releasedOwners.delete(id);
+        clearWakeFailure(id);
       }
       const ownershipChanged =
         prior?.bootId !== row?.bootId ||
         prior?.keepRunning !== row?.keepRunning ||
         prior?.name !== row?.name;
+      if (ownershipChanged) clearWakeFailure(id);
       // Identity invalidates an in-flight check even when a short visit leaves no visible change.
       if (row) rows.set(id, row);
       else rows.delete(id);
       if (
         prior?.bootId === row?.bootId &&
+        prior?.name === row?.name &&
         prior?.keepRunning === row?.keepRunning &&
         prior?.idleSince === row?.idleSince &&
         prior?.stopAt === row?.stopAt
       )
         return Effect.void;
-      const publish = options.publish([...rows.values()]);
-      return ownershipChanged ? persistOwnership().pipe(Effect.andThen(publish)) : publish;
+      return ownershipChanged
+        ? persistOwnership().pipe(Effect.andThen(publishCurrent))
+        : publishCurrent;
     });
 
   // Restore boot-owned rows persisted across server restarts when device cleanup is still allowed.
   if (host?.ownership) {
     const saved = yield* host.ownership.load;
     if (saved.length > 0) {
+      persistedNonEmpty = true;
       const settings = yield* options.settings.pipe(Effect.orElseSucceed(() => null));
       if (settings?.enableDeviceSupport && settings.enableAgentDeviceAccess) {
         for (const entry of saved) {
@@ -357,15 +376,16 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
             stopAt: null,
           });
         }
-        yield* options.publish([...rows.values()]);
+        yield* publishCurrent;
       } else if (settings !== null) {
-        yield* host.ownership.save([]);
+        yield* persistOwnership();
       }
     }
   }
   const reset = (deviceId: string, expected?: Row) =>
     Effect.suspend(() => {
       const id = deviceId.toUpperCase();
+      clearWakeFailure(id);
       const row = rows.get(id);
       if (expected && row !== expected) return Effect.void;
       return row ? update(id, { ...row, idleSince: null, stopAt: null }) : Effect.void;
@@ -483,19 +503,38 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         let ready = yield* options.current;
         if ((!ready?.listAgentSessions || !ready.releaseAgentSession) && host.inspectOffline) {
           const offline = yield* host.inspectOffline(row.deviceId);
-          if (offline && offline.bootId !== row.bootId) {
+          if (!offline) return null;
+          if (offline.bootId !== row.bootId) {
             if (rows.get(id) === row) yield* update(id);
             return null;
           }
-          // Only wake local readiness when a persisted boot is confirmed alive and cleanup needs daemon checks.
+          if (row.keepRunning || peers.get(id)?.size || offline.busy) return null;
+          if ((reconnectUntil.get(id) ?? 0) > (yield* Clock.currentTimeMillis)) return null;
+          const offlineStopAt = minutes === null ? null : deadline(minutes, level, since);
           if (
-            offline?.bootId === row.bootId &&
+            !manual &&
+            (offlineStopAt === null || (yield* Clock.currentTimeMillis) < offlineStopAt)
+          ) {
+            if (unchanged()) yield* update(id, { ...row, idleSince: since, stopAt: offlineStopAt });
+            return "reschedule" as const;
+          }
+          // Only wake local readiness once the idle deadline has elapsed (or manual stop was requested).
+          const wakeKey = `${id}:${row.bootId}`;
+          if (!manual && wakeFailedBoots.has(wakeKey)) {
+            return "reschedule" as const;
+          }
+          if (
             options.ensureReady &&
             settings.enableDeviceSupport &&
             settings.enableAgentDeviceAccess &&
             (manual || (!row.keepRunning && minutes !== null))
           ) {
             ready = yield* options.ensureReady;
+            if (!ready?.listAgentSessions || !ready.releaseAgentSession) {
+              if (!manual) wakeFailedBoots.add(wakeKey);
+              return "reschedule" as const;
+            }
+            wakeFailedBoots.delete(wakeKey);
           }
         }
         if (!ready?.listAgentSessions || !ready.releaseAgentSession || !unchanged()) return null;
@@ -676,8 +715,10 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         releasedOwners.clear();
         peers.clear();
         reconnectUntil.clear();
+        wakeFailedBoots.clear();
+        if (!hadRows && !persistedNonEmpty) return Effect.void;
         const save = persistOwnership();
-        return hadRows ? save.pipe(Effect.andThen(options.publish([]))) : save;
+        return hadRows ? save.pipe(Effect.andThen(publishCurrent)) : save;
       }),
   };
 });

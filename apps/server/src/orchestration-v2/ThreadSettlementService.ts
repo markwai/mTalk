@@ -365,6 +365,7 @@ export const make = Effect.gen(function* () {
   const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   // Repeated thread.settled retains settledAt; run the action only once per settlement.
   const settleActionRunAt = new Map<ThreadId, number>();
+  const previewCloseRunAt = new Map<ThreadId, number>();
   const noPullRequestRechecks = makeNoPullRequestRechecks();
 
   const sweep = Effect.fn("ThreadSettlementServiceV2.sweep")(function* (
@@ -918,7 +919,10 @@ export const make = Effect.gen(function* () {
       ) {
         return;
       }
-      yield* previews.close({ threadId });
+      const closed = yield* previews.close({ threadId }).pipe(Effect.timeoutOption("15 seconds"));
+      if (Option.isNone(closed)) {
+        yield* Effect.logWarning("closing previews for a settled thread timed out", { threadId });
+      }
     },
     (effect, threadId) =>
       effect.pipe(
@@ -937,20 +941,22 @@ export const make = Effect.gen(function* () {
     function* (threadId: ThreadId) {
       const settled = yield* projections.getThread(threadId);
       if (settled.deletedAt !== null || settled.settledOverride !== "settled") return;
+      const settledAtMs = toMillis(settled.settledAt);
       const settledAt =
         settled.worktreePath !== null &&
         settled.settledAt !== null &&
-        settleActionRunAt.get(threadId) !== toMillis(settled.settledAt)
+        settleActionRunAt.get(threadId) !== settledAtMs
           ? settled.settledAt
           : null;
       // The settlement's write persisted the queue entry; marking it here keeps storage cleanup
       // off the worktree while its terminals close.
       if (settledAt !== null) yield* pendingSettleScripts.enqueue(threadId, settledAt);
       yield* terminals.closeOnSettle({ threadId });
-      // Fork preview teardown so slow page unloads never stall the serial settlement stream or settle script.
-      yield* closeSettledPreviews(threadId, toMillis(settled.settledAt)).pipe(
-        FiberSet.run(previewCloseRuns),
-      );
+      // Fork preview teardown once per settlement so slow unloads never stall settlement or close reopened tabs.
+      if (settledAtMs === null || previewCloseRunAt.get(threadId) !== settledAtMs) {
+        if (settledAtMs !== null) previewCloseRunAt.set(threadId, settledAtMs);
+        yield* closeSettledPreviews(threadId, settledAtMs).pipe(FiberSet.run(previewCloseRuns));
+      }
       if (settledAt === null) return;
       yield* runSettleScript(threadId, settledAt).pipe(FiberSet.run(settleScriptRuns));
     },

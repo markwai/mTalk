@@ -2643,6 +2643,7 @@ describe("PreviewManager", () => {
               isDevToolsOpened: () => devTools,
               isLoading: () => loading,
               once: vi.fn(),
+              off: vi.fn(),
             });
             const serverWc = Object.assign(makeTestStillImageWebContents(vi.fn()), {
               id: 602,
@@ -2720,10 +2721,65 @@ describe("PreviewManager", () => {
               resumeUrl: null,
             });
             downloadItem.emit("done");
+            expect(wc.off).toHaveBeenCalledWith("destroyed", expect.any(Function));
 
             expect(yield* manager.suspendTab("tab_busy")).toEqual({
               suspended: true,
               resumeUrl: "https://example.com/app",
+            });
+          }),
+        ),
+    );
+
+    effectIt.effect(
+      "ignores chrome-error URLs on suspended LoadFailed tabs and wakes them on refresh or hardReload",
+      () =>
+        withManager((manager) =>
+          Effect.gen(function* () {
+            const wc = Object.assign(makeTestStillImageWebContents(vi.fn()), {
+              id: 701,
+              getURL: () => "chrome-error://chromewebdata/",
+              getTitle: () => "",
+              isLoading: () => false,
+            });
+            fromId.mockImplementation((id) => (id === 701 ? wc : null));
+            const updates: Array<PreviewManager.PreviewTabState> = [];
+            yield* manager.subscribeStateChanges((tabId, state) =>
+              Effect.sync(() => {
+                if (tabId === "tab_failed") updates.push(state);
+              }),
+            );
+            yield* manager.createTab("tab_failed");
+            yield* manager.registerWebview("tab_failed", 701);
+            const didFailLoad = (
+              vi.mocked(wc.on).mock.calls as ReadonlyArray<ReadonlyArray<unknown>>
+            ).find(([event]) => event === "did-fail-load")?.[1] as
+              | ((
+                  event: unknown,
+                  code: number,
+                  description: string,
+                  url: string,
+                  isMainFrame: boolean,
+                ) => void)
+              | undefined;
+            didFailLoad?.({}, -102, "ERR_CONNECTION_REFUSED", "http://localhost:3000/", true);
+
+            const result = yield* manager.suspendTab("tab_failed");
+            expect(result).toEqual({
+              suspended: true,
+              resumeUrl: "http://localhost:3000/",
+            });
+
+            yield* manager.refresh("tab_failed");
+            expect(updates.at(-1)?.navStatus).toMatchObject({
+              kind: "Loading",
+              url: "http://localhost:3000/",
+            });
+
+            yield* manager.hardReload("tab_failed");
+            expect(updates.at(-1)?.navStatus).toMatchObject({
+              kind: "Loading",
+              url: "http://localhost:3000/",
             });
           }),
         ),

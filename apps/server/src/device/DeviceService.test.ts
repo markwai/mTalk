@@ -1403,7 +1403,25 @@ describe("idle simulator cleanup", () => {
           },
         ]);
 
+        // Keep-running toggle updates persisted ownership, and disabling device support clears it.
+        yield* first.service.simulatorCleanup({
+          deviceId,
+          bootId: "123-Mon Dec 14 16:30:26 2026",
+          action: "keep",
+        });
+        expect(saved[0]?.keepRunning).toBe(true);
+        yield* first.service.configure({ enabled: false });
+        expect(saved).toEqual([]);
+
         // Restart when the saved boot is gone: offline inspect prunes it without starting the hub.
+        saved = [
+          {
+            deviceId,
+            name: "iPhone",
+            bootId: "123-Mon Dec 14 16:30:26 2026",
+            keepRunning: false,
+          },
+        ];
         const restartedPruned = yield* fixture(
           undefined,
           undefined,
@@ -1432,7 +1450,45 @@ describe("idle simulator cleanup", () => {
         expect(saved).toEqual([]);
         expect(restartedPruned.agentStarts).toEqual([]);
 
-        // Restart when the saved boot IS still alive: sweep wakes readiness and stops it after idle timeout.
+        // Restart when the saved boot is kept running or auto-stop is off: never wakes readiness.
+        saved = [
+          {
+            deviceId,
+            name: "iPhone",
+            bootId: "123-Mon Dec 14 16:30:26 2026",
+            keepRunning: true,
+          },
+        ];
+        const restartedKept = yield* fixture(
+          undefined,
+          undefined,
+          false,
+          undefined,
+          false,
+          undefined,
+          {
+            cleanup: {
+              pressure: Effect.succeed(null),
+              threadIdle: () => Effect.succeed(true),
+              inspect: inspectSimulator,
+              inspectOffline: () =>
+                Effect.succeed({ bootId: "123-Mon Dec 14 16:30:26 2026", busy: false }),
+              ownership,
+            },
+            initialSettings: {
+              enableDeviceSupport: true,
+              enableAgentDeviceAccess: true,
+              simulatorIdleMinutes: 30,
+            },
+          },
+        );
+        yield* restartedKept.service.sweepSimulators;
+        yield* TestClock.adjust(30 * 60_000);
+        yield* restartedKept.service.sweepSimulators;
+        expect(restartedKept.agentStarts).toEqual([]);
+
+        // Restart when the saved boot IS still alive: tracks idle deadline offline without waking,
+        // then wakes readiness only once the 30m deadline elapses and stops it.
         saved = [
           {
             deviceId,
@@ -1467,11 +1523,67 @@ describe("idle simulator cleanup", () => {
           },
         );
         yield* restartedLive.service.sweepSimulators;
-        expect(restartedLive.agentStarts.length).toBeGreaterThan(0);
+        expect(restartedLive.agentStarts).toEqual([]);
+        expect((yield* restartedLive.service.state).simulatorCleanup?.[0]?.stopAt).toBe(
+          60 * 60_000,
+        );
         yield* TestClock.adjust(30 * 60_000);
         yield* restartedLive.service.sweepSimulators;
+        expect(restartedLive.agentStarts.length).toBe(1);
         expect(restartedLive.requests.some((url) => url.endsWith("/shutdown"))).toBe(true);
         expect(saved).toEqual([]);
+
+        // Failed readiness wake backs off for that bootId instead of retrying on every sweep.
+        saved = [
+          {
+            deviceId,
+            name: "iPhone",
+            bootId: "123-Mon Dec 14 16:30:26 2026",
+            keepRunning: false,
+          },
+        ];
+        const restartedWakeFail = yield* fixture(
+          undefined,
+          undefined,
+          false,
+          new DeviceHost.AgentDeviceStartError({
+            hostId: LOCAL_DEVICE_HOST_ID,
+            stateDir: "/tmp/mtalk-sim-fail",
+            exitCode: 1,
+            reason: "command_failed",
+            cause: new Error("daemon missing"),
+          }),
+          false,
+          undefined,
+          {
+            cleanup: {
+              pressure: Effect.succeed(null),
+              threadIdle: () => Effect.succeed(true),
+              inspect: inspectSimulator,
+              inspectOffline: () =>
+                Effect.succeed({ bootId: "123-Mon Dec 14 16:30:26 2026", busy: false }),
+              ownership,
+            },
+            initialSettings: {
+              enableDeviceSupport: true,
+              enableAgentDeviceAccess: true,
+              simulatorIdleMinutes: 30,
+            },
+          },
+        );
+        const failedStatuses: Array<string> = [];
+        const statusSub = yield* restartedWakeFail.service.subscribe;
+        yield* restartedWakeFail.service.sweepSimulators;
+        yield* TestClock.adjust(30 * 60_000);
+        yield* restartedWakeFail.service.sweepSimulators;
+        yield* restartedWakeFail.service.sweepSimulators;
+        for (const update of yield* PubSub.takeAll(statusSub)) {
+          const status = update.hostStatuses[LOCAL_DEVICE_HOST_ID]?.status;
+          if (status === "failed") failedStatuses.push(status);
+        }
+        // ensureAgentReady failed once at the deadline and backed off on the subsequent sweep.
+        expect(failedStatuses).toEqual(["failed"]);
+        expect(restartedWakeFail.agentStarts).toEqual([]);
       }),
   );
 

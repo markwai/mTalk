@@ -1903,35 +1903,53 @@ describe("ThreadSettlementServiceV2 terminals", () => {
     }),
   );
 
-  it.effect("closes preview tabs for settled non-worktree threads and skips re-engaged ones", () =>
-    Effect.gen(function* () {
-      const settled = appThread("settled-preview-thread", "settled");
-      const reengaged = appThread("reengaged-preview-thread", "active");
-      const fixture = yield* makeHarness({
-        snapshot: makeSnapshot([]),
-        currentThreads: [settled, reengaged],
-      });
+  it.effect(
+    "closes preview tabs once per settlement, skips re-engaged threads in the forked recheck, and ignores repeated settled events",
+    () =>
+      Effect.gen(function* () {
+        const settled = appThread("settled-preview-thread", "settled");
+        const raced = appThread("raced-preview-thread", "settled");
+        const currentThreads: Array<OrchestrationV2AppThread> = [settled, raced];
+        const fixture = yield* makeHarness({
+          snapshot: makeSnapshot([]),
+          currentThreads,
+          onCloseIdle: () =>
+            Effect.sync(() => {
+              // Simulate an unsettle arriving after cleanUpSettledThread's read, before the forked preview close runs.
+              if (currentThreads[1]?.settledOverride === "settled") {
+                currentThreads[1] = { ...raced, settledOverride: "active" };
+              }
+            }),
+        });
 
-      yield* Effect.gen(function* () {
-        const service = yield* ThreadSettlementService.ThreadSettlementServiceV2;
-        const previews = yield* PreviewManager.PreviewManager;
-        const closed = yield* Queue.unbounded<string>();
-        yield* previews.registerBeforeClose((snapshots) =>
-          Effect.forEach(snapshots, (s) => Queue.offer(closed, s.threadId), { discard: true }),
-        );
-        yield* previews.open({ threadId: settled.id, url: "http://localhost:3000" });
-        yield* previews.open({ threadId: reengaged.id, url: "http://localhost:3001" });
+        yield* Effect.gen(function* () {
+          const service = yield* ThreadSettlementService.ThreadSettlementServiceV2;
+          const previews = yield* PreviewManager.PreviewManager;
+          const events = yield* previews.subscribeEvents;
+          const takeClosedThread = Effect.gen(function* () {
+            for (;;) {
+              const event = yield* PubSub.take(events);
+              if (event.type === "closed") return event.threadId;
+            }
+          });
+          yield* previews.open({ threadId: settled.id, url: "http://localhost:3000" });
+          yield* previews.open({ threadId: raced.id, url: "http://localhost:3001" });
 
-        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
-        yield* fixture.publishEvent(settledEvent({ ...reengaged, settledOverride: "settled" }));
-        yield* fixture.publishEvent(settledEvent(settled));
+          yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+          yield* fixture.publishEvent(settledEvent(raced));
+          yield* fixture.publishEvent(settledEvent(settled));
 
-        assert.strictEqual(yield* Queue.take(closed), settled.id);
-        yield* Effect.yieldNow;
-        assert.strictEqual((yield* previews.list({ threadId: settled.id })).sessions.length, 0);
-        assert.strictEqual((yield* previews.list({ threadId: reengaged.id })).sessions.length, 1);
-      }).pipe(Effect.provide(fixture.layer));
-    }),
+          assert.strictEqual(yield* takeClosedThread, settled.id);
+          assert.strictEqual((yield* previews.list({ threadId: settled.id })).sessions.length, 0);
+          assert.strictEqual((yield* previews.list({ threadId: raced.id })).sessions.length, 1);
+
+          // A repeated thread.settled event for the same settledAt does not close a tab reopened later.
+          yield* previews.open({ threadId: settled.id, url: "http://localhost:3002" });
+          yield* fixture.publishEvent(settledEvent(settled));
+          yield* Queue.take(fixture.closedIdle);
+          assert.strictEqual((yield* previews.list({ threadId: settled.id })).sessions.length, 1);
+        }).pipe(Effect.provide(fixture.layer));
+      }),
   );
 
   it.effect("does not block settle scripts behind a slow preview unload", () =>
@@ -1946,6 +1964,7 @@ describe("ThreadSettlementServiceV2 terminals", () => {
       yield* Effect.gen(function* () {
         const service = yield* ThreadSettlementService.ThreadSettlementServiceV2;
         const previews = yield* PreviewManager.PreviewManager;
+        const events = yield* previews.subscribeEvents;
         const releaseUnload = yield* Deferred.make<void>();
         const unloadStarted = yield* Deferred.make<void>();
         yield* previews.registerBeforeClose((snapshots) =>
@@ -1965,8 +1984,10 @@ describe("ThreadSettlementServiceV2 terminals", () => {
         assert.strictEqual(run.threadId, worktree.id);
         yield* Deferred.await(unloadStarted);
         yield* Deferred.succeed(releaseUnload, undefined);
-        // Wait for the closed event to drain.
-        yield* Effect.yieldNow;
+        for (;;) {
+          const event = yield* PubSub.take(events);
+          if (event.type === "closed" && event.threadId === worktree.id) break;
+        }
         assert.strictEqual((yield* previews.list({ threadId: worktree.id })).sessions.length, 0);
       }).pipe(Effect.provide(fixture.layer));
     }),

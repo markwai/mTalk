@@ -209,6 +209,7 @@ export function HostedBrowserWebview(props: {
             setRecoverySrc(nextSrc);
             if (effectCancelled || readKeepAlive()) {
               // Tab became active while main-process suspend was in flight; remount immediately.
+              crashRecoveryRef.current = INITIAL_WEBVIEW_CRASH_RECOVERY_STATE;
               setWebviewGeneration((generation) => generation + 1);
               return;
             }
