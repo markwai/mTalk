@@ -176,13 +176,23 @@ function main() {
     process.exit(0);
   }
 
+  if (
+    git(["status", "--porcelain"]) !== "" ||
+    gitRun(["rev-parse", "--verify", "-q", "MERGE_HEAD"]).status === 0
+  ) {
+    console.error(
+      "The checkout has local changes or an unfinished merge. Sync from a clean checkout.",
+    );
+    process.exit(1);
+  }
+
   if (!values["in-place"]) {
     const suffix = values["upstream-sha"] ? `-${upstreamHead.slice(0, 10)}` : "";
     const branch = `sync/upstream-${dateStr}${suffix}`;
     console.log(`==> Creating branch ${branch}...`);
     const checkout = gitRun(["checkout", "-b", branch]);
     if (checkout.status !== 0) {
-      console.error(checkout.stderr);
+      console.error(checkout.error?.message ?? checkout.stderr);
       process.exit(1);
     }
   }
@@ -201,14 +211,15 @@ function main() {
   // Auto-resolve mechanical deletions in stripped paths.
   const unmergedRaw = git(["diff", "--name-only", "--diff-filter=U"]);
   const unmerged = unmergedRaw ? unmergedRaw.split("\n").filter(Boolean) : [];
+  if (merge.error !== undefined || (merge.status !== 0 && unmerged.length === 0)) {
+    console.error("Merge failed without unmerged paths:", merge.error?.message ?? merge.stderr);
+    process.exit(1);
+  }
   const remainingConflicts: string[] = [];
 
   for (const file of unmerged) {
-    if (isMechanicalDeletePath(file)) {
-      gitRun(["rm", "-rf", "--", file]);
-    } else {
-      remainingConflicts.push(file);
-    }
+    const deleted = isMechanicalDeletePath(file) && gitRun(["rm", "-rf", "--", file]).status === 0;
+    if (!deleted) remainingConflicts.push(file);
   }
 
   // Always run mechanical stripper to keep removed paths & forbidden deps clean.
@@ -270,11 +281,6 @@ function main() {
     for (const f of remainingConflicts) console.error(`  - ${f}`);
     console.error("Resolve conflicts, run `vp run check:mtalk`, then commit the merge.");
     process.exit(2);
-  }
-
-  if (merge.status !== 0 && unmerged.length === 0) {
-    console.error("Merge failed without unmerged paths:", merge.stderr);
-    process.exit(1);
   }
 
   // Re-revert opted-out commits from mtalk/upstream-skips.txt after committing merge if requested.

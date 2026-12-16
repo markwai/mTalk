@@ -58,10 +58,10 @@ sync in progress. Use the Node version in that revision's `package.json` for eac
 test "$(git rev-parse HEAD)" = "$fork" && test "$(git rev-parse upstream/main)" = "$upstream" &&
   fnm exec --using="$(node -p 'require("./package.json").engines.node')" \
     node scripts/mtalk/sync-upstream.ts --dry-run --no-fetch --upstream-sha="$upstream"
-git merge-tree --write-tree --name-only "$fork" "$upstream"
+git -c merge.renameLimit=200000 merge-tree --write-tree --name-only "$fork" "$upstream"
 base=$(git merge-base "$fork" "$upstream")
-git diff --name-only "$base" "$upstream"
-git diff --name-only "$base" "$fork"
+git -c diff.renameLimit=200000 diff -M --name-status "$base" "$upstream"
+git -c diff.renameLimit=200000 diff -M --name-status "$base" "$fork"
 ```
 
 A merge-tree exit of 1 means conflicts. Count unique paths in the conflict section, excluding
@@ -145,9 +145,11 @@ If code changes mid-run, repeat affected checks on the final revision.
 
 - A green typecheck does not prove nothing was lost. Resolutions that take one side whole, and
   git's own auto-merge, can drop the other side's code while every file still compiles. For each
-  file both sides changed, compare each side's added lines against the merged file, restore real
-  losses on upstream's code, and confirm fork-added tests still exist (port them if upstream
-  rewrote the test file). Package versions stay `0.0.1`.
+  file both sides changed (pair renamed paths from the `-M --name-status` lists, so a fork-edited
+  file upstream renamed is included), compare each side's added lines against the merged file,
+  restore real losses on upstream's code, and confirm fork-added tests still exist (port them if
+  upstream rewrote the test file). Keep mTalk's `0.0.1` package versions; don't adopt upstream's
+  release version bumps.
 - Require `vp run check:mtalk`. Run `vp run check:changed` plus project checks for touched packages,
   translations and affected builds. The changed-file selector can compare against upstream and
   miss relevant tests.
