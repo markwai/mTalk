@@ -185,7 +185,6 @@ import {
   makeProviderFailure,
   makeProviderFailureTurnItem,
   makeProviderRetryTurnItem,
-  PROVIDER_RETRY_BUDGET_MS,
 } from "@t3tools/provider-core/server/failure";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import {
@@ -202,7 +201,8 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 import { buildWorkspaceInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 
 const CODEX_PROVIDER = ProviderDriverKind.make("codex");
-const CODEX_CAPACITY_MAX_RETRIES = 5;
+const CODEX_CAPACITY_MAX_RETRIES = 1;
+const CODEX_STALLED_RETRY_BUDGET_MS = 2 * 60 * 1000;
 // How long Stop waits for Codex to end the turn before the user is offered Force stop.
 const CODEX_STOP_CONFIRM_TIMEOUT_MS = 10_000;
 export const CODEX_DRIVER_KIND = CODEX_PROVIDER;
@@ -1626,7 +1626,7 @@ function retryRemainingMs(state: ActiveCodexProviderRetry, now: DateTime.Utc) {
   return Math.max(
     0,
     DateTime.toEpochMillis(state.startedAt) +
-      PROVIDER_RETRY_BUDGET_MS -
+      CODEX_STALLED_RETRY_BUDGET_MS -
       DateTime.toEpochMillis(now),
   );
 }

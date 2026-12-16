@@ -204,6 +204,7 @@ export function AutoSettleSettingsRows(props: {
     patch: Partial<AutoSettleSettings> & {
       autoResumeLimitedThreads?: boolean;
       snoozeLimitedThreads?: boolean;
+      autoFallbackOverloadedThreads?: boolean;
       autoRetryOverloadedThreads?: boolean;
       overloadRetryWindow?: { start: string; end: string };
     },
@@ -268,6 +269,19 @@ export function AutoSettleSettingsRows(props: {
           {singleFleetSnapshot?.fleetConnected ? (
             <View className="flex-row justify-end px-4 pb-2">
               {fleetBadge(["snoozeLimitedThreads"])}
+            </View>
+          ) : null}
+          <SettingsSwitchRow
+            icon="arrow.triangle.2.circlepath"
+            label={gt`Auto-switch model on overload or usage limits`}
+            subtitle={gt`Automatically switch top-level threads to the next available model (Opus 5.5, then Gemini 4 Neon) when a provider is overloaded or hits a usage limit.`}
+            value={uniformMobileSetting(displayTargets, "autoFallbackOverloadedThreads")}
+            disabled={disabledFor("autoFallbackOverloadedThreads")}
+            onValueChange={(value) => writeToAll({ autoFallbackOverloadedThreads: value })}
+          />
+          {singleFleetSnapshot?.fleetConnected ? (
+            <View className="flex-row justify-end px-4 pb-2">
+              {fleetBadge(["autoFallbackOverloadedThreads"])}
             </View>
           ) : null}
           <SettingsSwitchRow

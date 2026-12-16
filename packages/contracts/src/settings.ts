@@ -1664,6 +1664,9 @@ export const ServerSettings = Schema.Struct({
   autoRetryOverloadedThreads: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
+  autoFallbackOverloadedThreads: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(true)),
+  ),
   overloadRetryWindow: OverloadRetryWindow.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_OVERLOAD_RETRY_WINDOW)),
   ),
@@ -2426,6 +2429,7 @@ export const ServerSettingsPatch = Schema.Struct({
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   autoRetryOverloadedThreads: Schema.optionalKey(Schema.Boolean),
+  autoFallbackOverloadedThreads: Schema.optionalKey(Schema.Boolean),
   overloadRetryWindow: Schema.optionalKey(OverloadRetryWindow),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),

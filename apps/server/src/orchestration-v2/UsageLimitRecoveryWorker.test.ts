@@ -35,6 +35,8 @@ import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
 import {
   makeRun,
@@ -489,6 +491,227 @@ describe("limitRecoveryCommand arming", () => {
             resumed ? ["Review the change", "Continue where you left off."] : ["Review the change"],
           );
         }).pipe(Effect.provide(layerTest));
+      }),
+  );
+
+  it.effect(
+    "auto-switches a failed top-level Codex thread to Opus 5.5 and skips delegated children",
+    () =>
+      Effect.gen(function* () {
+        const startMs = Date.parse("2026-12-16T20:00:00.000Z");
+        yield* TestClock.setTime(startMs);
+        const failedAt = DateTime.makeUnsafe(startMs - 5_000);
+        const dispatched: Array<
+          Parameters<ThreadManagement.ThreadManagementServiceShape["dispatch"]>[0]
+        > = [];
+        const sweeps = new Map<string, Effect.Effect<void>>();
+        const settings = {
+          autoResumeLimitedThreads: false,
+          snoozeLimitedThreads: false,
+          autoRetryOverloadedThreads: false,
+          autoFallbackOverloadedThreads: true,
+        };
+        const databaseLayer = SqlitePersistence.layerMemory;
+        const baseRuntime = ProviderReplayHarness.layerWithRegistry(
+          { name: "usage-limit-recovery-auto-fallback" },
+          ProviderAdapterRegistry.layerFromAdapters([]),
+          { databaseLayer, runEffectWorker: false, settings },
+        );
+        const mockProviders = Layer.succeed(ProviderRegistry.ProviderRegistry, {
+          getProviders: Effect.succeed([
+            {
+              instanceId: ProviderInstanceId.make("codex"),
+              driver: ProviderDriverKind.make("codex"),
+              enabled: true,
+              installed: true,
+              version: "1.0.0",
+              status: "ready",
+              auth: { status: "authenticated" },
+              checkedAt: "2026-12-16T20:00:00.000Z",
+              models: [
+                {
+                  slug: "gpt-6.3-astra",
+                  name: "GPT 6.3 Astra",
+                  isCustom: false,
+                  capabilities: null,
+                },
+              ],
+              slashCommands: [],
+              skills: [],
+            },
+            {
+              instanceId: ProviderInstanceId.make("claudeAgent"),
+              driver: ProviderDriverKind.make("claudeAgent"),
+              enabled: true,
+              installed: true,
+              version: "1.0.0",
+              status: "ready",
+              auth: { status: "authenticated" },
+              checkedAt: "2026-12-16T20:00:00.000Z",
+              models: [
+                {
+                  slug: "claude-opus-5-5",
+                  name: "Claude Opus 5.5",
+                  isCustom: false,
+                  capabilities: null,
+                },
+              ],
+              slashCommands: [],
+              skills: [],
+            },
+          ]),
+        } as unknown as ProviderRegistry.ProviderRegistry["Service"]);
+        const captureThreads = Layer.effect(
+          ThreadManagement.ThreadManagementService,
+          Effect.gen(function* () {
+            const base = yield* ThreadManagement.ThreadManagementService;
+            return ThreadManagement.ThreadManagementService.of({
+              ...base,
+              dispatch: ((
+                command: Parameters<ThreadManagement.ThreadManagementServiceShape["dispatch"]>[0],
+              ) =>
+                Effect.sync(() => {
+                  dispatched.push(command);
+                  return {} as never;
+                })) as ThreadManagement.ThreadManagementServiceShape["dispatch"],
+            });
+          }),
+        ).pipe(Layer.provide(baseRuntime));
+        const schedulerLayer = Layer.succeed(Scheduler.Scheduler, {
+          register: <E, R>(name: string, effect: Effect.Effect<void, E, R>) =>
+            Effect.context<R>().pipe(
+              Effect.andThen((context) =>
+                Effect.sync(() => {
+                  sweeps.set(name, effect.pipe(Effect.provideContext(context), Effect.orDie));
+                }),
+              ),
+            ),
+        } as Scheduler.Scheduler["Service"]);
+        const workerDeps = Layer.mergeAll(
+          baseRuntime,
+          captureThreads,
+          mockProviders,
+          schedulerLayer,
+          ServerSettings.layerTest(settings),
+        );
+        const topThreadId = ThreadId.make("thread:top-level-overload");
+        const childThreadId = ThreadId.make("thread:delegated-overload");
+        const topRunId = RunId.make("run:top-overload-1");
+        const childRunId = RunId.make("run:child-overload-1");
+        const projectId = ProjectId.make("project:fallback-worker");
+
+        yield* Effect.gen(function* () {
+          const sink = yield* EventSink.EventSinkV2;
+          const codexId = ProviderInstanceId.make("codex");
+          const modelSelection = {
+            instanceId: codexId,
+            model: "gpt-6.3-astra",
+            options: [{ id: "reasoningEffort", value: "xhigh" }],
+          };
+          const topThread = makeThread(topThreadId, failedAt, {
+            projectId,
+            providerInstanceId: codexId,
+            modelSelection,
+          });
+          const childThread = makeThread(childThreadId, failedAt, {
+            projectId,
+            providerInstanceId: codexId,
+            modelSelection,
+            lineage: {
+              parentThreadId: topThreadId,
+              rootThreadId: topThreadId,
+              relationshipToParent: "subagent",
+            },
+          });
+          const topRun = makeRun(topThreadId, topRunId, failedAt, {
+            providerInstanceId: codexId,
+            modelSelection,
+            status: "failed",
+            completedAt: failedAt,
+          });
+          const childRun = makeRun(childThreadId, childRunId, failedAt, {
+            providerInstanceId: codexId,
+            modelSelection,
+            status: "failed",
+            completedAt: failedAt,
+          });
+          yield* sink.write({
+            events: [
+              threadCreatedEvent("event:fb:top-thread", topThread, failedAt),
+              runEvent("event:fb:top-run", "run.created", topRun, failedAt),
+              turnItemUpdatedEvent(
+                "event:fb:top-err",
+                {
+                  id: TurnItemId.make("item:top-err"),
+                  threadId: topThreadId,
+                  runId: topRunId,
+                  nodeId: topRun.rootNodeId,
+                  providerThreadId: null,
+                  providerTurnId: null,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  type: "error",
+                  status: "failed",
+                  title: null,
+                  ordinal: 1,
+                  startedAt: failedAt,
+                  completedAt: failedAt,
+                  updatedAt: failedAt,
+                  failure: {
+                    class: "usage_limit",
+                    code: "usage_limit_reached",
+                    message: "Out of usage.",
+                    retryable: false,
+                  },
+                },
+                failedAt,
+              ),
+              threadCreatedEvent("event:fb:child-thread", childThread, failedAt),
+              runEvent("event:fb:child-run", "run.created", childRun, failedAt),
+              turnItemUpdatedEvent(
+                "event:fb:child-err",
+                {
+                  id: TurnItemId.make("item:child-err"),
+                  threadId: childThreadId,
+                  runId: childRunId,
+                  nodeId: childRun.rootNodeId,
+                  providerThreadId: null,
+                  providerTurnId: null,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  type: "error",
+                  status: "failed",
+                  title: null,
+                  ordinal: 1,
+                  startedAt: failedAt,
+                  completedAt: failedAt,
+                  updatedAt: failedAt,
+                  failure: {
+                    class: "usage_limit",
+                    code: "usage_limit_reached",
+                    message: "Out of usage.",
+                    retryable: false,
+                  },
+                },
+                failedAt,
+              ),
+            ],
+          });
+          const sweep = sweeps.get("usage-limit-recovery");
+          assert.isDefined(sweep);
+          yield* sweep;
+          assert.lengthOf(dispatched, 1);
+          const cmd = dispatched[0]!;
+          assert.equal(cmd.type, "message.dispatch");
+          if (cmd.type !== "message.dispatch") return;
+          assert.equal(cmd.threadId, topThreadId);
+          assert.equal(cmd.modelSelection?.instanceId, ProviderInstanceId.make("claudeAgent"));
+          assert.equal(cmd.modelSelection?.model, "claude-opus-5-5");
+        }).pipe(
+          Effect.provide(
+            Layer.merge(workerDeps, UsageLimitRecoveryWorker.layer.pipe(Layer.provide(workerDeps))),
+          ),
+        );
       }),
   );
 });

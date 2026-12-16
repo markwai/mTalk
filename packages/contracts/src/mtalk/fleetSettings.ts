@@ -18,7 +18,7 @@ export const MTALK_FLEET_SETTINGS_WS_METHODS = {
  * `compactIdleThreads` + `idleCompaction`) move as one atomic entry.
  */
 export const FLEET_SERVER_SETTING_ENTRY_KEYS = [
-  // General & Threads (23)
+  // General & Threads (24)
   "fastWorktreeCheckout",
   "responseStreamingMode",
   "enableProviderUpdateChecks",
@@ -31,6 +31,7 @@ export const FLEET_SERVER_SETTING_ENTRY_KEYS = [
   "idleCompaction",
   "snoozeLimitedThreads",
   "autoResumeLimitedThreads",
+  "autoFallbackOverloadedThreads",
   "snoozePresets",
   "hiddenThreadTags",
   "hideTaggedThreads",

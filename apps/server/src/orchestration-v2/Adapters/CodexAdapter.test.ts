@@ -2937,7 +2937,7 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
     (mode) =>
       Effect.gen(function* () {
         let attempts = 0;
-        const maxRetries = mode === "exhaust" ? 5 : 1;
+        const maxRetries = 1;
         const { harness, thread, controller } = yield* openCodexHarness({
           scenario: `capacity-${mode}`,
           client: {
@@ -3306,7 +3306,7 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
                 additionalDetails: details,
                 codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: 429 } },
               });
-              yield* Effect.sleep("5 minutes");
+              yield* Effect.sleep("1 minute");
               yield* controller.emitError({
                 threadId,
                 turnId,
@@ -3328,7 +3328,7 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
       });
       const turn = yield* thread.startTurn("Continue.");
       yield* harness.awaitEventOf("turn_item.updated", (e) => e.turnItem.type === "error");
-      yield* TestClock.adjust("9 minutes");
+      yield* TestClock.adjust("1 minute");
       assert.isEmpty(harness.terminals());
       yield* TestClock.adjust("1 minute");
       const terminal = yield* turn.awaitTerminal();

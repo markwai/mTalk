@@ -2398,6 +2398,8 @@
   "537b13fd9a0e132a": "사용량 한도가 초기화되면 스레드를 자동으로 재개합니다. 각 스레드에서 자동 재개를 취소할 수 있습니다.",
   "f969738f6417c716": "한도가 초기화될 때까지 다시 알림",
   "a2311e0445c5d648": "사용량 한도가 초기화될 때까지 스레드를 미룹니다. 초기화 후 에이전트를 계속하려면 자동 재개를 사용하세요.",
+  "003d2e8323d3caba": "Auto-switch model on overload or usage limits",
+  "1b498986b86e6cf9": "Automatically switch top-level threads to the next available model (Opus 5.5, then Gemini 4 Neon) when a provider is overloaded or hits a usage limit.",
   "c3f360650bc87130": "자동 정리",
   "b30df6c651944a20": "병합된 스레드 자동 정리",
   "2cbe9321e5d8acd4": "비활성 스레드 자동 정리",

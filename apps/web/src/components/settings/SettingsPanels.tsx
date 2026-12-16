@@ -576,6 +576,11 @@ export function useSettingsRestore(onRestored?: () => void) {
     settings.snoozeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads
       ? [gt`Snooze until limits reset`]
       : []),
+    ...(!fleetSyncedConnected &&
+    settings.autoFallbackOverloadedThreads !==
+      DEFAULT_UNIFIED_SETTINGS.autoFallbackOverloadedThreads
+      ? [gt`Auto-switch model on overload or usage limits`]
+      : []),
     ...(settings.autoRetryOverloadedThreads !== DEFAULT_UNIFIED_SETTINGS.autoRetryOverloadedThreads
       ? [gt`Retry provider overloads`]
       : []),
@@ -785,6 +790,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
+      autoFallbackOverloadedThreads: DEFAULT_UNIFIED_SETTINGS.autoFallbackOverloadedThreads,
       autoRetryOverloadedThreads: DEFAULT_UNIFIED_SETTINGS.autoRetryOverloadedThreads,
       overloadRetryWindow: DEFAULT_UNIFIED_SETTINGS.overloadRetryWindow,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
@@ -2266,6 +2272,22 @@ export function ThreadsSettingsPanel() {
                 updateSettings({ snoozeLimitedThreads: Boolean(checked) })
               }
               aria-label={gt`Snooze until limits reset`}
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          {...setting("auto-fallback-overloaded-threads")}
+          description={gt`Automatically switch top-level threads to the next available model (Opus 5.5, then Gemini 4 Neon) when a provider is overloaded or hits a usage limit.`}
+          settingKeys={["autoFallbackOverloadedThreads"]}
+          control={
+            <ScopedSwitch
+              settingKeys={["autoFallbackOverloadedThreads"]}
+              checked={settings.autoFallbackOverloadedThreads}
+              onCheckedChange={(checked) =>
+                updateSettings({ autoFallbackOverloadedThreads: Boolean(checked) })
+              }
+              aria-label={gt`Auto-switch model on overload or usage limits`}
             />
           }
         />

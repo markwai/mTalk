@@ -583,6 +583,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
+    id: "auto-fallback-overloaded-threads",
+    title: msg("Auto-switch model on overload or usage limits"),
+    to: "/settings/threads",
+    searchTerms: [msg("provider busy overload fallback switch model opus neon usage limit")],
+  },
+  {
     id: "auto-retry-overloaded-threads",
     title: msg("Retry provider overloads"),
     to: "/settings/threads",

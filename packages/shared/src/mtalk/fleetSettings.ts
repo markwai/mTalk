@@ -65,6 +65,7 @@ export const FLEET_SYNCED_RAW_SERVER_SETTING_KEYS = [
   "idleCompaction",
   "snoozeLimitedThreads",
   "autoResumeLimitedThreads",
+  "autoFallbackOverloadedThreads",
   "snoozePresets",
   "hiddenThreadTags",
   "hideTaggedThreads",

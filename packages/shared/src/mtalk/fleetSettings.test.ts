@@ -30,8 +30,8 @@ import {
 
 describe("fleetSettings contract & shared engine", () => {
   it("every allow-listed entry builds a valid ServerSettingsPatch requiring strictly settings:write", () => {
-    expect(FLEET_SERVER_SETTING_ENTRY_KEYS).toHaveLength(46);
-    expect(FLEET_SYNCED_RAW_SERVER_SETTING_KEYS).toHaveLength(48);
+    expect(FLEET_SERVER_SETTING_ENTRY_KEYS).toHaveLength(47);
+    expect(FLEET_SYNCED_RAW_SERVER_SETTING_KEYS).toHaveLength(49);
 
     const decodePatch = Schema.decodeUnknownSync(ServerSettingsPatch);
     for (const entryKey of FLEET_SERVER_SETTING_ENTRY_KEYS) {
