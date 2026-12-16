@@ -11,11 +11,12 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import sharp from "sharp";
 
-type IconVariant = "dev" | "nightly" | "prod";
+type IconVariant = "dev" | "nightly";
 
 const ADAPTIVE_CANVAS = 432;
-// Fraction of the canvas for the box's longer side; keeps the outer toes inside the circular mask.
-const TEXT = { x: 18, y: 14.5, width: 64, height: 71.5, fraction: 0.44 };
+// Track bounds in the 1024 space of assets/prod/mark.svg and the painted mark.png; the
+// fraction (of the canvas, for the longer side) keeps the claw tips inside the circular mask.
+const TEXT = { x: 193, y: 156, width: 638, height: 714, fraction: 0.54 };
 const DEV_ANNOTATIONS = { x: 6, y: 5, width: 89, height: 89, fraction: 0.38 };
 const COMPOSER_CANVAS_PT = 1024;
 const SVG_DENSITY = 300;
@@ -73,20 +74,56 @@ const readLayerSource = Effect.fn("androidIcons.readLayerSource")(function* (
   );
 });
 
-const renderForeground = Effect.fn("androidIcons.renderForeground")(function* (
+const renderMark = Effect.fn("androidIcons.renderMark")(function* (
   repositoryRoot: string,
   size: number,
-  fill?: string,
 ) {
-  const text = yield* readLayerSource(repositoryRoot, "prod", "text.svg");
-  const paths = (text.match(/<path[^>]*\/>/g) ?? []).map((path) =>
-    fill === undefined ? path : path.replace(/fill="[^"]*"/, `fill="${fill}"`),
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const svg = yield* fs.readFileString(path.join(repositoryRoot, "assets", "prod", "mark.svg"));
+  const paths = (svg.match(/<path[^>]*\/>/g) ?? []).map((element) =>
+    element.replace(/fill="[^"]*"/, 'fill="white"'),
   );
   return yield* rasterize(
-    "foreground",
+    "mark",
     canvasSvg(size, `<g transform="${centerTransform(size, TEXT)}">${paths.join("")}</g>`),
     size,
   );
+});
+
+const readProductionLayer = Effect.fn("androidIcons.readProductionLayer")(function* (
+  repositoryRoot: string,
+  file: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return yield* fs.readFile(
+    path.join(repositoryRoot, "assets", "prod", "app-icon.icon", "Assets", file),
+  );
+});
+
+const renderProductionForeground = Effect.fn("androidIcons.renderProductionForeground")(function* (
+  repositoryRoot: string,
+  size: number,
+) {
+  const mark = Buffer.from(yield* readProductionLayer(repositoryRoot, "mark.png"));
+  const image = `<image width="${COMPOSER_CANVAS_PT}" height="${COMPOSER_CANVAS_PT}" href="data:image/png;base64,${mark.toString("base64")}"/>`;
+  return yield* rasterize(
+    "prod-foreground",
+    canvasSvg(size, `<g transform="${centerTransform(size, TEXT)}">${image}</g>`),
+    size,
+  );
+});
+
+const renderProductionBackground = Effect.fn("androidIcons.renderProductionBackground")(function* (
+  repositoryRoot: string,
+  size: number,
+) {
+  const paper = yield* readProductionLayer(repositoryRoot, "paper.png");
+  return yield* Effect.tryPromise({
+    try: () => sharp(paper).resize(size, size).png().toBuffer(),
+    catch: (cause) => new AndroidIconRenderError({ layer: "prod-background", cause }),
+  });
 });
 
 const renderDevelopmentBackground = Effect.fn("androidIcons.renderDevelopmentBackground")(
@@ -155,29 +192,21 @@ const renderNightlyBackground = Effect.fn("androidIcons.renderNightlyBackground"
   return yield* composite("nightly-background", background, overlays);
 });
 
-// Match the light gradient fill in assets/prod/app-icon.icon/icon.json.
-const productionBackgroundSvg = (size: number) =>
-  canvasSvg(
-    size,
-    `<defs><linearGradient id="g" x1="0.33" y1="0" x2="0.67" y2="1"><stop offset="0" stop-color="#D6F2E2"/><stop offset="1" stop-color="#0E8F62"/></linearGradient></defs><rect width="${size}" height="${size}" fill="url(#g)"/>`,
-  );
-
 const exportAndroidIcons = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const repositoryRoot = path.resolve(import.meta.dirname, "..");
-  const wordmark = yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS, "white");
+  const mark = yield* renderMark(repositoryRoot, ADAPTIVE_CANVAS);
   const outputs = [
-    ["android-icon-foreground.png", wordmark],
-    ["android-icon-mark.png", wordmark],
-    ["android-icon-foreground-prod.png", yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS)],
+    ["android-icon-foreground.png", mark],
+    ["android-icon-mark.png", mark],
+    [
+      "android-icon-foreground-prod.png",
+      yield* renderProductionForeground(repositoryRoot, ADAPTIVE_CANVAS),
+    ],
     [
       "android-icon-background-prod.png",
-      yield* rasterize(
-        "prod-background",
-        productionBackgroundSvg(ADAPTIVE_CANVAS),
-        ADAPTIVE_CANVAS,
-      ),
+      yield* renderProductionBackground(repositoryRoot, ADAPTIVE_CANVAS),
     ],
     [
       "android-icon-background-dev.png",

@@ -6,7 +6,7 @@ The three Icon Composer projects are the source of truth for full application ic
 - `nightly/app-icon.icon`
 - `prod/app-icon.icon`
 
-Each project uses `text.svg` for the T3 mark and `background.svg` when the background is a vector layer. Additional layers use semantic names that describe their role and placement.
+The dev and nightly projects use `text.svg` for the T3 mark and `background.svg` when the background is a vector layer. The production project uses painted PNG layers (`mark.png`, `paper.png` and their `-dark` variants) chosen per appearance. Additional layers use semantic names that describe their role and placement.
 
 Run `vp run icons:export` from the repository root to regenerate the tracked iOS, Linux, Windows, and web assets. The development web exports are also copied to `apps/web/public` for the browser favicon, web app manifest icons, and splash screen. Run `vp run icons:check` to verify that the generated assets and public copies match their sources without changing files.
 
@@ -53,15 +53,14 @@ Do not edit the generated PNG or ICO files directly.
 
 Android masks the central 72dp of a 108dp adaptive canvas, so the Icon Composer exports cannot be
 used directly: their rounded-square silhouette gets framed again and the wordmark is cropped. The
-Android artwork is instead rendered from the same Icon Composer SVG sources by
-`vp run icons:export:android`:
+Android artwork is instead rendered by `vp run icons:export:android`:
 
 - `apps/mobile/assets/android-icon-foreground.png` and `android-icon-mark.png`: the shared
-  white mark, sized to stay inside the safe zone for both the adaptive foreground and
-  Android's monochrome themed icon
+  white track from `prod/mark.svg`, sized to stay inside the safe zone for both the adaptive
+  foreground and Android's monochrome themed icon
 - `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed variant
   artwork (blueprint grid and annotations; night sky and clouds)
 - `apps/mobile/assets/android-icon-foreground-prod.png` and `android-icon-background-prod.png`: the
-  production mark in its own dark green over the emerald gradient from `prod/app-icon.icon`
+  painted track and paper layers from `prod/app-icon.icon`
 
-Rerun the export after changing a layer SVG.
+Rerun the export after changing a layer or `prod/mark.svg`. The painter for the production layers lives in [docs/mtalk/brand](../docs/mtalk/brand/README.md).

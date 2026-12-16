@@ -3,19 +3,22 @@
     {
       "layers": [
         {
-          "image-name": "text.svg",
-          "name": "Mark",
+          "image-name": "mark.png",
+          "name": "Track (tinted)",
           "position": {
-            "scale": 6.4,
+            "scale": 1,
             "translation-in-points": [0, 0]
           },
-          "fill-specializations": [
+          "hidden-specializations": [
             {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.83922,0.94902,0.88627,1.00000"
-              }
+              "value": true
             },
+            {
+              "appearance": "tinted",
+              "value": false
+            }
+          ],
+          "fill-specializations": [
             {
               "appearance": "tinted",
               "value": {
@@ -23,12 +26,104 @@
               }
             }
           ]
+        },
+        {
+          "image-name": "mark-dark.png",
+          "name": "Track (dark)",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [0, 0]
+          },
+          "hidden-specializations": [
+            {
+              "value": true
+            },
+            {
+              "appearance": "dark",
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "image-name": "mark.png",
+          "name": "Track",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [0, 0]
+          },
+          "hidden-specializations": [
+            {
+              "appearance": "dark",
+              "value": true
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
         }
       ],
       "shadow": {
-        "kind": "neutral",
+        "kind": "none",
         "opacity": 0.5
       },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "paper-dark.png",
+          "name": "Paper (dark)",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [0, 0]
+          },
+          "hidden-specializations": [
+            {
+              "value": true
+            },
+            {
+              "appearance": "dark",
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "image-name": "paper.png",
+          "name": "Paper",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [0, 0]
+          },
+          "hidden-specializations": [
+            {
+              "appearance": "dark",
+              "value": true
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "specular": false,
       "translucency": {
         "enabled": false,
         "value": 0.5
@@ -38,44 +133,5 @@
   "supported-platforms": {
     "circles": ["watchOS"],
     "squares": "shared"
-  },
-  "fill-specializations": [
-    {
-      "value": {
-        "linear-gradient": [
-          "srgb:0.83922,0.94902,0.88627,1.00000",
-          "srgb:0.05490,0.56078,0.38431,1.00000"
-        ],
-        "orientation": {
-          "start": {
-            "x": 0.33,
-            "y": 0
-          },
-          "stop": {
-            "x": 0.67,
-            "y": 1
-          }
-        }
-      }
-    },
-    {
-      "appearance": "dark",
-      "value": {
-        "linear-gradient": [
-          "srgb:0.05882,0.23922,0.17255,1.00000",
-          "srgb:0.01176,0.07843,0.05098,1.00000"
-        ],
-        "orientation": {
-          "start": {
-            "x": 0.33,
-            "y": 0
-          },
-          "stop": {
-            "x": 0.67,
-            "y": 1
-          }
-        }
-      }
-    }
-  ]
+  }
 }
