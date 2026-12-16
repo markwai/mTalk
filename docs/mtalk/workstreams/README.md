@@ -36,16 +36,12 @@ mobile retry identity, draft conflict protection, rename recovery, and translate
 
 ### Upstream Thread Groups direction
 
-The last recorded upstream sync (`763633210e`, 2026-12-09) adopted the upstream Thread Groups
-primitive with its Labs setting **off by default**. mTalk already carries the contracts, server
-commands, peer handoff, client-runtime support, and hidden-while-disabled behavior. Workstreams
-should build on that primitive at an adapter or presentation boundary, while retaining their
+The upstream sync on 2026-12-09 (`763633210e`) adopted the Thread Groups primitive. `f5df32914f` then removed its Labs setting, so Thread Groups are always on in mTalk. mTalk carries the contracts, server commands, peer handoff and client-runtime support. Workstreams should build on that primitive at an adapter or presentation boundary, while retaining their
 fork-owned goals, organizer leases, lanes, briefs, routing, and delivery receipts. We have not
 yet decided whether each Workstream maps to one group, whether ordinary groups may appear inside a
 Workstream, or which system owns membership. See the [sync decisions](../../../mtalk/HUMAN-DECISIONS.md)
 and [fork changelog](../../../mtalk/FORK-CHANGELOG.md). The sync runner does not filter Labs by
-label. It merges upstream code, then applies the fork stripper and the empty skip list, so a future
-sync will bring Thread Groups code in while leaving the setting off unless the owner enables it.
+label: it merges upstream code, then applies the fork stripper and the empty skip list.
 The read-only upstream check used for this update is `c6ee9f783c`; no upstream merge was performed.
 
 ## Prior art and decision
