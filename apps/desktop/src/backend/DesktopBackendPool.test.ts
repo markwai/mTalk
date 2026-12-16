@@ -387,13 +387,14 @@ describe("DesktopBackendPool", () => {
       }),
   );
 
-  it.effect("names the WSL distro's T3 home when a WSL primary finds it owned", () =>
+  it.effect("keeps the desktop home out of a WSL primary's owned-home dialog", () =>
     Effect.gen(function* () {
       const errorBox = yield* Deferred.make<string>();
       yield* Effect.gen(function* () {
         yield* (yield* (yield* DesktopBackendPool.DesktopBackendPool).primary).start;
         const message = yield* Deferred.await(errorBox);
-        assert.include(message, '--base-dir "/home/me/.t3"');
+        // mTalk's copy names no data folder path, so the desktop's own home never leaks into it.
+        assert.include(message, "Another mTalk server is using this data folder.");
         assert.notInclude(message, "/test-home");
       }).pipe(
         Effect.provide(

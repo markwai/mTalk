@@ -290,6 +290,19 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const vcs = yield* GitVcsDriver.makeVcsDriver;
+  // Server Git stops discovery at the mTalk home (GIT_CEILING_DIRECTORIES), but agents running Git
+  // in a folder under it still find a repository around the home, so probe the home itself too.
+  const detectRepositoryAround = (candidate: string) =>
+    vcs.detectRepository(candidate).pipe(
+      Effect.flatMap((repository) => {
+        const relative = path.relative(config.baseDir, candidate);
+        const insideHome =
+          relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+        return repository === null && insideHome
+          ? vcs.detectRepository(config.baseDir)
+          : Effect.succeed(repository);
+      }),
+    );
   const git = yield* GitVcsDriver.GitVcsDriver;
   const processRunner = yield* ProcessRunner.ProcessRunner;
   const projects = yield* ProjectService.ProjectService;
@@ -450,7 +463,7 @@ const make = Effect.gen(function* () {
           tried.push({ path: candidate, reason: preparation });
           continue;
         }
-        const checked = yield* vcs.detectRepository(candidate).pipe(Effect.result);
+        const checked = yield* detectRepositoryAround(candidate).pipe(Effect.result);
         if (Result.isFailure(checked)) {
           return Result.fail(
             new ScratchUnavailableError({
