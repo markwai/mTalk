@@ -2781,6 +2781,21 @@ describe("PreviewManager", () => {
               kind: "Loading",
               url: "http://localhost:3000/",
             });
+
+            // A fast woken guest that finishes loading before registerWebview attaches settles to Success.
+            const wokenWc = Object.assign(makeTestStillImageWebContents(vi.fn()), {
+              id: 702,
+              getURL: () => "http://localhost:3000/",
+              getTitle: () => "Recovered",
+              isLoadingMainFrame: () => false,
+            });
+            fromId.mockImplementation((id) => (id === 702 ? wokenWc : null));
+            yield* manager.registerWebview("tab_failed", 702);
+            expect(updates.at(-1)?.navStatus).toEqual({
+              kind: "Success",
+              url: "http://localhost:3000/",
+              title: "Recovered",
+            });
           }),
         ),
     );

@@ -1943,6 +1943,10 @@ describe("ThreadSettlementServiceV2 terminals", () => {
           assert.strictEqual((yield* previews.list({ threadId: settled.id })).sessions.length, 0);
           assert.strictEqual((yield* previews.list({ threadId: raced.id })).sessions.length, 1);
 
+          // Drain the two earlier closeOnSettle calls before testing a repeated thread.settled event.
+          yield* Queue.take(fixture.closedIdle);
+          yield* Queue.take(fixture.closedIdle);
+
           // A repeated thread.settled event for the same settledAt does not close a tab reopened later.
           yield* previews.open({ threadId: settled.id, url: "http://localhost:3002" });
           yield* fixture.publishEvent(settledEvent(settled));

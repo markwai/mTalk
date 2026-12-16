@@ -1444,6 +1444,7 @@ describe("idle simulator cleanup", () => {
             },
           },
         );
+        restartedPruned.connection.online = false;
         expect((yield* restartedPruned.service.state).simulatorCleanup).toHaveLength(1);
         yield* restartedPruned.service.sweepSimulators;
         expect((yield* restartedPruned.service.state).simulatorCleanup).toEqual([]);
@@ -1487,8 +1488,8 @@ describe("idle simulator cleanup", () => {
         yield* restartedKept.service.sweepSimulators;
         expect(restartedKept.agentStarts).toEqual([]);
 
-        // Restart when the saved boot IS still alive: tracks idle deadline offline without waking,
-        // then wakes readiness only once the 30m deadline elapses and stops it.
+        // Restart when the saved boot IS still alive and our own hub is running without agent daemon:
+        // uses ready.hubPid so our own hub is not treated as busy, tracks deadline offline, then stops.
         saved = [
           {
             deviceId,
@@ -1510,7 +1511,7 @@ describe("idle simulator cleanup", () => {
               threadIdle: () => Effect.succeed(true),
               inspect: inspectSimulator,
               inspectOffline: () =>
-                Effect.succeed({ bootId: "123-Mon Dec 14 16:30:26 2026", busy: false }),
+                Effect.succeed({ bootId: "123-Mon Dec 14 16:30:26 2026", busy: true }),
               ownership,
             },
             initialSettings: {
@@ -1518,6 +1519,9 @@ describe("idle simulator cleanup", () => {
               enableAgentDeviceAccess: true,
               simulatorIdleMinutes: 30,
             },
+            hubs: () => [
+              "410 node /Users/test/.mtalk/tools/expo-device-hub/0.26.1/node_modules/expo-device-hub/dist/server/cli.mjs --port 53018",
+            ],
             processes: () =>
               `123 1 Mon Dec 14 16:30:26 2026 launchd_sim /Users/test/Devices/${deviceId.toLowerCase()}/data/var/run/launchd_bootstrap.plist\n`,
           },
@@ -1533,7 +1537,7 @@ describe("idle simulator cleanup", () => {
         expect(restartedLive.requests.some((url) => url.endsWith("/shutdown"))).toBe(true);
         expect(saved).toEqual([]);
 
-        // Failed readiness wake backs off for that bootId instead of retrying on every sweep.
+        // Failed readiness wake backs off for that bootId and clears the past stopAt deadline.
         saved = [
           {
             deviceId,
@@ -1569,20 +1573,24 @@ describe("idle simulator cleanup", () => {
               enableAgentDeviceAccess: true,
               simulatorIdleMinutes: 30,
             },
+            processes: () =>
+              `123 1 Mon Dec 14 16:30:26 2026 launchd_sim /Users/test/Devices/${deviceId.toLowerCase()}/data/var/run/launchd_bootstrap.plist\n`,
           },
         );
-        const failedStatuses: Array<string> = [];
         const statusSub = yield* restartedWakeFail.service.subscribe;
         yield* restartedWakeFail.service.sweepSimulators;
         yield* TestClock.adjust(30 * 60_000);
         yield* restartedWakeFail.service.sweepSimulators;
+        const firstWakeUpdates = yield* PubSub.takeAll(statusSub);
+        expect(
+          firstWakeUpdates.some(
+            (update) => update.hostStatuses[LOCAL_DEVICE_HOST_ID]?.status === "failed",
+          ),
+        ).toBe(true);
+        expect((yield* restartedWakeFail.service.state).simulatorCleanup?.[0]?.stopAt).toBeNull();
+        // Subsequent sweep backs off cleanly: no retry, no new status/state publish.
         yield* restartedWakeFail.service.sweepSimulators;
-        for (const update of yield* PubSub.takeAll(statusSub)) {
-          const status = update.hostStatuses[LOCAL_DEVICE_HOST_ID]?.status;
-          if (status === "failed") failedStatuses.push(status);
-        }
-        // ensureAgentReady failed once at the deadline and backed off on the subsequent sweep.
-        expect(failedStatuses).toEqual(["failed"]);
+        expect(yield* PubSub.takeUpTo(statusSub, 10)).toEqual([]);
         expect(restartedWakeFail.agentStarts).toEqual([]);
       }),
   );

@@ -2189,7 +2189,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           navStatus:
             failure && (pendingUrl === null || pendingUrl === failure.url)
               ? { kind: "LoadFailed", title: wc.getTitle(), ...failure }
-              : pendingUrl === null
+              : pendingUrl === null || wc.getURL() === pendingUrl
                 ? computeNavStatus(wc)
                 : current.navStatus,
           canGoBack: wc.navigationHistory.canGoBack(),

@@ -501,8 +501,13 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         const level =
           !manual && minutes && settings.simulatorMemoryPressure ? yield* host.pressure : null;
         let ready = yield* options.current;
-        if ((!ready?.listAgentSessions || !ready.releaseAgentSession) && host.inspectOffline) {
-          const offline = yield* host.inspectOffline(row.deviceId);
+        if (
+          (!ready?.listAgentSessions || !ready.releaseAgentSession) &&
+          (ready || host.inspectOffline)
+        ) {
+          const offline = ready
+            ? yield* host.inspect(ready, row.deviceId)
+            : yield* host.inspectOffline!(row.deviceId);
           if (!offline) return null;
           if (offline.bootId !== row.bootId) {
             if (rows.get(id) === row) yield* update(id);
@@ -510,6 +515,10 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
           }
           if (row.keepRunning || peers.get(id)?.size || offline.busy) return null;
           if ((reconnectUntil.get(id) ?? 0) > (yield* Clock.currentTimeMillis)) return null;
+          const wakeKey = `${id}:${row.bootId}`;
+          if (!manual && wakeFailedBoots.has(wakeKey)) {
+            return "reschedule" as const;
+          }
           const offlineStopAt = minutes === null ? null : deadline(minutes, level, since);
           if (
             !manual &&
@@ -518,11 +527,8 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
             if (unchanged()) yield* update(id, { ...row, idleSince: since, stopAt: offlineStopAt });
             return "reschedule" as const;
           }
+          if (!unchanged()) return null;
           // Only wake local readiness once the idle deadline has elapsed (or manual stop was requested).
-          const wakeKey = `${id}:${row.bootId}`;
-          if (!manual && wakeFailedBoots.has(wakeKey)) {
-            return "reschedule" as const;
-          }
           if (
             options.ensureReady &&
             settings.enableDeviceSupport &&
@@ -531,7 +537,12 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
           ) {
             ready = yield* options.ensureReady;
             if (!ready?.listAgentSessions || !ready.releaseAgentSession) {
-              if (!manual) wakeFailedBoots.add(wakeKey);
+              if (!manual) {
+                wakeFailedBoots.add(wakeKey);
+                if (unchanged() && row.stopAt !== null) {
+                  yield* update(id, { ...row, stopAt: null });
+                }
+              }
               return "reschedule" as const;
             }
             wakeFailedBoots.delete(wakeKey);
