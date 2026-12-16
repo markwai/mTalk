@@ -691,10 +691,11 @@ export const readRawPersistedSettings = Effect.gen(function* () {
     normalizeProviderInstances(decodedExit.value),
     globalIdleCompaction(decodedExit.value),
   );
+  const normalizedSettings = forceThreadGroupsEnabled(settings);
   return {
     status: "ok" as const,
     rawKeys: new Set(Object.keys(parsed)),
-    settings,
+    settings: normalizedSettings,
   } satisfies RawPersistedSettingsRead;
 }).pipe(Effect.withSpan("ServerSettings.readRawPersistedSettings"));
 
