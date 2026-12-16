@@ -486,6 +486,9 @@ Last synced with upstream: `0e60a16384` (2026-12-16).
   `new-task-flow-provider.tsx`, `new-task-project-selection.ts`;
   `packages/client-runtime/src/state/projectCommands.ts`; tests beside each; web catalogs.
 - **On conflict:** take upstream and re-apply root selection and the every-machine listing.
+  Upstream's server Git stops repository discovery at the mTalk home (`GIT_CEILING_DIRECTORIES`,
+  t3code#57346), so the root probe also checks the home itself for candidates under it; agents'
+  own Git does not get that ceiling and would still find a repository around the home.
 - **Still works when:** `ManagedProjectFolders.test.ts`, `useScratchProject.test.ts`,
   `projectCommands.test.ts` and the prompt-link tests pass.
 
