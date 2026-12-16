@@ -3112,6 +3112,7 @@ describe("AcpAdapter", () => {
       readonly readPromptBackgroundActivity?: AcpAdapterFlavor["readPromptBackgroundActivity"];
       readonly unsettledReplyVerifyGrace?: Duration.Input;
       readonly followAgentWorkState?: boolean;
+      readonly postSettleCommandHold?: AcpAdapterFlavor["postSettleCommandHold"];
       readonly runtime?: OpenAcpOptions["runtime"];
     } = {},
   ) {
@@ -3133,6 +3134,9 @@ describe("AcpAdapter", () => {
               unsettledReplyVerifyGrace: opts.unsettledReplyVerifyGrace,
             }),
         ...(opts.followAgentWorkState === true ? { followAgentWorkState: true } : {}),
+        ...(opts.postSettleCommandHold === undefined
+          ? {}
+          : { postSettleCommandHold: opts.postSettleCommandHold }),
       },
       testHooks: {
         onPromptInactivityCheck: (outcome) =>
@@ -3353,6 +3357,128 @@ describe("AcpAdapter", () => {
         assert.equal((yield* t1.awaitTerminal()).status, "failed");
         assert.equal(t2.terminal.status, "completed");
       }).pipe(Effect.provide(layerTest)),
+  );
+
+  // agy keeps session/prompt open while a backgrounded run_command runs; one that never
+  // returned held a review turn in Working for hours.
+  const silentCommandHold = {
+    timeout: "30 minutes",
+    isCommand: (tool) => tool.kind === "execute",
+  } satisfies AcpAdapterFlavor["postSettleCommandHold"];
+
+  const openSilentCommandHarness = Effect.fn("openSilentCommandHarness")(function* (opts: {
+    readonly kind: EffectAcpSchema.ToolKind;
+    readonly watchPromptOutcome?: AcpAdapterFlavor["watchPromptOutcome"];
+  }) {
+    const acp = yield* openInactivityHarness({
+      postSettleCommandHold: silentCommandHold,
+      ...(opts.watchPromptOutcome === undefined
+        ? {}
+        : { watchPromptOutcome: opts.watchPromptOutcome }),
+      runtime: (index) => ({
+        onPrompt:
+          index > 0
+            ? () => Effect.succeed(END_TURN)
+            : Effect.fn("silentCommand.onPrompt")(function* (_p, _o, ctrl) {
+                yield* ctrl.emitSessionUpdate(
+                  u.tc("tracked-tool-call", "Run tests", opts.kind, "in_progress"),
+                );
+                return yield* Effect.never;
+              }),
+      }),
+    });
+    const turn = yield* acp.thread.startTurn("turn 1");
+    yield* acp.harness.awaitEventOf(
+      "turn_item.updated",
+      (e) =>
+        e.turnItem.nativeItemRef?.nativeId === "tracked-tool-call" &&
+        e.turnItem.status === "running",
+    );
+    return { ...acp, turn };
+  });
+
+  it.effect.each([
+    { label: "completes when the reply had finished", recorded: "completed", status: "completed" },
+    { label: "fails when the reply had not finished", recorded: undefined, status: "failed" },
+  ] as const)(
+    "retires a prompt held only by a command silent past the command hold and $label",
+    ({ recorded, status }) =>
+      Effect.gen(function* () {
+        const acp = yield* openSilentCommandHarness({
+          kind: "execute",
+          watchPromptOutcome: () =>
+            Effect.succeed((_result, options) =>
+              Effect.succeed(options?.retired === true ? recorded : undefined),
+            ),
+        });
+        yield* TestClock.adjust(Duration.millis(30 * 60_000 - 1));
+        assert.isTrue(yield* acp.nextTurnRejected());
+
+        yield* TestClock.adjust("1 millis");
+        const silent = yield* acp.turn.awaitTerminal();
+        assert.equal(silent.status, status);
+        if (status === "failed") assert.include(silent.failure?.message, "30 minutes");
+        assert.equal((yield* acp.thread.turn("turn 2")).terminal.status, "completed");
+        assert.equal(acp.spawnCount(), 2, "the agent and its stray command are replaced");
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect.each([
+    { label: "a command that keeps reporting", kind: "execute", reports: true, beside: false },
+    { label: "a tool that is not a command", kind: "read", reports: false, beside: false },
+    { label: "a tool beside a silent command", kind: "execute", reports: false, beside: true },
+  ] as const)("keeps holding the inactivity timeout for $label", ({ kind, reports, beside }) =>
+    Effect.gen(function* () {
+      const acp = yield* openSilentCommandHarness({ kind });
+      if (beside) {
+        yield* acp
+          .controller()
+          .emitSessionUpdate(u.tc("beside-tool", "Read notes.md", "read", "in_progress"));
+        yield* acp.harness.awaitEventOf(
+          "turn_item.updated",
+          (e) =>
+            e.turnItem.nativeItemRef?.nativeId === "beside-tool" && e.turnItem.status === "running",
+        );
+      }
+      for (const minute of [20, 40, 60]) {
+        yield* TestClock.adjust("20 minutes");
+        if (reports) {
+          yield* acp.controller().emitSessionUpdate(
+            u.tcu("tracked-tool-call", {
+              status: "in_progress",
+              rawOutput: { output: `${minute} minutes in` },
+            }),
+          );
+        }
+      }
+      assert.isTrue(yield* acp.nextTurnRejected());
+      assert.equal(acp.spawnCount(), 1);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("does not count host sleep toward a silent command's hold", () =>
+    Effect.gen(function* () {
+      const testClock = yield* TestClock.testClockWith(Effect.succeed);
+      const awake = yield* Latch.make(true);
+      const hostClock: TestClock.TestClock = {
+        ...testClock,
+        sleep: (d) => testClock.sleep(d).pipe(Effect.andThen(awake.await)),
+      };
+      yield* Effect.gen(function* () {
+        const acp = yield* openSilentCommandHarness({ kind: "execute" });
+        yield* TestClock.adjust("5 minutes");
+        yield* awake.close;
+        yield* TestClock.adjust("2 hours");
+        yield* awake.open;
+        yield* TestClock.adjust(Duration.millis(30 * 60_000 - 1));
+        assert.isTrue(yield* acp.nextTurnRejected());
+
+        yield* TestClock.adjust("2 minutes");
+        const silent = yield* acp.turn.awaitTerminal();
+        assert.equal(silent.status, "failed");
+        assert.include(silent.failure?.message, "30 minutes");
+      }).pipe(Effect.provideService(Clock.Clock, hostClock));
+    }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect("delivers a follow-up the agent rejects while it is still processing", () =>

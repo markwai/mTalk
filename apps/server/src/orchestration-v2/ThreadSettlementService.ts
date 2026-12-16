@@ -10,6 +10,7 @@ import {
   CommandId,
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
+  type OrchestrationV2AppThread,
   type RunId,
   type ThreadId,
   type ThreadPullRequestSnapshot,
@@ -350,6 +351,57 @@ function autoSettlementSettingsKey(settings: import("@t3tools/contracts").Server
   ]);
 }
 
+/**
+ * Closes a settled thread's previews once per settlement, in the background so a slow page
+ * unload never holds the settle script. A repeated thread.settled keeps its settledAt, so it does
+ * not close a tab the user reopened since; a thread re-engaged before the close runs keeps its tabs.
+ */
+export const makeSettledPreviewCloser = Effect.fn("makeSettledPreviewCloser")(function* <E1, E2>(
+  getThread: (
+    threadId: ThreadId,
+  ) => Effect.Effect<
+    Pick<OrchestrationV2AppThread, "deletedAt" | "settledOverride" | "settledAt">,
+    E1
+  >,
+  closePreviews: (threadId: ThreadId) => Effect.Effect<void, E2>,
+) {
+  const runs = yield* FiberSet.make<void>();
+  const closedAt = new Map<ThreadId, number>();
+  const closeIfStillSettled = Effect.fn("ThreadSettlementServiceV2.closeSettledPreviews")(
+    function* (threadId: ThreadId, expectedSettledAtMs: number | null) {
+      const latest = yield* getThread(threadId);
+      if (
+        latest.deletedAt !== null ||
+        latest.settledOverride !== "settled" ||
+        (expectedSettledAtMs !== null && toMillis(latest.settledAt) !== expectedSettledAtMs)
+      ) {
+        return;
+      }
+      const closed = yield* closePreviews(threadId).pipe(Effect.timeoutOption("15 seconds"));
+      if (Option.isNone(closed)) {
+        yield* Effect.logWarning("closing previews for a settled thread timed out", { threadId });
+      }
+    },
+    (effect, threadId) =>
+      effect.pipe(
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterruptsOnly(cause),
+          (cause) =>
+            Effect.logWarning("closing previews for a settled thread failed", {
+              threadId,
+              cause: Cause.pretty(cause),
+            }),
+        ),
+      ),
+  );
+  return (threadId: ThreadId, settledAtMs: number | null) =>
+    Effect.suspend(() => {
+      if (settledAtMs !== null && closedAt.get(threadId) === settledAtMs) return Effect.undefined;
+      if (settledAtMs !== null) closedAt.set(threadId, settledAtMs);
+      return closeIfStillSettled(threadId, settledAtMs).pipe(FiberSet.run(runs));
+    });
+});
+
 export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -385,7 +437,6 @@ export const make = Effect.gen(function* () {
   const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   // Repeated thread.settled retains settledAt; run the action only once per settlement.
   const settleActionRunAt = new Map<ThreadId, number>();
-  const previewCloseRunAt = new Map<ThreadId, number>();
   const noPullRequestRechecks = makeNoPullRequestRechecks();
   // A run seen completing, kept only until the thread's next targeted sweep. A quiet check settles
   // its thread then or never, so a guard lifted later or a restart does not settle it.
@@ -841,7 +892,6 @@ export const make = Effect.gen(function* () {
   // Settle scripts run one at a time: a script may clean up across the repository, and a burst of
   // settlements (a restart sweep, a bulk settle) would otherwise start one shell per thread at once.
   const settleScriptRuns = yield* FiberSet.make<void>();
-  const previewCloseRuns = yield* FiberSet.make<void>();
   const settleScriptSlot = yield* Semaphore.make(1);
   const pendingSettleScripts = yield* PendingSettleScripts.PendingSettleScripts;
   // Scripts waiting for the last open thread in their worktree, bound to that worktree.
@@ -991,33 +1041,8 @@ export const make = Effect.gen(function* () {
       ),
   );
 
-  const closeSettledPreviews = Effect.fn("ThreadSettlementServiceV2.closeSettledPreviews")(
-    function* (threadId: ThreadId, expectedSettledAtMs: number | null) {
-      // Recheck right before closing: an unsettle or pin could arrive before this fiber runs.
-      const latest = yield* projections.getThread(threadId);
-      if (
-        latest.deletedAt !== null ||
-        latest.settledOverride !== "settled" ||
-        (expectedSettledAtMs !== null && toMillis(latest.settledAt) !== expectedSettledAtMs)
-      ) {
-        return;
-      }
-      const closed = yield* previews.close({ threadId }).pipe(Effect.timeoutOption("15 seconds"));
-      if (Option.isNone(closed)) {
-        yield* Effect.logWarning("closing previews for a settled thread timed out", { threadId });
-      }
-    },
-    (effect, threadId) =>
-      effect.pipe(
-        Effect.catchCauseIf(
-          (cause) => !Cause.hasInterruptsOnly(cause),
-          (cause) =>
-            Effect.logWarning("closing previews for a settled thread failed", {
-              threadId,
-              cause: Cause.pretty(cause),
-            }),
-        ),
-      ),
+  const closeSettledPreviews = yield* makeSettledPreviewCloser(projections.getThread, (threadId) =>
+    previews.close({ threadId }),
   );
 
   const cleanUpSettledThread = Effect.fn("ThreadSettlementServiceV2.cleanUpSettledThread")(
@@ -1034,11 +1059,7 @@ export const make = Effect.gen(function* () {
           ? settled.settledAt
           : null;
       yield* terminals.closeOnSettle({ threadId });
-      // Fork preview teardown once per settlement so slow unloads never stall settlement or close reopened tabs.
-      if (settledAtMs === null || previewCloseRunAt.get(threadId) !== settledAtMs) {
-        if (settledAtMs !== null) previewCloseRunAt.set(threadId, settledAtMs);
-        yield* closeSettledPreviews(threadId, settledAtMs).pipe(FiberSet.run(previewCloseRuns));
-      }
+      yield* closeSettledPreviews(threadId, settledAtMs);
       if (settledAt === null) return;
       yield* runSettleScript(threadId, settledAt).pipe(FiberSet.run(settleScriptRuns));
     },

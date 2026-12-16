@@ -4,9 +4,13 @@ import {
   ProviderInstanceId,
   RuntimeRequestId,
   ThreadId,
+  type OrchestrationV2AppThread,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 
 import type * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadSettlementService from "./ThreadSettlementService.ts";
@@ -349,6 +353,85 @@ describe("resolveAutoSettlementAt", () => {
       }),
     ).toEqual(shell().createdAt);
   });
+});
+
+describe("makeSettledPreviewCloser", () => {
+  type PreviewThread = Pick<
+    OrchestrationV2AppThread,
+    "deletedAt" | "settledOverride" | "settledAt"
+  >;
+  const settledThread = (settledAt: DateTime.Utc): PreviewThread => ({
+    deletedAt: null,
+    settledOverride: "settled",
+    settledAt,
+  });
+
+  it.effect(
+    "closes preview tabs once per settlement, skips re-engaged threads in the forked recheck, and ignores repeated settled events",
+    () =>
+      Effect.gen(function* () {
+        const settled = ThreadId.make("settled-preview-thread");
+        const raced = ThreadId.make("raced-preview-thread");
+        const threads = new Map<ThreadId, PreviewThread>([
+          [settled, settledThread(at(0))],
+          // An unsettle arrived after cleanup read the thread, before the forked close ran.
+          [raced, { ...settledThread(at(0)), settledOverride: "active" }],
+        ]);
+        const closed: Array<ThreadId> = [];
+        const closeOnSettle = yield* ThreadSettlementService.makeSettledPreviewCloser(
+          (threadId) => Effect.sync(() => threads.get(threadId)!),
+          (threadId) => Effect.sync(() => void closed.push(threadId)),
+        );
+        const settle = (threadId: ThreadId, settledAt: DateTime.Utc) =>
+          closeOnSettle(threadId, DateTime.toEpochMillis(settledAt)).pipe(
+            Effect.flatMap((fiber) => (fiber === undefined ? Effect.void : Fiber.join(fiber))),
+          );
+
+        yield* settle(raced, at(0));
+        yield* settle(settled, at(0));
+        expect(closed).toEqual([settled]);
+
+        // A repeated thread.settled for the same settledAt does not close a tab reopened later.
+        expect(yield* closeOnSettle(settled, DateTime.toEpochMillis(at(0)))).toBeUndefined();
+        expect(closed).toEqual([settled]);
+
+        // A later settlement closes again.
+        threads.set(settled, settledThread(at(DAY_MS)));
+        yield* settle(settled, at(DAY_MS));
+        expect(closed).toEqual([settled, settled]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("does not block settle scripts behind a slow preview unload", () =>
+    Effect.gen(function* () {
+      const worktree = ThreadId.make("slow-preview-worktree");
+      const unloadStarted = yield* Deferred.make<void>();
+      const releaseUnload = yield* Deferred.make<void>();
+      let closed = false;
+      const closeOnSettle = yield* ThreadSettlementService.makeSettledPreviewCloser(
+        () => Effect.succeed(settledThread(at(0))),
+        () =>
+          Deferred.succeed(unloadStarted, undefined).pipe(
+            Effect.andThen(Deferred.await(releaseUnload)),
+            Effect.andThen(
+              Effect.sync(() => {
+                closed = true;
+              }),
+            ),
+          ),
+      );
+
+      // The settle path gets control back while the unload is still blocked.
+      const fiber = yield* closeOnSettle(worktree, DateTime.toEpochMillis(at(0)));
+      yield* Deferred.await(unloadStarted);
+      expect(fiber?.pollUnsafe()).toBeUndefined();
+      expect(closed).toBe(false);
+
+      yield* Deferred.succeed(releaseUnload, undefined);
+      yield* Fiber.join(fiber!);
+      expect(closed).toBe(true);
+    }).pipe(Effect.scoped),
+  );
 });
 
 describe("isSnoozed", () => {

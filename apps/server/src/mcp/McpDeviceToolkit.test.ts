@@ -6,6 +6,8 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
+  type OrchestrationV2AppThreadLineage,
+  type OrchestrationV2PendingBackgroundTask,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -123,6 +125,7 @@ const seedThread = (
   id: ThreadId,
   title: string,
   status: "running" | "completed",
+  lineage?: OrchestrationV2AppThreadLineage,
 ) => {
   const runId = RunId.make(`run:${id}`);
   return Effect.gen(function* () {
@@ -135,6 +138,7 @@ const seedThread = (
         ...McpToolAccessTestkit.liveThreadShell(id),
         projectId,
         title,
+        ...(lineage === undefined ? {} : { lineage }),
       }).thread,
     });
     yield* projections.apply({
@@ -168,11 +172,7 @@ const seedIdleThreadWithBackground = (
   projections: ProjectionStore.ProjectionStoreV2["Service"],
   id: ThreadId,
   title: string,
-  pendingBackgroundTasks: ReadonlyArray<{
-    readonly taskId: string;
-    readonly kind: "command" | "background_task";
-    readonly description?: string;
-  }>,
+  pendingBackgroundTasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
 ) =>
   Effect.gen(function* () {
     yield* seedThread(projections, id, title, "completed");
@@ -207,6 +207,7 @@ const seedIdleThreadWithBackground = (
 const makeToolkitLayer = <SeedError = never>(
   deviceOverrides: Partial<DeviceService.DeviceService["Service"]>,
   seedExtraThreads: Effect.Effect<void, SeedError, ProjectionStore.ProjectionStoreV2> = Effect.void,
+  callerLineage?: OrchestrationV2AppThreadLineage,
 ) => {
   const layerSupport = McpToolkitSupport.makeMcpTestBaseLayer({
     prefix: "t3-mcp-device-toolkit-test-",
@@ -230,7 +231,7 @@ const makeToolkitLayer = <SeedError = never>(
   const layerSeed = Layer.effectDiscard(
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
-      yield* seedThread(projections, threadId, threadId, "running");
+      yield* seedThread(projections, threadId, threadId, "running", callerLineage);
       yield* seedExtraThreads;
     }),
   );
@@ -467,6 +468,7 @@ describe("device targeting across hosts", () => {
       SeedError,
       ProjectionStore.ProjectionStoreV2
     > = Effect.void,
+    callerLineage?: OrchestrationV2AppThreadLineage,
   ) => {
     const opened: Array<{ hostId: string; deviceId: string }> = [];
     const closed: Array<{ hostId?: string | undefined; deviceId?: string | undefined }> = [];
@@ -534,7 +536,7 @@ describe("device targeting across hosts", () => {
       );
     return program({ opened, closed, call }).pipe(
       Effect.scoped,
-      Effect.provide(makeToolkitLayer(deviceOverrides, seedExtraThreads)),
+      Effect.provide(makeToolkitLayer(deviceOverrides, seedExtraThreads, callerLineage)),
     );
   };
   const text = (result: McpSchema.CallToolResult) =>
@@ -627,6 +629,180 @@ describe("device targeting across hosts", () => {
           yield* seedThread(projections, running, "Fix login", "running");
         }),
       );
+    },
+  );
+
+  it.effect(
+    "releases subagent-ancestor and PR-watching claims without releasing a running fork source",
+    () => {
+      const forkSource = ThreadId.make("thread-fork-source");
+      const parent = ThreadId.make("thread-parent");
+      const prWatch = ThreadId.make("thread-pr-watch");
+      const running = ThreadId.make("thread-running");
+      const events: Array<string> = [];
+      const released: Array<string> = [];
+      return run(
+        [],
+        ({ call }) =>
+          Effect.gen(function* () {
+            const result = yield* call("device_open", { deviceId: "MAC-UDID" });
+            expect(result.isError).toBe(false);
+            expect(released).toEqual([parent, prWatch]);
+            expect(events).toEqual(["agentTarget", "agentClaims", "releaseOrphanedClaims"]);
+            const { quickStart } = result.structuredContent as { quickStart: string };
+            expect(quickStart.split("\n")[0]).toBe(
+              "Threads 'Fork source' (thread-fork-source), 'Active work' (thread-running) also have this device open and may be driving it. If a command fails with DEVICE_IN_USE, open another device from device_list or wait for those threads.",
+            );
+          }),
+        {
+          agentTarget: (target) =>
+            Effect.sync(() => {
+              events.push("agentTarget");
+              return { agentDeviceId: target.deviceId, session: "thread-device", args: [] };
+            }),
+          agentClaims: (opened) =>
+            Effect.sync(() => {
+              events.push("agentClaims");
+              return [forkSource, parent, prWatch, running].map((holder) => ({
+                ...session(opened.hostId, opened.deviceId, "ios"),
+                threadId: holder,
+              }));
+            }),
+          releaseIdleClaim: (claim, idle) =>
+            idle.pipe(
+              Effect.tap((isIdle) =>
+                Effect.sync(() => {
+                  if (isIdle) released.push(claim.threadId);
+                }),
+              ),
+            ),
+          releaseOrphanedClaims: () =>
+            Effect.sync(() => {
+              events.push("releaseOrphanedClaims");
+              return { released: 1, failed: 0, listFailed: false, inFlightContention: 0 };
+            }),
+        },
+        Effect.gen(function* () {
+          const projections = yield* ProjectionStore.ProjectionStoreV2;
+          yield* seedThread(projections, forkSource, "Fork source", "running");
+          yield* seedThread(projections, parent, "Parent", "running", {
+            parentThreadId: forkSource,
+            relationshipToParent: "fork",
+            rootThreadId: forkSource,
+          });
+          // A pull request watch does not drive the simulator.
+          yield* seedIdleThreadWithBackground(projections, prWatch, "Watch PR", [
+            { kind: "monitor", taskId: "pull-request-watch:owner/repo#1", awaited: true },
+          ]);
+          yield* seedThread(projections, running, "Active work", "running");
+        }),
+        { parentThreadId: parent, relationshipToParent: "subagent", rootThreadId: forkSource },
+      );
+    },
+  );
+
+  it.effect("force-releases running holders when takeover is explicitly requested", () => {
+    const running = ThreadId.make("thread-running");
+    const released: Array<string> = [];
+    return run(
+      [],
+      ({ call }) =>
+        Effect.gen(function* () {
+          const result = yield* call("device_open", { deviceId: "MAC-UDID", takeover: true });
+          expect(result.isError).toBe(false);
+          expect(released).toEqual([running]);
+          const { quickStart } = result.structuredContent as { quickStart: string };
+          expect(quickStart).not.toContain("also has this device open");
+        }),
+      {
+        agentClaims: (opened) =>
+          Effect.succeed([
+            { ...session(opened.hostId, opened.deviceId, "ios"), threadId: running },
+          ]),
+        releaseIdleClaim: (claim, idle) =>
+          idle.pipe(
+            Effect.tap((isIdle) =>
+              Effect.sync(() => {
+                if (isIdle) released.push(claim.threadId);
+              }),
+            ),
+          ),
+      },
+      Effect.gen(function* () {
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        yield* seedThread(projections, running, "Active work", "running");
+      }),
+    );
+  });
+
+  it.effect(
+    "fails explicit takeover without binding a launcher and abandons the caller session on failure",
+    () => {
+      const running = ThreadId.make("thread-running");
+      const assertFailureCleansUp = (
+        expectedText: string,
+        overrides: Partial<DeviceService.DeviceService["Service"]>,
+        seedExtraThreads: Effect.Effect<
+          void,
+          ProjectionStore.ProjectionStoreV2Error,
+          ProjectionStore.ProjectionStoreV2
+        > = Effect.void,
+      ) => {
+        let abandoned = 0;
+        let bound = 0;
+        return run(
+          [],
+          ({ call }) =>
+            Effect.gen(function* () {
+              const result = yield* call("device_open", { deviceId: "MAC-UDID", takeover: true });
+              expect(result.isError).toBe(true);
+              expect(text(result)).toContain(expectedText);
+              expect(bound).toBe(0);
+              expect(abandoned).toBe(1);
+            }),
+          {
+            abandonSession: () =>
+              Effect.sync(() => {
+                abandoned += 1;
+              }),
+            agentLauncher: () =>
+              Effect.sync(() => {
+                bound += 1;
+                return Option.some("/state/device/targets/thread-device/agent-device");
+              }),
+            ...overrides,
+          },
+          seedExtraThreads,
+        );
+      };
+      return Effect.gen(function* () {
+        yield* assertFailureCleansUp(
+          "Active work",
+          {
+            agentClaims: (opened) =>
+              Effect.succeed([
+                { ...session(opened.hostId, opened.deviceId, "ios"), threadId: running },
+              ]),
+            releaseIdleClaim: (_claim, idle) => idle.pipe(Effect.as(false)),
+          },
+          Effect.gen(function* () {
+            const projections = yield* ProjectionStore.ProjectionStoreV2;
+            yield* seedThread(projections, running, "Active work", "running");
+          }),
+        );
+        yield* assertFailureCleansUp("stale daemon session", {
+          releaseOrphanedClaims: () =>
+            Effect.succeed({ released: 0, failed: 1, listFailed: false, inFlightContention: 0 }),
+        });
+        yield* assertFailureCleansUp("inspect live daemon sessions", {
+          releaseOrphanedClaims: () =>
+            Effect.succeed({ released: 0, failed: 0, listFailed: true, inFlightContention: 0 }),
+        });
+        yield* assertFailureCleansUp("currently opening this device", {
+          releaseOrphanedClaims: () =>
+            Effect.succeed({ released: 0, failed: 0, listFailed: false, inFlightContention: 1 }),
+        });
+      });
     },
   );
 

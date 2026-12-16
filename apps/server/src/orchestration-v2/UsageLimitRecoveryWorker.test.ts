@@ -192,6 +192,28 @@ const failedThread = (failedAgoMs: number, resetAgoMs: number) => {
   return candidate;
 };
 
+const failedOverloadThread = (
+  resetAt: string,
+  referenceNowMs = nowMs,
+): ProjectionStore.ProjectionLimitRecoveryCandidate => {
+  const failedAt = DateTime.makeUnsafe(referenceNowMs - HOUR_MS);
+  return {
+    id: ThreadId.make("thread:overload"),
+    status: "failed",
+    lastErrorClass: "provider_error",
+    providerRecoveryAt: resetAt,
+    providerRecoveryKind: "provider_overload",
+    latestRunId: RunId.make("run:overload"),
+    latestRunCompletedAt: failedAt,
+    updatedAt: failedAt,
+    archivedAt: null,
+    settledOverride: null,
+    pendingRuntimeRequest: null,
+    limitRecovery: null,
+    snoozedUntil: null,
+  };
+};
+
 describe("limitRecoveryCommand arming", () => {
   it("does not freshly arm a failure whose reset passed days ago", () => {
     const thread = failedThread(5 * 24 * HOUR_MS, 4 * 24 * HOUR_MS);
@@ -203,6 +225,70 @@ describe("limitRecoveryCommand arming", () => {
     const thread = failedThread(6 * HOUR_MS, HOUR_MS);
     const arm = limitRecoveryCommand(thread, true, nowMs);
     assert.equal(arm?.type, "thread.metadata.update");
+  });
+
+  it("moves an overdue overload retry to the next allowed window", () => {
+    const daytimeNowMs = Date.parse("2026-10-19T13:00:00");
+    const thread = failedOverloadThread(
+      DateTime.formatIso(DateTime.makeUnsafe(daytimeNowMs - 30 * 60_000)),
+      daytimeNowMs,
+    );
+    const arm = limitRecoveryCommand(thread, false, daytimeNowMs, false, true, {
+      start: "22:00",
+      end: "07:00",
+    });
+    assert.equal(arm?.type, "thread.metadata.update");
+    assert.isTrue(
+      arm?.type === "thread.metadata.update" &&
+        Date.parse(arm.limitRecovery!.resetAt) > daytimeNowMs,
+    );
+  });
+
+  it("does not arm overload recovery from the usage-limit snooze setting", () => {
+    const thread = failedOverloadThread(DateTime.formatIso(DateTime.makeUnsafe(nowMs + HOUR_MS)));
+    assert.isNull(
+      limitRecoveryCommand(thread, false, nowMs, true, false, {
+        start: "22:00",
+        end: "07:00",
+      }),
+    );
+  });
+
+  it("disarms an overload retry whose scheduled window is more than a day overdue", () => {
+    const scheduledAt = DateTime.formatIso(DateTime.makeUnsafe(nowMs - 25 * HOUR_MS));
+    const thread = {
+      ...failedOverloadThread(DateTime.formatIso(DateTime.makeUnsafe(nowMs - 2 * HOUR_MS))),
+      latestRunCompletedAt: DateTime.makeUnsafe(nowMs - 3 * HOUR_MS),
+      limitRecovery: {
+        runId: RunId.make("run:overload"),
+        resetAt: scheduledAt,
+        kind: "provider_overload" as const,
+        autoResume: true,
+        requestId: CommandId.make("limit-arm:old"),
+      },
+    };
+    const command = limitRecoveryCommand(thread, false, nowMs, false, true, {
+      start: "22:00",
+      end: "07:00",
+    });
+    assert.equal(command?.type, "thread.metadata.update");
+    assert.isTrue(
+      command?.type === "thread.metadata.update" && command.limitRecovery?.autoResume === false,
+    );
+    const cancelled = {
+      ...thread,
+      limitRecovery: {
+        ...thread.limitRecovery,
+        autoResume: false,
+        requestId: CommandId.make("limit-stale:test"),
+      },
+    };
+    assert.isNull(
+      limitRecoveryCommand(cancelled, false, nowMs, false, true, {
+        start: "22:00",
+        end: "07:00",
+      }),
+    );
   });
 
   it.effect.each([
