@@ -62,7 +62,7 @@ const RELEASE_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIconComposerProject),
   androidAdaptiveForeground: "./assets/android-icon-foreground-prod.png",
-  androidAdaptiveBackgroundColor: "#82D6AC",
+  androidAdaptiveBackgroundColor: "#72C0A2",
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-prod.png",
   androidMonochromeIcon: "./assets/android-icon-mark.png",
   androidNotificationIcon: "./assets/android-notification-icon.png",

@@ -14,8 +14,8 @@ import sharp from "sharp";
 type IconVariant = "dev" | "nightly" | "prod";
 
 const ADAPTIVE_CANVAS = 432;
-// Fraction of the canvas for the box's longer side; keeps the stem tips inside the circular mask.
-const TEXT = { x: 25.5, y: 6.5, width: 49, height: 87, fraction: 0.52 };
+// Fraction of the canvas for the box's longer side; keeps the outer toes inside the circular mask.
+const TEXT = { x: 18, y: 14.5, width: 64, height: 71.5, fraction: 0.44 };
 const DEV_ANNOTATIONS = { x: 6, y: 5, width: 89, height: 89, fraction: 0.38 };
 const COMPOSER_CANVAS_PT = 1024;
 const SVG_DENSITY = 300;
@@ -159,7 +159,7 @@ const renderNightlyBackground = Effect.fn("androidIcons.renderNightlyBackground"
 const productionBackgroundSvg = (size: number) =>
   canvasSvg(
     size,
-    `<defs><linearGradient id="g" x1="0.33" y1="0" x2="0.67" y2="1"><stop offset="0" stop-color="#E3FBEE"/><stop offset="1" stop-color="#22B26B"/></linearGradient></defs><rect width="${size}" height="${size}" fill="url(#g)"/>`,
+    `<defs><linearGradient id="g" x1="0.33" y1="0" x2="0.67" y2="1"><stop offset="0" stop-color="#D6F2E2"/><stop offset="1" stop-color="#0E8F62"/></linearGradient></defs><rect width="${size}" height="${size}" fill="url(#g)"/>`,
   );
 
 const exportAndroidIcons = Effect.gen(function* () {
