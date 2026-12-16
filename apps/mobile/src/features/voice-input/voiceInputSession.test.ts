@@ -243,7 +243,11 @@ describe("global voice input", () => {
       }),
     );
     await session.controller.stop();
-    expect(commit).toHaveBeenCalledWith("Do not replace this spoken text", { start: 31, end: 31 });
+    expect(commit).toHaveBeenCalledWith(
+      "Do not replace this spoken text",
+      { start: 31, end: 31 },
+      expect.any(Function),
+    );
   });
 
   it.each([false, true])("keeps edits made during dictation (draft reset: %s)", async (reset) => {
