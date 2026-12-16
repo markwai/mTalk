@@ -144,6 +144,17 @@ export const SnoozePresetSetting = Schema.Union([
   }),
 ]);
 export type SnoozePresetSetting = typeof SnoozePresetSetting.Type;
+export const OverloadRetryTime = Schema.String.check(Schema.isPattern(/^([01]\d|2[0-3]):[0-5]\d$/));
+export const OverloadRetryWindow = Schema.Struct({
+  start: OverloadRetryTime,
+  end: OverloadRetryTime,
+});
+export type OverloadRetryWindow = typeof OverloadRetryWindow.Type;
+export const DEFAULT_OVERLOAD_RETRY_WINDOW: OverloadRetryWindow = {
+  start: "22:00",
+  end: "07:00",
+};
+
 export const SnoozePresetSettings = Schema.Array(SnoozePresetSetting).check(
   Schema.isMaxLength(MAX_SNOOZE_PRESETS),
 );
@@ -1633,6 +1644,12 @@ export const ServerSettings = Schema.Struct({
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  autoRetryOverloadedThreads: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
+  overloadRetryWindow: OverloadRetryWindow.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_OVERLOAD_RETRY_WINDOW)),
+  ),
   snoozePresets: SnoozePresetSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SNOOZE_PRESETS)),
   ),
@@ -1655,11 +1672,8 @@ export const ServerSettings = Schema.Struct({
    * and tasks on another machine; tasks already running there finish.
    */
   linkedEnvironmentsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /**
-   * Beta: thread groups, for this machine's threads on every client and for its agents. Off hides
-   * groups and refuses agent edits; threads keep their group.
-   */
-  threadGroupsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Thread groups are always enabled in mTalk. The field stays on the wire for older clients. */
+  threadGroupsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Beta: durable workflows from the workflows folder of the T3 home. Off runs none of them. */
   workflowsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Skipped top-level runs kept per workflow; older ones are deleted. */
@@ -2361,6 +2375,8 @@ export const ServerSettingsPatch = Schema.Struct({
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
+  autoRetryOverloadedThreads: Schema.optionalKey(Schema.Boolean),
+  overloadRetryWindow: Schema.optionalKey(OverloadRetryWindow),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),

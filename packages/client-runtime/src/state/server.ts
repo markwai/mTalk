@@ -1695,7 +1695,7 @@ export function createServerEnvironmentAtoms<R, E>(
       Atom.withLabel(`environment-data:server:hidden-thread-tags:${environmentId}`),
     ),
   );
-  /** Whether the environment's Labs → Thread groups setting is on. Off until its config loads. */
+  /** Whether the environment supports thread groups. Off until its config loads. */
   const threadGroupsEnabledAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => get(settingsValueAtom(environmentId))?.threadGroupsEnabled === true).pipe(
       Atom.withLabel(`environment-data:server:thread-groups-enabled:${environmentId}`),

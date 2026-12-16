@@ -583,6 +583,8 @@ export const OrchestrationV2LimitRecovery = Schema.Struct({
   resetAt: IsoDateTime,
   autoResume: Schema.Boolean,
   snooze: Schema.optional(Schema.Boolean),
+  /** `usage_limit` is the legacy default. Provider overloads use the same durable record. */
+  kind: Schema.optional(Schema.Literals(["usage_limit", "provider_overload"])),
 });
 export type OrchestrationV2LimitRecovery = typeof OrchestrationV2LimitRecovery.Type;
 
@@ -591,6 +593,7 @@ export const OrchestrationV2LimitRecoveryUpdate = Schema.Struct({
   resetAt: IsoDateTime,
   autoResume: Schema.optional(Schema.Boolean),
   snooze: Schema.optional(Schema.Boolean),
+  kind: Schema.optional(Schema.Literals(["usage_limit", "provider_overload"])),
 }).check(
   Schema.makeFilter(
     (update) =>
@@ -1968,6 +1971,7 @@ export const OrchestrationV2ProviderFailure = Schema.Struct({
   code: Schema.NullOr(OrchestrationV2ProviderFailureCode),
   retryable: Schema.NullOr(Schema.Boolean),
   resetAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+  recoveryKind: Schema.optional(Schema.Literals(["provider_overload"])),
   verificationUrl: Schema.optionalKey(GoogleAccountVerificationUrl),
 });
 export type OrchestrationV2ProviderFailure = typeof OrchestrationV2ProviderFailure.Type;
@@ -2717,6 +2721,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   lastErrorClass: Schema.optional(Schema.NullOr(OrchestrationV2ProviderFailureClass)),
   lastErrorCode: Schema.optional(Schema.NullOr(Schema.String)),
   usageLimitResetAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+  providerRecoveryAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+  providerRecoveryKind: Schema.optional(Schema.NullOr(Schema.Literal("provider_overload"))),
   pendingRuntimeRequest: Schema.NullOr(OrchestrationV2PendingRuntimeRequestSummary),
   /** Guest messages waiting for the owner to send or dismiss. Absent from older servers. */
   pendingGuestMessageCount: Schema.optional(NonNegativeInt),
@@ -2810,6 +2816,8 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   lastErrorClass: OrchestrationV2ThreadShell.fields.lastErrorClass,
   lastErrorCode: OrchestrationV2ThreadShell.fields.lastErrorCode,
   usageLimitResetAt: OrchestrationV2ThreadShell.fields.usageLimitResetAt,
+  providerRecoveryAt: OrchestrationV2ThreadShell.fields.providerRecoveryAt,
+  providerRecoveryKind: OrchestrationV2ThreadShell.fields.providerRecoveryKind,
   pendingRuntimeRequest: Schema.optionalKey(
     OrchestrationV2ThreadShell.fields.pendingRuntimeRequest,
   ),
@@ -3756,7 +3764,7 @@ export const OrchestrationV2Command = Schema.Union([
     branch: Schema.NullOr(GitRefName),
     worktreePath: Schema.NullOr(TrimmedNonEmptyString),
     toolOverrides: Schema.optional(ThreadToolOverrides),
-    /** The group the new thread starts in. Ignored while Thread groups is off. */
+    /** The group the new thread starts in. Ignored by older servers without Thread groups. */
     group: Schema.optional(ThreadGroup),
     /** Only the server sets this; a client's thread.create never carries one. */
     linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
@@ -4715,7 +4723,7 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  /** The group a new thread starts in. Ignored for an existing thread or while Thread groups is off. */
+  /** The group a new thread starts in. Ignored for an existing thread or by older servers without Thread groups. */
   group: Schema.optional(ThreadGroup),
   initialMessage: Schema.optional(
     Schema.Struct({

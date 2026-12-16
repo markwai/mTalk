@@ -452,11 +452,13 @@ export function deriveResumableRunId(
   runtime: Pick<ThreadStructureRuntime, "lastErrorClass"> | null,
 ): RunId | null {
   const run = latestExecutedRun(projection.runs);
+  const failure = run === undefined ? null : latestRootProviderFailure(run, projection.turnItems);
   const resumable =
     run?.status === "interrupted" ||
     (run?.status === "failed" &&
-      runtime?.lastErrorClass === "usage_limit" &&
-      latestRootProviderFailure(run, projection.turnItems)?.class === "usage_limit");
+      ((runtime?.lastErrorClass === "usage_limit" && failure?.class === "usage_limit") ||
+        (runtime?.lastErrorClass === "provider_error" &&
+          failure?.recoveryKind === "provider_overload")));
   if (!resumable) return null;
   // Without native resume the server can only resend a message the provider never received.
   if (
@@ -534,12 +536,15 @@ export function deriveThreadStructureRuntime(
     latestMatchingRun(projection, (run) => INTERRUPTIBLE_RUN_STATUSES.has(run.status))?.id ?? null;
   const failureItem = latestRootProviderFailureItem(latestRunProjection, projection.turnItems);
   const sessionError = providerSession?.lastError ?? null;
+  const providerOverloadRun =
+    failureItem?.failure.recoveryKind === "provider_overload" ? latestRunProjection : null;
   return {
-    status: usageLimitedRun
-      ? "failed"
-      : backgroundWorkHoldsRun && latestRunProjection?.status !== "failed"
-        ? "idle"
-        : (activityRun?.status ?? "idle"),
+    status:
+      usageLimitedRun || providerOverloadRun
+        ? "failed"
+        : backgroundWorkHoldsRun && latestRunProjection?.status !== "failed"
+          ? "idle"
+          : (activityRun?.status ?? "idle"),
     activeRunId,
     activityStartedAt:
       liveActivityRun === null
@@ -548,6 +553,7 @@ export function deriveThreadStructureRuntime(
     providerInstanceId: projection.thread.providerInstanceId,
     providerName: providerSession?.driver ?? null,
     ...threadErrorSummary(failureItem?.failure ?? null, sessionError),
+    limitRecovery: projection.thread.limitRecovery ?? null,
     lastErrorSource: threadErrorSource(failureItem, sessionError, projection),
   };
 }

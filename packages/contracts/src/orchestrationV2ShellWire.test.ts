@@ -102,6 +102,8 @@ function makeFullThreadShell(
     lastErrorClass: null,
     lastErrorCode: null,
     usageLimitResetAt: null,
+    providerRecoveryAt: null,
+    providerRecoveryKind: null,
     pendingRuntimeRequest: null,
     pendingGuestMessageCount: 0,
     latestVisibleMessage: null,

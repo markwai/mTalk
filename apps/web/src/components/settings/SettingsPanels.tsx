@@ -595,6 +595,13 @@ export function useSettingsRestore(onRestored?: () => void) {
     settings.snoozeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads
       ? [gt`Snooze until limits reset`]
       : []),
+    ...(settings.autoRetryOverloadedThreads !== DEFAULT_UNIFIED_SETTINGS.autoRetryOverloadedThreads
+      ? [gt`Retry provider overloads`]
+      : []),
+    ...(settings.overloadRetryWindow.start !== DEFAULT_UNIFIED_SETTINGS.overloadRetryWindow.start ||
+    settings.overloadRetryWindow.end !== DEFAULT_UNIFIED_SETTINGS.overloadRetryWindow.end
+      ? [gt`Provider overload retry hours`]
+      : []),
     ...(!fleetSyncedConnected &&
     !sameSnoozePresets(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
       ? [gt`Snooze options`]
@@ -788,6 +795,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
+      autoRetryOverloadedThreads: DEFAULT_UNIFIED_SETTINGS.autoRetryOverloadedThreads,
+      overloadRetryWindow: DEFAULT_UNIFIED_SETTINGS.overloadRetryWindow,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
@@ -2148,6 +2157,65 @@ export function ThreadsSettingsPanel() {
             />
           }
         />
+        <SettingsRow
+          serverScoped
+          {...setting("auto-retry-overloaded-threads")}
+          description={gt`Automatically retry provider overloads during the hours below. The retry continues on this server while mTalk is closed.`}
+          settingKeys={["autoRetryOverloadedThreads"]}
+          control={
+            <ScopedSwitch
+              settingKeys={["autoRetryOverloadedThreads"]}
+              checked={settings.autoRetryOverloadedThreads}
+              onCheckedChange={(checked) =>
+                updateSettings({ autoRetryOverloadedThreads: Boolean(checked) })
+              }
+              aria-label={gt`Retry provider overloads`}
+            />
+          }
+        />
+        {settings.autoRetryOverloadedThreads ? (
+          <SettingsRow
+            serverScoped
+            {...setting("overload-retry-window")}
+            description={gt`Use the server's local time. Manual Retry now remains available outside this window.`}
+            settingKeys={["overloadRetryWindow"]}
+            control={
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  nativeInput
+                  type="time"
+                  className="w-28"
+                  aria-label={gt`Retry window start`}
+                  value={settings.overloadRetryWindow.start}
+                  onChange={(event) => {
+                    const start = event.target.value;
+                    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(start)) {
+                      updateSettings({
+                        overloadRetryWindow: { ...settings.overloadRetryWindow, start },
+                      });
+                    }
+                  }}
+                />
+                <span className="text-xs text-muted-foreground">–</span>
+                <Input
+                  nativeInput
+                  type="time"
+                  className="w-28"
+                  aria-label={gt`Retry window end`}
+                  value={settings.overloadRetryWindow.end}
+                  onChange={(event) => {
+                    const end = event.target.value;
+                    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) {
+                      updateSettings({
+                        overloadRetryWindow: { ...settings.overloadRetryWindow, end },
+                      });
+                    }
+                  }}
+                />
+              </div>
+            }
+          />
+        ) : null}
       </SettingsSection>
 
       {hasServerTargets ? (

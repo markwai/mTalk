@@ -576,6 +576,18 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
+    id: "auto-retry-overloaded-threads",
+    title: msg("Retry provider overloads"),
+    to: "/settings/threads",
+    searchTerms: [msg("provider busy overload retry overnight backoff")],
+  },
+  {
+    id: "overload-retry-window",
+    title: msg("Provider overload retry hours"),
+    to: "/settings/threads",
+    searchTerms: [msg("provider busy overload retry overnight hours")],
+  },
+  {
     id: "working-shelf",
     title: msg("Working section"),
     to: "/settings/general",
@@ -586,13 +598,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Boring sidebar (group by project)"),
     to: "/settings/labs",
     searchTerms: [msg("beta folders project tree classic sidebar")],
-  },
-  {
-    id: "thread-groups",
-    title: msg("Thread groups"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta group related threads sidebar machines")],
   },
   {
     id: "boring-sidebar-multiline",

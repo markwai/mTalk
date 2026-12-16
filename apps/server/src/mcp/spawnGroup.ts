@@ -92,7 +92,7 @@ const leaveBatch = (threads: Threads, parentId: ThreadId, batch: Batch) =>
   });
 
 /**
- * Groups a thread that `parentId` just launched, while Thread groups is on. An ungrouped parent
+ * Groups a thread that `parentId` just launched, while Thread groups are supported. An ungrouped parent
  * joins a new group first, so racing launches share it, and leaves it if no thread joins.
  * Never call it for a retry. A linked launch cannot tell, so it passes `once`, a key that lets
  * the parent's command run one time per launched thread.
@@ -155,7 +155,7 @@ const groupInBatch = Effect.fnUntraced(function* <E, R>(
     if (claim === "seen") return;
     if (claim === "lost") {
       // Another launch or the user changed the parent's group first. The new thread follows it.
-      // An unchanged group was refused for another reason, such as Thread groups turned off.
+      // An unchanged group was refused for another reason, such as stale membership.
       const current = yield* groupOfParent;
       if (current?.id === parent.group?.id && current?.name === parent.group?.name) return;
       group = current;

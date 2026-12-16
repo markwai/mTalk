@@ -333,6 +333,54 @@ describe("fleetSettingsFile", () => {
 });
 
 describe("FleetSettingsService", () => {
+  it.effect("does not seed a legacy thread-groups opt-out into a new fleet", () =>
+    Effect.gen(function* () {
+      const stateFile = makeTempStateFile();
+      const settingsDir = NodeFS.mkdtempSync(
+        NodePath.join(NodeOS.tmpdir(), "mtalk-legacy-settings-"),
+      );
+      let seeded: Readonly<Record<string, FleetSettingEntry>> | undefined;
+      const mockProfile = makeMockProfile({});
+
+      yield* Effect.gen(function* () {
+        const { settingsPath } = yield* ServerConfig.ServerConfig;
+        NodeFS.mkdirSync(NodePath.dirname(settingsPath), { recursive: true });
+        NodeFS.writeFileSync(settingsPath, JSON.stringify({ threadGroupsEnabled: false }), "utf8");
+        const fleet = yield* FleetSettingsService.make({
+          stateFilePath: stateFile,
+          devServerBlockedOverride: false,
+          skipStartupSync: true,
+          readRemoteFile: async () => ({
+            exists: false,
+            sha: null,
+            doc: { version: 1, server: {}, extraTopLevel: {} },
+          }),
+          saveRemoteFile: async (_repo, pending) => {
+            seeded = pending;
+            return {
+              status: "saved" as const,
+              sha: "sha-seeded",
+              doc: { version: 1, server: pending, extraTopLevel: {} },
+              written: true,
+            };
+          },
+        });
+
+        yield* fleet.syncNow();
+        expect(seeded?.threadGroupsEnabled).toBeUndefined();
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.merge(
+            ServerSettingsModule.layerTest(),
+            ServerConfig.layerTest(settingsDir, settingsDir),
+            mockProfile.layer,
+          ).pipe(Layer.provideMerge(NodeServices.layer)),
+        ),
+      );
+    }),
+  );
+
   it.effect(
     "pushes local edits, pokes peers, enforces Local only overrides, and snaps back on reset",
     () =>
@@ -1270,6 +1318,19 @@ describe("FleetSettingsService", () => {
             expect(raw.rawKeys.has("defaultAutoPull")).toBe(false);
             expect(raw.settings.branchNamePrefix).toBe("mw");
             expect(raw.settings.ghqCloneLayout).toBe(DEFAULT_SERVER_SETTINGS.ghqCloneLayout);
+          }
+
+          // Fleet first-join reads this raw path before the settings service. A legacy persisted
+          // opt-out must still be normalized before it can be seeded into an empty fleet.
+          NodeFS.writeFileSync(
+            settingsPath,
+            JSON.stringify({ threadGroupsEnabled: false }),
+            "utf8",
+          );
+          const legacyGroups = yield* ServerSettingsModule.readRawPersistedSettings;
+          expect(legacyGroups.status).toBe("ok");
+          if (legacyGroups.status === "ok") {
+            expect(legacyGroups.settings.threadGroupsEnabled).toBe(true);
           }
 
           NodeFS.writeFileSync(settingsPath, "{ invalid json", "utf8");

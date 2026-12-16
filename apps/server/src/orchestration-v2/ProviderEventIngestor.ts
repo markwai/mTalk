@@ -24,6 +24,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Option from "effect/Option";
 import * as SqlError from "effect/sql/SqlError";
 
 import { AgentScope } from "@t3tools/shared/AgentScope";
@@ -42,6 +43,13 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { makeProviderFailureTurnItem } from "@t3tools/provider-core/server/failure";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import {
+  isProviderOverloadFailure,
+  OVERLOAD_RETRY_MAX_ATTEMPTS,
+  overloadRetryJitterMs,
+  scheduledOverloadRetryAt,
+} from "./ProviderOverloadRecovery.ts";
 import { stripUnservedToolOutputImageBytes } from "./toolOutputImageBytes.ts";
 import { boundFileChangeForStorage } from "./WireProjection.ts";
 
@@ -268,22 +276,54 @@ export const layer: Layer.Layer<
     const agentScope = yield* AgentScope;
     const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     const usageLimitResets = yield* UsageLimitResetFallback;
+    const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
     const scope = yield* Effect.scope;
     const completedTurnAnalytics = new Set<string>();
 
     // Each auto-resume of a limited run that fails again waits longer; a user's own send restarts it.
-    const usageLimitBackoffResetAt = Effect.fnUntraced(
-      function* (threadId: ThreadId, runId: RunId | undefined, failedAt: DateTime.Utc) {
-        let step = 0;
+    const continuationAttempt = Effect.fnUntraced(
+      function* (threadId: ThreadId, runId: RunId | undefined) {
+        let attempt = 1;
         let continued = runId;
-        while (continued !== undefined && step < USAGE_LIMIT_BACKOFF.length - 1) {
+        while (continued !== undefined && attempt < 32) {
           const { runs } = yield* projections.getThreadRecords(threadId, ["runs"], {
             runIds: [continued],
           });
           continued = runs[0]?.usageLimitContinuationOfRunId;
-          if (continued !== undefined) step += 1;
+          if (continued !== undefined) attempt += 1;
         }
-        return DateTime.formatIso(DateTime.addDuration(failedAt, USAGE_LIMIT_BACKOFF[step]!));
+        return attempt;
+      },
+      Effect.orElseSucceed(() => 1),
+    );
+    const usageLimitBackoffResetAt = Effect.fnUntraced(
+      function* (threadId: ThreadId, runId: RunId | undefined, failedAt: DateTime.Utc) {
+        const attempt = Math.min(
+          (yield* continuationAttempt(threadId, runId)) - 1,
+          USAGE_LIMIT_BACKOFF.length - 1,
+        );
+        return DateTime.formatIso(DateTime.addDuration(failedAt, USAGE_LIMIT_BACKOFF[attempt]!));
+      },
+      Effect.orElseSucceed(() => null),
+    );
+    const overloadBackoffResetAt = Effect.fnUntraced(
+      function* (threadId: ThreadId, runId: RunId | undefined, failedAt: DateTime.Utc) {
+        const current = Option.isSome(settings)
+          ? yield* settings.value.getSettings
+          : {
+              autoRetryOverloadedThreads: false,
+              overloadRetryWindow: { start: "22:00", end: "07:00" },
+            };
+        const attempt = yield* continuationAttempt(threadId, runId);
+        if (attempt > OVERLOAD_RETRY_MAX_ATTEMPTS) return null;
+        const failedAtMs = DateTime.toEpochMillis(failedAt);
+        const retryAt = scheduledOverloadRetryAt(
+          failedAtMs,
+          attempt,
+          current.overloadRetryWindow,
+          overloadRetryJitterMs(runId ?? threadId),
+        );
+        return DateTime.formatIso(DateTime.makeUnsafe(retryAt));
       },
       Effect.orElseSucceed(() => null),
     );
@@ -728,8 +768,12 @@ export const layer: Layer.Layer<
               }
               const occurredAt = yield* DateTime.now;
               const reported = (yield* agentScope.oomKilled(input.threadId))
-                ? { ...input.event.failure, message: "Killed: out of memory.", code: "oom_kill" }
+                ? (() => {
+                    const { recoveryKind: _recoveryKind, ...failure } = input.event.failure;
+                    return { ...failure, message: "Killed: out of memory.", code: "oom_kill" };
+                  })()
                 : input.event.failure;
+              const overload = isProviderOverloadFailure(reported);
               const unreset = reported.class === "usage_limit" && reported.resetAt == null;
               // A proxied CLI can drop the reset time; the hub still knows when its pool refills.
               const endpoint = unreset
@@ -761,14 +805,22 @@ export const layer: Layer.Layer<
                     );
               // With no reset anywhere, Auto-resume retries on a backoff that grows with each
               // limited resume. Sharing caps lift only when a person raises them.
+              const overloadResetAt = overload
+                ? yield* overloadBackoffResetAt(input.threadId, input.runId, occurredAt)
+                : null;
               const resetAt =
                 hubResetAt ??
                 (unreset &&
                 !classifyCodexManagedError(reported.code)?.usageLimit &&
                 (yield* usageLimitResets.autoResume)
                   ? yield* usageLimitBackoffResetAt(input.threadId, input.runId, occurredAt)
-                  : null);
-              const failure = resetAt === null ? reported : { ...reported, resetAt };
+                  : null) ??
+                overloadResetAt;
+              const failure = {
+                ...reported,
+                ...(resetAt === null ? {} : { resetAt }),
+                ...(overload ? { recoveryKind: "provider_overload" as const } : {}),
+              };
               return [
                 ...dismissed,
                 yield* makeDomainEvent(input, {

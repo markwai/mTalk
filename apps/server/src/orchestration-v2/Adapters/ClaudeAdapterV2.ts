@@ -5720,7 +5720,7 @@ function providerFailureFromResult(
           receivedAt,
         )
       : undefined;
-  return makeProviderFailure({
+  const failure = makeProviderFailure({
     message: listedError ?? structuredError ?? failureHint ?? message.result,
     code:
       apiErrorStatus === null
@@ -5730,6 +5730,9 @@ function providerFailureFromResult(
     retryable: apiErrorStatus === 429 || apiErrorStatus === 529 || hubPoolUnavailable ? true : null,
     resetAt: resetAt ?? null,
   });
+  return failureClass === "provider_error" && apiErrorStatus === 529
+    ? { ...failure, recoveryKind: "provider_overload" as const }
+    : failure;
 }
 
 function providerFailureFromApiRetry(message: SDKAPIRetryMessage): OrchestrationV2ProviderFailure {

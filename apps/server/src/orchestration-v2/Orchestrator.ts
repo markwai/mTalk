@@ -13,6 +13,7 @@ import {
   latestExecutedRun,
   latestRootProviderFailure,
   orchestrationV2WorktreePending,
+  recoverableProviderBlockedRun,
   runRanAfter,
   usageLimitBlockedRun,
 } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -494,6 +495,7 @@ export interface OrchestratorV2Shape {
     readonly commandId: CommandId;
     readonly threadId: ThreadId;
     readonly limitRecovery: OrchestrationV2LimitRecoveryUpdate;
+    readonly expectedRequestId?: CommandId | null;
   }) => Effect.Effect<void, OrchestratorV2Error>;
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
@@ -4867,12 +4869,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (command.type === "thread.group.set") {
       const sameGroup = (group: ThreadGroup | null | undefined) =>
         group?.id === thread.group?.id && group?.name === thread.group?.name;
-      // Clients hide groups while the setting is off. This refuses one that still writes.
+      // Older clients may still hide groups while the server remains capable of storing them.
       if (!(yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: "Thread groups is off on this machine. Turn it on in its Settings → Labs.",
+          cause: "Thread groups are unavailable on this machine. Update its mTalk server.",
         });
       }
       if (command.expectedGroup !== undefined && !sameGroup(command.expectedGroup)) {
@@ -5330,9 +5332,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ["runs", "runtimeRequests", "turnItems"],
         { turnItemTypes: ["error"] },
       );
-      const run = usageLimitBlockedRun(projection.runs, projection.turnItems, null);
+      const run = recoverableProviderBlockedRun(projection.runs, projection.turnItems, null);
       const failure = latestRootProviderFailure(run, projection.turnItems);
       const resetMs = Date.parse(command.limitRecovery.resetAt);
+      const overloadRecovery =
+        command.limitRecovery.kind === "provider_overload" &&
+        failure?.recoveryKind === "provider_overload";
+      if (overloadRecovery && command.limitRecovery.snooze === true) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Provider overload retries cannot be snoozed as usage limits.",
+        });
+      }
       if (command.limitRecovery.snooze === true && resetMs <= DateTime.toEpochMillis(now)) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
@@ -5351,8 +5363,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         !Number.isFinite(resetMs) ||
         thread.archivedAt !== null ||
         run?.id !== command.limitRecovery.runId ||
-        failure?.class !== "usage_limit" ||
-        failure.resetAt !== command.limitRecovery.resetAt ||
+        (failure?.class !== "usage_limit" && !overloadRecovery) ||
+        (!overloadRecovery && failure.resetAt !== command.limitRecovery.resetAt) ||
         resetMs <= DateTime.toEpochMillis(run.completedAt ?? run.requestedAt) ||
         projection.runtimeRequests.some((request) => request.status === "pending")
       ) {
@@ -5471,6 +5483,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return {
             ...thread,
             archivedAt: now,
+            limitRecovery: thread.limitRecovery
+              ? {
+                  ...thread.limitRecovery,
+                  autoResume: false,
+                  snooze: false,
+                  requestId: command.commandId,
+                }
+              : thread.limitRecovery,
             titleRegeneration: null,
             guestShare: null,
             pullRequests: thread.pullRequests?.map((link) => withPullRequestWatch(link, undefined)),
@@ -5488,7 +5508,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             settledAt: alreadySettled ? thread.settledAt : (command.settledAt ?? now),
             // Settled threads refuse recovery, so an armed resume would stay hidden until un-settled.
             limitRecovery: thread.limitRecovery
-              ? { ...thread.limitRecovery, autoResume: false, snooze: false }
+              ? {
+                  ...thread.limitRecovery,
+                  autoResume: false,
+                  snooze: false,
+                  requestId: command.commandId,
+                }
               : thread.limitRecovery,
             pullRequests: thread.pullRequests?.map((link) => withPullRequestWatch(link, undefined)),
             unsettledAt: null,
@@ -8023,11 +8048,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (command.manualContinuationOfRunId !== undefined) {
       const source = projection.runs.find((run) => run.id === command.manualContinuationOfRunId);
       const limited = latestRootProviderFailure(source ?? null, projection.turnItems);
+      const recoverableOverload =
+        source?.status === "failed" && limited?.recoveryKind === "provider_overload";
       if (
         command.dispatchMode.type !== "start_immediately" ||
         source === undefined ||
         (source.status !== "interrupted" &&
-          !(source.status === "failed" && limited?.class === "usage_limit")) ||
+          !(
+            source.status === "failed" &&
+            (limited?.class === "usage_limit" || recoverableOverload)
+          )) ||
         latestExecutedRun(projection.runs)?.id !== source.id ||
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
@@ -8041,27 +8071,40 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
     }
     if (command.usageLimitContinuationOfRunId !== undefined) {
-      const run = usageLimitBlockedRun(projection.runs, projection.turnItems, null);
+      const run = recoverableProviderBlockedRun(projection.runs, projection.turnItems, null);
       const failure = latestRootProviderFailure(run, projection.turnItems);
       const recovery = projection.thread.limitRecovery;
       const now = yield* DateTime.now;
+      const overloadRecovery =
+        recovery?.kind === "provider_overload" && failure?.recoveryKind === "provider_overload";
       if (
         run?.id !== command.usageLimitContinuationOfRunId ||
-        failure?.class !== "usage_limit" ||
-        threadShellFromProjection(projection).lastErrorClass !== "usage_limit" ||
+        (failure?.class !== "usage_limit" && !overloadRecovery) ||
+        (threadShellFromProjection(projection).lastErrorClass !== "usage_limit" &&
+          threadShellFromProjection(projection).providerRecoveryKind !== "provider_overload") ||
         !recovery?.autoResume ||
         recovery.requestId !== command.usageLimitRecoveryRequestId ||
         recovery.runId !== run.id ||
-        recovery.resetAt !== failure.resetAt ||
+        (!overloadRecovery && recovery.resetAt !== failure.resetAt) ||
         Date.parse(recovery.resetAt) > DateTime.toEpochMillis(now) ||
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
         projection.thread.settledOverride === "settled" ||
         projection.thread.providerInstanceId !== run.providerInstanceId ||
+        (overloadRecovery && projection.thread.modelSelection.model !== run.modelSelection.model) ||
         projection.runtimeRequests.some((request) => request.status === "pending") ||
         (projection.thread.snoozedUntil != null &&
           DateTime.toEpochMillis(projection.thread.snoozedUntil) > DateTime.toEpochMillis(now))
       ) {
+        const snoozedForLater =
+          projection.thread.snoozedUntil != null &&
+          DateTime.toEpochMillis(projection.thread.snoozedUntil) > DateTime.toEpochMillis(now);
+        const pendingRuntimeRequest = projection.runtimeRequests.some(
+          (request) => request.status === "pending",
+        );
+        const resetForLater =
+          recovery != null && Date.parse(recovery.resetAt) > DateTime.toEpochMillis(now);
+        const deferredForLater = snoozedForLater || pendingRuntimeRequest || resetForLater;
         yield* emit(
           events,
           command,
@@ -8074,9 +8117,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...(recovery?.autoResume &&
             recovery.requestId === command.usageLimitRecoveryRequestId &&
             recovery.runId === command.usageLimitContinuationOfRunId &&
-            projection.thread.snoozedUntil != null &&
-            DateTime.toEpochMillis(projection.thread.snoozedUntil) > DateTime.toEpochMillis(now)
-              ? { limitRecovery: { ...recovery, requestId: command.commandId } }
+            (overloadRecovery || snoozedForLater)
+              ? {
+                  limitRecovery: {
+                    ...recovery,
+                    ...(overloadRecovery && !deferredForLater
+                      ? { autoResume: false, snooze: false }
+                      : {}),
+                    requestId: command.commandId,
+                  },
+                }
               : {}),
           },
         });
@@ -14856,17 +14906,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         })
         .pipe(mapDispatchError(input.command));
       const failure = latestRootProviderFailure(latest, turnItems);
+      const recoveryMatchesFailure =
+        failure?.recoveryKind === "provider_overload"
+          ? recovery?.runId === latest.id && recovery.kind === "provider_overload"
+          : recovery?.runId === latest.id && recovery?.resetAt === failure?.resetAt;
       if (
-        failure?.class === "usage_limit" &&
+        (failure?.class === "usage_limit" || failure?.recoveryKind === "provider_overload") &&
         failure.resetAt != null &&
         Number.isFinite(Date.parse(failure.resetAt)) &&
-        (recovery?.runId !== latest.id || recovery.resetAt !== failure.resetAt)
+        !recoveryMatchesFailure
       ) {
         recovery = {
           runId: latest.id,
           resetAt: failure.resetAt,
           autoResume: false,
           snooze: false,
+          ...(failure.recoveryKind === "provider_overload"
+            ? { kind: "provider_overload" as const }
+            : {}),
         };
       }
     }
@@ -19148,12 +19205,22 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               ),
             );
           // Stop or an explicit recovery choice can commit after the sweep reads its candidate.
-          if (
+          if (input.expectedRequestId !== undefined) {
+            if ((thread.limitRecovery?.requestId ?? null) !== input.expectedRequestId) return;
+            if (
+              thread.limitRecovery?.runId === input.limitRecovery.runId &&
+              thread.limitRecovery?.autoResume === false &&
+              !thread.limitRecovery.requestId?.startsWith("limit-disarm:")
+            )
+              return;
+          } else if (
             thread.limitRecovery?.runId === input.limitRecovery.runId &&
-            thread.limitRecovery.resetAt === input.limitRecovery.resetAt
+            (input.limitRecovery.kind === "provider_overload" ||
+              thread.limitRecovery.resetAt === input.limitRecovery.resetAt)
           )
             return;
-          const command = { type: "thread.metadata.update", ...input } as const;
+          const { expectedRequestId: _expectedRequestId, ...commandInput } = input;
+          const command = { type: "thread.metadata.update", ...commandInput } as const;
           // A Stop that reached the run before its limit failure landed had nothing to disarm.
           const stopped = yield* stopReachedRun(command, input.threadId, input.limitRecovery.runId);
           yield* dispatchWithReceiptEffect(

@@ -8842,6 +8842,35 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       }
       yield* applyRun("failed", NodeId.make("new-attempt-root"));
       yield* assertSummary(null, null);
+      const overloadItem = {
+        ...limitItem,
+        id: TurnItemId.make("limit-shell:overload-error"),
+        nodeId: original.rootNodeId,
+        ordinal: 5,
+        failure: {
+          ...limitItem.failure,
+          class: "provider_error" as const,
+          message: "Provider is overloaded.",
+          code: "serverOverloaded",
+          recoveryKind: "provider_overload" as const,
+        },
+      };
+      yield* store.apply({
+        id: EventId.make("event:limit-shell:overload-error"),
+        type: "turn-item.updated",
+        threadId,
+        occurredAt: now,
+        payload: overloadItem,
+      });
+      yield* applyRun("failed", original.rootNodeId);
+      assert.isTrue(
+        (yield* store.getLimitRecoveryCandidates({
+          now,
+          autoResume: false,
+          snooze: false,
+          overloadAutoResume: true,
+        })).some((row) => row.id === threadId),
+      );
     }),
   );
 
