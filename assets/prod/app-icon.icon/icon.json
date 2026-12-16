@@ -6,14 +6,14 @@
           "image-name": "text.svg",
           "name": "Mark",
           "position": {
-            "scale": 6.3,
+            "scale": 6.4,
             "translation-in-points": [0, 0]
           },
           "fill-specializations": [
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.89020,0.96863,1.00000,1.00000"
+                "solid": "srgb:0.89020,0.98431,0.93333,1.00000"
               }
             }
           ]
@@ -37,8 +37,8 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.89020,0.96863,1.00000,1.00000",
-          "srgb:0.23922,0.54510,0.94902,1.00000"
+          "srgb:0.89020,0.98431,0.93333,1.00000",
+          "srgb:0.13333,0.69804,0.41961,1.00000"
         ],
         "orientation": {
           "start": {
@@ -56,8 +56,8 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.10588,0.20784,0.40000,1.00000",
-          "srgb:0.03137,0.07059,0.14902,1.00000"
+          "srgb:0.07843,0.26275,0.18039,1.00000",
+          "srgb:0.02353,0.09020,0.05882,1.00000"
         ],
         "orientation": {
           "start": {
