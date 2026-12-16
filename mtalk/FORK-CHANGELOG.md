@@ -15,7 +15,7 @@ Each entry has:
 - **On conflict**: the rule the sync follows without asking.
 - **Still works when**: the check that proves the feature survived a merge.
 
-Last synced with upstream: `763633210e` (2026-12-09).
+Last synced with upstream: `3e93f059a7` (2026-12-15).
 
 ## Daily upstream sync task template
 
@@ -165,14 +165,19 @@ Last synced with upstream: `763633210e` (2026-12-09).
   changed. The app attaches to a service that owns this home, starts an installed service only
   while the ownership lock is free, and waits up to 35 seconds. After a failed attach, the app
   starts its own backend if the home is free; while the service holds the lock, Retry/Quit shows
-  the service log path. Other servers keep the existing ownership dialog and SSH reclaim path.
+  the service log path. New installs run upstream's fixed launcher copy of the shim
+  (`runtime/launcher/t3`). A plist from before the 2026-12-16 sync runs `runtime/versions/0.0.1/t3`
+  and stays current; it moves to the launcher only when a shim change restarts the service anyway.
+  Other servers keep the existing ownership dialog and SSH reclaim path.
   Every attach replaces only the previous local service-attach session; Sharing & access explains how to
   configure the service and disables desktop exposure controls. Both app update entry points warn
   that updates interrupt running turns and terminals. Quitting the GUI leaves service
   turns running; agents use the server's headless browser while attached.
 - **Upstream files touched:** `apps/server/src/binCli.ts` (registers the fork command instead of
   `cli/update.ts`, which stays for its imported helpers), `cloud/pinnedRuntime.ts` (mirror guard),
-  `cloud/bootService.ts` and `cloud/bootService.test.ts` (runtime hook, copy), `serverOwnership.ts` (copy), `cli/service.ts`
+  `cloud/bootService.ts` and `cloud/bootService.test.ts` (runtime hook, copy, pre-launcher plist),
+  `serverOwnership.ts` (copy; the ownership check accepts a service at the fork's own `0.0.1`,
+  which upstream's "0.1.0 or later" rule refuses), `serverRuntimeState.test.ts`, `cli/service.ts`
   and `cli/service.test.ts` (refresh the macOS shim on explicit install), `apps/desktop/src/app/DesktopApp.ts`,
   `backend/DesktopHomeOwner.ts` and `backend/DesktopHomeOwner.test.ts`, `backend/DesktopBackendPool.ts` (copy), `backend/DesktopLocalEnvironmentAuth.ts`, `ipc/methods/window.ts`,
   `main.ts`, desktop translations, `apps/web/src/components/settings/ConnectionsSettings.tsx`,
@@ -185,11 +190,14 @@ Last synced with upstream: `763633210e` (2026-12-09).
   pattern (that matches every `mtalk` CLI run and the service). Leave `repointLaunchers` alone
   while `cloud/selfUpdate.ts` stays stubbed. Keep the runtime hook and the attach branch ahead
   of home-owner refusal. The shim must retain the `t3` filename expected by `serviceLauncher.ts`.
+  A layout change alone must never boot out a running service: keep `runsVersionedRuntime` in
+  `bootService.ts` status and install.
   Watch upstream #17586 and #50024; do not restore their upstream archive installs.
 - **Still works when:** `appSwapScript.test.ts` (swap, rollback, reopen, SSH refusal, scripts in
   sync), the update decisions in `MtalkUpdateService.test.ts`, and the no-mirror row in
-  `pinnedRuntime.test.ts` pass, along with the no-HTTP app-shim install in `bootService.test.ts`
-  and the decision table in `DesktopHomeOwner.test.ts`. Detached swap survival under launchd
+  `pinnedRuntime.test.ts` pass, along with the no-HTTP app-shim install and the pre-launcher
+  plist case in `bootService.test.ts`, the "lock-aware stable services" case in
+  `serverRuntimeState.test.ts`, and the decision table in `DesktopHomeOwner.test.ts`. Detached swap survival under launchd
   restart was verified with an isolated throwaway job on this Mac; an actual app swap, service
   installation, GUI attach and continuing turns still need an owner-run check.
 
@@ -267,11 +275,11 @@ Last synced with upstream: `763633210e` (2026-12-09).
   `commandHoldSpent` in `promptInactivityPaused`. The same commit also links Antigravity's
   `config/AGENTS.md` among its user config files.
 - **Upstream files touched:** `packages/provider-acp/src/server/adapter.ts`,
-  `apps/server/src/orchestration-v2/Adapters/AntigravityAdapterV2.ts`,
+  `apps/server/src/orchestration-v2/Adapters/AntigravityAdapter.ts`,
   `apps/server/src/provider/antigravityAuthSupport.ts`.
 - **On conflict:** take upstream's ACP adapter, then re-apply `lastHeardAt` / `commandHoldSpent`; keep
   `["config", "AGENTS.md"]` in `antigravityUserConfigFiles`.
-- **Still works when:** the "silent command" and "command hold" cases in `AcpAdapterV2.test.ts` pass.
+- **Still works when:** the "silent command" and "command hold" cases in `AcpAdapter.test.ts` pass.
 
 ### GitHub Fleet, Cloudflare Tunnel and peer links
 
@@ -363,8 +371,8 @@ Last synced with upstream: `763633210e` (2026-12-09).
 - **What it does:** the Working section sits above everything else in the web/desktop sidebar and
   the mobile thread list, inside a subtle tray with a divider.
 - **Upstream files touched:** `apps/web/src/components/Sidebar.tsx`, `Sidebar.logic.ts`,
-  `Sidebar.drag.ts`, `sidebar/SidebarThreadRow.tsx`; `apps/mobile/src/features/threads/threadListV2.ts`,
-  `useThreadListV2.ts`, `thread-list-v2-items.tsx`, `ThreadNavigationSidebar.tsx`,
+  `Sidebar.drag.ts`, `sidebar/SidebarThreadRow.tsx`; `apps/mobile/src/features/threads/threadList.ts`,
+  `useThreadList.ts`, `thread-list-items.tsx`, `ThreadNavigationSidebar.tsx`,
   `apps/mobile/src/features/home/HomeScreen.tsx`.
 - **On conflict:** this is the feature most likely to conflict, because upstream edits the sidebar
   often. Take upstream's change, then re-apply the ordering and tray. If upstream reworks shelves so
@@ -376,10 +384,13 @@ Last synced with upstream: `763633210e` (2026-12-09).
 - **What it does:** the mobile thread row shows the project name at the start of its bottom line by
   default, and long-press offers Rename in the main menu (Copy thread ID moves under More).
 - **Upstream files touched:** `packages/client-runtime/src/threadRowLayout.ts`
-  (`MOBILE_DEFAULT_STORED_LAYOUT`), `apps/mobile/src/features/threads/threadListV2.ts`
-  (`layoutThreadListV2RowMenuActions`) and its test.
-- **On conflict:** take upstream and re-apply both small edits.
-- **Still works when:** `threadListV2.test.ts` and `threadRowLayout.test.ts` pass.
+  (`MOBILE_DEFAULT_STORED_LAYOUT`). Since the 2026-12-16 sync, upstream's own menu
+  (`apps/mobile/src/features/threads/thread-list-items.tsx`) puts Rename in the main menu and Copy
+  thread ID under More, so the fork no longer edits the menu.
+- **On conflict:** take upstream and re-apply the layout default. If upstream moves Rename or Copy
+  thread ID again, put them back.
+- **Still works when:** `apps/mobile/src/features/threads/threadList.test.ts` and
+  `threadRowLayout.test.ts` pass.
 
 ### iOS multiple windows
 
@@ -388,7 +399,7 @@ Last synced with upstream: `763633210e` (2026-12-09).
   merged upstream. See `docs/mtalk/ios-multi-window/`.
 - **Upstream files touched:** `apps/mobile/app.config.ts`, `src/App.tsx`,
   `modules/t3-native-controls/ios/*`, `features/layout/**`, `features/connection/ConnectDeviceApprovalCoordinator.tsx`,
-  `features/keyboard/CommandPalette.tsx`, `features/threads/thread-list-v2-items.tsx`,
+  `features/keyboard/CommandPalette.tsx`, `features/threads/thread-list-items.tsx`,
   `lib/rootNavigation.ts`, `state/thread-order.ts`, and a dozen more under `apps/mobile/src`.
 - **On conflict:** if upstream has merged #35363 or a successor, prefer upstream's version and keep
   only mTalk's additions (open thread in new window, per-window restore). Otherwise take upstream's
@@ -481,13 +492,31 @@ Last synced with upstream: `763633210e` (2026-12-09).
 - **What it does:** a CLIProxyAPI hub's 503 `auth_unavailable` counts as a usage limit, and a reset
   time is filled from spent windows, the hub's per-account cooldowns, then (only with Auto-resume
   on) a growing 5/15/30/60-minute backoff, so Auto-resume and Snooze arm.
-- **Upstream files touched:** `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`,
+- **Upstream files touched:** `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts`,
   `ProviderEventIngestor.ts`, `apps/server/src/usage/UsageLimitSources.ts`, `cliproxyApi.ts`,
-  `packages/shared/src/usageLimits.ts`, and their tests including
-  `testkit/ClaudeReplayFixtures.integration.test.ts`.
+  `packages/shared/src/usageLimits.ts`, and their tests.
 - **On conflict:** take upstream's adapter and ingestor, then re-apply the 503 classification and
   reset-time fill.
 - **Still works when:** the ingestor, cliproxyApi and UsageLimitSources tests pass.
+
+### Overnight retries after provider overloads
+
+- **What it does:** an opt-in, per-machine setting retries a turn that ended on a provider overload,
+  only inside a local-time window (default 22:00–07:00), up to five attempts. Retry now and Cancel
+  stay available; a new message, Stop, archive, settling or a pending approval cancels the retry.
+  Design: `docs/mtalk/provider-overload-recovery/`.
+- **Upstream files touched:** `apps/server/src/orchestration-v2/{Orchestrator,ProjectionStore,ProviderEventIngestor,UsageLimitRecoveryWorker}.ts`,
+  `Adapters/{ClaudeAdapter,CodexAdapter}.ts`, `persistence/Migrations.ts`, `storageCleanup.ts`,
+  `packages/contracts/src/orchestrationV2.ts`, client-runtime thread state, web `ChatView.tsx`,
+  `SettingsPanels.tsx`, `SidebarThreadRow.tsx`, mobile `UsageLimitRecoveryCard.tsx`,
+  `ThreadSettingsSections.tsx`, and translations. Fork-only: `ProviderOverloadRecovery.ts`,
+  `chat/ProviderOverloadRecoveryBanner.tsx`.
+- **On conflict:** its index migration is `148_ProviderOverloadRecoveryIndex`. It was 134 until
+  upstream claimed that id in the 2026-12-16 sync; `Migrations.ts` deletes a recorded
+  `(134, 'ProviderOverloadRecoveryIndex')` row so upstream's 134 onward run, and 148 recreates the
+  index with `IF NOT EXISTS`. If upstream claims 148, move it to the next free id the same way.
+- **Still works when:** `ProviderOverloadRecovery.test.ts`, `UsageLimitRecoveryWorker.test.ts` and
+  the "recorded the overload index as migration 134" case in `Migrations.test.ts` pass.
 
 ### Sidebar rows: machine and workstream as icons
 

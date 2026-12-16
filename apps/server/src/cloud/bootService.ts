@@ -1406,7 +1406,11 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }
     }
 
-    const currentService = platform === "darwin" && (yield* status).current;
+    const inspected =
+      platform === "darwin"
+        ? yield* inspect.pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })))
+        : undefined;
+    const currentService = inspected?.status.current === true;
     const runtimeInput = { baseDir: input.baseDir, version: input.cliVersion };
     const runtimeChanged = yield* (
       platform === "darwin"
@@ -1482,11 +1486,16 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     );
     if (currentService && !runtimeChanged) {
       // The stable launcher is a copy. An interrupted same-version repair can leave only it stale.
-      const [shim, launcher] = yield* Effect.all([
-        fs.readFileString(runtimePaths.entryPath),
-        fs.readFileString(launcherPaths.entryPath),
-      ]).pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
-      if (shim === launcher) {
+      const launcherStale =
+        inspected?.runsVersionedRuntime !== true &&
+        (yield* Effect.all([
+          fs.readFileString(runtimePaths.entryPath),
+          fs.readFileString(launcherPaths.entryPath),
+        ]).pipe(
+          Effect.map(([shim, launcher]) => shim !== launcher),
+          Effect.mapError((cause) => new BootServiceInstallError({ cause })),
+        ));
+      if (!launcherStale) {
         return {
           ...planForUnit(
             yield* readUnit().pipe(
@@ -1764,13 +1773,19 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     return true;
   }).pipe(Effect.withSpan("cloud.boot_service.uninstall"));
 
-  const status: BootService["Service"]["status"] = Effect.gen(function* () {
+  const inspect = Effect.gen(function* () {
     const manager = detectedManager;
     if (manager === undefined) {
-      return { supported: false, installed: false, current: false, unitPath, logPath };
+      return {
+        status: { supported: false, installed: false, current: false, unitPath, logPath },
+        runsVersionedRuntime: false,
+      };
     }
     if (!(yield* fs.exists(unitPath))) {
-      return { supported: true, installed: false, current: false, unitPath, logPath };
+      return {
+        status: { supported: true, installed: false, current: false, unitPath, logPath },
+        runsVersionedRuntime: false,
+      };
     }
     const runtimeCurrent = (paths: PinnedRuntimePaths) =>
       Effect.all([
@@ -1810,25 +1825,38 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
           ? [...(yield* readSchtasksProblems(Option.some(unit)))]
           : [...(yield* readLaunchdProblems())];
     if (yield* fs.exists(restartPendingPath)) problems.push("restart-pending");
+    const unitPlan = planForUnit(unit);
+    const rendersWith = (program: string) =>
+      normalizeUnit(thisHomeUnit) ===
+      normalizeUnit(manager.render({ ...unitPlan, program: [program, "__service-launcher"] }));
+    // mTalk's version never changes, so the shim's versioned path is already stable. Moving the
+    // plist would restart the service; install moves it the next time the shim changes.
+    const runsVersionedRuntime =
+      manager.launcherDir !== undefined && rendersWith(runtimePaths.entryPath);
     return {
-      supported: true,
-      installed: true,
-      ...(installedVersion === undefined ? {} : { installedVersion }),
-      ...(installedBaseDir === undefined ? {} : { installedBaseDir }),
-      ...(otherBaseDir === undefined ? {} : { otherBaseDir }),
-      problems,
-      current:
-        problems.length === 0 &&
-        !(manager.kind === "systemd" && systemdUnsafeValue(planForUnit(unit))) &&
-        normalizeUnit(thisHomeUnit) === normalizeUnit(manager.render(planForUnit(unit))) &&
-        runtimeIsCurrent &&
-        launcherIsCurrent &&
-        state?.activeVersion === input.cliVersion &&
-        state?.update?.status !== "pending",
-      unitPath,
-      logPath,
+      status: {
+        supported: true,
+        installed: true,
+        ...(installedVersion === undefined ? {} : { installedVersion }),
+        ...(installedBaseDir === undefined ? {} : { installedBaseDir }),
+        ...(otherBaseDir === undefined ? {} : { otherBaseDir }),
+        problems,
+        current:
+          problems.length === 0 &&
+          !(manager.kind === "systemd" && systemdUnsafeValue(unitPlan)) &&
+          ((rendersWith(launcherPaths.entryPath) && launcherIsCurrent) || runsVersionedRuntime) &&
+          runtimeIsCurrent &&
+          state?.activeVersion === input.cliVersion &&
+          state?.update?.status !== "pending",
+        unitPath,
+        logPath,
+      },
+      runsVersionedRuntime,
     };
-  }).pipe(
+  });
+
+  const status: BootService["Service"]["status"] = inspect.pipe(
+    Effect.map((inspected) => inspected.status),
     Effect.mapError((cause) => new BootServiceInstallError({ cause })),
     Effect.withSpan("cloud.boot_service.status"),
   );

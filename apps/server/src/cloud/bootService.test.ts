@@ -1114,6 +1114,42 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
+  it.effect("leaves a running pre-launcher launch agent alone until its shim changes", () =>
+    Effect.gen(function* () {
+      const { service, fs, baseDir, runtime, commands } = yield* makeHarness("darwin");
+      const path = yield* Path.Path;
+      const launcherDir = path.join(baseDir, "runtime", "launcher");
+      const plan = yield* service.install();
+      const programLine = (program: string) =>
+        `    <string>${program}</string>\n    <string>__service-launcher</string>`;
+      const legacyPlist = (yield* fs.readFileString(plan.unitPath)).replace(
+        programLine(path.join(launcherDir, "t3")),
+        programLine(runtime.entryPath),
+      );
+      yield* fs.writeFileString(plan.unitPath, legacyPlist);
+      yield* fs.remove(launcherDir, { recursive: true });
+
+      expect(yield* service.status).toMatchObject({ current: true, problems: [] });
+      const beforeInstall = commands.length;
+      expect((yield* service.install()).unchanged).toBe(true);
+      expect(
+        commands
+          .slice(beforeInstall)
+          .some((command) => /launchctl (bootout|bootstrap|kickstart)/.test(command)),
+      ).toBe(false);
+      expect(yield* fs.readFileString(plan.unitPath)).toBe(legacyPlist);
+      expect(yield* fs.exists(launcherDir)).toBe(false);
+
+      // A changed shim restarts the service anyway, so that restart moves it to the launcher.
+      yield* fs.writeFileString(runtime.entryPath, "#!/bin/sh\n# pre-sync shim\n");
+      expect((yield* service.install()).unchanged).not.toBe(true);
+      expect(yield* fs.readFileString(plan.unitPath)).toContain(
+        programLine(path.join(launcherDir, "t3")),
+      );
+      expect((yield* service.status).current).toBe(true);
+    }),
+  );
+
   it.effect("installs, reports a stopped launcher, and uninstalls on Windows", () =>
     Effect.gen(function* () {
       const { service, fs, statePath, commands, control, runtime } = yield* makeHarness("win32");
