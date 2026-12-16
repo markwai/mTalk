@@ -20,20 +20,10 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
-  [WS_METHODS.mtalkWorkstreamsSnapshot]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsSend]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsSends]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsEvidence]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsDigest]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsStatus]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsRename]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsForget]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsPlace]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsBriefRead]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsBriefWrite]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsGoals]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsSuggestions]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsBuild]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkPodsStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkPodsDigest]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkPodsOrganize]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkPodsRecordOptOut]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,

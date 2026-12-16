@@ -212,7 +212,6 @@ import {
   replaceComposerDraftAttachments,
   resetComposerDraftsLoadState,
   restoreCloudComposerDrafts,
-  renameNewTaskDraftWorkstream,
   retargetNewTaskDraft,
   setComposerDraftText,
   cutComposerDraftImageIds,
@@ -1389,46 +1388,6 @@ describe("mobile composer drafts", () => {
     ]);
   });
 
-  it("keeps a new-task draft's workstream on resume without tagging other drafts in the project", async () => {
-    const project = {
-      environmentId: EnvironmentId.make("environment-1"),
-      projectId: ProjectId.make("project-1"),
-    };
-    const first = createNewTaskDraft({ ...project, workstreamName: "Alpha" });
-    const second = createNewTaskDraft(project);
-    expect(first).not.toBe(second);
-
-    expect(appAtomRegistry.get(composerDraftsAtom)[first]?.project).toMatchObject(project);
-
-    setComposerDraftText(first, "first idea");
-    setComposerDraftText(second, "second idea");
-    await flushComposerDrafts();
-    resetComposerDraftsLoadState();
-    appAtomRegistry.set(composerDraftsAtom, {});
-    await waitForComposerDraftsLoaded();
-
-    expect(getComposerDraftSnapshot(first).project?.workstreamName).toBe("Alpha");
-    expect(getComposerDraftSnapshot(second).project?.workstreamName).toBeUndefined();
-    expect(findNewTaskDraftKeys(appAtomRegistry.get(composerDraftsAtom), project)).toEqual(
-      expect.arrayContaining([first, second]),
-    );
-
-    renameNewTaskDraftWorkstream("Alpha", "Beta");
-    await flushComposerDrafts();
-    resetComposerDraftsLoadState();
-    appAtomRegistry.set(composerDraftsAtom, {});
-    await waitForComposerDraftsLoaded();
-    expect(getComposerDraftSnapshot(first).project?.workstreamName).toBe("Beta");
-    expect(getComposerDraftSnapshot(first).text).toBe("first idea");
-    expect(getComposerDraftSnapshot(second).project?.workstreamName).toBeUndefined();
-
-    clearComposerDraftContent(first, { clearModelSelection: true, clearWorkspaceSelection: true });
-    expect(appAtomRegistry.get(composerDraftsAtom)[first]).toBeUndefined();
-    retargetNewTaskDraft(first, project);
-    expect(getComposerDraftSnapshot(first).project?.workstreamName).toBeUndefined();
-    expect(getComposerDraftSnapshot(second).text).toBe("second idea");
-  });
-
   it("retargets a new-task draft to another project, keeping only a pull request workspace", () => {
     const from = {
       environmentId: EnvironmentId.make("environment-1"),
@@ -1438,7 +1397,7 @@ describe("mobile composer drafts", () => {
       environmentId: EnvironmentId.make("environment-2"),
       projectId: ProjectId.make("project-2"),
     };
-    const key = createNewTaskDraft({ ...from, workstreamName: "Alpha" });
+    const key = createNewTaskDraft(from);
     setComposerDraftText(key, "moving house");
     appAtomRegistry.set(composerDraftsAtom, {
       ...appAtomRegistry.get(composerDraftsAtom),
@@ -1457,7 +1416,7 @@ describe("mobile composer drafts", () => {
     expect(moved.runtimeMode).toBe("approval-required");
 
     expect(moved.workspaceSelection).toBeUndefined();
-    expect(moved.project).toEqual({ ...to, createdAt, workstreamName: "Alpha" });
+    expect(moved.project).toEqual({ ...to, createdAt });
     expect(findNewTaskDraftKeys(appAtomRegistry.get(composerDraftsAtom), from)).toEqual([]);
     expect(findNewTaskDraftKeys(appAtomRegistry.get(composerDraftsAtom), to)).toEqual([key]);
 

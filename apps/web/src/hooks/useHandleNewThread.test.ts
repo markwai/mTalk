@@ -194,7 +194,6 @@ vi.mock("@t3tools/contracts", () => ({
 vi.mock("@t3tools/client-runtime/mtalk/app", () => ({
   isMtalkAppProject: (project: { id: string }) => project.id === "mtalk:your-app",
 }));
-vi.mock("../mtalk/workstreams/actionState", () => ({ clearWorkstreamDraftAssignment: vi.fn() }));
 vi.mock("@t3tools/shared/projectSettings", () => ({
   resolveProjectSettings: (
     settings: Record<string, unknown>,

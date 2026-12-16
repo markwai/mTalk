@@ -1,4 +1,3 @@
-import { readWorkstreamSend, type WorkstreamSend } from "./mtalk/workstreamChat.ts";
 import {
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
@@ -49,7 +48,6 @@ interface ResultEnvelope {
 }
 
 interface CompactToolOutput {
-  workstreamSend?: WorkstreamSend;
   isError?: true;
   threadId?: string;
   messageId?: string;
@@ -159,12 +157,9 @@ export function compactDynamicToolOutput(
   toolName?: string | null,
 ): CompactToolOutput | undefined {
   const readsThread = resolveT3McpToolId(toolName) === "t3_thread_read";
-  const readsForward = ["mtalk_workstream_forward", "mtalk_workstream_start"].includes(
-    resolveT3McpToolId(toolName) ?? "",
-  );
   const budget: ResultReadBudget = {
     // Thread-read pages can exceed the generic envelope budget before JSON escaping.
-    remainingBytes: readsForward ? 512 * 1024 : readsThread ? 128 * 1024 : MAX_PARSED_BYTES,
+    remainingBytes: readsThread ? 128 * 1024 : MAX_PARSED_BYTES,
     remainingNodes: MAX_ENVELOPE_NODES,
     exceeded: false,
   };
@@ -172,8 +167,6 @@ export function compactDynamicToolOutput(
   const output: CompactToolOutput = result.failed ? { isError: true } : {};
   const data = budget.exceeded ? undefined : result.data;
   if (data !== undefined) {
-    const send = readWorkstreamSend(data.workstreamSend);
-    if (send) output.workstreamSend = send;
     for (const key of ["threadId", "messageId", "taskId", "scheduledTaskId"] as const) {
       const id = boundedId(data[key]);
       if (id !== undefined) output[key] = id;
@@ -473,47 +466,6 @@ export function omitToolOutputImageData(value: unknown): unknown {
     return { ...value, content: value.content.map(omit) };
   }
   return omit(value);
-}
-
-export function workstreamSendFromToolItem(
-  item: {
-    readonly toolName: string | null | undefined;
-    readonly input?: unknown;
-    readonly output?: unknown;
-  },
-  workstreamSendCards = false,
-): WorkstreamSend | undefined {
-  const tool = resolveT3McpToolId(item.toolName);
-  if (
-    tool !== "t3_thread_send" &&
-    tool !== "mtalk_workstream_forward" &&
-    tool !== "mtalk_workstream_start"
-  )
-    return undefined;
-  const output = compactDynamicToolOutput(item.output, item.toolName);
-  if (!output || output.isError) return undefined;
-  if (tool === "mtalk_workstream_forward" || tool === "mtalk_workstream_start")
-    return output.workstreamSend;
-  if (!workstreamSendCards) return undefined;
-  const input = item.input;
-  if (
-    typeof input !== "object" ||
-    input === null ||
-    !("message" in input) ||
-    typeof input.message !== "string" ||
-    !output.threadId
-  )
-    return undefined;
-  return {
-    threadId: output.threadId,
-    text: input.message,
-    ...(output.messageId ? { messageId: output.messageId } : {}),
-    ...("environmentId" in input &&
-    typeof input.environmentId === "string" &&
-    input.environmentId !== "local"
-      ? { environmentId: input.environmentId }
-      : {}),
-  };
 }
 
 /** The widget `t3_widget_set` saved, which clients show as a card the user can place. */

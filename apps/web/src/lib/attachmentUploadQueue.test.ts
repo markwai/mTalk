@@ -85,7 +85,6 @@ vi.mock("../state/session", () => ({
 }));
 
 import {
-  allowWorkstreamUploadRetries,
   awaitAttachmentUploads,
   getUploadedAttachments,
   readAttachmentUpload,
@@ -521,45 +520,6 @@ describe("attachmentUploadQueue", () => {
     await Promise.resolve();
     TestXmlHttpRequest.requests[4]!.complete();
     await awaitAttachmentUploads([images[3]!.id]);
-  });
-
-  it("does not retry a failed workstream upload on reconnect without an active destination", async () => {
-    const draftTarget = DraftId.make("draft-unavailable");
-    const store = useComposerDraftStore.getState();
-    using cleanup = new DisposableStack();
-    cleanup.defer(() => useComposerDraftStore.setState(store));
-    store.setLogicalProjectDraftThreadId(
-      "workstream:environment-1:Alpha",
-      scopeProjectRef(firstEnvironment, ProjectId.make("project")),
-      draftTarget,
-      { threadId: ThreadId.make("draft-thread") },
-    );
-    const image = makeImage("member-waiting");
-    const ordinary = makeImage("ordinary");
-    startAttachmentUpload({ environmentId: firstEnvironment, image, draftTarget });
-    startAttachmentUpload({ environmentId: firstEnvironment, image: ordinary });
-    await vi.waitFor(() => expect(TestXmlHttpRequest.requests).toHaveLength(2));
-    const settled = awaitAttachmentUploads([image.id, ordinary.id]);
-    for (const request of TestXmlHttpRequest.requests) request.fail();
-    await settled;
-    setConnected(firstEnvironment, false);
-    setConnected(firstEnvironment, true);
-    await vi.waitFor(() =>
-      expect(
-        TestXmlHttpRequest.requests.some((r, i) => i >= 2 && r.url?.includes("ordinary")),
-      ).toBe(true),
-    );
-    expect(TestXmlHttpRequest.requests.slice(2).map((r) => r.url)).toHaveLength(1);
-    expect(readAttachmentUpload(image.id)?.status).toBe("failed");
-    TestXmlHttpRequest.requests[2]!.complete();
-    await awaitAttachmentUploads([ordinary.id]);
-    cleanup.defer(allowWorkstreamUploadRetries(draftTarget, firstEnvironment));
-    setConnected(firstEnvironment, false);
-    setConnected(firstEnvironment, true);
-    await vi.waitFor(() => expect(TestXmlHttpRequest.requests).toHaveLength(4));
-    TestXmlHttpRequest.requests[3]!.complete();
-    await awaitAttachmentUploads([image.id]);
-    expect(readAttachmentUpload(image.id)?.status).toBe("ready");
   });
 
   it("checks the HTTP origin on transport error and auto-retries after route failover, not on HTTP status rejection", async () => {

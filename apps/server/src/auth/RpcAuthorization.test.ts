@@ -57,11 +57,8 @@ describe("RPC authorization scopes", () => {
     }
   });
 
-  it("keeps workstream suggestions and plans, which spend the owner's model, behind operate scope", () => {
-    for (const method of [
-      WS_METHODS.mtalkWorkstreamsSuggestions,
-      WS_METHODS.mtalkWorkstreamsBuild,
-    ]) {
+  it("keeps Pod auto-grouping and opt-out writes behind operate scope", () => {
+    for (const method of [WS_METHODS.mtalkPodsOrganize, WS_METHODS.mtalkPodsRecordOptOut]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
     }
   });
@@ -967,62 +964,6 @@ it.effect("requires provider management to send /logout through chat", () =>
       "kept-attachments-edit",
       "manager",
     ]);
-  }).pipe(Effect.scoped),
-);
-
-it.effect("requires provider management for /logout through Workstream send", () =>
-  Effect.gen(function* () {
-    const group = WsRpcGroup.omit(
-      ...[...WsRpcGroup.requests.keys()].filter(
-        (
-          tag,
-        ): tag is Exclude<
-          keyof typeof RPC_REQUIRED_SCOPES,
-          typeof WS_METHODS.mtalkWorkstreamsSend
-        > => tag !== WS_METHODS.mtalkWorkstreamsSend,
-      ),
-    );
-    let launched = 0;
-    const handler = group.toLayerHandler(WS_METHODS.mtalkWorkstreamsSend, (input) =>
-      Effect.sync(() => {
-        launched++;
-        return {
-          sendId: input.sendId,
-          name: input.name,
-          text: input.message.text,
-          attachmentCount: 0,
-          status: "delivered" as const,
-          why: "You chose it",
-          auto: false,
-          createdAt: "2026-12-08T00:00:00Z",
-        };
-      }),
-    );
-    const input = {
-      name: "Goal",
-      sendId: "first",
-      target: { type: "new" as const },
-      projectId: ProjectId.make("project"),
-      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
-      message: { text: " /LOGOUT ", attachments: [] },
-    };
-    const operator = yield* RpcTest.makeClient(group).pipe(
-      Effect.provide(Layer.merge(handler, RpcAuthorization.layer([AuthOrchestrationOperateScope]))),
-    );
-    expect(yield* operator[WS_METHODS.mtalkWorkstreamsSend](input).pipe(Effect.flip)).toMatchObject(
-      { requiredPermission: AuthProvidersManageScope },
-    );
-    expect(launched).toBe(0);
-    const manager = yield* RpcTest.makeClient(group).pipe(
-      Effect.provide(
-        Layer.merge(
-          handler,
-          RpcAuthorization.layer([AuthOrchestrationOperateScope, AuthProvidersManageScope]),
-        ),
-      ),
-    );
-    yield* manager[WS_METHODS.mtalkWorkstreamsSend](input);
-    expect(launched).toBe(1);
   }).pipe(Effect.scoped),
 );
 

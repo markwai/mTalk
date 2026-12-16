@@ -1,8 +1,6 @@
 import { HubAccountsScreen } from "./mtalk/usage/HubAccounts";
-import { WorkstreamDetailScreen } from "./mtalk/workstreams/WorkstreamDetailScreen";
-import { WorkstreamGoalsScreen } from "./mtalk/workstreams/WorkstreamGoalsScreen";
-import { WorkstreamUngroupedScreen } from "./mtalk/workstreams/WorkstreamUngroupedScreen";
-import { WorkstreamOrganizeSheet } from "./mtalk/workstreams/WorkstreamOrganizeSheet";
+import { PodOrchestratorDraftScreen } from "./mtalk/pods/PodOrchestratorDraftScreen";
+import { SettingsPodsRouteScreen } from "./mtalk/pods/SettingsPodsRouteScreen";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -211,6 +209,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsAppearance: msg("Appearance"),
   SettingsProjectGrouping: msg("General"),
   SettingsOrganization: msg("General"),
+  SettingsPods: msg("Pods"),
   SettingsLanguage: msg("Language"),
   SettingsProjectOverview: msg("Projects"),
   SettingsKeyboard: msg("Keyboard"),
@@ -238,9 +237,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   AddProject: msg("Add project"),
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
-  WorkstreamGoals: msg("Goals"),
-  WorkstreamUngrouped: msg("Ungrouped threads"),
-  WorkstreamOrganize: msg("Move to workstream"),
+  PodOrchestratorDraft: msg("Pod"),
   SettingsLegal: LEGAL_DOCUMENT_TITLE,
   ConnectOnboarding: msg`Set up ${{ product: "T3 Connect" }}`,
   Connections: msg("Environments"),
@@ -375,6 +372,11 @@ const SETTINGS_SCREENS = {
   SettingsOrganization: createNativeStackScreen({
     screen: SettingsProjectGroupingRouteScreen,
     linking: "settings/organization",
+    options: settingsPage(),
+  }),
+  SettingsPods: createNativeStackScreen({
+    screen: SettingsPodsRouteScreen,
+    linking: "settings/pods",
     options: settingsPage(),
   }),
   SettingsLanguage: createNativeStackScreen({
@@ -636,24 +638,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
         ...compactBrandHeaderOptions,
       },
     }),
-    Workstream: createNativeStackScreen({
-      screen: WorkstreamDetailScreen,
-      linking: "workstreams/:name",
+    PodOrchestratorDraft: createNativeStackScreen({
+      screen: PodOrchestratorDraftScreen,
+      linking: "pod/:groupId",
       options: pageRoute({ duoMinimize: "never" }),
-    }),
-    WorkstreamGoals: createNativeStackScreen({
-      screen: WorkstreamGoalsScreen,
-      linking: "workstreams-goals",
-      options: pageRoute({ duoMinimize: "never" }),
-    }),
-    WorkstreamUngrouped: createNativeStackScreen({
-      screen: WorkstreamUngroupedScreen,
-      linking: "workstreams-ungrouped",
-      options: pageRoute({ duoMinimize: "never" }),
-    }),
-    WorkstreamOrganize: createNativeStackScreen({
-      screen: WorkstreamOrganizeSheet,
-      options: sheetRoute({ detent: 0.72, androidMaxDetent: 0.92 }),
     }),
     PullRequest: createNativeStackScreen({
       screen: PullRequestRouteScreen,

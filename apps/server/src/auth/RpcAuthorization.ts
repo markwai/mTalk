@@ -127,25 +127,15 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.peerLinksThreadHistoryPage]: AuthOrchestrationReadScope,
   [WS_METHODS.peerLinksThreadItem]: AuthOrchestrationReadScope,
   // mTalk Fleet index reads & repo catalog listing.
-  [WS_METHODS.mtalkWorkstreamsSnapshot]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsSend]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsSends]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkConfigRead]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkConfigSchema]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkConfigChanges]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkDocsSearch]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkAppProject]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsEvidence]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsDigest]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsStatus]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsRename]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsForget]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsPlace]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsBriefRead]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsBriefWrite]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsGoals]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsSuggestions]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsBuild]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkPodsStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkPodsDigest]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkPodsOrganize]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkPodsRecordOptOut]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkFleetSearch]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkFleetStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkFleetListRepos]: AuthOrchestrationReadScope,
@@ -355,18 +345,6 @@ const decodeSecretRequestAnswer = Schema.decodeUnknownSync(SecretRequestAnswerIn
  * ThreadMessageIntake.dispatchCommand decides that case.
  */
 const sendsProviderSignOutPrompt = (method: string, payload: unknown): boolean => {
-  if (method === WS_METHODS.mtalkWorkstreamsSend) {
-    return isProviderSignOutPrompt(
-      (
-        payload as {
-          message: {
-            text: string;
-            attachments: readonly import("@t3tools/contracts").ChatAttachment[];
-          };
-        }
-      ).message,
-    );
-  }
   if (method === ORCHESTRATION_V2_WS_METHODS.launchThread) {
     const message = (payload as OrchestrationV2ThreadLaunchInput).initialMessage;
     return message !== undefined && isProviderSignOutPrompt(message);

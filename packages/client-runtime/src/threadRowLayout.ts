@@ -22,7 +22,6 @@ export type {
 
 export const SIDEBAR_ROW_ITEMS = [
   { id: "title", label: msg("Thread title") },
-  { id: "workstream", label: msg("Workstream") },
   { id: "projectIcon", label: msg("Project icon") },
   { id: "projectName", label: msg("Project name") },
   { id: "environment", label: msg("Environment") },
@@ -83,7 +82,7 @@ export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredSidebarRowLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
   bottom: ["projectName", "environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["workstream", "branch:wide", "terminals", "subagents", "issues"],
+  hidden: ["branch:wide", "terminals", "subagents", "issues"],
   keep: ["middle", "bottom"],
 };
 

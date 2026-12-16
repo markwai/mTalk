@@ -116,9 +116,10 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadSearchHistory } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
-import { workstreamLeadName } from "@t3tools/shared/mtalk/workstreamChat";
+import { findPodOrchestrator, isActivePodOrchestrator } from "@t3tools/shared/mtalk/pods";
 import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
-import { workstreamsEnabledAtom } from "../../mtalk/workstreams/state";
+import { PodSegmentedSwitch } from "../../mtalk/pods/PodSegmentedSwitch";
+import { mobileChatsViewAtom, podsEnabledAtom } from "../../mtalk/pods/state";
 
 type SidebarListItem =
   | ThreadListRowItem
@@ -182,14 +183,17 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   // The workspace keeps a hidden sidebar mounted. Search results read live rows, so the held
   // list is off screen and catches up meanwhile.
   useThreadListOnScreen(tabActive && props.visible && !searching);
-  const workstreamsEnabled = useAtomValue(workstreamsEnabledAtom);
+  const podsEnabled = useAtomValue(podsEnabledAtom);
+  const chatsView = useAtomValue(mobileChatsViewAtom);
+  const inPodsView = podsEnabled && chatsView === "pods";
   const rawThreads = useAtomValueWhileVisible(
     searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
     tabActive,
   );
-  const threads = workstreamsEnabled
-    ? rawThreads.filter((t) => !workstreamLeadName(t.source.tags ?? []))
-    : rawThreads;
+  const threads = useMemo(
+    () => rawThreads.filter((t) => !isActivePodOrchestrator(t)),
+    [rawThreads],
+  );
   const selectedThreadKey = useSidebarRowThreadKey(props.selectedThreadKey);
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const environmentLabelsById = useSavedEnvironmentLabels();
@@ -341,6 +345,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
+  const effectiveBoringSidebarEnabled = !inPodsView && boringSidebarEnabled;
+  const displayLaunchingThreads = useMemo(
+    () =>
+      inPodsView
+        ? launchingThreads
+        : launchingThreads.map((t) => (t.group == null ? t : { ...t, group: null })),
+    [inPodsView, launchingThreads],
+  );
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(launchingThreads);
   const {
@@ -350,9 +362,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleShowAll: toggleProjectFolderShowAll,
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
-    enabled: boringSidebarEnabled,
+    enabled: effectiveBoringSidebarEnabled,
     projectScopes,
-    threads: launchingThreads,
+    threads: displayLaunchingThreads,
     filterScope: selectedProjectScope,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
@@ -382,7 +394,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
-    threads: launchingThreads,
+    threads: displayLaunchingThreads,
     pendingTasks,
     environmentId: options.selectedEnvironmentId,
     projectRefs: selectedProjectScope === null ? null : selectedProjectScope.projectRefs,
@@ -541,6 +553,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     rowLayout,
     threadSwipes,
     listedThreadGroups,
+    inPodsView,
   };
   useThreadJumpShortcuts(threadListItems, handleSelectThread, props.onOpenPendingTask);
   const sidebarItemsAreEqual = (previous: SidebarListItem, item: SidebarListItem): boolean => {
@@ -702,6 +715,27 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               (id) => rowPermissionsByEnvironmentId.get(id)?.canOperateThread === true,
             )}
             onToggle={toggleThreadGroup}
+            onOpenOrchestrator={
+              inPodsView
+                ? (heading) => {
+                    const existing = findPodOrchestrator(rawThreads, heading.group.id);
+                    if (existing) {
+                      selectDetail({
+                        name: "Thread",
+                        params: {
+                          environmentId: String(existing.environmentId),
+                          threadId: String(existing.id),
+                        },
+                      });
+                    } else {
+                      selectDetail({
+                        name: "PodOrchestratorDraft",
+                        params: { groupId: heading.group.id },
+                      });
+                    }
+                  }
+                : undefined
+            }
             pane="sidebar"
           />
         );
@@ -880,6 +914,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
+                ListHeaderComponent={<PodSegmentedSwitch />}
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>
@@ -943,6 +978,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
+                ListHeaderComponent={<PodSegmentedSwitch />}
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>

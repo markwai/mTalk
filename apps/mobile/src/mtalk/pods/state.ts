@@ -1,0 +1,224 @@
+import { createPodCommands } from "@t3tools/client-runtime/mtalk/podRpc";
+import { choosePodOrganizer } from "@t3tools/client-runtime/mtalk/pods";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { visibleThreadPullRequests } from "@t3tools/client-runtime/thread-pull-requests";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type PodCandidateThread,
+  type PodOrganizerStatus,
+  type PodThreadDigest,
+  type PodThreadRef,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { isPodOrchestratorThread, podThreadKey } from "@t3tools/shared/mtalk/pods";
+import { AsyncResult, Atom } from "effect/reactivity";
+
+import { connectionAtomRuntime } from "../../connection/runtime";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { mobilePreferencesAtom } from "../../state/preferences";
+import { environmentPresentations } from "../../state/presentation";
+import { environmentProjects } from "../../state/projects";
+import { environmentSession, sessionHasScope } from "../../state/session";
+import { environmentThreadShells, threadEnvironment } from "../../state/threads";
+
+export const podCommands = createPodCommands(connectionAtomRuntime);
+
+export const podsEnabledAtom = Atom.make((get) => {
+  const result = get(mobilePreferencesAtom);
+  if (!AsyncResult.isSuccess(result)) return true;
+  return result.value.workstreamsEnabled !== false;
+});
+
+export type MobileChatsView = "threads" | "pods";
+
+export const mobileChatsViewAtom = Atom.make<MobileChatsView>("threads");
+
+export const mobilePodStatusesAtom = Atom.make<ReadonlyMap<EnvironmentId, PodOrganizerStatus>>(
+  new Map(),
+);
+export const mobilePodsOrganizingAtom = Atom.make(false);
+
+export function readConnectedPodEnvironmentIds(): ReadonlyArray<EnvironmentId> {
+  const presentations = appAtomRegistry.get(environmentPresentations.presentationsAtom);
+  return [...presentations.entries()]
+    .filter(([, p]) => p.connection.phase === "connected")
+    .map(([id]) => id);
+}
+
+export function readOperablePodEnvironmentIds(
+  connectedIds: ReadonlyArray<EnvironmentId>,
+): ReadonlySet<EnvironmentId> {
+  const operable = new Set<EnvironmentId>();
+  for (const id of connectedIds) {
+    const session = appAtomRegistry.get(environmentSession.sessionStateAtom(id));
+    if (sessionHasScope(session, AuthOrchestrationOperateScope)) {
+      operable.add(id);
+    }
+  }
+  return operable;
+}
+
+export function resolveMobilePodOrganizer(): EnvironmentId | null {
+  const connected = readConnectedPodEnvironmentIds();
+  const operable = readOperablePodEnvironmentIds(connected);
+  const statuses = appAtomRegistry.get(mobilePodStatusesAtom);
+  const online = [...statuses]
+    .filter(([id]) => connected.includes(id))
+    .map(([id, status]) => ({ id, status }));
+  return choosePodOrganizer(online, operable)?.id ?? null;
+}
+
+export async function refreshMobilePodStatuses(): Promise<
+  ReadonlyMap<EnvironmentId, PodOrganizerStatus>
+> {
+  const connected = readConnectedPodEnvironmentIds();
+  const next = new Map<EnvironmentId, PodOrganizerStatus>();
+  await Promise.all(
+    connected.map(async (environmentId) => {
+      const result = await runAtomCommand(
+        appAtomRegistry,
+        podCommands.status,
+        { environmentId, input: {} },
+        { reportFailure: false },
+      );
+      if (result._tag === "Success") next.set(environmentId, result.value);
+    }),
+  );
+  appAtomRegistry.set(mobilePodStatusesAtom, next);
+  return next;
+}
+
+export async function recordMobilePodOptOut(
+  threads: readonly PodThreadRef[],
+  optedOut: boolean,
+): Promise<void> {
+  if (threads.length === 0) return;
+  const organizerId = resolveMobilePodOrganizer();
+  if (!organizerId) return;
+  await runAtomCommand(
+    appAtomRegistry,
+    podCommands.recordOptOut,
+    { environmentId: organizerId, input: { threads: [...threads], optedOut } },
+    { reportFailure: false },
+  );
+}
+
+export async function triggerMobilePodAutoGroup(): Promise<{
+  readonly placedCount: number;
+  readonly error?: string;
+}> {
+  if (appAtomRegistry.get(mobilePodsOrganizingAtom)) return { placedCount: 0 };
+  appAtomRegistry.set(mobilePodsOrganizingAtom, true);
+  try {
+    const statuses = await refreshMobilePodStatuses();
+    const connected = readConnectedPodEnvironmentIds();
+    const operable = readOperablePodEnvironmentIds(connected);
+    const organizerId = resolveMobilePodOrganizer();
+    if (!organizerId) return { placedCount: 0, error: "No connected organizer machine." };
+
+    const threads = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
+    const projects = appAtomRegistry.get(environmentProjects.projectsAtom);
+    const projectByKey = new Map(projects.map((p) => [`${p.environmentId}:${p.id}`, p]));
+
+    const ungroupedByEnv = new Map<EnvironmentId, ThreadId[]>();
+    for (const t of threads) {
+      if (!connected.includes(t.environmentId)) continue;
+      if (
+        t.archivedAt !== null ||
+        t.group != null ||
+        t.lineage.relationshipToParent === "subagent" ||
+        t.lineage.sideChat ||
+        t.delegatedFrom != null ||
+        t.workflowRun != null ||
+        isPodOrchestratorThread(t)
+      )
+        continue;
+      const list = ungroupedByEnv.get(t.environmentId) ?? [];
+      if (list.length < 300) {
+        list.push(t.id);
+        ungroupedByEnv.set(t.environmentId, list);
+      }
+    }
+
+    const digests: PodThreadDigest[] = [];
+    for (const [environmentId, threadIds] of ungroupedByEnv) {
+      if (threadIds.length === 0) continue;
+      const res = await runAtomCommand(
+        appAtomRegistry,
+        podCommands.digest,
+        { environmentId, input: { threadIds } },
+        { reportFailure: false },
+      );
+      if (res._tag === "Success") digests.push(...res.value);
+    }
+    const digestByKey = new Map(digests.map((d) => [podThreadKey(d), d]));
+    const accounts = [...new Set([...statuses.values()].flatMap((s) => s.accounts))];
+
+    const candidates: PodCandidateThread[] = threads
+      .filter((t) => connected.includes(t.environmentId) && t.archivedAt === null)
+      .map((t) => {
+        const project = projectByKey.get(`${t.environmentId}:${t.projectId}`);
+        const d = digestByKey.get(`${t.environmentId}:${t.id}`);
+        const excluded =
+          t.lineage.relationshipToParent === "subagent" ||
+          Boolean(t.lineage.sideChat) ||
+          t.delegatedFrom != null ||
+          t.workflowRun != null;
+        return {
+          environmentId: t.environmentId,
+          threadId: t.id,
+          title: t.title,
+          project: project && !project.isScratch ? project.title : "",
+          repository: project?.repositoryIdentity?.canonicalKey ?? "",
+          defaultBranch: null,
+          branch: t.branch ?? null,
+          worktreePath: t.worktreePath ?? null,
+          group: t.group ?? null,
+          excluded,
+          scheduled: d?.scheduled ?? false,
+          isOrchestrator: isPodOrchestratorThread(t),
+          settledAt: t.settledAt ?? null,
+          updatedAt: t.updatedAt,
+          pullRequests: [...visibleThreadPullRequests(t.pullRequests)],
+          messageCount: d?.messageCount ?? (t.latestRun ? 2 : 0),
+          finished: d?.finished ?? t.latestRun?.status === "completed",
+        };
+      });
+
+    const result = await runAtomCommand(
+      appAtomRegistry,
+      podCommands.organize,
+      {
+        environmentId: organizerId,
+        input: { threads: candidates, accounts, digests, force: true },
+      },
+      { reportFailure: false },
+    );
+    if (result._tag !== "Success") return { placedCount: 0, error: "Could not auto-group Pods." };
+
+    let placedCount = 0;
+    await Promise.all(
+      result.value.placements.map(async (placement) => {
+        if (!operable.has(placement.environmentId)) return;
+        const applied = await runAtomCommand(
+          appAtomRegistry,
+          threadEnvironment.setGroup,
+          {
+            environmentId: placement.environmentId,
+            input: {
+              threadId: placement.threadId,
+              group: placement.group,
+              expectedGroup: null,
+            },
+          },
+          { reportFailure: false },
+        );
+        if (applied._tag === "Success") placedCount += 1;
+      }),
+    );
+    return { placedCount };
+  } finally {
+    appAtomRegistry.set(mobilePodsOrganizingAtom, false);
+  }
+}

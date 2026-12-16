@@ -523,7 +523,6 @@ const linksUnavailable = new OrchestratorMcpFailure({
 const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenFromOutsideClients,
   McpInvocationContext.hiddenWithoutBackgroundWait,
-  McpInvocationContext.hiddenWorkstreamTools,
   McpInvocationContext.linkedCallersOnly,
 ]);
 
@@ -576,37 +575,6 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
           environmentId,
         });
         return forwarded === undefined ? result : yield* forwarded(params, target, result);
-      });
-  }
-  for (const name of Object.keys(handlers)) {
-    const checkedHere = handlers[name] as (
-      params: object,
-    ) => Effect.Effect<unknown, Tool.Failure<Tools[keyof Tools]>>;
-    handlers[name] = (params: object) =>
-      Effect.gen(function* () {
-        if (
-          HANDOFF_TOOLS.has(name) ||
-          ("action" in params &&
-            (INPUT_TARGET_ACTIONS[name]?.has(String(params.action)) ||
-              RESULT_TARGET_ACTIONS[name]?.has(String(params.action)))) ||
-          name === "t3_thread_interrupt" ||
-          (name === "t3_queue" &&
-            "action" in params &&
-            !["list", "read"].includes(String(params.action)))
-        ) {
-          // Every thread session has orchestration, so a lead is always checked; a credential
-          // without it keeps the tool's own checks.
-          const scope = yield* McpInvocationContext.McpInvocationContext;
-          const caller = scope.capabilities.has("orchestration") ? yield* readCaller() : null;
-          if (caller?.caller?.tags?.some((tag) => tag.startsWith("ws-lead:"))) {
-            return yield* new OrchestratorMcpFailure({
-              code: "capability_denied",
-              message:
-                "Workstream chats answer here. Only the owner may send to members, change queued messages, interrupt threads, or answer requests.",
-            });
-          }
-        }
-        return yield* checkedHere(params);
       });
   }
   // The MCP result of a declared failure is its message, so its code is noted here for analytics.

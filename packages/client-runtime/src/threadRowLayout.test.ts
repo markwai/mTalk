@@ -103,11 +103,6 @@ describe("item forms", () => {
     expect(stored.bottom?.[0]).toBe("environment:wide");
     expect(resolveSidebarRowLayout(stored).bottom[0]?.form).toBe("wide");
   });
-
-  it("shows Workstream one way, even from a layout saved with an old form", () => {
-    expect(resolveSidebarRowLayout({}).bottom[1]).toMatchObject({ id: "workstream", form: null });
-    expect(resolveSidebarRowLayout({ bottom: ["workstream:wide"] }).bottom[0]?.form).toBeNull();
-  });
 });
 
 it("takes the newest agent set across servers, and none older than a local edit", () => {

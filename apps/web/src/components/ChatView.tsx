@@ -1,8 +1,8 @@
-import { hideLeadSetup } from "../mtalk/workstreams/chatTimeline";
+import { isActivePodOrchestrator } from "@t3tools/shared/mtalk/pods";
+import { PodOrchestratorStrip } from "../mtalk/pods/PodOrchestratorStrip";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
-import { useWorkstreamFullThreadOpen } from "../mtalk/workstreams/chatContext";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
   draftRuntimeModeLimitsInstance,
@@ -610,7 +610,6 @@ const selectShellWorktreePath = (shell: EnvironmentThreadShell | null) =>
   shell?.worktreePath ?? null;
 
 export default function ChatView(props: ChatViewProps) {
-  const openFullThread = useWorkstreamFullThreadOpen();
   const gt = useGT();
   const messages = useMessages();
   const {
@@ -750,17 +749,7 @@ export default function ChatView(props: ChatViewProps) {
     serverProjection,
     activeProviderThread,
   );
-  const rawServerVisibleTurnItems = useQuietThreadVisibleTurnItems(routeThreadDetailRef);
-  const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
-  const filterTimelineItems =
-    routeKind === "server" &&
-    workstreamsEnabled &&
-    serverThreadShell?.source.tags?.some((tag) => tag.startsWith("ws-lead:"))
-      ? hideLeadSetup
-      : undefined;
-  const serverVisibleTurnItems = filterTimelineItems
-    ? filterTimelineItems(rawServerVisibleTurnItems)
-    : rawServerVisibleTurnItems;
+  const serverVisibleTurnItems = useQuietThreadVisibleTurnItems(routeThreadDetailRef);
   const serverThreadHistory = useThreadHistory(routeThreadDetailRef);
   const loadOldestTimelineHistory = (signal: AbortSignal) => {
     if (routeThreadDetailRef === null) return;
@@ -1956,7 +1945,6 @@ export default function ChatView(props: ChatViewProps) {
   };
   const downloadFileAttachmentStable = useStableCallback(downloadFileAttachment);
   const openFileAttachment = (attachment: ChatFileAttachment) => {
-    openFullThread?.();
     if (activeThreadRef) {
       useRightPanelStore.getState().openAttachment(activeThreadRef, attachment);
       return;
@@ -1980,8 +1968,6 @@ export default function ChatView(props: ChatViewProps) {
         ],
   );
   const timelineEntriesInput = {
-    workstreamSendCards:
-      workstreamsEnabled && !!activeThreadShell?.source.tags?.some((t) => t.startsWith("ws-lead:")),
     optimisticMessages: optimisticUserMessages,
     anchoredMessages: anchoredTimelineMessages,
     attachmentUrlById: timelineAttachmentUrlById,
@@ -4331,6 +4317,15 @@ export default function ChatView(props: ChatViewProps) {
             onDragLeave={workspaceFileDropHandlers.onDragLeave}
             onDrop={workspaceFileDropHandlers.onDrop}
           >
+            {activeThreadShell?.group && isActivePodOrchestrator(activeThreadShell) ? (
+              <PodOrchestratorStrip
+                group={activeThreadShell.group}
+                orchestratorRef={scopeThreadRef(
+                  activeThreadShell.environmentId,
+                  activeThreadShell.id,
+                )}
+              />
+            ) : null}
             <ThreadFind onClose={focusComposerStable} />
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
             <ChatBannerLane
@@ -4426,7 +4421,6 @@ export default function ChatView(props: ChatViewProps) {
                       timelineFooter
                     )
                   }
-                  filterTimelineItems={filterTimelineItems}
                   footerStatus={
                     shownThreadSyncPhase === null ? null : (
                       <ThreadSyncStatus phase={shownThreadSyncPhase} />

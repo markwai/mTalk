@@ -19,7 +19,7 @@ const LEGACY_PERSISTED_STATE_KEYS = [
 ] as const;
 
 export interface PersistedUiState {
-  sidebarView?: "threads" | "workstreams";
+  sidebarView?: "threads" | "pods";
   projectExpandedById?: Record<string, boolean>;
   projectOrder?: string[];
   threadLastVisitedAtById?: Record<string, string>;
@@ -33,7 +33,7 @@ export interface PersistedUiState {
 }
 
 export interface UiProjectState {
-  sidebarView: "threads" | "workstreams";
+  sidebarView: "threads" | "pods";
   projectExpandedById: Record<string, boolean>;
   projectOrder: string[];
   sidebarProjectScopeKeys: string[];
@@ -139,8 +139,9 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
       ? sanitizeStringArray(parsed.projectOrderCwds).map(legacyProjectCwdPreferenceKey)
       : sanitizeStringArray(parsed.projectOrder);
 
+  const rawSidebarView = (parsed as { sidebarView?: unknown }).sidebarView;
   return {
-    sidebarView: parsed.sidebarView === "workstreams" ? "workstreams" : "threads",
+    sidebarView: rawSidebarView === "pods" || rawSidebarView === "workstreams" ? "pods" : "threads",
     projectExpandedById,
     projectOrder,
     threadLastVisitedAtById: sanitizeTimestampRecord(parsed.threadLastVisitedAtById),

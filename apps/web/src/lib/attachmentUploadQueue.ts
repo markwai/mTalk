@@ -70,15 +70,7 @@ interface HeldUpload {
   readonly stopWatchingConnection: () => void;
 }
 
-// Failed jobs outlive their composers. Only a mounted, eligible workstream can authorize a retry.
-const activeWorkstreamDestinations = new Map<DraftId, EnvironmentId>();
-export function allowWorkstreamUploadRetries(id: DraftId, environmentId: EnvironmentId) {
-  activeWorkstreamDestinations.set(id, environmentId);
-  return () => {
-    if (activeWorkstreamDestinations.get(id) === environmentId)
-      activeWorkstreamDestinations.delete(id);
-  };
-}
+// Failed jobs outlive their composers.
 
 const heldUploads = new Map<string, HeldUpload>();
 const jobKey = (job: UploadJob) => `${job.environmentId}:${job.image.id}`;
@@ -456,14 +448,6 @@ export function startAttachmentUpload(input: {
       (state) => state.phase === "connected",
     );
   const ownsImage = () => heldUploads.get(input.image.id)?.job === job;
-  const workstreamDraft =
-    typeof job.draftTarget === "string" &&
-    useComposerDraftStore
-      .getState()
-      .getDraftThread(job.draftTarget)
-      ?.logicalProjectKey.startsWith("workstream:")
-      ? job.draftTarget
-      : undefined;
   let wasConnected = isConnected();
   const stopWatchingConnection = appAtomRegistry.subscribe(connectionAtom, () => {
     const connected = isConnected();
@@ -478,11 +462,7 @@ export function startAttachmentUpload(input: {
             if (
               ownsImage() &&
               readAttachmentUpload(input.image.id)?.status === "failed" &&
-              isConnected() &&
-              (!workstreamDraft ||
-                (activeWorkstreamDestinations.get(workstreamDraft) === job.environmentId &&
-                  useComposerDraftStore.getState().getDraftThread(workstreamDraft)
-                    ?.environmentId === job.environmentId))
+              isConnected()
             ) {
               retryAttachmentUpload(input);
             }

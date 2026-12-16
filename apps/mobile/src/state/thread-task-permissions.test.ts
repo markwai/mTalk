@@ -149,10 +149,6 @@ vi.mock("./queued-run-edit", async () => ({
   startQueuedRunEditSave: () => () => true,
   resolveQueuedEditPayload: () => ({ attachments: [] }),
 }));
-vi.mock("../mtalk/workstreams/state", async () => {
-  const { Atom } = await import("effect/reactivity");
-  return { workstreamsEnabledAtom: Atom.make(true) };
-});
 vi.mock("./preferences", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
   return { mobilePreferencesAtom: Atom.make(AsyncResult.success({})) };

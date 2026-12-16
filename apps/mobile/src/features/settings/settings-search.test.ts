@@ -16,6 +16,7 @@ const SECTIONS = [
     title: "Interface",
     rows: [
       { id: "SettingsOrganization", label: "General" },
+      { id: "SettingsPods", label: "Pods" },
       { id: "SettingsAppearance", label: "Appearance" },
       { id: "SettingsFollowUp", label: "Chat" },
       { id: "SettingsKeyboard", label: "Keyboard" },
@@ -49,7 +50,7 @@ describe("filterSettingsSections", () => {
         section.rows.map((row) => row.label),
       ]),
     },
-    { query: "workstreams", expected: [["Interface", ["General"]]] },
+    { query: "pods", expected: [["Interface", ["Pods"]]] },
     { query: "fleet setup", expected: [["Connections", ["Environments"]]] },
     { query: "appear", expected: [["Interface", ["Appearance"]]] },
     { query: "dark mode", expected: [["Interface", ["Appearance"]]] },

@@ -27,9 +27,7 @@ const options = {
     "Home",
     "Thread",
     "ThreadFiles",
-    "Workstream",
-    "WorkstreamGoals",
-    "WorkstreamUngrouped",
+    "PodOrchestratorDraft",
     "PullRequest",
     "PullRequestReviewers",
     "Settings",
@@ -44,8 +42,8 @@ type RouterAction = Parameters<typeof base.getStateForAction>[1];
 
 const threadA = { name: "Thread", params: { environmentId: "env", threadId: "a" } } as const;
 const threadB = { name: "Thread", params: { environmentId: "env", threadId: "b" } } as const;
-const workstreamA = { name: "Workstream", params: { name: "mTalk" } } as const;
-const workstreamB = { name: "Workstream", params: { name: "Billing" } } as const;
+const podA = { name: "PodOrchestratorDraft", params: { groupId: "pod-a" } } as const;
+const podB = { name: "PodOrchestratorDraft", params: { groupId: "pod-b" } } as const;
 const pullRequest = {
   name: "PullRequest",
   params: { environmentId: "env", projectId: "p", repository: "o/r", number: 1, host: "h" },
@@ -102,12 +100,12 @@ describe("selectWorkspaceDetail", () => {
     expect(selected.routes[0]?.key).toBe(settings.routes[0]?.key);
   });
 
-  it("swaps the open workstream in place instead of pushing another", () => {
-    const first = select(home(), workstreamA);
-    const second = select(first, workstreamB);
-    expect(page(second)).toEqual({ names: ["Home", "Workstream"], index: 1 });
+  it("swaps the open pod draft in place instead of pushing another", () => {
+    const first = select(home(), podA);
+    const second = select(first, podB);
+    expect(page(second)).toEqual({ names: ["Home", "PodOrchestratorDraft"], index: 1 });
     expect(second.routes[1]?.key).toBe(first.routes[1]?.key);
-    expect(second.routes[1]?.params).toEqual(workstreamB.params);
+    expect(second.routes[1]?.params).toEqual(podB.params);
   });
 
   it("puts Home under a cold-linked page and a sheet over the selection", () => {
@@ -165,9 +163,7 @@ describe("workspaceDetailLinkAction", () => {
     expect(workspaceDetailLinkAction({ routes: [pullRequest] })).toEqual(
       selectWorkspaceDetail(pullRequest),
     );
-    expect(workspaceDetailLinkAction({ routes: [workstreamA] })).toEqual(
-      selectWorkspaceDetail(workstreamA),
-    );
+    expect(workspaceDetailLinkAction({ routes: [podA] })).toEqual(selectWorkspaceDetail(podA));
     expect(
       workspaceDetailLinkAction({
         routes: [{ name: "Home" }, { name: "Settings" }, { name: "SettingsAppearance" }],

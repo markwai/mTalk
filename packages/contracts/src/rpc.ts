@@ -33,8 +33,8 @@ import {
   MtalkConfigChangesResult,
 } from "./mtalk/appConfig.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
-import { workstreamRpcs } from "./mtalk/workstreamRpc.ts";
-import { MTALK_WORKSTREAM_WS_METHODS } from "./mtalk/workstreams.ts";
+import { podRpcs } from "./mtalk/podRpc.ts";
+import { MTALK_POD_WS_METHODS } from "./mtalk/pods.ts";
 import { UsageHostChoice, UsageHostSetInput } from "./mtalk/usage/host.ts";
 import {
   FleetSettingsError,
@@ -908,7 +908,7 @@ export const WS_METHODS = {
   ...MTALK_FLEET_WS_METHODS,
   ...MTALK_FLEET_SETTINGS_WS_METHODS,
   ...MTALK_APP_WS_METHODS,
-  ...MTALK_WORKSTREAM_WS_METHODS,
+  ...MTALK_POD_WS_METHODS,
   ...MTALK_USAGE_WS_METHODS,
   ...MTALK_REMOTE_WS_METHODS,
 } as const;
@@ -3525,7 +3525,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsMtalkAppRevertRpc,
   WsMtalkAppDocsSearchRpc,
   WsMtalkAppAppProjectRpc,
-  ...workstreamRpcs,
+  ...podRpcs,
   WsMtalkFleetSearchRpc,
   WsMtalkFleetStatusRpc,
   WsMtalkFleetUpdateConfigRpc,

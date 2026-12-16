@@ -6,8 +6,8 @@ import {
   MTALK_APP_PROJECT_TITLE,
 } from "@t3tools/contracts";
 import * as MtalkAppConfig from "./mtalk/app/MtalkConfigService.ts";
-import * as WorkstreamOrganizer from "./mtalk/workstreams/WorkstreamOrganizer.ts";
-import * as WorkstreamRpc from "./mtalk/workstreams/rpc.ts";
+import * as PodOrganizer from "./mtalk/pods/PodOrganizer.ts";
+import * as PodRpc from "./mtalk/pods/rpc.ts";
 import { readAboutBuildInfo } from "./mtalk/remote/MtalkUpdateService.ts";
 import * as UsageGathering from "./mtalk/usage/UsageGathering.ts";
 import { usageHostConfigUpdates } from "./mtalk/usage/hostConfigStream.ts";
@@ -3592,7 +3592,7 @@ const layerWsRpc = (
               ),
             onSome: fn,
           });
-        const workstreamHandlers = yield* WorkstreamRpc.handlers;
+        const podHandlers = yield* PodRpc.handlers;
         const fleetServiceOption = yield* Effect.serviceOption(FleetService.FleetService);
         const withFleet = <A>(
           fn: (fleet: FleetService.FleetServiceShape) => Effect.Effect<A, FleetError>,
@@ -4553,7 +4553,7 @@ const layerWsRpc = (
               title: MTALK_APP_PROJECT_TITLE,
               workspaceRoot: appWorkspace,
             }),
-          ...workstreamHandlers,
+          ...podHandlers,
           [WS_METHODS.mtalkFleetSearch]: (input) => withFleet((fleet) => fleet.search(input)),
           [WS_METHODS.mtalkFleetStatus]: () => withFleet((fleet) => fleet.status()),
           [WS_METHODS.mtalkFleetUpdateConfig]: (input) =>
@@ -5498,7 +5498,7 @@ export const layer = Layer.unwrap(
       FleetSettingsService.FleetSettingsService,
     );
     const updateServiceOption = yield* Effect.serviceOption(MtalkUpdateService.MtalkUpdateService);
-    const workstreamOption = yield* Effect.serviceOption(WorkstreamOrganizer.WorkstreamOrganizer);
+    const podOrganizerOption = yield* Effect.serviceOption(PodOrganizer.PodOrganizer);
     const usageGatheringOption = yield* Effect.serviceOption(UsageGathering.UsageGathering);
     // layerWsRpc is built per connection, so every optional service it reads with
     // serviceOption must be forwarded here or it silently disappears.
@@ -5509,8 +5509,8 @@ export const layer = Layer.unwrap(
       Option.isSome(appConfigOption)
         ? Layer.succeed(MtalkAppConfig.MtalkConfigService, appConfigOption.value)
         : Layer.empty,
-      Option.isSome(workstreamOption)
-        ? Layer.succeed(WorkstreamOrganizer.WorkstreamOrganizer, workstreamOption.value)
+      Option.isSome(podOrganizerOption)
+        ? Layer.succeed(PodOrganizer.PodOrganizer, podOrganizerOption.value)
         : Layer.empty,
       Option.isSome(fleetServiceOption)
         ? Layer.succeed(FleetService.FleetService, fleetServiceOption.value)

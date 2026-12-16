@@ -15,7 +15,6 @@ import { ScreenContent } from "../../../components/ui/ScreenContent";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
-import { WorkstreamsScreen } from "../../../mtalk/workstreams/WorkstreamsScreen";
 import { ListSearchToolbar } from "./ListSearchToolbar.android";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
@@ -90,24 +89,13 @@ function WorkspaceRoot() {
         <AppBar
           embedded
           title={
-            tab === "workstreams"
-              ? gt`Workstreams`
-              : tab === "issues"
-                ? gt({ context: "screen title, list of issues" })`Issues`
-                : gt`Pull requests`
+            tab === "issues"
+              ? gt({ context: "screen title, list of issues" })`Issues`
+              : gt`Pull requests`
           }
         />
         <WorkspaceEmptyDetail tab={tab} />
       </>
-    ) : tab === "workstreams" ? (
-      <WorkstreamsScreen
-        renderFrame={(list) => (
-          <>
-            <ListSearchToolbar tab="workstreams" />
-            <ScreenContent>{list}</ScreenContent>
-          </>
-        )}
-      />
     ) : tab === "issues" ? (
       <IssuesScreen
         renderFrame={(filters, list) => (

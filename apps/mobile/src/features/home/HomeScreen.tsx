@@ -64,6 +64,8 @@ import {
 import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-list-insets";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { FleetSearchSection } from "../../mtalk/FleetSearchSection";
+import { PodSegmentedSwitch } from "../../mtalk/pods/PodSegmentedSwitch";
+import { mobileChatsViewAtom, podsEnabledAtom } from "../../mtalk/pods/state";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
 import {
@@ -149,6 +151,7 @@ interface HomeScreenProps {
   readonly onHasSelectableThreadsChange?: (hasSelectableThreads: boolean) => void;
   readonly bulkActions: BulkThreadListHandlers;
   readonly onOpenThread: OpenThread;
+  readonly onOpenPodOrchestrator?: (groupId: string) => void;
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
@@ -476,6 +479,18 @@ export function HomeScreen(props: HomeScreenProps) {
   }
   const showMoreSettled = () =>
     setSettledVisibleCount((count) => count + THREAD_LIST_SETTLED_PAGE_COUNT);
+  const podsEnabled = useAtomValue(podsEnabledAtom);
+  const chatsView = useAtomValue(mobileChatsViewAtom);
+  const inPodsView = podsEnabled && chatsView === "pods";
+  const displayThreads = useMemo(
+    () =>
+      inPodsView
+        ? props.threads
+        : props.threads.map((thread) =>
+            thread.group == null ? thread : { ...thread, group: null },
+          ),
+    [inPodsView, props.threads],
+  );
   const {
     loaded: shelfPreferencesLoaded,
     settledShelfExpanded,
@@ -491,6 +506,7 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
+  const effectiveBoringSidebarEnabled = !inPodsView && boringSidebarEnabled;
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(props.threads);
   const {
@@ -500,9 +516,9 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleShowAll: toggleProjectFolderShowAll,
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
-    enabled: boringSidebarEnabled,
+    enabled: effectiveBoringSidebarEnabled,
     projectScopes,
-    threads: props.threads,
+    threads: displayThreads,
     filterScope: scopedProjectGroup,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
@@ -533,7 +549,7 @@ export function HomeScreen(props: HomeScreenProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
-    threads: props.threads,
+    threads: displayThreads,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
@@ -609,7 +625,7 @@ export function HomeScreen(props: HomeScreenProps) {
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
     threadListLayout.settledCount > 0 ||
-    (boringSidebarEnabled &&
+    (effectiveBoringSidebarEnabled &&
       (props.projects.some((project) => project.pinnedAt != null && project.archivedAt == null) ||
         scopedProjectGroup !== null ||
         (threadListLayout.projectFolders?.length ?? 0) > 0));
@@ -719,6 +735,11 @@ export function HomeScreen(props: HomeScreenProps) {
             (id) => rowPermissionsByEnvironmentId.get(id)?.canOperateThread === true,
           )}
           onToggle={toggleThreadGroup}
+          onOpenOrchestrator={
+            inPodsView && props.onOpenPodOrchestrator
+              ? (heading) => props.onOpenPodOrchestrator!(heading.group.id)
+              : undefined
+          }
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );
@@ -894,6 +915,7 @@ export function HomeScreen(props: HomeScreenProps) {
     threadSearchMatchByKey,
     rowLayout,
     threadSwipes,
+    inPodsView,
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
@@ -983,6 +1005,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const listHeader = (
     <>
       {topSpacer}
+      <PodSegmentedSwitch />
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
