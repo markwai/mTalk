@@ -330,4 +330,53 @@ describe("ElectronProtocol", () => {
       assert.deepEqual(unhandleMock.mock.calls, [["mtalk-dev"]]);
     }).pipe(Effect.provide(layerProtocol)),
   );
+
+  it.effect("falls back to bundled hashed assets on 404 when serving from an active overlay", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const bundled = yield* fs.makeTempDirectoryScoped();
+      const overlayDir = yield* fs.makeTempDirectoryScoped();
+      yield* fs.makeDirectory(`${bundled}/assets`, { recursive: true });
+      yield* fs.makeDirectory(`${overlayDir}/assets`, { recursive: true });
+      yield* fs.writeFileString(`${bundled}/index.html`, "bundled-html");
+      yield* fs.writeFileString(`${bundled}/assets/bundled-11223344.js`, "bundled-chunk");
+      yield* fs.writeFileString(`${overlayDir}/index.html`, "overlay-html");
+      yield* fs.writeFileString(`${overlayDir}/assets/overlay-87654321.js`, "overlay-chunk");
+
+      let handler: ((request: Request) => Promise<Response>) | undefined;
+      handleMock.mockImplementation((_scheme, next) => {
+        handler = next;
+      });
+
+      yield* (yield* ElectronProtocol.ElectronProtocol).registerDesktopProtocol({
+        scheme: "t3code",
+        assetDirectory: bundled,
+        custom: () => undefined,
+        overlay: () => ({ assetDirectory: overlayDir }),
+        clerkFrontendApiHostname: undefined,
+      });
+
+      const indexRes = yield* Effect.promise(() =>
+        handler!(new Request("t3code://app/", { headers: { accept: "text/html" } })),
+      );
+      assert.equal(yield* Effect.promise(() => indexRes.text()), "overlay-html");
+
+      const overlayChunk = yield* Effect.promise(() =>
+        handler!(new Request("t3code://app/assets/overlay-87654321.js")),
+      );
+      assert.equal(overlayChunk.status, 200);
+      assert.equal(yield* Effect.promise(() => overlayChunk.text()), "overlay-chunk");
+
+      const bundledChunk = yield* Effect.promise(() =>
+        handler!(new Request("t3code://app/assets/bundled-11223344.js")),
+      );
+      assert.equal(bundledChunk.status, 200);
+      assert.equal(yield* Effect.promise(() => bundledChunk.text()), "bundled-chunk");
+
+      const missingChunk = yield* Effect.promise(() =>
+        handler!(new Request("t3code://app/assets/missing-99999999.js")),
+      );
+      assert.equal(missingChunk.status, 404);
+    }).pipe(Effect.provide(Layer.merge(layerProtocol, NodeServices.layer))),
+  );
 });

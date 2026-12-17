@@ -22,6 +22,7 @@ import {
   type MtalkOverlayStatus,
 } from "@t3tools/shared/mtalk/overlay";
 import { describe, expect, it } from "@effect/vitest";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -740,4 +741,140 @@ describe("DesktopOverlay supervisor", () => {
     expect(shim).toContain("--require");
     expect(shim).toContain("mtalk/overlayHook.cjs");
   });
+
+  it.live(
+    "recovers orphaned claimed requests without replacing newer requests and honors recent-gen prune grace",
+    () =>
+      Effect.gen(function* () {
+        const tmp = makeTempDir("mtalk-desktop-overlay-claim-");
+        const baseDir = NodePath.join(tmp, "home");
+        const resourcesPath = NodePath.join(tmp, "resources");
+        NodeFS.mkdirSync(baseDir, { recursive: true });
+        NodeFS.mkdirSync(resourcesPath, { recursive: true });
+        const shell = seedShellStamp(resourcesPath);
+        const shellDir = NodePath.join(baseDir, "overlays", shell.shellBuildId);
+
+        const activeGen = "fleet-20261216-050000-active";
+        const oldGen1 = "fleet-20261216-040000-old1";
+        const oldGen2 = "fleet-20261216-041000-old2";
+        const oldGen3 = "fleet-20261216-042000-old3";
+        const recentUnrefGen = "fleet-20261216-051000-recent";
+        const activeDir = seedOverlayGen(baseDir, shell, activeGen, "fleet-20261216-050000");
+        const oldDir1 = seedOverlayGen(baseDir, shell, oldGen1, "fleet-20261216-040000");
+        const oldDir2 = seedOverlayGen(baseDir, shell, oldGen2, "fleet-20261216-041000");
+        const oldDir3 = seedOverlayGen(baseDir, shell, oldGen3, "fleet-20261216-042000");
+        const recentDir = seedOverlayGen(baseDir, shell, recentUnrefGen, "fleet-20261216-051000");
+        yield* Effect.promise(() =>
+          swapSymlinkAtomic(
+            `gen-${activeGen}`,
+            overlayCurrentLinkPath(baseDir, shell.shellBuildId),
+          ),
+        );
+
+        // Age the three older generations past the 10-minute grace window with distinct mtimes.
+        const hourAgo = (yield* Clock.currentTimeMillis) / 1000 - 3600;
+        NodeFS.utimesSync(oldDir1, hourAgo - 300, hourAgo - 300);
+        NodeFS.utimesSync(oldDir2, hourAgo - 200, hourAgo - 200);
+        NodeFS.utimesSync(oldDir3, hourAgo - 100, hourAgo - 100);
+        NodeFS.utimesSync(activeDir, hourAgo, hourAgo);
+
+        // Plant two orphan claimed requests with different mtimes and no `request.json`.
+        const olderClaim = NodePath.join(shellDir, "request.claimed-111-aaaa.json");
+        const newerClaim = NodePath.join(shellDir, "request.claimed-222-bbbb.json");
+        yield* Effect.promise(() =>
+          writeJsonFileAtomic(olderClaim, {
+            schemaVersion: 1,
+            requestId: "req-orphan-older",
+            action: "activate",
+            generationId: oldGen3,
+            releaseTag: "fleet-20261216-042000",
+            requestedAt: "2026-12-16T04:20:00.000Z",
+          }),
+        );
+        // `newerClaim` references `oldGen3` (so keepGenerationIds = {activeGen, oldGen3} -> maxExtras = 0).
+        // That guarantees `recentDir` ONLY survives because of the 10-minute prune grace window.
+        yield* Effect.promise(() =>
+          writeJsonFileAtomic(newerClaim, {
+            schemaVersion: 1,
+            requestId: "req-orphan-newer",
+            action: "activate",
+            generationId: oldGen3,
+            releaseTag: "fleet-20261216-042000",
+            requestedAt: "2026-12-16T04:20:00.000Z",
+          }),
+        );
+        NodeFS.utimesSync(olderClaim, hourAgo - 60, hourAgo - 60);
+        NodeFS.utimesSync(newerClaim, hourAgo - 10, hourAgo - 10);
+
+        try {
+          const pathService = yield* Path.Path;
+          const overlay = yield* makeDesktopOverlayService({
+            dbRunner: { run: async () => ({ ok: true }) },
+          }).pipe(
+            Effect.provideService(
+              DesktopEnvironment.DesktopEnvironment,
+              makeFakeEnvironment(baseDir, resourcesPath, pathService),
+            ),
+            Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog([])),
+          );
+
+          expect(yield* overlay.reconcileAtBoot).toBe(true);
+          // Newest orphan claim wins recovery; both claim files are cleaned up.
+          expect(
+            readJsonFileSync<{ readonly requestId?: string }>(
+              overlayRequestPath(baseDir, shell.shellBuildId),
+            )?.requestId,
+          ).toBe("req-orphan-newer");
+          expect(NodeFS.existsSync(olderClaim)).toBe(false);
+          expect(NodeFS.existsSync(newerClaim)).toBe(false);
+
+          // Active gen and recent unreferenced gen survive; oldest aged gen is pruned.
+          expect(NodeFS.existsSync(activeDir)).toBe(true);
+          expect(NodeFS.existsSync(recentDir)).toBe(true);
+          expect(NodeFS.existsSync(oldDir1)).toBe(false);
+
+          // Second boot: if a newer `request.json` already exists, an orphan claim must NOT overwrite it.
+          yield* Effect.promise(() =>
+            writeJsonFileAtomic(overlayRequestPath(baseDir, shell.shellBuildId), {
+              schemaVersion: 1,
+              requestId: "req-live-newer",
+              action: "activate",
+              generationId: activeGen,
+              releaseTag: "fleet-20261216-050000",
+              requestedAt: "2026-12-16T05:20:00.000Z",
+            }),
+          );
+          const staleClaim = NodePath.join(shellDir, "request.claimed-333-cccc.json");
+          yield* Effect.promise(() =>
+            writeJsonFileAtomic(staleClaim, {
+              schemaVersion: 1,
+              requestId: "req-stale-orphan",
+              action: "activate",
+              generationId: oldGen3,
+              releaseTag: "fleet-20261216-042000",
+              requestedAt: "2026-12-16T04:20:00.000Z",
+            }),
+          );
+
+          const overlay2 = yield* makeDesktopOverlayService({
+            dbRunner: { run: async () => ({ ok: true }) },
+          }).pipe(
+            Effect.provideService(
+              DesktopEnvironment.DesktopEnvironment,
+              makeFakeEnvironment(baseDir, resourcesPath, pathService),
+            ),
+            Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog([])),
+          );
+          expect(yield* overlay2.reconcileAtBoot).toBe(true);
+          expect(
+            readJsonFileSync<{ readonly requestId?: string }>(
+              overlayRequestPath(baseDir, shell.shellBuildId),
+            )?.requestId,
+          ).toBe("req-live-newer");
+          expect(NodeFS.existsSync(staleClaim)).toBe(false);
+        } finally {
+          NodeFS.rmSync(tmp, { recursive: true, force: true });
+        }
+      }).pipe(Effect.provide(NodePathService.layer)),
+  );
 });

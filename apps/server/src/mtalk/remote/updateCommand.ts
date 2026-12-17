@@ -154,6 +154,7 @@ export const updateCommand = Command.make("update", {
               baseDir,
               shellBuildId: current.shellBuildId!,
               sourceDir: NodePath.resolve(fromDirValue),
+              bundledClientDir: MtalkUpdateService.resolveBundledClientDir(),
               ...(flags.force ? { force: true } : {}),
               meta: {
                 releaseTag: localTag,

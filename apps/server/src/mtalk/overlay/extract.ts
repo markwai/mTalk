@@ -87,21 +87,29 @@ async function preservePreviousHashedAssets(input: {
   readonly baseDir: string;
   readonly shellBuildId: string;
   readonly stagingDir: string;
+  readonly bundledClientDir?: string;
 }): Promise<void> {
   const currentLink = overlayCurrentLinkPath(input.baseDir, input.shellBuildId);
-  let previousDir: string;
+  let prevAssetsDir: string | null = null;
+  let previousMeta: MtalkOverlayGenerationMeta | null = null;
+  let preferHardlink = true;
   try {
-    previousDir = await NodeFSP.realpath(currentLink);
+    const previousDir = await NodeFSP.realpath(currentLink);
+    prevAssetsDir = NodePath.join(previousDir, "client", "assets");
+    previousMeta = await readJsonFile<MtalkOverlayGenerationMeta>(
+      NodePath.join(previousDir, MTALK_OVERLAY_META_FILE),
+    );
   } catch {
+    if (input.bundledClientDir) {
+      prevAssetsDir = NodePath.join(input.bundledClientDir, "assets");
+      preferHardlink = false;
+    }
+  }
+  const nextAssetsDir = NodePath.join(input.stagingDir, "client", "assets");
+  if (!prevAssetsDir || !NodeFS.existsSync(prevAssetsDir) || !NodeFS.existsSync(nextAssetsDir)) {
     return;
   }
-  const prevAssetsDir = NodePath.join(previousDir, "client", "assets");
-  const nextAssetsDir = NodePath.join(input.stagingDir, "client", "assets");
-  if (!NodeFS.existsSync(prevAssetsDir) || !NodeFS.existsSync(nextAssetsDir)) return;
 
-  const previousMeta = await readJsonFile<MtalkOverlayGenerationMeta>(
-    NodePath.join(previousDir, MTALK_OVERLAY_META_FILE),
-  );
   const allowedPrevious =
     previousMeta?.ownAssets && previousMeta.ownAssets.length > 0
       ? new Set(previousMeta.ownAssets)
@@ -115,7 +123,11 @@ async function preservePreviousHashedAssets(input: {
     const dst = NodePath.join(nextAssetsDir, entry.name);
     if (NodeFS.existsSync(dst)) continue;
     const src = NodePath.join(prevAssetsDir, entry.name);
-    await NodeFSP.link(src, dst).catch(() => NodeFSP.copyFile(src, dst).catch(() => undefined));
+    if (preferHardlink) {
+      await NodeFSP.link(src, dst).catch(() => NodeFSP.copyFile(src, dst).catch(() => undefined));
+    } else {
+      await NodeFSP.copyFile(src, dst).catch(() => undefined);
+    }
   }
 }
 
@@ -172,6 +184,7 @@ async function finalizeStagedGeneration(input: {
   readonly baseGenerationId: string;
   readonly meta: Omit<MtalkOverlayGenerationMeta, "schemaVersion" | "generationId">;
   readonly force?: boolean;
+  readonly bundledClientDir?: string;
 }): Promise<{
   readonly generationId: string;
   readonly generationDir: string;
@@ -185,7 +198,12 @@ async function finalizeStagedGeneration(input: {
   }
 
   const ownAssets = await listOwnHashedAssets(stagingDir);
-  await preservePreviousHashedAssets({ baseDir, shellBuildId, stagingDir });
+  await preservePreviousHashedAssets({
+    baseDir,
+    shellBuildId,
+    stagingDir,
+    ...(input.bundledClientDir ? { bundledClientDir: input.bundledClientDir } : {}),
+  });
 
   // Generations are immutable append-only directories: never delete an existing or live `finalDir`
   // during staging. If a concurrent stager or active generation already owns `baseGenerationId`,
@@ -263,6 +281,7 @@ export async function stageOverlayFromTarball(input: {
   readonly shellBuildId: string;
   readonly tarballPath: string;
   readonly force?: boolean;
+  readonly bundledClientDir?: string;
   readonly meta: Omit<MtalkOverlayGenerationMeta, "schemaVersion" | "generationId">;
 }): Promise<{
   readonly generationId: string;
@@ -295,6 +314,7 @@ export async function stageOverlayFromTarball(input: {
       baseGenerationId,
       meta: input.meta,
       ...(input.force ? { force: true } : {}),
+      ...(input.bundledClientDir ? { bundledClientDir: input.bundledClientDir } : {}),
     });
   } catch (error) {
     await NodeFSP.rm(stagingDir, { recursive: true, force: true }).catch(() => undefined);
@@ -307,6 +327,7 @@ export async function stageOverlayFromDirectory(input: {
   readonly shellBuildId: string;
   readonly sourceDir: string;
   readonly force?: boolean;
+  readonly bundledClientDir?: string;
   readonly meta: Omit<MtalkOverlayGenerationMeta, "schemaVersion" | "generationId">;
 }): Promise<{
   readonly generationId: string;
@@ -327,6 +348,7 @@ export async function stageOverlayFromDirectory(input: {
       baseGenerationId,
       meta: input.meta,
       ...(input.force ? { force: true } : {}),
+      ...(input.bundledClientDir ? { bundledClientDir: input.bundledClientDir } : {}),
     });
   } catch (error) {
     await NodeFSP.rm(stagingDir, { recursive: true, force: true }).catch(() => undefined);

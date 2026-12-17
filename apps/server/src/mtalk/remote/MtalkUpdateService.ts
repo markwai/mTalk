@@ -177,6 +177,15 @@ export function readAboutBuildInfo() {
   };
 }
 
+export function resolveBundledClientDir(): string {
+  const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
+  const resourcesDir =
+    typeof resourcesPath === "string" && resourcesPath.trim()
+      ? resourcesPath.trim()
+      : NodePath.join(MAC_APP_PATH, "Contents", "Resources");
+  return NodePath.join(resourcesDir, "app.asar", "apps", "server", "dist", "client");
+}
+
 export function readBundledBuildInfo(
   baseDirOverride?: string,
   options?: { readonly requireSupervised?: boolean },
@@ -1651,6 +1660,7 @@ function make(options?: {
                 baseDir,
                 shellBuildId: current.shellBuildId!,
                 tarballPath: downloaded.tarballPath,
+                bundledClientDir: resolveBundledClientDir(),
                 ...(input.force ? { force: true } : {}),
                 meta: {
                   releaseTag: targetTag,

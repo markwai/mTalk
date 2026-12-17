@@ -542,6 +542,20 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         Effect.orElseSucceed(() => ({ ok: false as const, pending: true })),
       );
 
+      const cleanupClaimedRequestsForId = (requestId: string) =>
+        tryFs("clean claimed requests for trial", async () => {
+          const shellDir = overlayShellRoot(environment.baseDir, shellBuildId);
+          const entries = await NodeFSP.readdir(shellDir, { withFileTypes: true }).catch(() => []);
+          for (const entry of entries) {
+            if (!entry.isFile() || !entry.name.startsWith(CLAIMED_REQUEST_PREFIX)) continue;
+            const claimedPath = NodePath.join(shellDir, entry.name);
+            const claimedReq = await readJsonFile<MtalkOverlayRequest>(claimedPath);
+            if (!claimedReq || claimedReq.requestId === requestId) {
+              await NodeFSP.rm(claimedPath, { force: true }).catch(() => undefined);
+            }
+          }
+        }).pipe(Effect.ignore);
+
       if (
         Boolean(pendingTrial.committedAt) &&
         active?.meta.generationId === pendingTrial.candidateId &&
@@ -558,6 +572,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         yield* tryFs("remove committed trial record", () =>
           NodeFSP.rm(trialPath, { force: true }),
         ).pipe(Effect.ignore);
+        yield* cleanupClaimedRequestsForId(pendingTrial.requestId);
       } else {
         yield* logWarning("recovering interrupted overlay trial at boot; restoring databases", {
           trialId: pendingTrial.trialId,
@@ -666,7 +681,9 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         const failedIds =
           candidateMeta &&
           typeof candidateMeta.releaseTag === "string" &&
-          typeof candidateMeta.appCodeBuildId === "string"
+          candidateMeta.releaseTag.trim().length > 0 &&
+          typeof candidateMeta.appCodeBuildId === "string" &&
+          candidateMeta.appCodeBuildId.trim().length > 0
             ? [pendingTrial.candidateId, overlayBaseGenerationId(candidateMeta)]
             : [pendingTrial.candidateId];
         yield* tryFs("record failed generation", () =>
@@ -690,33 +707,40 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
           NodeFSP.rm(trialPath, { force: true }),
         ).pipe(Effect.ignore);
         // Remove any leftover claimed-request file belonging to the interrupted trial.
-        yield* tryFs("clean interrupted claimed requests", async () => {
-          const shellDir = overlayShellRoot(environment.baseDir, shellBuildId);
-          const entries = await NodeFSP.readdir(shellDir, { withFileTypes: true }).catch(() => []);
-          for (const entry of entries) {
-            if (!entry.isFile() || !entry.name.startsWith(CLAIMED_REQUEST_PREFIX)) continue;
-            const claimedPath = NodePath.join(shellDir, entry.name);
-            const claimedReq = await readJsonFile<MtalkOverlayRequest>(claimedPath);
-            if (!claimedReq || claimedReq.requestId === pendingTrial.requestId) {
-              await NodeFSP.rm(claimedPath, { force: true }).catch(() => undefined);
-            }
-          }
-        }).pipe(Effect.ignore);
+        yield* cleanupClaimedRequestsForId(pendingTrial.requestId);
       }
     }
 
     // Recover any orphaned `request.claimed-*.json` from an Electron crash before `trial.json` was written.
+    // Use atomic non-replacing `link(2)` (EEXIST keeps any newer `request.json` intact) sorted newest-first.
     const reqPath = overlayRequestPath(environment.baseDir, shellBuildId);
     yield* tryFs("recover orphaned claimed requests", async () => {
       const shellDir = overlayShellRoot(environment.baseDir, shellBuildId);
       const entries = await NodeFSP.readdir(shellDir, { withFileTypes: true }).catch(() => []);
+      const claimedFiles: Array<{ readonly path: string; readonly mtimeMs: number }> = [];
       for (const entry of entries) {
         if (!entry.isFile() || !entry.name.startsWith(CLAIMED_REQUEST_PREFIX)) continue;
         const claimedPath = NodePath.join(shellDir, entry.name);
-        if (!NodeFS.existsSync(reqPath)) {
-          await NodeFSP.rename(claimedPath, reqPath).catch(() => undefined);
-        } else {
-          await NodeFSP.rm(claimedPath, { force: true }).catch(() => undefined);
+        const stat = await NodeFSP.stat(claimedPath).catch(() => null);
+        claimedFiles.push({ path: claimedPath, mtimeMs: stat?.mtimeMs ?? 0 });
+      }
+      claimedFiles.sort((a, b) => b.mtimeMs - a.mtimeMs);
+      for (const item of claimedFiles) {
+        let shouldUnlinkClaim = true;
+        try {
+          await NodeFSP.link(item.path, reqPath);
+        } catch (error) {
+          const code =
+            typeof error === "object" && error !== null && "code" in error
+              ? (error as { code?: unknown }).code
+              : undefined;
+          // EEXIST means a newer request.json already exists (or a newer orphan claim won).
+          if (code !== "EEXIST" && code !== "ENOENT") {
+            shouldUnlinkClaim = false;
+          }
+        }
+        if (shouldUnlinkClaim) {
+          await NodeFSP.rm(item.path, { force: true }).catch(() => undefined);
         }
       }
     }).pipe(Effect.ignore);

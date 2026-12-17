@@ -165,8 +165,11 @@ const serveDesktopAsset = Effect.fn("desktop.protocol.serveAsset")(function* (
   }
   let readPath = filePath;
   if (local) {
-    const resolved = yield* fileSystem.realPath(filePath).pipe(Effect.orElseSucceed(() => null));
-    if (resolved === null || !resolved.startsWith(root + path.sep)) {
+    const [realRoot, resolved] = yield* Effect.all([
+      fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => null)),
+      fileSystem.realPath(filePath).pipe(Effect.orElseSucceed(() => null)),
+    ]);
+    if (realRoot === null || resolved === null || !resolved.startsWith(realRoot + path.sep)) {
       return new Response(null, { status: 404 });
     }
     readPath = resolved;
@@ -213,7 +216,7 @@ export const make = Effect.gen(function* () {
               const custom = input.custom();
               const overlay = custom ? undefined : input.overlay?.();
               const source = custom ?? overlay ?? input;
-              const response = await runPromise(
+              let response = await runPromise(
                 "assetDirectory" in source
                   ? serveDesktopAsset(request, source.assetDirectory, !!(custom || overlay))
                   : proxyRequest(request, source, DESKTOP_HOST).pipe(
@@ -225,6 +228,19 @@ export const make = Effect.gen(function* () {
                       }),
                     ),
               );
+              // When an open tab loaded from the bundled shell defers reload across the first
+              // overlay activation, fall back to bundled hashed chunks on 404.
+              if (
+                overlay &&
+                !custom &&
+                response.status === 404 &&
+                "assetDirectory" in input &&
+                /^\/assets\/[^/]+-[\w-]{8}\.[^/]+$/.test(new URL(request.url).pathname)
+              ) {
+                response = await runPromise(
+                  serveDesktopAsset(request, input.assetDirectory, false),
+                );
+              }
               if (
                 custom &&
                 !response.ok &&

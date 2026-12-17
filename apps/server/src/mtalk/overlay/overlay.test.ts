@@ -240,6 +240,18 @@ describe("mTalk split-updater overlay core", () => {
     };
     const shellBuildId = computeShellBuildId(shellStamp)!;
     try {
+      // Seed a fake bundled client dir (simulating app.asar) for first-overlay predecessor asset copy.
+      const bundledClient = NodePath.join(baseDir, "bundled-client");
+      NodeFS.mkdirSync(NodePath.join(bundledClient, "assets"), { recursive: true });
+      NodeFS.writeFileSync(
+        NodePath.join(bundledClient, "assets", "bundled-11223344.js"),
+        "export const bundled = true;",
+      );
+      NodeFS.writeFileSync(
+        NodePath.join(bundledClient, "assets", "chunk-12345678.js"),
+        "export const v = 0;",
+      );
+
       // Seed a previous active generation with a hashed asset and an unhashed file.
       const prevSrc = NodePath.join(baseDir, "src-prev");
       NodeFS.mkdirSync(NodePath.join(prevSrc, "client", "assets"), { recursive: true });
@@ -257,6 +269,7 @@ describe("mTalk split-updater overlay core", () => {
         baseDir,
         shellBuildId,
         sourceDir: prevSrc,
+        bundledClientDir: bundledClient,
         meta: {
           releaseTag: "fleet-20261216-020000",
           commit: "2222222",
@@ -268,6 +281,18 @@ describe("mTalk split-updater overlay core", () => {
           source: "local",
         },
       });
+      // First overlay (no `current` symlink yet) must carry bundled hashed chunks without overwriting its own.
+      expect(
+        NodeFS.existsSync(
+          NodePath.join(prev.generationDir, "client", "assets", "bundled-11223344.js"),
+        ),
+      ).toBe(true);
+      expect(
+        NodeFS.readFileSync(
+          NodePath.join(prev.generationDir, "client", "assets", "chunk-12345678.js"),
+          "utf8",
+        ),
+      ).toBe("export const v = 1;");
       await swapSymlinkAtomic(
         `gen-${prev.generationId}`,
         overlayCurrentLinkPath(baseDir, shellBuildId),
@@ -301,12 +326,17 @@ describe("mTalk split-updater overlay core", () => {
       });
 
       expect(NodeFS.existsSync(NodePath.join(next.generationDir, "bin.mjs.map"))).toBe(false);
-      // Previous hashed asset carried forward; unhashed file not copied.
+      // Previous hashed asset carried forward; unhashed file and transitive bundled chunk not copied.
       expect(
         NodeFS.existsSync(
           NodePath.join(next.generationDir, "client", "assets", "chunk-12345678.js"),
         ),
       ).toBe(true);
+      expect(
+        NodeFS.existsSync(
+          NodePath.join(next.generationDir, "client", "assets", "bundled-11223344.js"),
+        ),
+      ).toBe(false);
       expect(
         NodeFS.existsSync(NodePath.join(next.generationDir, "client", "assets", "unhashed.txt")),
       ).toBe(false);
