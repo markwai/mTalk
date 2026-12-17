@@ -9,6 +9,7 @@ import {
   discardOverlayDatabases,
   overlayDatabaseBackupBlocker,
   overlayDatabaseRestorePending,
+  pruneOrphanedOverlayBackups,
   restoreOverlayDatabases,
 } from "./DatabaseTrial.ts";
 
@@ -54,6 +55,11 @@ export const overlayDbCommand = Command.make("__overlay-db", {
             overlayDatabaseRestorePending(baseDir, shellBuildId, id),
           );
           yield* Console.log(JSON.stringify({ pending }));
+          return;
+        }
+        case "prune": {
+          yield* Effect.promise(() => pruneOrphanedOverlayBackups(baseDir, shellBuildId, id));
+          yield* Console.log(JSON.stringify({ ok: true }));
           return;
         }
         default:

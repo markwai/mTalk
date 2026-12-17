@@ -9,6 +9,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   computeShellBuildId,
   MTALK_OVERLAY_META_FILE,
+  MTALK_OVERLAY_SUPERVISED_ENV,
   MTALK_OVERLAY_TRIAL_DIR_ENV,
   MTALK_OVERLAY_TRIAL_ID_ENV,
   MTALK_TRIAL_DB_FILES,
@@ -28,7 +29,7 @@ import * as Layer from "effect/Layer";
 
 import { ServiceLauncherClient } from "../../cloud/serviceLauncherClient.ts";
 import { planMtalkUpdateTier } from "../remote/MtalkUpdateService.ts";
-import { countActiveAgentTurnsFromFile } from "./activeWork.ts";
+import { countActiveAgentTurnsFromFile, probeActiveAgentTurnsFromFile } from "./activeWork.ts";
 import {
   backupOverlayDatabasesOnce,
   discardOverlayDatabases,
@@ -41,6 +42,26 @@ import { wrapServiceLauncherClient } from "./OverlayTrialClient.ts";
 
 function makeTempDir(prefix: string): string {
   return NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), prefix));
+}
+
+function setTrialProcessEnv(signalsDir: string, trialId: string): void {
+  process.env[MTALK_OVERLAY_TRIAL_DIR_ENV] = signalsDir;
+  process.env[MTALK_OVERLAY_TRIAL_ID_ENV] = trialId;
+}
+
+function readTrialProcessEnv(): {
+  readonly dir: string | undefined;
+  readonly id: string | undefined;
+} {
+  return {
+    dir: process.env[MTALK_OVERLAY_TRIAL_DIR_ENV],
+    id: process.env[MTALK_OVERLAY_TRIAL_ID_ENV],
+  };
+}
+
+function clearTrialProcessEnv(): void {
+  delete process.env[MTALK_OVERLAY_TRIAL_DIR_ENV];
+  delete process.env[MTALK_OVERLAY_TRIAL_ID_ENV];
 }
 
 function createWalDatabase(dbPath: string, initialValue: string): void {
@@ -204,6 +225,36 @@ describe("mTalk split-updater overlay core", () => {
       const active = resolveActiveOverlaySync({ baseDir, shellStamp });
       expect(active?.meta.releaseTag).toBe("fleet-20261216-030000");
 
+      // Re-staging the active generation creates a non-colliding directory without deleting the live one.
+      const restaged = await stageOverlayFromDirectory({
+        baseDir,
+        shellBuildId,
+        sourceDir: nextSrc,
+        meta: {
+          releaseTag: "fleet-20261216-030000",
+          commit: "3333333",
+          builtAt: "2026-12-16T03:00:00.000Z",
+          appCodeBuildId: "build-next-0002",
+          shellBuildId,
+          shellCompatHash: "compat-aaa",
+          nativeRuntimeHash: "native-bbb",
+          source: "local",
+        },
+      });
+      expect(restaged.generationId).not.toBe(next.generationId);
+      expect(NodeFS.existsSync(NodePath.join(next.generationDir, "bin.mjs"))).toBe(true);
+      // Only immediate predecessor's own assets carry forward (NOT transitive gen-1 assets).
+      expect(
+        NodeFS.existsSync(
+          NodePath.join(restaged.generationDir, "client", "assets", "chunk-87654321.js"),
+        ),
+      ).toBe(true);
+      expect(
+        NodeFS.existsSync(
+          NodePath.join(restaged.generationDir, "client", "assets", "chunk-12345678.js"),
+        ),
+      ).toBe(false);
+
       // A newer shell with a different buildId ignores the old shell's overlay automatically.
       const newerShell = resolveActiveOverlaySync({
         baseDir,
@@ -313,70 +364,92 @@ describe("mTalk split-updater overlay core", () => {
     ).toBe("full-shell");
   });
 
-  it("counts only executing agent runs and ignores waiting/completed runs", () => {
+  it("counts executing runs and pending background tasks, and fails closed on corrupt DB", () => {
     const tmp = makeTempDir("mtalk-active-turns-");
     const dbPath = NodePath.join(tmp, "statev2.sqlite");
+    const corruptPath = NodePath.join(tmp, "corrupt.sqlite");
     try {
       const db = new NodeSqlite.DatabaseSync(dbPath);
       db.exec(`
         CREATE TABLE orchestration_v2_projection_runs (id TEXT PRIMARY KEY, status TEXT NOT NULL);
+        CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT PRIMARY KEY, deleted_at TEXT);
+        CREATE TABLE orchestration_v2_projection_provider_threads (thread_id TEXT PRIMARY KEY, payload_json TEXT NOT NULL);
         INSERT INTO orchestration_v2_projection_runs VALUES
           ('r1', 'running'),
           ('r2', 'preparing'),
           ('r3', 'waiting'),
           ('r4', 'completed');
+        INSERT INTO orchestration_v2_projection_threads VALUES ('t1', NULL);
+        INSERT INTO orchestration_v2_projection_provider_threads VALUES (
+          't1',
+          '{"pendingBackgroundTasks":[{"kind":"background_task","awaited":1}]}'
+        );
       `);
       db.close();
-      expect(countActiveAgentTurnsFromFile(dbPath)).toBe(2);
+      expect(countActiveAgentTurnsFromFile(dbPath)).toBe(3);
+
+      NodeFS.writeFileSync(corruptPath, "not a sqlite file");
+      const corruptProbe = probeActiveAgentTurnsFromFile(corruptPath);
+      expect(corruptProbe.ok).toBe(false);
     } finally {
       NodeFS.rmSync(tmp, { recursive: true, force: true });
     }
   });
 
-  it.live("OverlayTrialClient parks prepareTrial until Electron writes committed signal", () =>
-    Effect.gen(function* () {
-      const signalsDir = makeTempDir("mtalk-trial-gate-");
-      const trialId = "trial-commit-1";
-      const innerLayer = Layer.succeed(
-        ServiceLauncherClient,
-        ServiceLauncherClient.of({
-          managed: false,
-          protocol: undefined,
-          requestUpdate: () => Effect.die("unused"),
-          // oxlint-disable-next-line effecttsgo/effect-succeed-with-undefined -- Interface returns ServerSelfUpdateOutcome | undefined.
-          prepareTrial: () => Effect.succeed(undefined),
-        }),
-      );
-      const wrapped = wrapServiceLauncherClient(innerLayer);
-
-      try {
-        const result = yield* Effect.gen(function* () {
-          const client = yield* ServiceLauncherClient;
-          const fiber = yield* Effect.forkChild(client.prepareTrial({ baseDir: signalsDir }));
-
-          const preparedPath = overlayTrialSignalPath(signalsDir, "prepared", trialId);
-          yield* Effect.promise(() =>
-            expect.poll(() => NodeFS.existsSync(preparedPath), { timeout: 2_000 }).toBe(true),
-          );
-
-          yield* Effect.promise(() =>
-            writeJsonFileAtomic(overlayTrialSignalPath(signalsDir, "committed", trialId), {
-              trialId,
-            }),
-          );
-          return yield* Fiber.join(fiber);
-        }).pipe(
-          Effect.provide(wrapped),
-          Effect.provideService(HostProcess.Environment, {
-            [MTALK_OVERLAY_TRIAL_DIR_ENV]: signalsDir,
-            [MTALK_OVERLAY_TRIAL_ID_ENV]: trialId,
+  it.live(
+    "OverlayTrialClient parks prepareTrial until Electron writes committed, writes acked, and scrubs trial env",
+    () =>
+      Effect.gen(function* () {
+        const signalsDir = makeTempDir("mtalk-trial-gate-");
+        const trialId = "trial-commit-1";
+        const innerLayer = Layer.succeed(
+          ServiceLauncherClient,
+          ServiceLauncherClient.of({
+            managed: false,
+            protocol: undefined,
+            requestUpdate: () => Effect.die("unused"),
+            // oxlint-disable-next-line effecttsgo/effect-succeed-with-undefined -- Interface returns ServerSelfUpdateOutcome | undefined.
+            prepareTrial: () => Effect.succeed(undefined),
           }),
         );
+        const wrapped = wrapServiceLauncherClient(innerLayer);
 
-        expect(result).toBeUndefined();
-      } finally {
-        NodeFS.rmSync(signalsDir, { recursive: true, force: true });
-      }
-    }),
+        setTrialProcessEnv(signalsDir, trialId);
+
+        try {
+          const result = yield* Effect.gen(function* () {
+            const client = yield* ServiceLauncherClient;
+            const fiber = yield* Effect.forkChild(client.prepareTrial({ baseDir: signalsDir }));
+
+            const preparedPath = overlayTrialSignalPath(signalsDir, "prepared", trialId);
+            yield* Effect.promise(() =>
+              expect.poll(() => NodeFS.existsSync(preparedPath), { timeout: 2_000 }).toBe(true),
+            );
+
+            yield* Effect.promise(() =>
+              writeJsonFileAtomic(overlayTrialSignalPath(signalsDir, "committed", trialId), {
+                trialId,
+              }),
+            );
+            return yield* Fiber.join(fiber);
+          }).pipe(
+            Effect.provide(wrapped),
+            Effect.provideService(HostProcess.Environment, {
+              [MTALK_OVERLAY_SUPERVISED_ENV]: "1",
+              [MTALK_OVERLAY_TRIAL_DIR_ENV]: signalsDir,
+              [MTALK_OVERLAY_TRIAL_ID_ENV]: trialId,
+            }),
+          );
+
+          expect(result).toBeUndefined();
+          expect(NodeFS.existsSync(overlayTrialSignalPath(signalsDir, "acked", trialId))).toBe(
+            true,
+          );
+          expect(readTrialProcessEnv()).toEqual({ dir: undefined, id: undefined });
+        } finally {
+          clearTrialProcessEnv();
+          NodeFS.rmSync(signalsDir, { recursive: true, force: true });
+        }
+      }),
   );
 });

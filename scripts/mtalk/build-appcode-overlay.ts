@@ -52,9 +52,10 @@ function copyTreeWithoutMaps(srcDir: string, dstDir: string): void {
 }
 
 function runCommand(command: string, args: ReadonlyArray<string>, env?: NodeJS.ProcessEnv): void {
+  // Send build logs to stderr so stdout stays strictly the single JSON summary line.
   const res = NodeChildProcess.spawnSync(command, [...args], {
     cwd: REPO_ROOT,
-    stdio: "inherit",
+    stdio: ["inherit", 2, 2],
     env: { ...process.env, ...env },
   });
   if (res.status !== 0) {
@@ -79,10 +80,16 @@ function main(): void {
     const vpBin = NodeFS.existsSync(NodePath.join(REPO_ROOT, "node_modules/.bin/vp"))
       ? NodePath.join(REPO_ROOT, "node_modules/.bin/vp")
       : "vp";
-    runCommand(vpBin, ["run", "--filter", "@t3tools/web", "build"], {
+    // `t3#build` depends on `@t3tools/web#build` (uncached), so invoking it once with
+    // `VITE_MTALK_BUILD_ID` builds web once with the nonce and bundles server+client together.
+    runCommand(vpBin, ["run", "--filter", "t3", "build"], {
       VITE_MTALK_BUILD_ID: buildNonce,
     });
-    runCommand(vpBin, ["run", "--filter", "t3", "build"]);
+    runCommand(process.execPath, [
+      NodePath.join(REPO_ROOT, "scripts/apply-web-brand-assets.ts"),
+      "production",
+      "apps/server/dist/client",
+    ]);
   }
 
   const serverDist = NodePath.join(REPO_ROOT, "apps/server/dist");
@@ -104,7 +111,7 @@ function main(): void {
         "/usr/bin/tar",
         ["-czf", outTar, "-C", tmpStage, "."],
         {
-          stdio: "inherit",
+          stdio: ["inherit", 2, 2],
         },
       );
       if (tarRes.status !== 0) {

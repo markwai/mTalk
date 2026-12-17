@@ -11,6 +11,7 @@ export const MTALK_OVERLAY_REQUEST_FILE = "request.json";
 export const MTALK_OVERLAY_TRIAL_FILE = "trial.json";
 export const MTALK_OVERLAY_STATUS_FILE = "status.json";
 export const MTALK_OVERLAY_FAILED_FILE = "failed.json";
+export const MTALK_OVERLAY_SUPERVISOR_FILE = "supervisor.json";
 export const MTALK_OVERLAY_DB_BACKUP_DIRNAME = "db-backup";
 export const MTALK_OVERLAY_TRIAL_SIGNALS_DIRNAME = "trial-signals";
 
@@ -21,6 +22,7 @@ export const MTALK_OVERLAY_TRIAL_DIR_ENV = "MTALK_OVERLAY_TRIAL_DIR";
 export const MTALK_OVERLAY_TRIAL_ID_ENV = "MTALK_OVERLAY_TRIAL_ID";
 export const MTALK_OVERLAY_SHELL_BUILD_ID_ENV = "MTALK_SHELL_BUILD_ID";
 export const MTALK_OVERLAY_SUPERVISED_ENV = "MTALK_OVERLAY_SUPERVISED";
+export const MTALK_OVERLAY_SUPERVISOR_PID_ENV = "MTALK_OVERLAY_SUPERVISOR_PID";
 
 /**
  * Every live SQLite database under `~/.mtalk/userdata` that must be snapshotted and restored
@@ -57,6 +59,8 @@ export interface MtalkOverlayGenerationMeta {
   readonly shellCompatHash: string;
   readonly nativeRuntimeHash: string;
   readonly source: "release" | "local";
+  /** Hashed `client/assets/*` filenames owned by this build (excluding predecessor hardlinks). */
+  readonly ownAssets?: ReadonlyArray<string>;
 }
 
 export interface MtalkOverlayRequest {
@@ -65,7 +69,14 @@ export interface MtalkOverlayRequest {
   readonly action: "activate" | "revert";
   readonly generationId?: string;
   readonly releaseTag?: string;
+  readonly force?: boolean;
   readonly requestedAt: string;
+}
+
+export interface MtalkOverlaySupervisorRecord {
+  readonly schemaVersion: 1;
+  readonly pid: number;
+  readonly startedAt: string;
 }
 
 export interface MtalkOverlayTrialRecord {
@@ -119,6 +130,18 @@ export function sanitizeOverlayGenerationId(raw: string): string {
   return cleaned.length > 0 ? cleaned.slice(0, 96) : "gen";
 }
 
+export function isValidOverlayGenerationId(raw: string): boolean {
+  if (!raw || raw === "." || raw === ".." || raw.includes("/") || raw.includes("\\")) {
+    return false;
+  }
+  return raw === sanitizeOverlayGenerationId(raw);
+}
+
+export function isLaunchdServiceManagedHome(baseDir: string): boolean {
+  if (process.env.T3_BOOT_SERVICE_UNIT?.trim()) return true;
+  return NodeFS.existsSync(NodePath.join(baseDir, "runtime", "service-state.json"));
+}
+
 export function overlayShellRoot(baseDir: string, shellBuildId: string): string {
   return NodePath.join(baseDir, MTALK_OVERLAY_ROOT_DIRNAME, shellBuildId);
 }
@@ -151,6 +174,29 @@ export function overlayFailedPath(baseDir: string, shellBuildId: string): string
   return NodePath.join(overlayShellRoot(baseDir, shellBuildId), MTALK_OVERLAY_FAILED_FILE);
 }
 
+export function overlaySupervisorPath(baseDir: string, shellBuildId: string): string {
+  return NodePath.join(overlayShellRoot(baseDir, shellBuildId), MTALK_OVERLAY_SUPERVISOR_FILE);
+}
+
+export function isOverlaySupervisorAliveSync(baseDir: string, shellBuildId: string): boolean {
+  const record = readJsonFileSync<MtalkOverlaySupervisorRecord>(
+    overlaySupervisorPath(baseDir, shellBuildId),
+  );
+  if (!record || record.schemaVersion !== 1 || !Number.isInteger(record.pid) || record.pid <= 0) {
+    return false;
+  }
+  try {
+    process.kill(record.pid, 0);
+    return true;
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+    return code === "EPERM";
+  }
+}
+
 export function overlayDbBackupRoot(baseDir: string, shellBuildId: string): string {
   return NodePath.join(overlayShellRoot(baseDir, shellBuildId), MTALK_OVERLAY_DB_BACKUP_DIRNAME);
 }
@@ -164,7 +210,7 @@ export function overlayTrialSignalsDir(baseDir: string, shellBuildId: string): s
 
 export function overlayTrialSignalPath(
   signalsDir: string,
-  kind: "prepared" | "committed" | "aborted",
+  kind: "prepared" | "committed" | "acked" | "aborted",
   trialId: string,
 ): string {
   return NodePath.join(signalsDir, `${kind}-${trialId}.json`);

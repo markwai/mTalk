@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Checking active overlay trial file before local staging.
+import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Path joins for local overlay staging CLI.
 import * as NodePath from "node:path";
@@ -5,7 +7,9 @@ import * as NodePath from "node:path";
 import type { MtalkBuildInfo } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
+  isOverlaySupervisorAliveSync,
   overlayStatusPath,
+  overlayTrialPath,
   readJsonFile,
   type MtalkOverlayStatus,
 } from "@t3tools/shared/mtalk/overlay";
@@ -18,7 +22,7 @@ import * as Schema from "effect/Schema";
 import { Argument, Command, Flag, Prompt } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 
-import { countActiveAgentTurnsFromFile } from "../overlay/activeWork.ts";
+import { probeActiveAgentTurnsFromFile } from "../overlay/activeWork.ts";
 import { stageOverlayFromDirectory } from "../overlay/extract.ts";
 import * as MtalkUpdateService from "./MtalkUpdateService.ts";
 
@@ -115,12 +119,27 @@ export const updateCommand = Command.make("update", {
               "Installed /Applications/mTalk.app does not support app-code overlays (run a full build with --full first).",
           });
         }
-        const activeTurns = countActiveAgentTurnsFromFile(
-          NodePath.join(baseDir, "userdata", "statev2.sqlite"),
-        );
-        if (activeTurns > 0 && !flags.force && !flags.yes) {
+        if (!flags.force) {
+          const probe = probeActiveAgentTurnsFromFile(
+            NodePath.join(baseDir, "userdata", "statev2.sqlite"),
+          );
+          if (!probe.ok) {
+            return yield* new MtalkUpdateCommandError({
+              reason: `Could not inspect active agent work (${probe.reason}). Rerun with --force to override.`,
+            });
+          }
+          if (probe.count > 0) {
+            return yield* new MtalkUpdateCommandError({
+              reason: `${probe.count} active agent task(s) running. Wait for them to finish or rerun with --force.`,
+            });
+          }
+        }
+        if (
+          NodeFS.existsSync(overlayTrialPath(baseDir, current.shellBuildId)) &&
+          isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)
+        ) {
           return yield* new MtalkUpdateCommandError({
-            reason: `${activeTurns} active agent turn(s) running. Wait for them to finish or rerun with --force.`,
+            reason: "An app-code overlay trial is already in progress on this Mac.",
           });
         }
         const nowMs = yield* Clock.currentTimeMillis;
@@ -135,6 +154,7 @@ export const updateCommand = Command.make("update", {
               baseDir,
               shellBuildId: current.shellBuildId!,
               sourceDir: NodePath.resolve(fromDirValue),
+              ...(flags.force ? { force: true } : {}),
               meta: {
                 releaseTag: localTag,
                 commit: localCommit,
@@ -151,11 +171,18 @@ export const updateCommand = Command.make("update", {
               reason: cause instanceof Error ? cause.message : String(cause),
             }),
         });
+        if (!isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)) {
+          yield* Console.log(
+            `Staged local app-code overlay ${localTag} (${staged.generationId}); mTalk.app is not running, so it will activate on next launch.`,
+          );
+          return;
+        }
         yield* Console.log(
           `Staged local app-code overlay ${localTag} (${staged.generationId}). Waiting for mTalk.app to activate…`,
         );
         const statusFile = overlayStatusPath(baseDir, current.shellBuildId);
         const deadline = (yield* Clock.currentTimeMillis) + 120_000;
+        let supervisorMissingSince: number | null = null;
         while ((yield* Clock.currentTimeMillis) < deadline) {
           const status = yield* Effect.promise(() => readJsonFile<MtalkOverlayStatus>(statusFile));
           if (status && status.requestId === staged.request.requestId) {
@@ -166,6 +193,15 @@ export const updateCommand = Command.make("update", {
             if (status.state === "failed" || status.state === "rolled-back") {
               return yield* new MtalkUpdateCommandError({ reason: status.message });
             }
+          }
+          if (!isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)) {
+            const nowPoll = yield* Clock.currentTimeMillis;
+            supervisorMissingSince ??= nowPoll;
+            if (nowPoll - supervisorMissingSince >= 5_000) {
+              break;
+            }
+          } else {
+            supervisorMissingSince = null;
           }
           yield* Effect.sleep(200);
         }
@@ -220,8 +256,8 @@ export const updateCommand = Command.make("update", {
       }
       yield* Console.log(
         target.plannedTier === "app-code"
-          ? "This updates mTalk's server and UI in place without replacing /Applications/mTalk.app. Running agent turns will be interrupted."
-          : "This replaces /Applications/mTalk.app. The open app and, if installed, the background service restart; agent turns and terminals running in them are interrupted. The app reopens only if it was running.",
+          ? "This updates mTalk's server and UI in place without replacing /Applications/mTalk.app. Running agent turns, background commands, and open terminals will be interrupted."
+          : "This replaces /Applications/mTalk.app. The open app and, if installed, the background service restart; agent turns, background commands, and terminals running in them are interrupted. The app reopens only if it was running.",
       );
       if (environment.T3_BOOT_SERVICE_UNIT) {
         yield* Console.log(
@@ -238,7 +274,7 @@ export const updateCommand = Command.make("update", {
         }
       }
       const result = yield* service.apply(
-        { tag: target.latestTag, force: flags.force || flags.yes || decision.kind === "confirm" },
+        { tag: target.latestTag, force: flags.force },
         { reopen: "if-running", wait: true },
       );
       if (!result.started && result.blockedByActiveWork) {

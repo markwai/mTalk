@@ -22831,7 +22831,7 @@
   "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "a638ea15c994de6e": "最新の状態です",
   "4c0fe26a3113568e": "Restart now",
-  "c3412789a3be0043": "Fast app-code update: restarts the local server without replacing mTalk.app. Active agent turns pause the update until finished or overridden.",
+  "3713e5a2373720ce": "Fast app-code update: restarts the local server without replacing mTalk.app. Refuses to restart while agent turns or background commands are active unless overridden; open terminals will be interrupted.",
   "6978ab80f6061671": "手動で再試行するか、夜間の再試行を設定します。",
   "8c7d2b4fb89f62eb": [
     "mTalk がデータとワークツリーを保存している場所の残りは ",

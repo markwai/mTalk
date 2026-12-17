@@ -164,8 +164,9 @@ export function MtalkAppUpdateSection() {
           ) : updateCheck?.updateAvailable && updateCheck.current.canSelfUpdate ? (
             updateCheck.plannedTier === "app-code" ? (
               <T>
-                Fast app-code update: restarts the local server without replacing mTalk.app. Active
-                agent turns pause the update until finished or overridden.
+                Fast app-code update: restarts the local server without replacing mTalk.app. Refuses
+                to restart while agent turns or background commands are active unless overridden;
+                open terminals will be interrupted.
               </T>
             ) : (
               <T>

@@ -165,6 +165,11 @@
     ["port"],
     "). 다른 mTalk 앱이 SSH로 시작했다면 먼저 해당 앱에서 SSH 환경 연결을 해제하세요. 그런 다음 서버를 중지하고 mTalk을 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버에 연결할 수도 있습니다."
   ],
+  "6b3f9831fb91b9fb": "Could not restore mTalk database backup",
+  "aec442c71ac67ae4": "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.mtalk/overlays so you can retry or recover manually.",
+  "5beeeec06f40b8bb": "Could not revert to bundled app code",
+  "4b5b081f77c64eca": "Your database was migrated by the newer app-code update, so the older bundled server cannot open it. mTalk restored the active update.",
+  "726ccb09bec119fb": "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
   "44aef7dd07d5c44e": "다른 mTalk 서버가 이 데이터 폴더를 사용 중입니다. 해당 서버를 중지하고 mTalk을 다시 열거나, 별도의 T3CODE_HOME을 설정하고 연결하세요.",
   "9c6b82fbc40ec059": "macOS가 mTalk의 카메라 사용을 차단했습니다",
   "ba0ba59aa7168fb5": "macOS가 mTalk의 마이크 사용을 차단했습니다",

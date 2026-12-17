@@ -164,6 +164,11 @@
     ["port"],
     "). Se outro app mTalk o iniciou por SSH, desconecte primeiro esse ambiente SSH naquele app. Depois pare o servidor e reabra o mTalk. Você também pode definir um T3CODE_HOME separado e fazer o pareamento com o servidor em execução."
   ],
+  "6b3f9831fb91b9fb": "Could not restore mTalk database backup",
+  "aec442c71ac67ae4": "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.mtalk/overlays so you can retry or recover manually.",
+  "5beeeec06f40b8bb": "Could not revert to bundled app code",
+  "4b5b081f77c64eca": "Your database was migrated by the newer app-code update, so the older bundled server cannot open it. mTalk restored the active update.",
+  "726ccb09bec119fb": "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
   "44aef7dd07d5c44e": "Outro servidor mTalk está usando esta pasta de dados. Pare esse servidor e reabra o mTalk ou defina um T3CODE_HOME separado e faça o pareamento com ele.",
   "9c6b82fbc40ec059": "O macOS impediu o mTalk de usar sua câmera",
   "ba0ba59aa7168fb5": "O macOS impediu o mTalk de usar seu microfone",

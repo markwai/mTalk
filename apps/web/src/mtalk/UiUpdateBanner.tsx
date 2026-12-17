@@ -4,14 +4,28 @@ import { RefreshCwIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "~/components/ui/button";
+import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "~/speech/voiceInputSession";
 import { useEnvironments } from "~/state/environments";
 import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
+import { runningThreadKeepAliveAtom } from "~/state/threads";
+import { useThreadPopoutStore } from "~/threadPopoutStore";
 
 const RELOAD_GUARD_KEY = "mtalk:ui-update-reloaded-build";
 
-export function isRendererBusyForUiReload(): boolean {
+export function isRendererBusyForUiReload(options?: {
+  readonly hasRunningThreads?: boolean;
+}): boolean {
+  if (options?.hasRunningThreads) {
+    return true;
+  }
+  if (useThreadPopoutStore.getState().popouts.length > 0) {
+    return true;
+  }
+  if (hasPresentedActiveVoiceInput() || backgroundVoiceInput() !== null) {
+    return true;
+  }
   if (typeof document === "undefined") return false;
-  if (document.querySelector('[role="dialog"], [data-voice-recording="true"]')) {
+  if (document.querySelector('[role="dialog"]')) {
     return true;
   }
   const active = document.activeElement;
@@ -42,48 +56,56 @@ export function shouldAutoReloadForUiUpdate(input: {
 }
 
 /**
- * Detects when the local mTalk backend activates a newer app-code overlay (`appCodeBuildId`).
- * Auto-reloads when the window is idle; shows a non-intrusive reload banner when the user is busy.
+ * Detects when the local mTalk backend switches to a different app-code build (either activating
+ * a newer overlay or reverting to bundled app code). Auto-reloads when the window is idle; shows
+ * a non-intrusive reload banner when the user has dialogs, pop-outs, voice input, active turns,
+ * or draft composer text.
  */
 export function UiUpdateBanner() {
   const gt = useGT();
   const localId = useAtomValue(localEnvironmentIdAtom);
+  const runningThreads = useAtomValue(runningThreadKeepAliveAtom);
   const { environments } = useEnvironments();
-  const [baselineBuildId, setBaselineBuildId] = useState<string | null>(null);
-  const [dismissedBuildId, setDismissedBuildId] = useState<string | null>(null);
+  const [baselineBuildKey, setBaselineBuildKey] = useState<string | null>(null);
+  const [dismissedBuildKey, setDismissedBuildKey] = useState<string | null>(null);
 
   const localEnv = localId ? environments.find((env) => env.environmentId === localId) : undefined;
-  const serverBuildId = localEnv?.serverConfig?.mtalkBuild?.appCodeBuildId ?? null;
-  const overlayActive = localEnv?.serverConfig?.mtalkBuild?.overlayActive === true;
+  const mtalkBuild = localEnv?.serverConfig?.mtalkBuild;
+  const rawBuildId = mtalkBuild?.appCodeBuildId ?? mtalkBuild?.commit ?? null;
+  const overlayFlag = mtalkBuild?.overlayActive === true ? "overlay" : "bundled";
+  const serverBuildKey = rawBuildId !== null ? `${overlayFlag}:${rawBuildId}` : null;
 
-  if (serverBuildId !== null && baselineBuildId === null) {
-    setBaselineBuildId(serverBuildId);
-  } else if (serverBuildId !== null && !overlayActive && baselineBuildId !== serverBuildId) {
-    setBaselineBuildId(serverBuildId);
+  let hasRunningThreads = false;
+  for (const threadIds of runningThreads.values()) {
+    if (threadIds.size > 0) {
+      hasRunningThreads = true;
+      break;
+    }
   }
 
-  const pendingBuildId =
-    serverBuildId !== null &&
-    baselineBuildId !== null &&
-    serverBuildId !== baselineBuildId &&
-    overlayActive
-      ? serverBuildId
+  if (serverBuildKey !== null && baselineBuildKey === null) {
+    setBaselineBuildKey(serverBuildKey);
+  }
+
+  const pendingBuildKey =
+    serverBuildKey !== null && baselineBuildKey !== null && serverBuildKey !== baselineBuildKey
+      ? serverBuildKey
       : null;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Triggers one-shot browser reload when idle after backend activates a new overlay build.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Triggers one-shot browser reload when idle after backend switches to a different app-code build.
   useEffect(() => {
-    if (!pendingBuildId) return;
+    if (!pendingBuildKey) return;
     if (
       shouldAutoReloadForUiUpdate({
-        nextBuildId: pendingBuildId,
-        isBusy: isRendererBusyForUiReload(),
+        nextBuildId: pendingBuildKey,
+        isBusy: isRendererBusyForUiReload({ hasRunningThreads }),
       })
     ) {
       window.location.reload();
     }
-  }, [pendingBuildId]);
+  }, [pendingBuildKey, hasRunningThreads]);
 
-  if (!pendingBuildId || dismissedBuildId === pendingBuildId) {
+  if (!pendingBuildKey || dismissedBuildKey === pendingBuildKey) {
     return null;
   }
 
@@ -104,7 +126,7 @@ export function UiUpdateBanner() {
         size="icon-xs"
         variant="ghost"
         aria-label={gt`Dismiss`}
-        onClick={() => setDismissedBuildId(pendingBuildId)}
+        onClick={() => setDismissedBuildKey(pendingBuildKey)}
       >
         <XIcon className="size-3" />
       </Button>

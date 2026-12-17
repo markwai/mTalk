@@ -2318,6 +2318,7 @@ export const layerServerConfigWsRpc = (options: {
         FleetSettingsService.FleetSettingsService,
       );
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
+      const aboutBuildInfo = readAboutBuildInfo();
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
       const hostResources = yield* HostResources.HostResources;
@@ -2478,7 +2479,7 @@ export const layerServerConfigWsRpc = (options: {
           secretProviderSettings: true,
           secretReferences: true,
           secretRequestReferences: true,
-          mtalkBuild: readAboutBuildInfo(),
+          mtalkBuild: aboutBuildInfo,
           mtalkUsageDetection: true,
           mtalkUsageGathering: Option.isSome(usageGathering),
           // An explicit undefined fails the RPC encoder's JSON check, so omit the key instead.

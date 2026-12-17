@@ -393,10 +393,20 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   }
   delete output.MTALK_HOME;
 
-  // Managed T3 service shells leak launcher variables that make dev servers fail version checks.
-  // Dev-runner servers are never launcher-managed (serviceLauncherClient.ts resolveStartup).
+  // Managed T3 service shells and desktop overlay backends leak launcher/overlay variables that
+  // would make dev servers fail version checks or block on trial commit signals.
   delete output.T3_SERVICE_LAUNCHER_CONTEXT;
   delete output.T3_BOOT_SERVICE_UNIT;
+  for (const key of Object.keys(output)) {
+    const upper = key.toUpperCase();
+    if (
+      upper.startsWith("MTALK_OVERLAY_") ||
+      upper.startsWith("MTALK_PACKAGED_") ||
+      upper === "MTALK_SHELL_BUILD_ID"
+    ) {
+      delete output[key];
+    }
+  }
 
   // Each worktree has its own state, so a dev server would count as a new
   // install of the developer's real accounts. Set it explicitly to opt in.

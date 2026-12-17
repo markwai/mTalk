@@ -123,7 +123,12 @@ export async function runMtalkUpdateEverything(
       targets,
       resolve: m,
       applyAndWait: (target, onStarted) =>
-        applyAndWaitForMtalkUpdate(target, mtalkAppUpdateDependencies, { onStarted, resolve: m }),
+        applyAndWaitForMtalkUpdate(
+          // The Update Everything dialog already displayed per-machine running turns and required confirmation.
+          { ...target, force: true },
+          mtalkAppUpdateDependencies,
+          { onStarted, resolve: m },
+        ),
       updateProviders: async () =>
         (await providers.updateAll({ quiet: true })).flatMap((run): AppUpdateFailure[] => {
           const outcome = getProviderUpdateRunOutcome(run);

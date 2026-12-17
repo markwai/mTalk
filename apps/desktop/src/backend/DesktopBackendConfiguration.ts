@@ -597,8 +597,7 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       httpBaseUrl: backendExposure.httpBaseUrl,
       captureOutput: true,
       preflightFailure: Option.none(),
-      ...(overlayLaunch.suppressRestartOnExit ? { suppressRestartOnExit: true } : {}),
-      ...(overlayLaunch.onTrialExit ? { onTrialExit: overlayLaunch.onTrialExit } : {}),
+      ...(overlayLaunch.claimTrialExit ? { claimTrialExit: overlayLaunch.claimTrialExit } : {}),
     } satisfies DesktopBackendManager.DesktopBackendStartConfig;
   },
 );

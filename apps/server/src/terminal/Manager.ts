@@ -1931,6 +1931,13 @@ function shouldExcludeTerminalEnvKey(key: string): boolean {
   if (normalizedKey.startsWith("VITE_")) {
     return true;
   }
+  if (
+    normalizedKey.startsWith("MTALK_OVERLAY_") ||
+    normalizedKey.startsWith("MTALK_PACKAGED_") ||
+    normalizedKey === "MTALK_SHELL_BUILD_ID"
+  ) {
+    return true;
+  }
   return TERMINAL_ENV_BLOCKLIST.has(normalizedKey);
 }
 

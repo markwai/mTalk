@@ -95,7 +95,17 @@ export const renderCliShim = (input: {
     if (target.overlay) {
       return [
         ...header,
-        `if [ "$1" != "service" ] && [ "$1" != "__overlay-db" ]; then`,
+        `_ov_use=1`,
+        `if [ -f "$T3CODE_HOME/runtime/service-state.json" ]; then`,
+        `  _ov_use=0`,
+        `else`,
+        `  for _ov_arg in "$@"; do`,
+        `    case "$_ov_arg" in`,
+        `      service|__overlay-db) _ov_use=0; break ;;`,
+        `    esac`,
+        `  done`,
+        `fi`,
+        `if [ "$_ov_use" = "1" ]; then`,
         `  _ov_link="$T3CODE_HOME/overlays/${target.overlay.shellBuildId}/current"`,
         `  if [ -f "$_ov_link/bin.mjs" ] && [ -f "$_ov_link/overlay-meta.json" ]; then`,
         `    _ov_dir="$(cd "$_ov_link" 2>/dev/null && pwd -P)"`,

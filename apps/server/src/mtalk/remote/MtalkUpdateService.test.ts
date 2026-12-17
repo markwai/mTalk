@@ -379,7 +379,7 @@ it.effect(
       } as unknown as NodeChildProcess.ChildProcess);
 
       yield* Effect.gen(function* () {
-        vi.mocked(NodeFS.existsSync).mockReturnValue(true);
+        vi.mocked(NodeFS.existsSync).mockImplementation((p) => !String(p).endsWith(".sqlite"));
         vi.mocked(NodeFS.accessSync).mockImplementation(() => undefined);
         vi.mocked(NodeFS.readFileSync).mockReturnValue(
           JSON.stringify({ releaseTag: "fleet-old", arch: "arm64" }),

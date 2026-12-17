@@ -25575,7 +25575,7 @@
   "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "a638ea15c994de6e": "Aktualne",
   "4c0fe26a3113568e": "Restart now",
-  "c3412789a3be0043": "Fast app-code update: restarts the local server without replacing mTalk.app. Active agent turns pause the update until finished or overridden.",
+  "3713e5a2373720ce": "Fast app-code update: restarts the local server without replacing mTalk.app. Refuses to restart while agent turns or background commands are active unless overridden; open terminals will be interrupted.",
   "6978ab80f6061671": "Spróbuj ponownie ręcznie albo zaplanuj próbę w nocy.",
   "8c7d2b4fb89f62eb": [
     "Zostało ",

@@ -23,9 +23,12 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   computeShellBuildId,
+  isLaunchdServiceManagedHome,
+  isOverlaySupervisorAliveSync,
   MTALK_OVERLAY_BUILD_INFO_ENV,
   MTALK_OVERLAY_SUPERVISED_ENV,
   overlayStatusPath,
+  overlayTrialPath,
   readJsonFile,
   readJsonFileSync,
   type MtalkOverlayGenerationMeta,
@@ -41,7 +44,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { ServerConfig } from "../../config.ts";
-import { countActiveAgentTurns, countActiveAgentTurnsFromFile } from "../overlay/activeWork.ts";
+import { countActiveAgentTurns, probeActiveAgentTurnsFromFile } from "../overlay/activeWork.ts";
 import { stageOverlayFromTarball } from "../overlay/extract.ts";
 
 const MTALK_BUILD_INFO_FILENAME = "mtalk-build-info.json";
@@ -96,12 +99,6 @@ function defaultMtalkBaseDir(): string {
   );
 }
 
-function isLaunchdServiceManagingHome(baseDir: string): boolean {
-  if (process.env.T3_BOOT_SERVICE_UNIT?.trim()) return true;
-  const statePath = NodePath.join(baseDir, "runtime", "service-state.json");
-  return NodeFS.existsSync(statePath);
-}
-
 function isOverlaySupportedForBuild(input: {
   readonly platform: string;
   readonly canSelfUpdate: boolean;
@@ -109,13 +106,15 @@ function isOverlaySupportedForBuild(input: {
   readonly shellCompatHash: string | null;
   readonly nativeRuntimeHash: string | null;
   readonly baseDir: string;
+  readonly requireSupervised: boolean;
 }): boolean {
   if (input.platform !== "darwin" || !input.canSelfUpdate) return false;
   if (!input.shellBuildId || !input.shellCompatHash || !input.nativeRuntimeHash) return false;
-  if (isLaunchdServiceManagingHome(input.baseDir)) return false;
-  if (process.env[MTALK_OVERLAY_SUPERVISED_ENV] === "1") return true;
-  // Also allow standalone `mtalk update` CLI invocations on desktop Macs when no service owns home.
-  return process.env.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING !== "1";
+  if (isLaunchdServiceManagedHome(input.baseDir)) return false;
+  if (input.requireSupervised) {
+    return process.env[MTALK_OVERLAY_SUPERVISED_ENV] === "1";
+  }
+  return true;
 }
 
 function normalizeArch(rawArch: string): string {
@@ -175,7 +174,10 @@ export function readAboutBuildInfo() {
   };
 }
 
-export function readBundledBuildInfo(baseDirOverride?: string): BundledMtalkBuildInfo {
+export function readBundledBuildInfo(
+  baseDirOverride?: string,
+  options?: { readonly requireSupervised?: boolean },
+): BundledMtalkBuildInfo {
   const platform = HostProcess.Platform.defaultValue();
   const arch = normalizeArch(HostProcess.Architecture.defaultValue());
   const candidates: Array<string> = [];
@@ -234,6 +236,7 @@ export function readBundledBuildInfo(baseDirOverride?: string): BundledMtalkBuil
     shellCompatHash,
     nativeRuntimeHash,
     baseDir,
+    requireSupervised: options?.requireSupervised ?? false,
   });
 
   return {
@@ -415,10 +418,15 @@ export function planMtalkUpdateTier(input: {
   return "full-shell";
 }
 
+interface FetchedReleaseManifest {
+  readonly manifest: MtalkOverlayManifest;
+  readonly sha256: string;
+}
+
 async function fetchReleaseManifest(
   release: GitHubReleaseResponse,
   signal?: AbortSignal,
-): Promise<MtalkOverlayManifest | null> {
+): Promise<FetchedReleaseManifest | null> {
   const manifestAsset = (release.assets ?? []).find(
     (asset) => asset.name === MTALK_RELEASE_MANIFEST_FILENAME,
   );
@@ -431,9 +439,11 @@ async function fetchReleaseManifest(
       signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
     });
     if (!response.ok) return null;
-    const json: unknown = await response.json();
+    const rawBuffer = Buffer.from(await response.arrayBuffer());
+    const sha256 = NodeCrypto.createHash("sha256").update(rawBuffer).digest("hex").toLowerCase();
+    const json: unknown = JSON.parse(rawBuffer.toString("utf8"));
     const decoded = decodeOverlayManifest(json);
-    return Option.isSome(decoded) ? decoded.value : null;
+    return Option.isSome(decoded) ? { manifest: decoded.value, sha256 } : null;
   } catch {
     return null;
   }
@@ -1296,24 +1306,46 @@ export class MtalkUpdateService extends Context.Service<
   MtalkUpdateServiceShape
 >()("t3/mtalk/remote/MtalkUpdateService") {}
 
+function isSafeAssetBasename(assetName: string): boolean {
+  if (
+    !assetName ||
+    assetName.includes("..") ||
+    assetName.includes("/") ||
+    assetName.includes("\\")
+  ) {
+    return false;
+  }
+  return NodePath.basename(assetName) === assetName;
+}
+
 function make(options?: {
   readonly logsDir?: string;
   readonly baseDir?: string;
   readonly dbPath?: string;
-  readonly countActiveTurns?: () => Effect.Effect<number>;
+  readonly requireSupervised?: boolean;
+  readonly countActiveTurns?: () => Effect.Effect<
+    { readonly ok: true; readonly count: number } | { readonly ok: false; readonly reason: string }
+  >;
 }): MtalkUpdateServiceShape {
   const baseDir = options?.baseDir ?? defaultMtalkBaseDir();
   const dbPath = options?.dbPath ?? NodePath.join(baseDir, "userdata", "statev2.sqlite");
   // Capture the running bundle's stamp once at boot so a disk swap cannot fool an un-restarted server.
-  const bootBuildInfo = readBundledBuildInfo(baseDir);
+  const bootBuildInfo = readBundledBuildInfo(
+    baseDir,
+    options?.requireSupervised !== undefined
+      ? { requireSupervised: options.requireSupervised }
+      : undefined,
+  );
   const swapLogPath = defaultSwapLogPath(options?.logsDir);
   let activeSwapLogPath = swapLogPath;
-  let activeUpdate: { tag: string; expiresAt: number | null } | null = null;
+  let activeUpdate: { tag: string; expiresAt: number | null; requestId?: string } | null = null;
 
-  const readActiveTurnCount = (): Effect.Effect<number> =>
+  const probeActiveWork = (): Effect.Effect<
+    { readonly ok: true; readonly count: number } | { readonly ok: false; readonly reason: string }
+  > =>
     options?.countActiveTurns
-      ? options.countActiveTurns().pipe(Effect.orElseSucceed(() => 0))
-      : Effect.sync(() => countActiveAgentTurnsFromFile(dbPath));
+      ? options.countActiveTurns()
+      : Effect.sync(() => probeActiveAgentTurnsFromFile(dbPath));
 
   const currentBuildInfo = (): BundledMtalkBuildInfo => ({
     ...bootBuildInfo,
@@ -1348,9 +1380,14 @@ function make(options?: {
             message: cause instanceof Error ? cause.message : String(cause),
           }),
       });
-      const manifest = yield* Effect.promise((signal) => fetchReleaseManifest(release, signal));
-      const activeTurnCount = yield* readActiveTurnCount();
-      return buildUpdateCheckResult(current, release, checkedAt, { manifest, activeTurnCount });
+      const fetchedManifest = yield* Effect.promise((signal) =>
+        fetchReleaseManifest(release, signal),
+      );
+      const activeProbe = yield* probeActiveWork();
+      return buildUpdateCheckResult(current, release, checkedAt, {
+        manifest: fetchedManifest?.manifest ?? null,
+        ...(activeProbe.ok ? { activeTurnCount: activeProbe.count } : {}),
+      });
     },
   );
 
@@ -1359,6 +1396,34 @@ function make(options?: {
       return yield* Effect.sync(() =>
         readSwapLogSnapshot(activeSwapLogPath, toPublicBuildInfo(currentBuildInfo())),
       );
+    },
+  );
+
+  const checkActiveWorkGate = Effect.fn("MtalkUpdateService.checkActiveWorkGate")(
+    function* (input: {
+      readonly force: boolean;
+      readonly targetTag: string;
+      readonly plannedTier: "app-code" | "full-shell";
+    }) {
+      if (input.force) return null;
+      const probe = yield* probeActiveWork();
+      if (!probe.ok) {
+        return yield* new MtalkRemoteError({
+          message: `Could not inspect active agent work (${probe.reason}). Wait or retry with force to override.`,
+        });
+      }
+      if (probe.count > 0) {
+        const workWord = probe.count === 1 ? "active agent task" : "active agent tasks";
+        return {
+          started: false,
+          targetTag: input.targetTag,
+          tier: input.plannedTier,
+          blockedByActiveWork: true,
+          activeTurnCount: probe.count,
+          message: `${probe.count} ${workWord} running on this Mac. Wait for them to finish or restart anyway.`,
+        } satisfies MtalkUpdateApplyResult;
+      }
+      return null;
     },
   );
 
@@ -1382,6 +1447,20 @@ function make(options?: {
         }
       }
       const nowMs = yield* Clock.currentTimeMillis;
+      if (activeUpdate?.requestId && current.shellBuildId) {
+        const lastStatus = yield* Effect.promise(() =>
+          readJsonFile<MtalkOverlayStatus>(overlayStatusPath(baseDir, current.shellBuildId!)),
+        );
+        if (
+          lastStatus &&
+          lastStatus.requestId === activeUpdate.requestId &&
+          (lastStatus.state === "succeeded" ||
+            lastStatus.state === "failed" ||
+            lastStatus.state === "rolled-back")
+        ) {
+          activeUpdate = null;
+        }
+      }
       if (
         activeUpdate !== null &&
         activeUpdate.expiresAt !== null &&
@@ -1392,6 +1471,15 @@ function make(options?: {
       if (activeUpdate !== null) {
         return yield* new MtalkRemoteError({
           message: `An update to ${activeUpdate.tag} is already in progress on this Mac.`,
+        });
+      }
+      if (
+        current.shellBuildId &&
+        NodeFS.existsSync(overlayTrialPath(baseDir, current.shellBuildId)) &&
+        isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)
+      ) {
+        return yield* new MtalkRemoteError({
+          message: "An app-code overlay trial is already in progress on this Mac.",
         });
       }
       activeUpdate = { tag: input.tag ?? "latest", expiresAt: null };
@@ -1407,11 +1495,14 @@ function make(options?: {
             }),
         });
         const checkedAt = DateTime.formatIso(yield* DateTime.now);
-        const manifest = yield* Effect.promise((signal) => fetchReleaseManifest(release, signal));
-        const activeTurnCount = yield* readActiveTurnCount();
+        const fetchedManifest = yield* Effect.promise((signal) =>
+          fetchReleaseManifest(release, signal),
+        );
+        const manifest = fetchedManifest?.manifest ?? null;
+        const initialProbe = yield* probeActiveWork();
         const checkResult = buildUpdateCheckResult(current, release, checkedAt, {
           manifest,
-          activeTurnCount,
+          ...(initialProbe.ok ? { activeTurnCount: initialProbe.count } : {}),
         });
         if (!checkResult.latestTag || !checkResult.assetUrl || !checkResult.checksumsUrl) {
           return yield* new MtalkRemoteError({
@@ -1437,19 +1528,19 @@ function make(options?: {
         const plannedTier =
           checkResult.plannedTier === "app-code" ? ("app-code" as const) : ("full-shell" as const);
 
-        if (activeTurnCount > 0 && !input.force) {
-          const turnWord = activeTurnCount === 1 ? "active agent turn" : "active agent turns";
-          return {
-            started: false,
-            targetTag,
-            tier: plannedTier,
-            blockedByActiveWork: true,
-            activeTurnCount,
-            message: `${activeTurnCount} ${turnWord} running on this Mac. Wait for them to finish or restart anyway.`,
-          };
-        }
+        const initialBlock = yield* checkActiveWorkGate({
+          force: Boolean(input.force),
+          targetTag,
+          plannedTier,
+        });
+        if (initialBlock) return initialBlock;
 
-        if (plannedTier === "app-code" && manifest && current.shellBuildId) {
+        if (plannedTier === "app-code" && manifest && fetchedManifest && current.shellBuildId) {
+          if (!isSafeAssetBasename(manifest.appCode.assetName)) {
+            return yield* new MtalkRemoteError({
+              message: `Release ${targetTag} manifest contains an invalid asset name: ${manifest.appCode.assetName}.`,
+            });
+          }
           const appCodeAsset = (release.assets ?? []).find(
             (asset) => asset.name === manifest.appCode.assetName,
           );
@@ -1460,7 +1551,7 @@ function make(options?: {
             });
           }
 
-          const staged = yield* Effect.tryPromise({
+          const downloaded = yield* Effect.tryPromise({
             try: async (signal) => {
               const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-overlay-"));
               try {
@@ -1473,6 +1564,13 @@ function make(options?: {
                   throw new Error(`Failed to fetch SHA256SUMS (${checksumsResp.status}).`);
                 }
                 const checksumsText = await checksumsResp.text();
+                const expectedManifestSha = parseSha256Sums(
+                  checksumsText,
+                  MTALK_RELEASE_MANIFEST_FILENAME,
+                );
+                if (expectedManifestSha && expectedManifestSha !== fetchedManifest.sha256) {
+                  throw new Error(`Checksum mismatch for ${MTALK_RELEASE_MANIFEST_FILENAME}.`);
+                }
                 const expectedSha = parseSha256Sums(checksumsText, manifest.appCode.assetName);
                 if (!expectedSha) {
                   throw new Error(`SHA256SUMS did not list ${manifest.appCode.assetName}.`);
@@ -1492,25 +1590,54 @@ function make(options?: {
                     `Checksum mismatch for ${manifest.appCode.assetName}. Expected ${expectedSha}, got ${actualSha}.`,
                   );
                 }
-                return await stageOverlayFromTarball({
-                  baseDir,
-                  shellBuildId: current.shellBuildId!,
-                  tarballPath,
-                  meta: {
-                    releaseTag: targetTag,
-                    commit: manifest.commit,
-                    builtAt: manifest.builtAt,
-                    appCodeBuildId: manifest.appCode.buildId ?? actualSha.slice(0, 16),
-                    shellBuildId: current.shellBuildId!,
-                    shellCompatHash: manifest.shellCompatHash,
-                    nativeRuntimeHash: manifest.nativeRuntimeHash,
-                    source: "release",
-                  },
-                });
-              } finally {
+                return { tmpDir, tarballPath, actualSha };
+              } catch (err) {
                 NodeFS.rmSync(tmpDir, { recursive: true, force: true });
+                throw err;
               }
             },
+            catch: (cause) =>
+              new MtalkRemoteError({
+                message: cause instanceof Error ? cause.message : String(cause),
+              }),
+          });
+          preparedTmpDir = downloaded.tmpDir;
+
+          // Re-check active work immediately before staging activation so turns started during download are protected.
+          const preActivateBlock = yield* checkActiveWorkGate({
+            force: Boolean(input.force),
+            targetTag,
+            plannedTier: "app-code",
+          });
+          if (preActivateBlock) return preActivateBlock;
+
+          if (
+            NodeFS.existsSync(overlayTrialPath(baseDir, current.shellBuildId)) &&
+            isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)
+          ) {
+            return yield* new MtalkRemoteError({
+              message: "An app-code overlay trial is already in progress on this Mac.",
+            });
+          }
+
+          const staged = yield* Effect.tryPromise({
+            try: () =>
+              stageOverlayFromTarball({
+                baseDir,
+                shellBuildId: current.shellBuildId!,
+                tarballPath: downloaded.tarballPath,
+                ...(input.force ? { force: true } : {}),
+                meta: {
+                  releaseTag: targetTag,
+                  commit: manifest.commit,
+                  builtAt: manifest.builtAt,
+                  appCodeBuildId: manifest.appCode.buildId ?? downloaded.actualSha.slice(0, 16),
+                  shellBuildId: current.shellBuildId!,
+                  shellCompatHash: manifest.shellCompatHash,
+                  nativeRuntimeHash: manifest.nativeRuntimeHash,
+                  source: "release",
+                },
+              }),
             catch: (cause) =>
               new MtalkRemoteError({
                 message: cause instanceof Error ? cause.message : String(cause),
@@ -1520,7 +1647,11 @@ function make(options?: {
           if (!applyOptions?.wait) {
             keepLockForRestart = true;
             const handoffAt = yield* Clock.currentTimeMillis;
-            activeUpdate = { tag: targetTag, expiresAt: handoffAt + IN_FLIGHT_RESET_TIMEOUT_MS };
+            activeUpdate = {
+              tag: targetTag,
+              expiresAt: handoffAt + OVERLAY_WAIT_TIMEOUT_MS,
+              requestId: staged.request.requestId,
+            };
             return {
               started: true,
               targetTag,
@@ -1530,8 +1661,20 @@ function make(options?: {
             };
           }
 
+          // When called from standalone CLI (`wait: true`) while mTalk.app is closed, do not hang waiting.
+          if (!isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)) {
+            return {
+              started: true,
+              targetTag,
+              tier: "app-code" as const,
+              requestId: staged.request.requestId,
+              message: `Verified ${targetTag} and staged app-code overlay; mTalk.app is not running, so it will activate on next launch.`,
+            };
+          }
+
           const statusFile = overlayStatusPath(baseDir, current.shellBuildId);
           const deadline = (yield* Clock.currentTimeMillis) + OVERLAY_WAIT_TIMEOUT_MS;
+          let supervisorMissingSince: number | null = null;
           while ((yield* Clock.currentTimeMillis) < deadline) {
             const status = yield* Effect.promise(() =>
               readJsonFile<MtalkOverlayStatus>(statusFile),
@@ -1549,6 +1692,21 @@ function make(options?: {
               if (status.state === "failed" || status.state === "rolled-back") {
                 return yield* new MtalkRemoteError({ message: status.message });
               }
+            }
+            if (!isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)) {
+              const nowPoll = yield* Clock.currentTimeMillis;
+              supervisorMissingSince ??= nowPoll;
+              if (nowPoll - supervisorMissingSince >= 5_000) {
+                return {
+                  started: true,
+                  targetTag,
+                  tier: "app-code" as const,
+                  requestId: staged.request.requestId,
+                  message: `Verified ${targetTag} and staged app-code overlay; mTalk.app is not running, so it will activate on next launch.`,
+                };
+              }
+            } else {
+              supervisorMissingSince = null;
             }
             yield* Effect.sleep(OVERLAY_WAIT_POLL_MS);
           }
@@ -1632,6 +1790,14 @@ function make(options?: {
             }),
         });
         preparedTmpDir = prepared.tmpDir;
+
+        // Re-check active work immediately before handing off to the `.app` swap script.
+        const preSwapBlock = yield* checkActiveWorkGate({
+          force: Boolean(input.force),
+          targetTag,
+          plannedTier: "full-shell",
+        });
+        if (preSwapBlock) return preSwapBlock;
 
         // Spawn and post-handoff lock retention are atomic so an interrupt cannot clear the lock after spawn.
         yield* Effect.uninterruptibleMask((restore) =>
@@ -1722,6 +1888,9 @@ export const layer = Layer.effect(
     const serverConfig = yield* Effect.serviceOption(ServerConfig);
     const sqlClient = yield* Effect.serviceOption(SqlClient.SqlClient);
     return make({
+      // Live server processes only support overlays when Electron actually supervises them;
+      // standalone CLI invocations (`ServerConfig` absent) check installed desktop capabilities.
+      requireSupervised: Option.isSome(serverConfig),
       ...(Option.isSome(serverConfig)
         ? {
             logsDir: serverConfig.value.logsDir,
@@ -1734,7 +1903,13 @@ export const layer = Layer.effect(
             countActiveTurns: () =>
               countActiveAgentTurns().pipe(
                 Effect.provideService(SqlClient.SqlClient, sqlClient.value),
-                Effect.orElseSucceed(() => 0),
+                Effect.map((count) => ({ ok: true as const, count })),
+                Effect.catch((cause) =>
+                  Effect.succeed({
+                    ok: false as const,
+                    reason: cause instanceof Error ? cause.message : String(cause),
+                  }),
+                ),
               ),
           }
         : {}),

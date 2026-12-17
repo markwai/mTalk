@@ -17,9 +17,12 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import { msg } from "gt-i18n";
 
 import {
   computeShellBuildId,
+  isLaunchdServiceManagedHome,
+  isValidOverlayGenerationId,
   MTALK_OVERLAY_BUILD_INFO_ENV,
   MTALK_OVERLAY_META_FILE,
   MTALK_OVERLAY_PACKAGED_ASAR_ENV,
@@ -27,6 +30,7 @@ import {
   MTALK_OVERLAY_ROOT_ENV,
   MTALK_OVERLAY_SHELL_BUILD_ID_ENV,
   MTALK_OVERLAY_SUPERVISED_ENV,
+  MTALK_OVERLAY_SUPERVISOR_PID_ENV,
   MTALK_OVERLAY_TRIAL_DIR_ENV,
   MTALK_OVERLAY_TRIAL_ID_ENV,
   overlayCurrentLinkPath,
@@ -35,6 +39,7 @@ import {
   overlayRequestPath,
   overlayShellRoot,
   overlayStatusPath,
+  overlaySupervisorPath,
   overlayTrialPath,
   overlayTrialSignalPath,
   overlayTrialSignalsDir,
@@ -49,6 +54,7 @@ import {
   type MtalkOverlayGenerationMeta,
   type MtalkOverlayRequest,
   type MtalkOverlayStatus,
+  type MtalkOverlaySupervisorRecord,
   type MtalkOverlayTrialRecord,
 } from "@t3tools/shared/mtalk/overlay";
 
@@ -56,6 +62,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopObservability from "../app/DesktopObservability.ts";
 import type { DesktopBackendInstance } from "../backend/DesktopBackendManager.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
+import { m } from "../i18n/messages.ts";
 
 const execFileAsync = NodeUtil.promisify(NodeChildProcess.execFile);
 
@@ -67,8 +74,10 @@ class DesktopOverlayHelperError extends Schema.TaggedError<DesktopOverlayHelperE
 const { logInfo, logWarning } = DesktopObservability.makeComponentLogger("desktop-overlay");
 
 const TRIAL_PREPARED_TIMEOUT_MS = 30 * 60 * 1000;
+const TRIAL_ACK_TIMEOUT_MS = 30 * 1000;
 const TRIAL_POLL_INTERVAL = Duration.millis(150);
 const WATCHER_FALLBACK_INTERVAL = Duration.seconds(2);
+const REVERT_READY_TIMEOUT = Duration.seconds(30);
 const INCOMPATIBLE_DATABASE_EXIT_CODE = 76;
 
 export interface OverlayClientSource {
@@ -79,11 +88,10 @@ export interface OverlayLaunchOverride {
   readonly entryPath: string;
   readonly args: ReadonlyArray<string>;
   readonly envPatch: Readonly<Record<string, string | undefined>>;
-  readonly suppressRestartOnExit?: boolean;
-  readonly onTrialExit?: (exit: {
+  readonly claimTrialExit?: (exit: {
     readonly reason: string;
     readonly code: Option.Option<number>;
-  }) => Effect.Effect<void>;
+  }) => Effect.Effect<boolean>;
 }
 
 interface ActiveTrialContext {
@@ -102,6 +110,7 @@ export interface DesktopOverlayService {
   readonly isOverlayActive: () => boolean;
   readonly activeReleaseTag: () => string | null;
   readonly currentClientSource: () => OverlayClientSource | undefined;
+  readonly setServiceAttached: (attached: boolean) => void;
   readonly resolveLaunchOverride: (input: {
     readonly bundledEntryPath: string;
     readonly bundledArgs: ReadonlyArray<string>;
@@ -120,6 +129,7 @@ const noopOverlayService: DesktopOverlayService = {
   isOverlayActive: () => false,
   activeReleaseTag: () => null,
   currentClientSource: () => undefined,
+  setServiceAttached: () => undefined,
   resolveLaunchOverride: ({ bundledEntryPath, bundledArgs }) =>
     Effect.succeed({
       entryPath: bundledEntryPath,
@@ -141,7 +151,7 @@ export class DesktopOverlay extends Context.Reference<DesktopOverlayService>(
 
 export interface BundledDbRunner {
   readonly run: (
-    action: "blocker" | "backup" | "restore" | "discard" | "pending",
+    action: "blocker" | "backup" | "restore" | "discard" | "pending" | "prune",
     trialId?: string,
   ) => Promise<Record<string, unknown>>;
 }
@@ -187,6 +197,16 @@ function makeBundledDbRunner(input: {
   };
 }
 
+function tryFs<A>(label: string, fn: () => Promise<A>) {
+  return Effect.tryPromise({
+    try: fn,
+    catch: (cause) =>
+      new DesktopOverlayHelperError({
+        message: `${label}: ${cause instanceof Error ? cause.message : String(cause)}`,
+      }),
+  });
+}
+
 async function recordFailedGeneration(
   baseDir: string,
   shellBuildId: string,
@@ -226,7 +246,8 @@ async function pruneOldOverlays(input: {
     }).catch(() => undefined);
   }
 
-  // Within the current shell root, keep active + previous generation (at most 2).
+  // Within the current shell root, keep active + previous/queued generations (at most 2).
+  // Never prune in-flight `*.staging-*` directories.
   const shellRoot = overlayShellRoot(input.baseDir, input.shellBuildId);
   const entries = await NodeFSP.readdir(shellRoot, { withFileTypes: true }).catch(() => []);
   const genDirs: Array<{
@@ -236,6 +257,7 @@ async function pruneOldOverlays(input: {
   }> = [];
   for (const entry of entries) {
     if (!entry.isDirectory() || !entry.name.startsWith("gen-")) continue;
+    if (entry.name.includes(".staging-")) continue;
     const genId = entry.name.slice("gen-".length);
     if (input.keepGenerationIds.has(genId)) continue;
     const fullPath = NodePath.join(shellRoot, entry.name);
@@ -246,6 +268,14 @@ async function pruneOldOverlays(input: {
   const maxExtras = Math.max(0, 2 - input.keepGenerationIds.size);
   for (const stale of genDirs.slice(maxExtras)) {
     await NodeFSP.rm(stale.fullPath, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+async function clearStaleSignals(signalsDir: string): Promise<void> {
+  const entries = await NodeFSP.readdir(signalsDir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    await NodeFSP.rm(NodePath.join(signalsDir, entry.name), { force: true }).catch(() => undefined);
   }
 }
 
@@ -273,10 +303,16 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
       shellBuildId,
     });
 
-  let cachedActive: ActiveOverlayResolution | null = resolveActiveOverlaySync({
-    baseDir: environment.baseDir,
-    shellStamp,
-  });
+  let serviceAttached = false;
+  const isDisabledForService = () =>
+    serviceAttached || isLaunchdServiceManagedHome(environment.baseDir);
+
+  let cachedActive: ActiveOverlayResolution | null = isDisabledForService()
+    ? null
+    : resolveActiveOverlaySync({
+        baseDir: environment.baseDir,
+        shellStamp,
+      });
   const activeTrialRef = yield* Ref.make<ActiveTrialContext | null>(null);
   const revertProbeExitRef = yield* Ref.make<Deferred.Deferred<{
     readonly reason: string;
@@ -291,6 +327,10 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
   };
 
   const refreshCachedActive = () => {
+    if (isDisabledForService()) {
+      cachedActive = null;
+      return null;
+    }
     cachedActive = resolveActiveOverlaySync({
       baseDir: environment.baseDir,
       shellStamp,
@@ -301,13 +341,16 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
   const writeStatus = (status: Omit<MtalkOverlayStatus, "schemaVersion" | "updatedAt">) =>
     DateTime.now.pipe(
       Effect.flatMap((now) =>
-        Effect.promise(() =>
+        tryFs("write overlay status", () =>
           writeJsonFileAtomic(overlayStatusPath(environment.baseDir, shellBuildId), {
             schemaVersion: 1 as const,
             ...status,
             updatedAt: DateTime.formatIso(now),
           }),
         ),
+      ),
+      Effect.catchCause((cause) =>
+        logWarning("failed to write overlay status", { cause: String(cause) }),
       ),
     );
 
@@ -321,6 +364,14 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
   const resolveLaunchOverride: DesktopOverlayService["resolveLaunchOverride"] = Effect.fn(
     "desktop.overlay.resolveLaunchOverride",
   )(function* ({ bundledEntryPath, bundledArgs }) {
+    if (isDisabledForService()) {
+      return {
+        entryPath: bundledEntryPath,
+        args: bundledArgs,
+        envPatch: {},
+      };
+    }
+
     const trial = yield* Ref.get(activeTrialRef);
     if (trial) {
       const entryPath = NodePath.join(trial.candidateDir, "bin.mjs");
@@ -336,9 +387,17 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
           [MTALK_OVERLAY_TRIAL_ID_ENV]: trial.trialId,
           [MTALK_OVERLAY_SHELL_BUILD_ID_ENV]: shellBuildId,
           [MTALK_OVERLAY_SUPERVISED_ENV]: "1",
+          [MTALK_OVERLAY_SUPERVISOR_PID_ENV]: String(process.pid),
         },
-        suppressRestartOnExit: true,
-        onTrialExit: (exit) => Deferred.succeed(trial.exitDeferred, exit).pipe(Effect.asVoid),
+        claimTrialExit: (exit) =>
+          Ref.get(activeTrialRef).pipe(
+            Effect.flatMap((current) => {
+              if (!current || current.trialId !== trial.trialId) {
+                return Effect.succeed(false);
+              }
+              return Deferred.succeed(trial.exitDeferred, exit).pipe(Effect.as(true));
+            }),
+          ),
       };
     }
 
@@ -351,8 +410,15 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
           [MTALK_OVERLAY_SHELL_BUILD_ID_ENV]: shellBuildId,
           [MTALK_OVERLAY_SUPERVISED_ENV]: "1",
         },
-        suppressRestartOnExit: true,
-        onTrialExit: (exit) => Deferred.succeed(revertProbe, exit).pipe(Effect.asVoid),
+        claimTrialExit: (exit) =>
+          Ref.get(revertProbeExitRef).pipe(
+            Effect.flatMap((current) => {
+              if (current !== revertProbe) {
+                return Effect.succeed(false);
+              }
+              return Deferred.succeed(revertProbe, exit).pipe(Effect.as(true));
+            }),
+          ),
       };
     }
 
@@ -382,74 +448,152 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
   });
 
   const reconcileAtBoot = Effect.gen(function* () {
+    if (isDisabledForService()) {
+      cachedActive = null;
+      return;
+    }
+
     const trialPath = overlayTrialPath(environment.baseDir, shellBuildId);
-    const pendingTrial = yield* Effect.promise(() =>
+    const pendingTrial = yield* tryFs("read trial record", () =>
       readJsonFile<MtalkOverlayTrialRecord>(trialPath),
-    );
+    ).pipe(Effect.orElseSucceed(() => null));
     const active = refreshCachedActive();
 
+    let preservePendingTrialBackupId: string | undefined;
+
     if (pendingTrial) {
-      if (active?.meta.generationId === pendingTrial.candidateId) {
+      const restorePending = yield* tryFs("check restore pending", () =>
+        dbRunner.run("pending", pendingTrial.trialId),
+      ).pipe(
+        Effect.map((result) => result.pending === true),
+        Effect.orElseSucceed(() => false),
+      );
+
+      if (active?.meta.generationId === pendingTrial.candidateId && !restorePending) {
         yield* logInfo("cleaning up already-committed overlay trial at boot", {
           trialId: pendingTrial.trialId,
           candidateId: pendingTrial.candidateId,
         });
-        yield* Effect.promise(() =>
-          dbRunner.run("discard", pendingTrial.trialId).catch(() => undefined),
-        );
-        yield* Effect.promise(() => NodeFSP.rm(trialPath, { force: true }).catch(() => undefined));
+        yield* tryFs("discard committed trial backup", () =>
+          dbRunner.run("discard", pendingTrial.trialId),
+        ).pipe(Effect.ignore);
+        yield* tryFs("remove committed trial record", () =>
+          NodeFSP.rm(trialPath, { force: true }),
+        ).pipe(Effect.ignore);
       } else {
         yield* logWarning("recovering interrupted overlay trial at boot; restoring databases", {
           trialId: pendingTrial.trialId,
           candidateId: pendingTrial.candidateId,
+          restorePending,
         });
-        yield* Effect.promise(() => dbRunner.run("restore", pendingTrial.trialId)).pipe(
-          Effect.catchCause((cause) =>
-            logWarning("overlay boot database restore failed", {
+        const restoreResult = yield* tryFs("restore databases at boot", () =>
+          dbRunner.run("restore", pendingTrial.trialId),
+        ).pipe(
+          Effect.map(() => ({ ok: true as const })),
+          Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
+        );
+
+        if (!restoreResult.ok) {
+          preservePendingTrialBackupId = pendingTrial.trialId;
+          yield* logWarning(
+            "overlay boot database restore failed; preserving backup and trial record",
+            {
               trialId: pendingTrial.trialId,
-              cause: String(cause),
-            }),
-          ),
-        );
-        yield* Effect.promise(() =>
-          dbRunner.run("discard", pendingTrial.trialId).catch(() => undefined),
-        );
-        const failedAt = DateTime.formatIso(yield* DateTime.now);
-        yield* Effect.promise(() =>
-          recordFailedGeneration(
-            environment.baseDir,
-            shellBuildId,
-            pendingTrial.candidateId,
-            "Interrupted during trial startup; restored previous databases at boot.",
-            failedAt,
-          ),
-        );
-        yield* writeStatus({
-          requestId: pendingTrial.requestId,
-          action: "activate",
-          state: "rolled-back",
-          generationId: pendingTrial.previousId,
-          releaseTag: pendingTrial.releaseTag,
-          message: "Interrupted overlay trial rolled back at boot.",
-        });
-        yield* Effect.promise(() => NodeFSP.rm(trialPath, { force: true }).catch(() => undefined));
-        yield* Effect.promise(() =>
-          NodeFSP.rm(overlayRequestPath(environment.baseDir, shellBuildId), { force: true }).catch(
-            () => undefined,
-          ),
-        );
+              error: restoreResult.error.message,
+            },
+          );
+          yield* writeStatus({
+            requestId: pendingTrial.requestId,
+            action: "activate",
+            state: "failed",
+            generationId: pendingTrial.previousId,
+            releaseTag: pendingTrial.releaseTag,
+            message: `Database restore failed at boot (${restoreResult.error.message}). Backups were preserved for retry.`,
+          });
+          yield* dialog
+            .showErrorBox(
+              m(msg("Could not restore mTalk database backup")),
+              m(
+                msg(
+                  "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.mtalk/overlays so you can retry or recover manually.",
+                ),
+              ),
+            )
+            .pipe(Effect.ignore);
+        } else {
+          // If an interrupted restore had already swapped `current` to candidate, restore `current` too.
+          if (active?.meta.generationId === pendingTrial.candidateId) {
+            const linkPath = overlayCurrentLinkPath(environment.baseDir, shellBuildId);
+            if (pendingTrial.previousId && isValidOverlayGenerationId(pendingTrial.previousId)) {
+              yield* tryFs("restore previous current symlink", () =>
+                swapSymlinkAtomic(`gen-${pendingTrial.previousId}`, linkPath),
+              ).pipe(Effect.ignore);
+            } else {
+              yield* tryFs("remove candidate current symlink", () =>
+                NodeFSP.rm(linkPath, { force: true }),
+              ).pipe(Effect.ignore);
+            }
+          }
+          yield* tryFs("discard restored trial backup", () =>
+            dbRunner.run("discard", pendingTrial.trialId),
+          ).pipe(Effect.ignore);
+          const failedAt = DateTime.formatIso(yield* DateTime.now);
+          yield* tryFs("record failed generation", () =>
+            recordFailedGeneration(
+              environment.baseDir,
+              shellBuildId,
+              pendingTrial.candidateId,
+              "Interrupted during trial startup; restored previous databases at boot.",
+              failedAt,
+            ),
+          ).pipe(Effect.ignore);
+          yield* writeStatus({
+            requestId: pendingTrial.requestId,
+            action: "activate",
+            state: "rolled-back",
+            generationId: pendingTrial.previousId,
+            releaseTag: pendingTrial.releaseTag,
+            message: "Interrupted overlay trial rolled back at boot.",
+          });
+          yield* tryFs("remove rolled-back trial record", () =>
+            NodeFSP.rm(trialPath, { force: true }),
+          ).pipe(Effect.ignore);
+          yield* tryFs("remove interrupted request", () =>
+            NodeFSP.rm(overlayRequestPath(environment.baseDir, shellBuildId), { force: true }),
+          ).pipe(Effect.ignore);
+        }
       }
     }
 
+    yield* tryFs("prune orphaned overlay backups", () =>
+      dbRunner.run("prune", preservePendingTrialBackupId),
+    ).pipe(Effect.ignore);
+    yield* tryFs("clear stale trial signals", () =>
+      clearStaleSignals(overlayTrialSignalsDir(environment.baseDir, shellBuildId)),
+    ).pipe(Effect.ignore);
+
     const finalActive = refreshCachedActive();
     const keepIds = new Set<string>(finalActive ? [finalActive.meta.generationId] : []);
-    yield* Effect.promise(() =>
+    // Preserve any queued generation staged while Electron was closed.
+    const queuedRequest = yield* tryFs("read queued request before prune", () =>
+      readJsonFile<MtalkOverlayRequest>(overlayRequestPath(environment.baseDir, shellBuildId)),
+    ).pipe(Effect.orElseSucceed(() => null));
+    if (
+      queuedRequest?.schemaVersion === 1 &&
+      queuedRequest.action === "activate" &&
+      queuedRequest.generationId &&
+      isValidOverlayGenerationId(queuedRequest.generationId)
+    ) {
+      keepIds.add(queuedRequest.generationId);
+    }
+
+    yield* tryFs("prune old overlays", () =>
       pruneOldOverlays({
         baseDir: environment.baseDir,
         shellBuildId,
         keepGenerationIds: keepIds,
       }),
-    );
+    ).pipe(Effect.ignore);
   }).pipe(Effect.withSpan("desktop.overlay.reconcileAtBoot"));
 
   const runRevert = Effect.fn("desktop.overlay.revertToBundled")(function* (
@@ -472,9 +616,9 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
     }
 
     const linkPath = overlayCurrentLinkPath(environment.baseDir, shellBuildId);
-    const previousTarget = yield* Effect.promise(() =>
-      NodeFSP.readlink(linkPath).catch(() => previous.generationDir),
-    );
+    const previousTarget = yield* tryFs("read current overlay symlink", () =>
+      NodeFSP.readlink(linkPath),
+    ).pipe(Effect.orElseSucceed(() => previous.generationDir));
 
     yield* logInfo("reverting to bundled app code", {
       previousReleaseTag: previous.meta.releaseTag,
@@ -482,7 +626,9 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
     });
 
     yield* backend.stop();
-    yield* Effect.promise(() => NodeFSP.rm(linkPath, { force: true }).catch(() => undefined));
+    yield* tryFs("remove overlay current symlink", () =>
+      NodeFSP.rm(linkPath, { force: true }),
+    ).pipe(Effect.ignore);
     refreshCachedActive();
 
     const exitDeferred = yield* Deferred.make<{
@@ -491,14 +637,22 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
     }>();
     yield* Ref.set(revertProbeExitRef, exitDeferred);
 
-    yield* backend.start;
-
-    // Wait briefly to detect immediate exit 76 (database migrated forward by the overlay).
-    const probeOutcome = yield* Effect.raceFirst(
-      Deferred.await(exitDeferred).pipe(Effect.map((exit) => ({ kind: "exited" as const, exit }))),
-      Effect.sleep(Duration.seconds(6)).pipe(Effect.as({ kind: "healthy" as const })),
+    const probeOutcome = yield* Effect.ensuring(
+      Effect.gen(function* () {
+        yield* backend.start;
+        return yield* Effect.raceFirst(
+          Deferred.await(exitDeferred).pipe(
+            Effect.map((exit) => ({ kind: "exited" as const, exit })),
+          ),
+          backend
+            .waitForReady(REVERT_READY_TIMEOUT)
+            .pipe(
+              Effect.map((ready) => ({ kind: ready ? ("ready" as const) : ("timeout" as const) })),
+            ),
+        );
+      }),
+      Ref.set(revertProbeExitRef, null),
     );
-    yield* Ref.set(revertProbeExitRef, null);
 
     if (
       probeOutcome.kind === "exited" &&
@@ -507,7 +661,9 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
       yield* logWarning("bundled app rejected forward-migrated database; restoring overlay", {
         previousReleaseTag: previous.meta.releaseTag,
       });
-      yield* Effect.promise(() => swapSymlinkAtomic(previousTarget, linkPath));
+      yield* tryFs("restore overlay symlink after exit 76", () =>
+        swapSymlinkAtomic(previousTarget, linkPath),
+      ).pipe(Effect.ignore);
       refreshCachedActive();
       yield* backend.start;
       if (requestId) {
@@ -523,15 +679,19 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
       }
       yield* dialog
         .showErrorBox(
-          "Could not revert to bundled app code",
-          "Your database was migrated by the newer app-code update, so the older bundled server cannot open it. mTalk restored the active update.",
+          m(msg("Could not revert to bundled app code")),
+          m(
+            msg(
+              "Your database was migrated by the newer app-code update, so the older bundled server cannot open it. mTalk restored the active update.",
+            ),
+          ),
         )
         .pipe(Effect.ignore);
       return false;
     }
 
     if (probeOutcome.kind === "exited") {
-      // Unexpected non-76 exit; clear probe and let normal backend restart handle it.
+      // Unexpected non-76 exit; probe is cleared so normal backend restart handling applies.
       yield* backend.start;
     }
 
@@ -552,31 +712,49 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
   const processActivateRequest = Effect.fn("desktop.overlay.processActivate")(function* (
     backend: DesktopBackendInstance,
     request: MtalkOverlayRequest,
+    reqPath: string,
   ) {
+    const removeRequest = () =>
+      tryFs("remove overlay request", () => NodeFSP.rm(reqPath, { force: true })).pipe(
+        Effect.ignore,
+      );
+
     const generationId = request.generationId?.trim();
-    if (!generationId) {
+    if (!generationId || !isValidOverlayGenerationId(generationId)) {
       yield* writeStatus({
         requestId: request.requestId,
         action: "activate",
         state: "failed",
         generationId: null,
         releaseTag: request.releaseTag ?? null,
-        message: "Overlay activation request is missing generationId.",
+        message: "Overlay activation request has a missing or invalid generationId.",
       });
+      yield* removeRequest();
       return;
     }
 
+    const shellRoot = overlayShellRoot(environment.baseDir, shellBuildId);
+    const resolvedShellRoot = yield* tryFs("resolve overlay shell root", () =>
+      NodeFSP.realpath(shellRoot),
+    ).pipe(Effect.orElseSucceed(() => null));
     const candidateDirRaw = overlayGenerationDir(environment.baseDir, shellBuildId, generationId);
-    const candidateDir = yield* Effect.promise(() =>
-      NodeFSP.realpath(candidateDirRaw).catch(() => null),
-    );
-    const meta = candidateDir
-      ? readJsonFileSync<MtalkOverlayGenerationMeta>(
-          NodePath.join(candidateDir, MTALK_OVERLAY_META_FILE),
-        )
-      : null;
+    const candidateDir = yield* tryFs("resolve candidate overlay dir", () =>
+      NodeFSP.realpath(candidateDirRaw),
+    ).pipe(Effect.orElseSucceed(() => null));
+    const insideShellRoot =
+      resolvedShellRoot !== null &&
+      candidateDir !== null &&
+      candidateDir.startsWith(`${resolvedShellRoot}${NodePath.sep}`);
+
+    const meta =
+      insideShellRoot && candidateDir
+        ? readJsonFileSync<MtalkOverlayGenerationMeta>(
+            NodePath.join(candidateDir, MTALK_OVERLAY_META_FILE),
+          )
+        : null;
 
     if (
+      !insideShellRoot ||
       !candidateDir ||
       !meta ||
       meta.schemaVersion !== 1 ||
@@ -594,7 +772,29 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         releaseTag: request.releaseTag ?? null,
         message: "Staged app-code overlay is missing or incompatible with this mTalk shell.",
       });
+      yield* removeRequest();
       return;
+    }
+
+    if (!request.force) {
+      const failedRecord = yield* tryFs("read failed generations record", () =>
+        readJsonFile<MtalkOverlayFailedRecord>(
+          overlayFailedPath(environment.baseDir, shellBuildId),
+        ),
+      ).pipe(Effect.orElseSucceed(() => null));
+      const priorFailure = failedRecord?.failed[generationId];
+      if (priorFailure) {
+        yield* writeStatus({
+          requestId: request.requestId,
+          action: "activate",
+          state: "failed",
+          generationId,
+          releaseTag: meta.releaseTag,
+          message: `Skipped previously failed overlay ${generationId}: ${priorFailure.reason}`,
+        });
+        yield* removeRequest();
+        return;
+      }
     }
 
     yield* writeStatus({
@@ -606,13 +806,9 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
       message: `Activating app-code overlay ${meta.releaseTag}…`,
     });
 
-    const blockerResult = yield* Effect.tryPromise({
-      try: () => dbRunner.run("blocker"),
-      catch: (cause) =>
-        new DesktopOverlayHelperError({
-          message: `Could not check disk space for database backup: ${String(cause)}`,
-        }),
-    }).pipe(
+    const blockerResult = yield* tryFs("check disk space for database backup", () =>
+      dbRunner.run("blocker"),
+    ).pipe(
       Effect.map((value) => ({ ok: true as const, value })),
       Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
     );
@@ -626,6 +822,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         releaseTag: meta.releaseTag,
         message: blockerResult.error.message,
       });
+      yield* removeRequest();
       return;
     }
     const blockerMessage =
@@ -639,27 +836,58 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         releaseTag: meta.releaseTag,
         message: blockerMessage,
       });
+      yield* removeRequest();
       return;
     }
 
     const previous = refreshCachedActive();
+    const linkPath = overlayCurrentLinkPath(environment.baseDir, shellBuildId);
+    const previousTarget = previous
+      ? yield* tryFs("read previous current symlink", () => NodeFSP.readlink(linkPath)).pipe(
+          Effect.orElseSucceed(() => `gen-${previous.meta.generationId}`),
+        )
+      : null;
+
     const nowMs = yield* Clock.currentTimeMillis;
     const startedAt = DateTime.formatIso(yield* DateTime.now);
     const trialId = `trial-${nowMs}-${NodeCrypto.randomBytes(4).toString("hex")}`;
     const trialPath = overlayTrialPath(environment.baseDir, shellBuildId);
     const signalsDir = overlayTrialSignalsDir(environment.baseDir, shellBuildId);
-    yield* Effect.promise(() => NodeFSP.mkdir(signalsDir, { recursive: true, mode: 0o700 }));
 
-    const trialRecord: MtalkOverlayTrialRecord = {
-      schemaVersion: 1,
-      trialId,
-      requestId: request.requestId,
-      candidateId: generationId,
-      previousId: previous?.meta.generationId ?? null,
-      releaseTag: meta.releaseTag,
-      startedAt,
-    };
-    yield* Effect.promise(() => writeJsonFileAtomic(trialPath, trialRecord));
+    const prepSetup = yield* Effect.gen(function* () {
+      yield* tryFs("create trial signals dir", () =>
+        NodeFSP.mkdir(signalsDir, { recursive: true, mode: 0o700 }),
+      );
+      const trialRecord: MtalkOverlayTrialRecord = {
+        schemaVersion: 1,
+        trialId,
+        requestId: request.requestId,
+        candidateId: generationId,
+        previousId: previous?.meta.generationId ?? null,
+        releaseTag: meta.releaseTag,
+        startedAt,
+      };
+      yield* tryFs("write trial record", () => writeJsonFileAtomic(trialPath, trialRecord));
+    }).pipe(
+      Effect.map(() => ({ ok: true as const })),
+      Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
+    );
+
+    if (!prepSetup.ok) {
+      yield* writeStatus({
+        requestId: request.requestId,
+        action: "activate",
+        state: "failed",
+        generationId: previous?.meta.generationId ?? null,
+        releaseTag: meta.releaseTag,
+        message: prepSetup.error.message,
+      });
+      yield* removeRequest();
+      return;
+    }
+
+    // `trial.json` is now durable; safe to consume `request.json`.
+    yield* removeRequest();
 
     yield* logInfo("starting overlay trial", {
       trialId,
@@ -671,183 +899,337 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
     // Stop the old backend BEFORE snapshotting all four SQLite databases + WAL/SHM.
     yield* backend.stop();
 
-    const backupOutcome = yield* Effect.tryPromise({
-      try: () => dbRunner.run("backup", trialId),
-      catch: (cause) =>
-        new DesktopOverlayHelperError({
-          message: `Database snapshot failed: ${String(cause)}`,
-        }),
-    }).pipe(
-      Effect.map(() => ({ ok: true as const })),
-      Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
-    );
-
-    if (!backupOutcome.ok) {
-      yield* logWarning("overlay database snapshot failed; restarting previous backend", {
-        trialId,
-        error: backupOutcome.error.message,
-      });
-      yield* Effect.promise(() => NodeFSP.rm(trialPath, { force: true }).catch(() => undefined));
-      yield* writeStatus({
-        requestId: request.requestId,
-        action: "activate",
-        state: "failed",
-        generationId: previous?.meta.generationId ?? null,
-        releaseTag: meta.releaseTag,
-        message: backupOutcome.error.message,
-      });
-      yield* backend.start;
-      return;
-    }
-
-    const exitDeferred = yield* Deferred.make<{
-      readonly reason: string;
-      readonly code: Option.Option<number>;
-    }>();
-    yield* Ref.set(activeTrialRef, {
-      trialId,
-      candidateDir,
-      signalsDir,
-      exitDeferred,
-    });
+    let backendStoppedNeedsRecovery = true;
+    let backupCreated = false;
+    let symlinkSwapped = false;
 
     const preparedPath = overlayTrialSignalPath(signalsDir, "prepared", trialId);
     const committedPath = overlayTrialSignalPath(signalsDir, "committed", trialId);
+    const ackedPath = overlayTrialSignalPath(signalsDir, "acked", trialId);
     const abortedPath = overlayTrialSignalPath(signalsDir, "aborted", trialId);
 
-    yield* backend.start;
-
-    const waitPrepared = Effect.gen(function* () {
-      const deadline = (yield* Clock.currentTimeMillis) + TRIAL_PREPARED_TIMEOUT_MS;
-      while ((yield* Clock.currentTimeMillis) < deadline) {
-        if (NodeFS.existsSync(preparedPath)) {
-          return { kind: "prepared" as const };
-        }
-        yield* Effect.sleep(TRIAL_POLL_INTERVAL);
+    const restorePreviousSymlink = Effect.gen(function* () {
+      if (!symlinkSwapped) return;
+      if (previousTarget) {
+        yield* tryFs("restore previous symlink", () =>
+          swapSymlinkAtomic(previousTarget, linkPath),
+        ).pipe(Effect.ignore);
+      } else {
+        yield* tryFs("remove candidate symlink", () => NodeFSP.rm(linkPath, { force: true })).pipe(
+          Effect.ignore,
+        );
       }
-      return { kind: "timeout" as const };
+      symlinkSwapped = false;
+      refreshCachedActive();
     });
 
-    const outcome = yield* Effect.raceFirst(
-      waitPrepared,
-      Deferred.await(exitDeferred).pipe(Effect.map((exit) => ({ kind: "exited" as const, exit }))),
-    );
+    const rollbackWithRestore = Effect.fn("desktop.overlay.rollbackWithRestore")(function* (
+      failureReason: string,
+    ) {
+      yield* logWarning("overlay trial failed; rolling back databases and restarting previous", {
+        trialId,
+        candidateId: generationId,
+        failureReason,
+      });
 
-    if (outcome.kind === "prepared") {
-      // Durably commit the new generation BEFORE releasing the candidate's activation gate.
-      const linkPath = overlayCurrentLinkPath(environment.baseDir, shellBuildId);
-      const committedAt = DateTime.formatIso(yield* DateTime.now);
-      yield* Effect.promise(() => swapSymlinkAtomic(`gen-${generationId}`, linkPath));
-      refreshCachedActive();
-      yield* Effect.promise(() =>
-        writeJsonFileAtomic(committedPath, {
+      const abortedAt = DateTime.formatIso(yield* DateTime.now);
+      yield* tryFs("write aborted signal", () =>
+        writeJsonFileAtomic(abortedPath, {
           trialId,
-          committedAt,
+          reason: failureReason,
+          abortedAt,
         }),
-      );
+      ).pipe(Effect.ignore);
       yield* Ref.set(activeTrialRef, null);
-      yield* Effect.promise(() => dbRunner.run("discard", trialId).catch(() => undefined));
-      yield* Effect.promise(() => NodeFSP.rm(trialPath, { force: true }).catch(() => undefined));
-      yield* Effect.promise(() => NodeFSP.rm(preparedPath, { force: true }).catch(() => undefined));
-      yield* Effect.promise(() =>
-        NodeFSP.rm(committedPath, { force: true }).catch(() => undefined),
-      );
+      yield* backend.stop();
+      yield* restorePreviousSymlink;
 
-      const keepIds = new Set<string>([generationId]);
-      if (previous?.meta.generationId) keepIds.add(previous.meta.generationId);
-      yield* Effect.promise(() =>
-        pruneOldOverlays({
-          baseDir: environment.baseDir,
+      if (backupCreated) {
+        const restoreOutcome = yield* tryFs("restore overlay databases", () =>
+          dbRunner.run("restore", trialId),
+        ).pipe(
+          Effect.map(() => ({ ok: true as const })),
+          Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
+        );
+
+        if (!restoreOutcome.ok) {
+          // Preserve backups and `trial.json`; NEVER boot the backend on a torn database.
+          backendStoppedNeedsRecovery = false;
+          yield* logWarning(
+            "overlay rollback database restore failed; preserving backup and keeping backend stopped",
+            {
+              trialId,
+              error: restoreOutcome.error.message,
+            },
+          );
+          yield* writeStatus({
+            requestId: request.requestId,
+            action: "activate",
+            state: "failed",
+            generationId: previous?.meta.generationId ?? null,
+            releaseTag: meta.releaseTag,
+            message: `${failureReason} Database restore also failed (${restoreOutcome.error.message}); backups were preserved.`,
+          });
+          yield* dialog
+            .showErrorBox(
+              m(msg("Could not restore mTalk database backup")),
+              m(
+                msg(
+                  "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
+                ),
+              ),
+            )
+            .pipe(Effect.ignore);
+          return;
+        }
+
+        yield* tryFs("discard restored backup", () => dbRunner.run("discard", trialId)).pipe(
+          Effect.ignore,
+        );
+      }
+
+      yield* tryFs("record failed generation", () =>
+        recordFailedGeneration(
+          environment.baseDir,
           shellBuildId,
-          keepGenerationIds: keepIds,
-        }),
-      );
-
-      notifyOverlayChanged();
+          generationId,
+          failureReason,
+          abortedAt,
+        ),
+      ).pipe(Effect.ignore);
+      yield* tryFs("remove rolled-back trial record", () =>
+        NodeFSP.rm(trialPath, { force: true }),
+      ).pipe(Effect.ignore);
+      yield* tryFs("remove trial signals", () =>
+        Promise.all([
+          NodeFSP.rm(preparedPath, { force: true }),
+          NodeFSP.rm(committedPath, { force: true }),
+          NodeFSP.rm(ackedPath, { force: true }),
+          NodeFSP.rm(abortedPath, { force: true }),
+        ]),
+      ).pipe(Effect.ignore);
       yield* writeStatus({
         requestId: request.requestId,
         action: "activate",
-        state: "succeeded",
-        generationId,
+        state: "rolled-back",
+        generationId: previous?.meta.generationId ?? null,
         releaseTag: meta.releaseTag,
-        message: `Updated app code to ${meta.releaseTag} without restarting mTalk.app.`,
+        message: `${failureReason} Rolled back to previous version.`,
       });
-      yield* logInfo("overlay trial committed", {
-        trialId,
-        candidateId: generationId,
-        releaseTag: meta.releaseTag,
-      });
-      return;
-    }
 
-    const failureReason =
-      outcome.kind === "timeout"
-        ? "Candidate server did not reach prepared state within 30 minutes."
-        : `Candidate server exited before activation (${outcome.exit.reason}).`;
-
-    yield* logWarning("overlay trial failed; rolling back databases and restarting previous", {
-      trialId,
-      candidateId: generationId,
-      failureReason,
+      refreshCachedActive();
+      yield* backend.start;
+      backendStoppedNeedsRecovery = false;
     });
 
-    const abortedAt = DateTime.formatIso(yield* DateTime.now);
-    yield* Effect.promise(() =>
-      writeJsonFileAtomic(abortedPath, {
-        trialId,
-        reason: failureReason,
-        abortedAt,
-      }).catch(() => undefined),
-    );
-    yield* Ref.set(activeTrialRef, null);
-    yield* backend.stop();
+    yield* Effect.ensuring(
+      Effect.gen(function* () {
+        const backupOutcome = yield* tryFs("snapshot overlay databases", () =>
+          dbRunner.run("backup", trialId),
+        ).pipe(
+          Effect.map(() => ({ ok: true as const })),
+          Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
+        );
 
-    yield* Effect.promise(() => dbRunner.run("restore", trialId)).pipe(
-      Effect.catchCause((cause) =>
-        logWarning("overlay rollback database restore failed", {
+        if (!backupOutcome.ok) {
+          yield* logWarning("overlay database snapshot failed; restarting previous backend", {
+            trialId,
+            error: backupOutcome.error.message,
+          });
+          yield* tryFs("discard partial backup", () => dbRunner.run("discard", trialId)).pipe(
+            Effect.ignore,
+          );
+          yield* tryFs("remove failed-backup trial record", () =>
+            NodeFSP.rm(trialPath, { force: true }),
+          ).pipe(Effect.ignore);
+          yield* writeStatus({
+            requestId: request.requestId,
+            action: "activate",
+            state: "failed",
+            generationId: previous?.meta.generationId ?? null,
+            releaseTag: meta.releaseTag,
+            message: backupOutcome.error.message,
+          });
+          yield* backend.start;
+          backendStoppedNeedsRecovery = false;
+          return;
+        }
+        backupCreated = true;
+
+        const exitDeferred = yield* Deferred.make<{
+          readonly reason: string;
+          readonly code: Option.Option<number>;
+        }>();
+        yield* Ref.set(activeTrialRef, {
           trialId,
-          cause: String(cause),
-        }),
-      ),
-    );
-    yield* Effect.promise(() => dbRunner.run("discard", trialId).catch(() => undefined));
-    yield* Effect.promise(() =>
-      recordFailedGeneration(
-        environment.baseDir,
-        shellBuildId,
-        generationId,
-        failureReason,
-        abortedAt,
-      ),
-    );
-    yield* Effect.promise(() => NodeFSP.rm(trialPath, { force: true }).catch(() => undefined));
-    yield* Effect.promise(() => NodeFSP.rm(abortedPath, { force: true }).catch(() => undefined));
-    yield* writeStatus({
-      requestId: request.requestId,
-      action: "activate",
-      state: "rolled-back",
-      generationId: previous?.meta.generationId ?? null,
-      releaseTag: meta.releaseTag,
-      message: `${failureReason} Rolled back to previous version.`,
-    });
+          candidateDir,
+          signalsDir,
+          exitDeferred,
+        });
 
-    refreshCachedActive();
-    yield* backend.start;
+        yield* backend.start;
+
+        const waitPrepared = Effect.gen(function* () {
+          const deadline = (yield* Clock.currentTimeMillis) + TRIAL_PREPARED_TIMEOUT_MS;
+          while ((yield* Clock.currentTimeMillis) < deadline) {
+            if (NodeFS.existsSync(preparedPath)) {
+              return { kind: "prepared" as const };
+            }
+            yield* Effect.sleep(TRIAL_POLL_INTERVAL);
+          }
+          return { kind: "timeout" as const };
+        });
+
+        const outcome = yield* Effect.raceFirst(
+          waitPrepared,
+          Deferred.await(exitDeferred).pipe(
+            Effect.map((exit) => ({ kind: "exited" as const, exit })),
+          ),
+        );
+
+        const exitedBeforeCommit =
+          outcome.kind === "prepared" ? yield* Deferred.isDone(exitDeferred) : false;
+
+        if (outcome.kind === "prepared" && !exitedBeforeCommit) {
+          // Durably commit the new generation BEFORE releasing the candidate's activation gate.
+          const commitWriteOutcome = yield* Effect.gen(function* () {
+            const committedAt = DateTime.formatIso(yield* DateTime.now);
+            yield* tryFs("swap overlay current symlink", () =>
+              swapSymlinkAtomic(`gen-${generationId}`, linkPath),
+            );
+            symlinkSwapped = true;
+            refreshCachedActive();
+            yield* tryFs("write committed signal", () =>
+              writeJsonFileAtomic(committedPath, {
+                trialId,
+                committedAt,
+              }),
+            );
+          }).pipe(
+            Effect.map(() => ({ ok: true as const })),
+            Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
+          );
+
+          if (!commitWriteOutcome.ok) {
+            yield* rollbackWithRestore(commitWriteOutcome.error.message);
+            return;
+          }
+
+          // Wait for the candidate server to acknowledge `committed` (or exit) before discarding backups.
+          const waitAcked = Effect.gen(function* () {
+            const deadline = (yield* Clock.currentTimeMillis) + TRIAL_ACK_TIMEOUT_MS;
+            while ((yield* Clock.currentTimeMillis) < deadline) {
+              if (NodeFS.existsSync(ackedPath)) {
+                return { kind: "acked" as const };
+              }
+              yield* Effect.sleep(TRIAL_POLL_INTERVAL);
+            }
+            return { kind: "timeout" as const };
+          });
+
+          const ackOutcome = yield* Effect.raceFirst(
+            waitAcked,
+            Deferred.await(exitDeferred).pipe(
+              Effect.map((exit) => ({ kind: "exited" as const, exit })),
+            ),
+          );
+
+          if (ackOutcome.kind !== "acked") {
+            const ackFailureReason =
+              ackOutcome.kind === "timeout"
+                ? "Candidate server did not acknowledge overlay commit within 30 seconds."
+                : `Candidate server exited before acknowledging commit (${ackOutcome.exit.reason}).`;
+            yield* rollbackWithRestore(ackFailureReason);
+            return;
+          }
+
+          yield* Ref.set(activeTrialRef, null);
+          backendStoppedNeedsRecovery = false;
+
+          yield* tryFs("discard committed trial backup", () =>
+            dbRunner.run("discard", trialId),
+          ).pipe(Effect.ignore);
+          yield* tryFs("remove committed trial record", () =>
+            NodeFSP.rm(trialPath, { force: true }),
+          ).pipe(Effect.ignore);
+          yield* tryFs("remove committed trial signals", () =>
+            Promise.all([
+              NodeFSP.rm(preparedPath, { force: true }),
+              NodeFSP.rm(ackedPath, { force: true }),
+              NodeFSP.rm(committedPath, { force: true }),
+            ]),
+          ).pipe(Effect.ignore);
+
+          const keepIds = new Set<string>([generationId]);
+          if (previous?.meta.generationId) keepIds.add(previous.meta.generationId);
+          yield* tryFs("prune old overlays after commit", () =>
+            pruneOldOverlays({
+              baseDir: environment.baseDir,
+              shellBuildId,
+              keepGenerationIds: keepIds,
+            }),
+          ).pipe(Effect.ignore);
+
+          notifyOverlayChanged();
+          yield* writeStatus({
+            requestId: request.requestId,
+            action: "activate",
+            state: "succeeded",
+            generationId,
+            releaseTag: meta.releaseTag,
+            message: `Updated app code to ${meta.releaseTag} without restarting mTalk.app.`,
+          });
+          yield* logInfo("overlay trial committed", {
+            trialId,
+            candidateId: generationId,
+            releaseTag: meta.releaseTag,
+          });
+          return;
+        }
+
+        const failureReason =
+          outcome.kind === "timeout"
+            ? "Candidate server did not reach prepared state within 30 minutes."
+            : outcome.kind === "exited"
+              ? `Candidate server exited before activation (${outcome.exit.reason}).`
+              : "Candidate server exited right after reaching prepared state.";
+
+        yield* rollbackWithRestore(failureReason);
+      }),
+      Effect.suspend(() => {
+        if (!backendStoppedNeedsRecovery) return Effect.void;
+        return rollbackWithRestore("Unexpected error during overlay activation.").pipe(
+          Effect.catchCause((cause) =>
+            logWarning("overlay emergency recovery failed", { cause: String(cause) }),
+          ),
+        );
+      }),
+    );
   });
 
   const handlePendingRequest = (backend: DesktopBackendInstance) =>
     reconcileLock.withPermits(1)(
       Effect.gen(function* () {
+        if (isDisabledForService()) return;
         const reqPath = overlayRequestPath(environment.baseDir, shellBuildId);
         if (!NodeFS.existsSync(reqPath)) return;
-        const request = yield* Effect.promise(() => readJsonFile<MtalkOverlayRequest>(reqPath));
-        yield* Effect.promise(() => NodeFSP.rm(reqPath, { force: true }).catch(() => undefined));
-        if (!request || request.schemaVersion !== 1) return;
+        const request = yield* tryFs("read overlay request", () =>
+          readJsonFile<MtalkOverlayRequest>(reqPath),
+        ).pipe(Effect.orElseSucceed(() => null));
+        if (!request || request.schemaVersion !== 1) {
+          yield* tryFs("remove invalid overlay request", () =>
+            NodeFSP.rm(reqPath, { force: true }),
+          ).pipe(Effect.ignore);
+          return;
+        }
 
         if (request.action === "revert") {
+          yield* tryFs("remove revert request", () => NodeFSP.rm(reqPath, { force: true })).pipe(
+            Effect.ignore,
+          );
           yield* runRevert(backend, request.requestId);
         } else {
-          yield* processActivateRequest(backend, request);
+          yield* processActivateRequest(backend, request, reqPath);
         }
       }),
     );
@@ -855,12 +1237,29 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
   const startWatcher = Effect.fn("desktop.overlay.startWatcher")(function* (
     backend: DesktopBackendInstance,
   ) {
+    if (isDisabledForService()) return;
     yield* Ref.set(boundBackendRef, backend);
     const shellRoot = overlayShellRoot(environment.baseDir, shellBuildId);
-    yield* Effect.promise(() => NodeFSP.mkdir(shellRoot, { recursive: true, mode: 0o700 }));
+    yield* tryFs("create overlay shell root", () =>
+      NodeFSP.mkdir(shellRoot, { recursive: true, mode: 0o700 }),
+    ).pipe(Effect.ignore);
+
+    const supervisorPath = overlaySupervisorPath(environment.baseDir, shellBuildId);
+    const startedAt = DateTime.formatIso(yield* DateTime.now);
+    yield* tryFs("write supervisor liveness file", () =>
+      writeJsonFileAtomic(supervisorPath, {
+        schemaVersion: 1,
+        pid: process.pid,
+        startedAt,
+      } satisfies MtalkOverlaySupervisorRecord),
+    ).pipe(Effect.ignore);
 
     // Process any request staged while Electron was not running.
-    yield* handlePendingRequest(backend);
+    yield* handlePendingRequest(backend).pipe(
+      Effect.catchCause((cause) =>
+        logWarning("initial overlay reconcile failed", { cause: String(cause) }),
+      ),
+    );
 
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
     const triggerCheck = () => {
@@ -902,6 +1301,11 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
       ),
       Effect.sync(() => {
         watcher?.close();
+        try {
+          NodeFS.rmSync(supervisorPath, { force: true });
+        } catch {
+          // Best-effort cleanup on shutdown.
+        }
       }),
     );
   });
@@ -909,10 +1313,13 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
   const revertToBundled: DesktopOverlayService["revertToBundled"] = (opts) =>
     reconcileLock.withPermits(1)(
       Effect.gen(function* () {
+        if (isDisabledForService()) return false;
         const backend = opts?.backend ?? (yield* Ref.get(boundBackendRef));
         if (!backend) {
           const linkPath = overlayCurrentLinkPath(environment.baseDir, shellBuildId);
-          yield* Effect.promise(() => NodeFSP.rm(linkPath, { force: true }).catch(() => undefined));
+          yield* tryFs("remove overlay symlink without backend", () =>
+            NodeFSP.rm(linkPath, { force: true }),
+          ).pipe(Effect.ignore);
           refreshCachedActive();
           notifyOverlayChanged();
           return true;
@@ -924,10 +1331,17 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
   return {
     enabled: true,
     shellBuildId,
-    isOverlayActive: () => cachedActive !== null,
-    activeReleaseTag: () => cachedActive?.meta.releaseTag ?? null,
+    isOverlayActive: () => !isDisabledForService() && cachedActive !== null,
+    activeReleaseTag: () =>
+      !isDisabledForService() ? (cachedActive?.meta.releaseTag ?? null) : null,
     currentClientSource: () =>
-      cachedActive ? { assetDirectory: cachedActive.clientDir } : undefined,
+      !isDisabledForService() && cachedActive
+        ? { assetDirectory: cachedActive.clientDir }
+        : undefined,
+    setServiceAttached: (attached) => {
+      serviceAttached = attached;
+      refreshCachedActive();
+    },
     resolveLaunchOverride,
     reconcileAtBoot,
     startWatcher,

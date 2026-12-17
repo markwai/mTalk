@@ -65,7 +65,12 @@ if [ "$FORCE_FULL" != "1" ] && [ -f "$INSTALLED_STAMP" ] && [ -x "$CLI_BIN" ] &&
   if [ "$COMPAT_MATCH" = "1" ]; then
     echo "==> Shell unchanged; building fast app-code overlay (pass --full for full .app rebuild)..."
     OVERLAY_OUT="$(node scripts/mtalk/build-appcode-overlay.ts)"
-    APPCODE_BUILD_ID="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).appCodeBuildId)' "$OVERLAY_OUT")"
+    APPCODE_BUILD_ID="$(node -e '
+      const lines = process.argv[1].split(/\r?\n/).map((line) => line.trim()).filter((line) => line.startsWith("{"));
+      const last = lines.at(-1);
+      if (!last) throw new Error("build-appcode-overlay.ts produced no JSON output");
+      process.stdout.write(JSON.parse(last).appCodeBuildId);
+    ' "$OVERLAY_OUT")"
     FORCE_ARGS=()
     if [ "$FORCE_RESTART" = "1" ]; then
       FORCE_ARGS+=(--force)
@@ -75,7 +80,7 @@ if [ "$FORCE_FULL" != "1" ] && [ -f "$INSTALLED_STAMP" ] && [ -x "$CLI_BIN" ] &&
       --release-tag "$BUILD_TAG" \
       --commit "$SHORT_SHA" \
       --build-id "$APPCODE_BUILD_ID" \
-      "${FORCE_ARGS[@]}"
+      ${FORCE_ARGS[@]+"${FORCE_ARGS[@]}"}
     exit 0
   fi
   echo "==> Desktop shell or native runtime changed; falling back to full .app build..."

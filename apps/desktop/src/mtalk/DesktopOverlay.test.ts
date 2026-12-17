@@ -192,6 +192,13 @@ describe("DesktopOverlay supervisor", () => {
           Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog(dialogErrors)),
         );
 
+        let committedLaunchClaimExit:
+          | ((exit: {
+              readonly reason: string;
+              readonly code: Option.Option<number>;
+            }) => Effect.Effect<boolean>)
+          | undefined;
+
         const backend = {
           start: Effect.gen(function* () {
             const launch = yield* overlay.resolveLaunchOverride({
@@ -203,6 +210,7 @@ describe("DesktopOverlay supervisor", () => {
                 "3",
               ],
             });
+            committedLaunchClaimExit = launch.claimTrialExit;
             const trialDir = launch.envPatch[MTALK_OVERLAY_TRIAL_DIR_ENV];
             const trialId = launch.envPatch[MTALK_OVERLAY_TRIAL_ID_ENV];
             if (trialDir && trialId) {
@@ -211,9 +219,26 @@ describe("DesktopOverlay supervisor", () => {
                   trialId,
                 }),
               );
+              // Simulate OverlayTrialClient observing `committed` and writing `acked`.
+              yield* Effect.forkChild(
+                Effect.gen(function* () {
+                  const committedPath = overlayTrialSignalPath(trialDir, "committed", trialId);
+                  yield* Effect.promise(() =>
+                    expect
+                      .poll(() => NodeFS.existsSync(committedPath), { timeout: 2_000 })
+                      .toBe(true),
+                  );
+                  yield* Effect.promise(() =>
+                    writeJsonFileAtomic(overlayTrialSignalPath(trialDir, "acked", trialId), {
+                      trialId,
+                    }),
+                  );
+                }),
+              );
             }
           }),
           stop: () => Effect.void,
+          waitForReady: () => Effect.succeed(true),
         } as unknown as DesktopBackendInstance;
 
         yield* Effect.promise(() =>
@@ -242,6 +267,13 @@ describe("DesktopOverlay supervisor", () => {
         expect(overlay.activeReleaseTag()).toBe("fleet-20261216-020000");
         expect(dbActions).toEqual(["blocker", "backup", "discard"]);
         expect(NodeFS.existsSync(overlayTrialPath(baseDir, shell.shellBuildId))).toBe(false);
+        // Post-commit crashes must NOT be claimed by the completed trial so DesktopBackendManager auto-restarts.
+        expect(committedLaunchClaimExit).toBeDefined();
+        const postCommitClaimed = yield* committedLaunchClaimExit!({
+          reason: "late crash",
+          code: Option.some(1),
+        });
+        expect(postCommitClaimed).toBe(false);
       } finally {
         NodeFS.rmSync(tmp, { recursive: true, force: true });
       }
@@ -288,11 +320,16 @@ describe("DesktopOverlay supervisor", () => {
                 "3",
               ],
             });
-            if (launch.onTrialExit) {
-              yield* launch.onTrialExit({ reason: "code 1", code: Option.some(1) });
+            if (launch.claimTrialExit) {
+              const claimed = yield* launch.claimTrialExit({
+                reason: "code 1",
+                code: Option.some(1),
+              });
+              expect(claimed).toBe(true);
             }
           }),
           stop: () => Effect.void,
+          waitForReady: () => Effect.succeed(true),
         } as unknown as DesktopBackendInstance;
 
         yield* Effect.promise(() =>
@@ -319,6 +356,90 @@ describe("DesktopOverlay supervisor", () => {
         expect(status?.state).toBe("rolled-back");
         expect(overlay.isOverlayActive()).toBe(false);
         expect(dbActions).toEqual(["blocker", "backup", "restore", "discard"]);
+      } finally {
+        NodeFS.rmSync(tmp, { recursive: true, force: true });
+      }
+    }).pipe(Effect.provide(NodePathService.layer)),
+  );
+
+  it.live("preserves backup and trial.json when rollback database restore fails", () =>
+    Effect.gen(function* () {
+      const tmp = makeTempDir("mtalk-desktop-overlay-restore-fail-");
+      const baseDir = NodePath.join(tmp, "home");
+      const resourcesPath = NodePath.join(tmp, "resources");
+      NodeFS.mkdirSync(baseDir, { recursive: true });
+      NodeFS.mkdirSync(resourcesPath, { recursive: true });
+      const shell = seedShellStamp(resourcesPath);
+      const genId = "fleet-20261216-035000-restorefail";
+      seedOverlayGen(baseDir, shell, genId, "fleet-20261216-035000");
+
+      const dbActions: Array<string> = [];
+      let startCalls = 0;
+      const dbRunner: BundledDbRunner = {
+        run: async (action) => {
+          dbActions.push(action);
+          if (action === "blocker") return { blocker: null };
+          if (action === "restore") throw new Error("disk I/O error during restore");
+          return { ok: true };
+        },
+      };
+      const dialogErrors: Array<{ title: string; content: string }> = [];
+
+      try {
+        const pathService = yield* Path.Path;
+        const overlay = yield* makeDesktopOverlayService({ dbRunner }).pipe(
+          Effect.provideService(
+            DesktopEnvironment.DesktopEnvironment,
+            makeFakeEnvironment(baseDir, resourcesPath, pathService),
+          ),
+          Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog(dialogErrors)),
+        );
+
+        const backend = {
+          start: Effect.gen(function* () {
+            startCalls += 1;
+            const launch = yield* overlay.resolveLaunchOverride({
+              bundledEntryPath:
+                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+              bundledArgs: [
+                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "--bootstrap-fd",
+                "3",
+              ],
+            });
+            if (launch.claimTrialExit) {
+              yield* launch.claimTrialExit({ reason: "code 1", code: Option.some(1) });
+            }
+          }),
+          stop: () => Effect.void,
+          waitForReady: () => Effect.succeed(true),
+        } as unknown as DesktopBackendInstance;
+
+        yield* Effect.promise(() =>
+          writeJsonFileAtomic(overlayRequestPath(baseDir, shell.shellBuildId), {
+            schemaVersion: 1,
+            requestId: "req-restore-fail-1",
+            action: "activate",
+            generationId: genId,
+            releaseTag: "fleet-20261216-035000",
+            requestedAt: "2026-12-16T03:50:00.000Z",
+          }),
+        );
+
+        const watcherFiber = yield* Effect.forkChild(overlay.startWatcher(backend));
+        const statusFile = overlayStatusPath(baseDir, shell.shellBuildId);
+        yield* Effect.promise(() =>
+          expect
+            .poll(() => readJsonFileSync<MtalkOverlayStatus>(statusFile)?.state, { timeout: 2_000 })
+            .toBe("failed"),
+        );
+        yield* Fiber.interrupt(watcherFiber);
+
+        // Must NOT call `discard`, must keep `trial.json`, and must NOT restart backend on torn DB.
+        expect(dbActions).toEqual(["blocker", "backup", "restore"]);
+        expect(NodeFS.existsSync(overlayTrialPath(baseDir, shell.shellBuildId))).toBe(true);
+        expect(startCalls).toBe(1);
+        expect(dialogErrors.length).toBe(1);
       } finally {
         NodeFS.rmSync(tmp, { recursive: true, force: true });
       }
@@ -366,11 +487,15 @@ describe("DesktopOverlay supervisor", () => {
                 "3",
               ],
             });
-            if (launch.onTrialExit) {
-              yield* launch.onTrialExit({ reason: "incompatible database", code: Option.some(76) });
+            if (launch.claimTrialExit) {
+              yield* launch.claimTrialExit({
+                reason: "incompatible database",
+                code: Option.some(76),
+              });
             }
           }),
           stop: () => Effect.void,
+          waitForReady: () => Effect.never,
         } as unknown as DesktopBackendInstance;
 
         const reverted = yield* overlay.revertToBundled({ backend });
@@ -383,7 +508,7 @@ describe("DesktopOverlay supervisor", () => {
     }).pipe(Effect.provide(NodePathService.layer)),
   );
 
-  it("renders direct CLI shim that pins service/__overlay-db to bundled and routes others to active overlay", () => {
+  it("renders direct CLI shim that pins service/__overlay-db and service-managed homes to bundled", () => {
     const shim = renderCliShim({
       target: {
         kind: "direct",
@@ -393,15 +518,16 @@ describe("DesktopOverlay supervisor", () => {
           shellBuildId: "abcd1234ef567890",
           asarRoot: "/Applications/mTalk.app/Contents/Resources/app.asar",
           hookPath:
-            "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/overlayHook.cjs",
+            "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/mtalk/overlayHook.cjs",
         },
       },
       shimPath: "/Users/test/.mtalk/bin/mtalk",
       t3Home: "/Users/test/.mtalk",
     });
-    expect(shim).toContain('if [ "$1" != "service" ] && [ "$1" != "__overlay-db" ]; then');
+    expect(shim).toContain("service|__overlay-db");
+    expect(shim).toContain("service-state.json");
     expect(shim).toContain("/overlays/abcd1234ef567890/current");
     expect(shim).toContain("--require");
-    expect(shim).toContain("overlayHook.cjs");
+    expect(shim).toContain("mtalk/overlayHook.cjs");
   });
 });

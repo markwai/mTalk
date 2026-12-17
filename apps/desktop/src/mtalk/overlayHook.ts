@@ -61,12 +61,23 @@ if (asarRoot && overlayRootRaw) {
     const origNodeModulePaths = mod._nodeModulePaths;
     mod._nodeModulePaths = function patchedNodeModulePaths(from: string) {
       const paths = origNodeModulePaths.call(this, from);
-      if (isInOverlay(from) && !paths.includes(asarNodeModules)) {
-        return [...paths, asarNodeModules];
+      if (isInOverlay(from)) {
+        // Prioritize app.asar/node_modules ahead of ambient ancestors (e.g. ~/node_modules).
+        return [asarNodeModules, ...paths.filter((entry) => entry !== asarNodeModules)];
       }
       return paths;
     };
   }
+
+  const isBareSpecifier = (specifier: string | URL): boolean => {
+    if (typeof specifier !== "string") return false;
+    return (
+      !specifier.startsWith(".") &&
+      !specifier.startsWith("/") &&
+      !specifier.startsWith("node:") &&
+      !specifier.startsWith("file:")
+    );
+  };
 
   if (typeof mod.findPackageJSON === "function") {
     const origFindPkg = mod.findPackageJSON;
@@ -74,6 +85,20 @@ if (asarRoot && overlayRootRaw) {
       specifier: string | URL,
       base?: string | URL,
     ) {
+      if (base !== undefined && isInOverlay(base) && isBareSpecifier(specifier)) {
+        try {
+          const fromAsar = origFindPkg.call(this, specifier, asarPkgUrl);
+          if (fromAsar !== undefined) return fromAsar;
+        } catch (err) {
+          const code =
+            typeof err === "object" && err !== null && "code" in err
+              ? (err as { code?: unknown }).code
+              : undefined;
+          if (code !== "ERR_MODULE_NOT_FOUND") {
+            throw err;
+          }
+        }
+      }
       try {
         const found = origFindPkg.call(this, specifier, base);
         if (found !== undefined) return found;
@@ -96,21 +121,14 @@ if (asarRoot && overlayRootRaw) {
   if (typeof mod.registerHooks === "function") {
     mod.registerHooks({
       resolve(specifier, context, nextResolve) {
-        try {
-          return nextResolve(specifier, context);
-        } catch (err) {
-          if (
-            context.parentURL &&
-            isInOverlay(context.parentURL) &&
-            !specifier.startsWith(".") &&
-            !specifier.startsWith("/") &&
-            !specifier.startsWith("node:") &&
-            !specifier.startsWith("file:")
-          ) {
+        if (context.parentURL && isInOverlay(context.parentURL) && isBareSpecifier(specifier)) {
+          try {
             return nextResolve(specifier, { ...context, parentURL: asarPkgUrl });
+          } catch {
+            // Fall through to ambient resolution if not present in app.asar.
           }
-          throw err;
         }
+        return nextResolve(specifier, context);
       },
     });
   }
@@ -156,6 +174,10 @@ if (asarRoot && overlayRootRaw) {
         if (runsAsNode(options)) {
           return origSpawn.call(this, command, injectPreload(args as Array<string>), options);
         }
+      } else if (args === undefined) {
+        if (runsAsNode(options)) {
+          return origSpawn.call(this, command, injectPreload([]), options);
+        }
       } else if (runsAsNode(args)) {
         return origSpawn.call(this, command, injectPreload([]), args);
       }
@@ -173,6 +195,10 @@ if (asarRoot && overlayRootRaw) {
       if (Array.isArray(args)) {
         if (runsAsNode(options)) {
           return origSpawnSync.call(this, command, injectPreload(args as Array<string>), options);
+        }
+      } else if (args === undefined) {
+        if (runsAsNode(options)) {
+          return origSpawnSync.call(this, command, injectPreload([]), options);
         }
       } else if (runsAsNode(args)) {
         return origSpawnSync.call(this, command, injectPreload([]), args);
@@ -200,6 +226,11 @@ if (asarRoot && overlayRootRaw) {
             callback,
           );
         }
+      } else if (args === undefined) {
+        const effectiveOptions = typeof options === "function" ? undefined : options;
+        if (runsAsNode(effectiveOptions)) {
+          return origExecFile.call(this, file, injectPreload([]), options, callback);
+        }
       } else {
         const effectiveOptions = typeof args === "function" ? undefined : args;
         if (runsAsNode(effectiveOptions)) {
@@ -220,6 +251,10 @@ if (asarRoot && overlayRootRaw) {
       if (Array.isArray(args)) {
         if (runsAsNode(options)) {
           return origExecFileSync.call(this, file, injectPreload(args as Array<string>), options);
+        }
+      } else if (args === undefined) {
+        if (runsAsNode(options)) {
+          return origExecFileSync.call(this, file, injectPreload([]), options);
         }
       } else if (runsAsNode(args)) {
         return origExecFileSync.call(this, file, injectPreload([]), args);

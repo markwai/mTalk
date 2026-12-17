@@ -21,7 +21,7 @@ function hashDirectoryFiles(
   const exclude = options?.excludeExtensions ?? [];
   const collect = (dir: string, relBase: string): Array<string> => {
     const entries = NodeFS.readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
-      a.name.localeCompare(b.name),
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
     );
     const results: Array<string> = [];
     for (const entry of entries) {
@@ -90,12 +90,14 @@ export function computeShellCompatHash(repoRoot: string = REPO_ROOT): string {
     hash,
     "build-desktop-artifact.ts",
   );
+  hashSingleFile(NodePath.join(repoRoot, "scripts/mtalk/sign-mac-app.sh"), hash, "sign-mac-app.sh");
   return hash.digest("hex").slice(0, 32);
 }
 
 /**
  * Deterministic native/external runtime hash covering the externalized dependency closure,
- * lockfile resolutions, and bundled native helpers (`apple-speech`, `prod-resources`, etc.).
+ * lockfile resolutions, and bundled native helpers (`apple-speech`, `resource-monitor`,
+ * `browser-secret`, `libghostty-vt`).
  */
 export function computeNativeRuntimeHash(repoRoot: string = REPO_ROOT): string {
   const hash = NodeCrypto.createHash("sha256");
@@ -117,12 +119,18 @@ export function computeNativeRuntimeHash(repoRoot: string = REPO_ROOT): string {
   );
   hashSingleFile(NodePath.join(repoRoot, "apps/server/package.json"), hash, "server/package.json");
   hashSingleFile(NodePath.join(repoRoot, "pnpm-lock.yaml"), hash, "pnpm-lock.yaml");
-  hashDirectoryFiles(
-    NodePath.join(repoRoot, "apps/desktop/prod-resources"),
-    hash,
-    "desktop-prod-resources",
-  );
   hashDirectoryFiles(NodePath.join(repoRoot, "native/apple-speech"), hash, "native-apple-speech");
+  hashDirectoryFiles(
+    NodePath.join(repoRoot, "native/resource-monitor"),
+    hash,
+    "native-resource-monitor",
+  );
+  hashDirectoryFiles(
+    NodePath.join(repoRoot, "native/browser-secret"),
+    hash,
+    "native-browser-secret",
+  );
+  hashDirectoryFiles(NodePath.join(repoRoot, "native/libghostty-vt"), hash, "native-libghostty-vt");
   hashDirectoryFiles(NodePath.join(repoRoot, "patches"), hash, "patches");
   return hash.digest("hex").slice(0, 32);
 }

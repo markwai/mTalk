@@ -109,12 +109,11 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
   readonly runningDistro?: string;
   readonly wslRuntimeId?: string;
   readonly wslT3Home?: string | null;
-  /** Set by DesktopOverlay during an overlay trial so ordinary restart/recovery loops stay parked. */
-  readonly suppressRestartOnExit?: boolean;
-  readonly onTrialExit?: (exit: {
+  /** Set by DesktopOverlay during an overlay trial or revert probe; returns true only while that trial/probe is still active so post-commit crashes still auto-restart. */
+  readonly claimTrialExit?: (exit: {
     readonly reason: string;
     readonly code: Option.Option<number>;
-  }) => Effect.Effect<void>;
+  }) => Effect.Effect<boolean>;
 }
 
 export interface PreflightFailure {
@@ -1064,18 +1063,20 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                 }
 
                 if (isCurrentRun && nextState.desiredRunning) {
-                  if (config.value.suppressRestartOnExit && !stopRequested) {
-                    yield* SubscriptionRef.update(state, (latest) => ({
-                      ...latest,
-                      desiredRunning: false,
-                    }));
-                    yield* (
-                      config.value.onTrialExit?.({
+                  if (config.value.claimTrialExit && !stopRequested) {
+                    const claimed = yield* config.value
+                      .claimTrialExit({
                         reason,
                         code: exitCode === undefined ? Option.none() : Option.some(exitCode),
-                      }) ?? Effect.void
-                    ).pipe(Effect.ignore);
-                    return;
+                      })
+                      .pipe(Effect.orElseSucceed(() => false));
+                    if (claimed) {
+                      yield* SubscriptionRef.update(state, (latest) => ({
+                        ...latest,
+                        desiredRunning: false,
+                      }));
+                      return;
+                    }
                   }
                   if ((stateDirOwned || incompatibleDatabase) && !stopRequested) {
                     yield* SubscriptionRef.update(state, (latest) => ({

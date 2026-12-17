@@ -249,6 +249,7 @@ const startLocalBackend = Effect.gen(function* () {
   const serviceAttach = yield* DesktopServiceAttach.tryAttach();
   if (serviceAttach === "unavailable") return false;
   if (serviceAttach === "attached") {
+    desktopOverlay.setServiceAttached(true);
     yield* DesktopCliShim.install;
     const origin = Option.getOrThrow(yield* DesktopServiceAttach.currentOrigin);
     yield* desktopWindow.handleBackendReady(origin);
