@@ -140,6 +140,21 @@ export function isValidOverlayGenerationId(raw: string): boolean {
   return raw === sanitizeOverlayGenerationId(raw);
 }
 
+export function isValidOverlayTrialId(raw: string): boolean {
+  if (
+    !raw ||
+    raw.length > 96 ||
+    raw === "." ||
+    raw === ".." ||
+    raw.includes("..") ||
+    raw.includes("/") ||
+    raw.includes("\\")
+  ) {
+    return false;
+  }
+  return /^[a-zA-Z0-9._-]+$/.test(raw);
+}
+
 export function overlayBaseGenerationId(meta: {
   readonly releaseTag: string;
   readonly appCodeBuildId: string;
@@ -149,11 +164,11 @@ export function overlayBaseGenerationId(meta: {
 
 function unescapeXmlEntities(value: string): string {
   return value
-    .replaceAll("&amp;", "&")
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
     .replaceAll("&quot;", '"')
-    .replaceAll("&apos;", "'");
+    .replaceAll("&apos;", "'")
+    .replaceAll("&amp;", "&");
 }
 
 export const MTALK_LAUNCHD_SERVICE_LABEL = "com.markwai.mtalk.service";

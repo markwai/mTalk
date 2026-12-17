@@ -4,6 +4,8 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
 import {
+  isValidOverlayTrialId,
+  MTALK_TRIAL_DB_FILES,
   overlayDbBackupRoot,
   readJsonFile,
   resolveTrialDatabasePaths,
@@ -22,6 +24,37 @@ interface TrialBackupManifest {
   readonly schemaVersion: 1;
   readonly trialId: string;
   readonly existingDatabases: ReadonlyArray<string>;
+}
+
+const ALLOWED_TRIAL_DB_SET = new Set<string>(MTALK_TRIAL_DB_FILES);
+
+function assertValidTrialId(trialId: string): void {
+  if (!isValidOverlayTrialId(trialId)) {
+    throw new Error(`Invalid overlay trialId: ${trialId}`);
+  }
+}
+
+function parseTrialBackupManifest(
+  raw: unknown,
+  expectedTrialId: string,
+): ReadonlySet<string> | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const record = raw as Partial<TrialBackupManifest>;
+  if (
+    record.schemaVersion !== 1 ||
+    record.trialId !== expectedTrialId ||
+    !Array.isArray(record.existingDatabases)
+  ) {
+    return null;
+  }
+  const existing = new Set<string>();
+  for (const name of record.existingDatabases) {
+    if (typeof name !== "string" || !ALLOWED_TRIAL_DB_SET.has(name)) {
+      return null;
+    }
+    existing.add(name);
+  }
+  return existing;
 }
 
 function perDatabaseBaseDir(baseDir: string, shellBuildId: string, dbName: string): string {
@@ -69,6 +102,7 @@ export async function backupOverlayDatabasesOnce(
   trialId: string,
   signal: AbortSignal = new AbortController().signal,
 ): Promise<void> {
+  assertValidTrialId(trialId);
   const databases = resolveTrialDatabasePaths(baseDir);
   const existingDatabases = databases
     .filter((db) => NodeFS.existsSync(db.dbPath))
@@ -99,6 +133,7 @@ export async function overlayDatabaseRestorePending(
   shellBuildId: string,
   trialId: string,
 ): Promise<boolean> {
+  assertValidTrialId(trialId);
   const databases = resolveTrialDatabasePaths(baseDir);
   for (const db of databases) {
     const dbBase = perDatabaseBaseDir(baseDir, shellBuildId, db.name);
@@ -118,13 +153,18 @@ export async function restoreOverlayDatabases(
   shellBuildId: string,
   trialId: string,
 ): Promise<void> {
-  const manifest = await readJsonFile<TrialBackupManifest>(
+  assertValidTrialId(trialId);
+  const rawManifest = await readJsonFile<unknown>(
     backupManifestPath(baseDir, shellBuildId, trialId),
   );
-  const existingSet = manifest ? new Set(manifest.existingDatabases) : null;
+  const existingSet = parseTrialBackupManifest(rawManifest, trialId);
   const databases = resolveTrialDatabasePaths(baseDir);
   for (const db of databases) {
-    if (existingSet && !existingSet.has(db.name)) {
+    const dbBase = perDatabaseBaseDir(baseDir, shellBuildId, db.name);
+    const hasBackupDir = NodeFS.existsSync(NodePath.join(dbBase, "runtime", "db-backup", trialId));
+    // Only remove a live database when a strictly validated manifest confirms it did not exist
+    // before the trial AND no backup directory exists for it.
+    if (existingSet !== null && !existingSet.has(db.name) && !hasBackupDir) {
       await Promise.all([
         NodeFSP.rm(db.dbPath, { force: true }),
         NodeFSP.rm(`${db.dbPath}-wal`, { force: true }),
@@ -132,7 +172,6 @@ export async function restoreOverlayDatabases(
       ]);
       continue;
     }
-    const dbBase = perDatabaseBaseDir(baseDir, shellBuildId, db.name);
     await restoreDatabaseBackup(dbBase, makePending(trialId, db.dbPath));
   }
 }
@@ -156,6 +195,7 @@ export async function discardOverlayDatabases(
   shellBuildId: string,
   trialId: string,
 ): Promise<void> {
+  assertValidTrialId(trialId);
   const databases = resolveTrialDatabasePaths(baseDir);
   for (const db of databases) {
     const dbBase = perDatabaseBaseDir(baseDir, shellBuildId, db.name);

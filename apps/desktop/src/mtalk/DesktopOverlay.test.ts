@@ -174,9 +174,18 @@ describe("DesktopOverlay supervisor", () => {
       seedOverlayGen(baseDir, shell, genId, "fleet-20261216-020000");
 
       const dbActions: Array<string> = [];
+      let trialClearedBeforeDiscard: boolean | null = null;
       const dbRunner: BundledDbRunner = {
         run: async (action) => {
           dbActions.push(action);
+          if (action === "discard") {
+            const trialFile = overlayTrialPath(baseDir, shell.shellBuildId);
+            const exists = NodeFS.existsSync(trialFile);
+            const rec = exists
+              ? readJsonFileSync<{ readonly committedAt?: string }>(trialFile)
+              : null;
+            trialClearedBeforeDiscard = !exists || Boolean(rec?.committedAt);
+          }
           return action === "blocker" ? { blocker: null } : { ok: true };
         },
       };
@@ -266,6 +275,7 @@ describe("DesktopOverlay supervisor", () => {
         expect(overlay.isOverlayActive()).toBe(true);
         expect(overlay.activeReleaseTag()).toBe("fleet-20261216-020000");
         expect(dbActions).toEqual(["blocker", "backup", "discard"]);
+        expect(trialClearedBeforeDiscard).toBe(true);
         expect(NodeFS.existsSync(overlayTrialPath(baseDir, shell.shellBuildId))).toBe(false);
         // Post-commit crashes must NOT be claimed by the completed trial so DesktopBackendManager auto-restarts.
         expect(committedLaunchClaimExit).toBeDefined();
@@ -582,6 +592,36 @@ describe("DesktopOverlay supervisor", () => {
           expect(corruptActions).toEqual([]);
           expect(corruptDialogs.length).toBe(1);
           expect(NodeFS.existsSync(otherShellBackup)).toBe(true);
+
+          // Path-traversal `trialId` in `trial.json` must also fail closed before calling dbRunner.
+          yield* Effect.promise(() =>
+            writeJsonFileAtomic(overlayTrialPath(baseDir, shell.shellBuildId), {
+              schemaVersion: 1,
+              trialId: "../../escape",
+              requestId: "req-evil",
+              candidateId: genId,
+              previousId: null,
+              releaseTag: "fleet-20261216-036000",
+              startedAt: "2026-12-16T03:60:00.000Z",
+            }),
+          );
+          const evilActions: Array<string> = [];
+          const overlayEvil = yield* makeDesktopOverlayService({
+            dbRunner: {
+              run: async (action) => {
+                evilActions.push(action);
+                return { ok: true };
+              },
+            },
+          }).pipe(
+            Effect.provideService(
+              DesktopEnvironment.DesktopEnvironment,
+              makeFakeEnvironment(baseDir, resourcesPath, pathService),
+            ),
+            Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog([])),
+          );
+          expect(yield* overlayEvil.reconcileAtBoot).toBe(false);
+          expect(evilActions).toEqual([]);
         } finally {
           NodeFS.rmSync(tmp, { recursive: true, force: true });
         }

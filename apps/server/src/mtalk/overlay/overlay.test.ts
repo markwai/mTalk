@@ -157,6 +157,24 @@ describe("mTalk split-updater overlay core", () => {
       await pruneOrphanedOverlayBackups(baseDir, shellBuildId, "trial-keep");
       expect(NodeFS.existsSync(orphanDir)).toBe(false);
       expect(NodeFS.existsSync(keepDir)).toBe(true);
+
+      // Unsafe path-traversal trialId must be rejected before touching disk.
+      await expect(restoreOverlayDatabases(baseDir, shellBuildId, "../escape")).rejects.toThrow(
+        /Invalid overlay trialId/i,
+      );
+
+      // A tampered manifest with mismatched trialId or empty list must NEVER delete backed-up live DBs.
+      const keepManifestPath = NodePath.join(
+        overlayDbBackupRoot(baseDir, shellBuildId),
+        "manifest-trial-keep.json",
+      );
+      await writeJsonFileAtomic(keepManifestPath, {
+        schemaVersion: 1,
+        trialId: "trial-keep",
+        existingDatabases: [],
+      });
+      await restoreOverlayDatabases(baseDir, shellBuildId, "trial-keep");
+      expect(NodeFS.existsSync(NodePath.join(userData, MTALK_TRIAL_DB_FILES[0]))).toBe(true);
     } finally {
       NodeFS.rmSync(baseDir, { recursive: true, force: true });
     }
