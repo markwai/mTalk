@@ -3,6 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import * as NodeUtil from "node:util";
 
 const asarRoot = process.env.MTALK_PACKAGED_ASAR_ROOT?.trim();
 const overlayRootRaw = process.env.MTALK_OVERLAY_ROOT?.trim();
@@ -240,6 +241,38 @@ if (asarRoot && overlayRootRaw) {
     }
     return origExecFile.call(this, file, args, options, callback);
   };
+  const customPromisify = NodeUtil.promisify.custom;
+  const origExecFileCustom = (
+    origExecFile as unknown as Record<symbol, ((...args: Array<unknown>) => unknown) | undefined>
+  )[customPromisify];
+  if (typeof origExecFileCustom === "function") {
+    Object.defineProperty(cpMutable.execFile, customPromisify, {
+      value: function patchedExecFilePromisify(file: unknown, args?: unknown, options?: unknown) {
+        if (isSelfExec(file)) {
+          if (Array.isArray(args)) {
+            if (runsAsNode(options)) {
+              return origExecFileCustom.call(
+                this,
+                file,
+                injectPreload(args as Array<string>),
+                options,
+              );
+            }
+          } else if (args === undefined) {
+            if (runsAsNode(options)) {
+              return origExecFileCustom.call(this, file, injectPreload([]), options);
+            }
+          } else if (runsAsNode(args)) {
+            return origExecFileCustom.call(this, file, injectPreload([]), args);
+          }
+        }
+        return origExecFileCustom.call(this, file, args, options);
+      },
+      configurable: true,
+      enumerable: false,
+      writable: true,
+    });
+  }
 
   const origExecFileSync = cpMutable.execFileSync!;
   cpMutable.execFileSync = function patchedExecFileSync(

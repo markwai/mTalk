@@ -27,10 +27,13 @@ import {
   isOverlaySupervisorAliveSync,
   MTALK_OVERLAY_BUILD_INFO_ENV,
   MTALK_OVERLAY_SUPERVISED_ENV,
+  overlayFailedPath,
   overlayStatusPath,
   overlayTrialPath,
   readJsonFile,
   readJsonFileSync,
+  sanitizeOverlayGenerationId,
+  type MtalkOverlayFailedRecord,
   type MtalkOverlayGenerationMeta,
   type MtalkOverlayStatus,
 } from "@t3tools/shared/mtalk/overlay";
@@ -1568,7 +1571,10 @@ function make(options?: {
                   checksumsText,
                   MTALK_RELEASE_MANIFEST_FILENAME,
                 );
-                if (expectedManifestSha && expectedManifestSha !== fetchedManifest.sha256) {
+                if (!expectedManifestSha) {
+                  throw new Error(`SHA256SUMS did not list ${MTALK_RELEASE_MANIFEST_FILENAME}.`);
+                }
+                if (expectedManifestSha !== fetchedManifest.sha256) {
                   throw new Error(`Checksum mismatch for ${MTALK_RELEASE_MANIFEST_FILENAME}.`);
                 }
                 const expectedSha = parseSha256Sums(checksumsText, manifest.appCode.assetName);
@@ -1620,6 +1626,24 @@ function make(options?: {
             });
           }
 
+          const appCodeBuildId = manifest.appCode.buildId ?? downloaded.actualSha.slice(0, 16);
+          if (!input.force) {
+            const candidateGenId = sanitizeOverlayGenerationId(
+              `${targetTag}-${appCodeBuildId.slice(0, 12)}`,
+            );
+            const failedRecord = yield* Effect.promise(() =>
+              readJsonFile<MtalkOverlayFailedRecord>(
+                overlayFailedPath(baseDir, current.shellBuildId!),
+              ),
+            );
+            const priorFailure = failedRecord?.failed[candidateGenId];
+            if (priorFailure) {
+              return yield* new MtalkRemoteError({
+                message: `Skipped previously failed app-code update ${targetTag} (${priorFailure.reason}). Pass force to retry.`,
+              });
+            }
+          }
+
           const staged = yield* Effect.tryPromise({
             try: () =>
               stageOverlayFromTarball({
@@ -1631,7 +1655,7 @@ function make(options?: {
                   releaseTag: targetTag,
                   commit: manifest.commit,
                   builtAt: manifest.builtAt,
-                  appCodeBuildId: manifest.appCode.buildId ?? downloaded.actualSha.slice(0, 16),
+                  appCodeBuildId,
                   shellBuildId: current.shellBuildId!,
                   shellCompatHash: manifest.shellCompatHash,
                   nativeRuntimeHash: manifest.nativeRuntimeHash,

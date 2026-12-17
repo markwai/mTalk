@@ -53,16 +53,16 @@ export function wrapServiceLauncherClient<E, R>(
       // committed backend never inherit a stale trial context.
       scrubOverlayTrialEnv();
 
-      if (!trialDir || !trialId || !supervised) {
+      if (!trialDir || !trialId || !supervised || !supervisorPidRaw) {
         return base;
       }
-      if (supervisorPidRaw) {
-        const expectedParentPid = Number(supervisorPidRaw);
-        if (Number.isInteger(expectedParentPid) && expectedParentPid > 0) {
-          if (process.ppid !== expectedParentPid) {
-            return base;
-          }
-        }
+      const expectedParentPid = Number(supervisorPidRaw);
+      if (
+        !Number.isInteger(expectedParentPid) ||
+        expectedParentPid <= 0 ||
+        process.ppid !== expectedParentPid
+      ) {
+        return base;
       }
 
       return ServiceLauncherClient.of({

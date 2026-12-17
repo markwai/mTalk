@@ -118,29 +118,31 @@ async function preservePreviousHashedAssets(input: {
   }
 }
 
-async function resolveNonCollidingGenerationId(input: {
+function pickUniqueGenerationId(input: {
   readonly baseDir: string;
   readonly shellBuildId: string;
   readonly baseGenerationId: string;
-}): Promise<string> {
-  const currentLink = overlayCurrentLinkPath(input.baseDir, input.shellBuildId);
-  const candidateDir = overlayGenerationDir(
-    input.baseDir,
-    input.shellBuildId,
-    input.baseGenerationId,
-  );
-  try {
-    const activeReal = await NodeFSP.realpath(currentLink);
-    const candidateReal = await NodeFSP.realpath(candidateDir);
-    if (activeReal === candidateReal) {
-      // Never delete or overwrite the live generation directory under the running server.
-      const suffix = NodeCrypto.randomBytes(3).toString("hex");
-      return sanitizeOverlayGenerationId(`${input.baseGenerationId.slice(0, 88)}-${suffix}`);
-    }
-  } catch {
-    // Either `current` or `candidateDir` does not exist yet; no collision.
+  readonly forceSuffix: boolean;
+}): string {
+  const firstCandidate = input.forceSuffix
+    ? sanitizeOverlayGenerationId(
+        `${input.baseGenerationId.slice(0, 88)}-${NodeCrypto.randomBytes(3).toString("hex")}`,
+      )
+    : input.baseGenerationId;
+  if (!NodeFS.existsSync(overlayGenerationDir(input.baseDir, input.shellBuildId, firstCandidate))) {
+    return firstCandidate;
   }
-  return input.baseGenerationId;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const suffixed = sanitizeOverlayGenerationId(
+      `${input.baseGenerationId.slice(0, 88)}-${NodeCrypto.randomBytes(3).toString("hex")}`,
+    );
+    if (!NodeFS.existsSync(overlayGenerationDir(input.baseDir, input.shellBuildId, suffixed))) {
+      return suffixed;
+    }
+  }
+  return sanitizeOverlayGenerationId(
+    `${input.baseGenerationId.slice(0, 80)}-${NodeCrypto.randomBytes(6).toString("hex")}`,
+  );
 }
 
 async function copyDirectoryWithoutMaps(srcDir: string, dstDir: string): Promise<void> {
@@ -166,11 +168,15 @@ async function finalizeStagedGeneration(input: {
   readonly baseDir: string;
   readonly shellBuildId: string;
   readonly stagingDir: string;
-  readonly finalDir: string;
-  readonly meta: MtalkOverlayGenerationMeta;
+  readonly baseGenerationId: string;
+  readonly meta: Omit<MtalkOverlayGenerationMeta, "schemaVersion" | "generationId">;
   readonly force?: boolean;
-}): Promise<{ readonly generationDir: string; readonly request: MtalkOverlayRequest }> {
-  const { baseDir, shellBuildId, stagingDir, finalDir, meta } = input;
+}): Promise<{
+  readonly generationId: string;
+  readonly generationDir: string;
+  readonly request: MtalkOverlayRequest;
+}> {
+  const { baseDir, shellBuildId, stagingDir, baseGenerationId, meta } = input;
   const entryPath = NodePath.join(stagingDir, "bin.mjs");
   const clientIndex = NodePath.join(stagingDir, "client", "index.html");
   if (!NodeFS.existsSync(entryPath) || !NodeFS.existsSync(clientIndex)) {
@@ -179,25 +185,70 @@ async function finalizeStagedGeneration(input: {
 
   const ownAssets = await listOwnHashedAssets(stagingDir);
   await preservePreviousHashedAssets({ baseDir, shellBuildId, stagingDir });
-  await writeJsonFileAtomic(NodePath.join(stagingDir, MTALK_OVERLAY_META_FILE), {
-    ...meta,
-    ownAssets,
-  } satisfies MtalkOverlayGenerationMeta);
 
-  await NodeFSP.rm(finalDir, { recursive: true, force: true });
-  await NodeFSP.rename(stagingDir, finalDir);
+  // Generations are immutable append-only directories: never delete an existing or live `finalDir`
+  // during staging. If a concurrent stager or active generation already owns `baseGenerationId`,
+  // allocate a unique suffix and rename atomically into the unoccupied directory path.
+  let generationId = pickUniqueGenerationId({
+    baseDir,
+    shellBuildId,
+    baseGenerationId,
+    forceSuffix: false,
+  });
+  let finalDir = overlayGenerationDir(baseDir, shellBuildId, generationId);
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await writeJsonFileAtomic(NodePath.join(stagingDir, MTALK_OVERLAY_META_FILE), {
+      schemaVersion: 1,
+      generationId,
+      ...meta,
+      ownAssets,
+    } satisfies MtalkOverlayGenerationMeta);
+
+    if (NodeFS.existsSync(finalDir)) {
+      generationId = pickUniqueGenerationId({
+        baseDir,
+        shellBuildId,
+        baseGenerationId,
+        forceSuffix: true,
+      });
+      finalDir = overlayGenerationDir(baseDir, shellBuildId, generationId);
+      continue;
+    }
+
+    try {
+      await NodeFSP.rename(stagingDir, finalDir);
+      break;
+    } catch (error) {
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? (error as { code?: unknown }).code
+          : undefined;
+      if ((code === "EEXIST" || code === "ENOTEMPTY" || code === "EISDIR") && attempt < 4) {
+        generationId = pickUniqueGenerationId({
+          baseDir,
+          shellBuildId,
+          baseGenerationId,
+          forceSuffix: true,
+        });
+        finalDir = overlayGenerationDir(baseDir, shellBuildId, generationId);
+        continue;
+      }
+      throw error;
+    }
+  }
 
   const request: MtalkOverlayRequest = {
     schemaVersion: 1,
     requestId: `req-${Date.now()}-${NodeCrypto.randomBytes(4).toString("hex")}`,
     action: "activate",
-    generationId: meta.generationId,
+    generationId,
     releaseTag: meta.releaseTag,
     ...(input.force ? { force: true } : {}),
     requestedAt: new Date().toISOString(),
   };
   await writeJsonFileAtomic(overlayRequestPath(baseDir, shellBuildId), request);
-  return { generationDir: finalDir, request };
+  return { generationId, generationDir: finalDir, request };
 }
 
 export async function stageOverlayFromTarball(input: {
@@ -214,15 +265,9 @@ export async function stageOverlayFromTarball(input: {
   const baseGenerationId = sanitizeOverlayGenerationId(
     `${input.meta.releaseTag}-${input.meta.appCodeBuildId.slice(0, 12)}`,
   );
-  const generationId = await resolveNonCollidingGenerationId({
-    baseDir: input.baseDir,
-    shellBuildId: input.shellBuildId,
-    baseGenerationId,
-  });
   const shellRoot = overlayShellRoot(input.baseDir, input.shellBuildId);
   await NodeFSP.mkdir(shellRoot, { recursive: true, mode: 0o700 });
-  const finalDir = overlayGenerationDir(input.baseDir, input.shellBuildId, generationId);
-  const stagingDir = `${finalDir}.staging-${NodeCrypto.randomBytes(4).toString("hex")}`;
+  const stagingDir = `${overlayGenerationDir(input.baseDir, input.shellBuildId, baseGenerationId)}.staging-${NodeCrypto.randomBytes(4).toString("hex")}`;
   await NodeFSP.mkdir(stagingDir, { recursive: true, mode: 0o755 });
 
   try {
@@ -238,20 +283,14 @@ export async function stageOverlayFromTarball(input: {
     });
     await stripSourceMapsAndVerifyNoSymlinks(stagingDir);
 
-    const fullMeta: MtalkOverlayGenerationMeta = {
-      schemaVersion: 1,
-      generationId,
-      ...input.meta,
-    };
-    const result = await finalizeStagedGeneration({
+    return await finalizeStagedGeneration({
       baseDir: input.baseDir,
       shellBuildId: input.shellBuildId,
       stagingDir,
-      finalDir,
-      meta: fullMeta,
+      baseGenerationId,
+      meta: input.meta,
       ...(input.force ? { force: true } : {}),
     });
-    return { generationId, ...result };
   } catch (error) {
     await NodeFSP.rm(stagingDir, { recursive: true, force: true }).catch(() => undefined);
     throw error;
@@ -272,32 +311,20 @@ export async function stageOverlayFromDirectory(input: {
   const baseGenerationId = sanitizeOverlayGenerationId(
     `${input.meta.releaseTag}-${input.meta.appCodeBuildId.slice(0, 12)}`,
   );
-  const generationId = await resolveNonCollidingGenerationId({
-    baseDir: input.baseDir,
-    shellBuildId: input.shellBuildId,
-    baseGenerationId,
-  });
   const shellRoot = overlayShellRoot(input.baseDir, input.shellBuildId);
   await NodeFSP.mkdir(shellRoot, { recursive: true, mode: 0o700 });
-  const finalDir = overlayGenerationDir(input.baseDir, input.shellBuildId, generationId);
-  const stagingDir = `${finalDir}.staging-${NodeCrypto.randomBytes(4).toString("hex")}`;
+  const stagingDir = `${overlayGenerationDir(input.baseDir, input.shellBuildId, baseGenerationId)}.staging-${NodeCrypto.randomBytes(4).toString("hex")}`;
 
   try {
     await copyDirectoryWithoutMaps(input.sourceDir, stagingDir);
-    const fullMeta: MtalkOverlayGenerationMeta = {
-      schemaVersion: 1,
-      generationId,
-      ...input.meta,
-    };
-    const result = await finalizeStagedGeneration({
+    return await finalizeStagedGeneration({
       baseDir: input.baseDir,
       shellBuildId: input.shellBuildId,
       stagingDir,
-      finalDir,
-      meta: fullMeta,
+      baseGenerationId,
+      meta: input.meta,
       ...(input.force ? { force: true } : {}),
     });
-    return { generationId, ...result };
   } catch (error) {
     await NodeFSP.rm(stagingDir, { recursive: true, force: true }).catch(() => undefined);
     throw error;

@@ -41,7 +41,16 @@ MTALK_HOME_DIR="${MTALK_HOME:-${T3CODE_HOME:-$HOME/.mtalk}}"
 INSTALLED_STAMP="/Applications/mTalk.app/Contents/Resources/mtalk-build-info.json"
 CLI_BIN="$MTALK_HOME_DIR/bin/mtalk"
 
-if [ "$FORCE_FULL" != "1" ] && [ -f "$INSTALLED_STAMP" ] && [ -x "$CLI_BIN" ] && [ ! -f "$MTALK_HOME_DIR/runtime/service-state.json" ]; then
+SERVICE_PLIST="$HOME/Library/LaunchAgents/com.markwai.mtalk.service.plist"
+SERVICE_MANAGED=0
+if [ -f "$SERVICE_PLIST" ]; then
+  MTALK_HOME_REAL="$(cd "$MTALK_HOME_DIR" 2>/dev/null && pwd -P || printf '%s' "$MTALK_HOME_DIR")"
+  if grep -Fq "<string>$MTALK_HOME_DIR</string>" "$SERVICE_PLIST" 2>/dev/null || grep -Fq "<string>$MTALK_HOME_REAL</string>" "$SERVICE_PLIST" 2>/dev/null; then
+    SERVICE_MANAGED=1
+  fi
+fi
+
+if [ "$FORCE_FULL" != "1" ] && [ -f "$INSTALLED_STAMP" ] && [ -x "$CLI_BIN" ] && [ "$SERVICE_MANAGED" != "1" ]; then
   echo "==> Checking shell compatibility for fast app-code overlay..."
   VP_BIN="vp"
   if [ -x "$REPO_ROOT/node_modules/.bin/vp" ]; then

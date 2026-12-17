@@ -94,7 +94,7 @@ export function UiUpdateBanner() {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Triggers one-shot browser reload when idle after backend switches to a different app-code build.
   useEffect(() => {
-    if (!pendingBuildKey) return;
+    if (!pendingBuildKey || dismissedBuildKey === pendingBuildKey) return;
     if (
       shouldAutoReloadForUiUpdate({
         nextBuildId: pendingBuildKey,
@@ -103,7 +103,7 @@ export function UiUpdateBanner() {
     ) {
       window.location.reload();
     }
-  }, [pendingBuildKey, hasRunningThreads]);
+  }, [pendingBuildKey, dismissedBuildKey, hasRunningThreads]);
 
   if (!pendingBuildKey || dismissedBuildKey === pendingBuildKey) {
     return null;

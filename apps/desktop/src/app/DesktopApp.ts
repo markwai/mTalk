@@ -317,7 +317,11 @@ const startLocalBackend = Effect.gen(function* () {
   if (settings.wslOnly === true && settings.wslBackendEnabled === true) {
     yield* desktopWindow.showConnectingSplash;
   }
-  yield* desktopOverlay.reconcileAtBoot;
+  const overlayReconciled = yield* desktopOverlay.reconcileAtBoot;
+  if (!overlayReconciled) {
+    yield* (yield* ElectronApp.ElectronApp).quit;
+    return false;
+  }
   yield* primaryBackend.start;
   yield* logBootstrapInfo("bootstrap backend start requested");
   yield* Effect.forkScoped(desktopOverlay.startWatcher(primaryBackend));

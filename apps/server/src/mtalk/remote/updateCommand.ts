@@ -206,7 +206,9 @@ export const updateCommand = Command.make("update", {
           yield* Effect.sleep(200);
         }
         yield* Console.log(
-          "Overlay staged and queued; if mTalk.app is closed, it will activate on next launch.",
+          isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)
+            ? "Overlay trial is still running in mTalk.app; check Settings → Updates for completion."
+            : "Overlay staged and queued; mTalk.app is closed, so it will activate on next launch.",
         );
         return;
       }

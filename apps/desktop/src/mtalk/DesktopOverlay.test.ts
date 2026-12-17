@@ -446,6 +446,103 @@ describe("DesktopOverlay supervisor", () => {
     }).pipe(Effect.provide(NodePathService.layer)),
   );
 
+  it.live(
+    "returns false at boot and preserves backup when boot restore fails, and rolls back uncommitted trials even if current matches candidate",
+    () =>
+      Effect.gen(function* () {
+        const tmp = makeTempDir("mtalk-desktop-overlay-boot-");
+        const baseDir = NodePath.join(tmp, "home");
+        const resourcesPath = NodePath.join(tmp, "resources");
+        NodeFS.mkdirSync(baseDir, { recursive: true });
+        NodeFS.mkdirSync(resourcesPath, { recursive: true });
+        const shell = seedShellStamp(resourcesPath);
+        const genId = "fleet-20261216-036000-uncommitted";
+        seedOverlayGen(baseDir, shell, genId, "fleet-20261216-036000");
+
+        // Simulate a crash right after swapping `current` to candidate, BEFORE `committedAt` was written.
+        yield* Effect.promise(() =>
+          swapSymlinkAtomic(`gen-${genId}`, overlayCurrentLinkPath(baseDir, shell.shellBuildId)),
+        );
+        yield* Effect.promise(() =>
+          writeJsonFileAtomic(overlayTrialPath(baseDir, shell.shellBuildId), {
+            schemaVersion: 1,
+            trialId: "trial-uncommitted-1",
+            requestId: "req-uncommitted-1",
+            candidateId: genId,
+            previousId: null,
+            releaseTag: "fleet-20261216-036000",
+            startedAt: "2026-12-16T03:60:00.000Z",
+          }),
+        );
+        // Also plant another shell's dir with preserved backups to verify `pruneOldOverlays` keeps it.
+        const otherShellBackup = NodePath.join(
+          baseDir,
+          "overlays",
+          "old-shell-1234",
+          "db-backup",
+          "manifest-old.json",
+        );
+        NodeFS.mkdirSync(NodePath.dirname(otherShellBackup), { recursive: true });
+        NodeFS.writeFileSync(otherShellBackup, "{}");
+
+        try {
+          const pathService = yield* Path.Path;
+
+          // First boot: restore fails -> reconcileAtBoot must return false, keep trial.json, never discard.
+          const failedActions: Array<string> = [];
+          const dialogErrors: Array<{ title: string; content: string }> = [];
+          const overlayFail = yield* makeDesktopOverlayService({
+            dbRunner: {
+              run: async (action) => {
+                failedActions.push(action);
+                if (action === "pending") return { pending: false };
+                if (action === "restore") throw new Error("boot restore I/O error");
+                return { ok: true };
+              },
+            },
+          }).pipe(
+            Effect.provideService(
+              DesktopEnvironment.DesktopEnvironment,
+              makeFakeEnvironment(baseDir, resourcesPath, pathService),
+            ),
+            Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog(dialogErrors)),
+          );
+
+          const okAfterFail = yield* overlayFail.reconcileAtBoot;
+          expect(okAfterFail).toBe(false);
+          expect(failedActions).toEqual(["pending", "restore"]);
+          expect(NodeFS.existsSync(overlayTrialPath(baseDir, shell.shellBuildId))).toBe(true);
+          expect(dialogErrors.length).toBe(1);
+
+          // Second boot: restore succeeds -> rolls back uncommitted candidate symlink + keeps otherShellBackup.
+          const recoverActions: Array<string> = [];
+          const overlayRecover = yield* makeDesktopOverlayService({
+            dbRunner: {
+              run: async (action) => {
+                recoverActions.push(action);
+                return action === "pending" ? { pending: false } : { ok: true };
+              },
+            },
+          }).pipe(
+            Effect.provideService(
+              DesktopEnvironment.DesktopEnvironment,
+              makeFakeEnvironment(baseDir, resourcesPath, pathService),
+            ),
+            Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog([])),
+          );
+
+          const okAfterRecover = yield* overlayRecover.reconcileAtBoot;
+          expect(okAfterRecover).toBe(true);
+          expect(recoverActions).toEqual(["pending", "restore", "discard"]);
+          expect(overlayRecover.isOverlayActive()).toBe(false);
+          expect(NodeFS.existsSync(overlayTrialPath(baseDir, shell.shellBuildId))).toBe(false);
+          expect(NodeFS.existsSync(otherShellBackup)).toBe(true);
+        } finally {
+          NodeFS.rmSync(tmp, { recursive: true, force: true });
+        }
+      }).pipe(Effect.provide(NodePathService.layer)),
+  );
+
   it.live("restores overlay and shows dialog if reverting to bundled exits 76", () =>
     Effect.gen(function* () {
       const tmp = makeTempDir("mtalk-desktop-overlay-revert76-");
@@ -525,7 +622,7 @@ describe("DesktopOverlay supervisor", () => {
       t3Home: "/Users/test/.mtalk",
     });
     expect(shim).toContain("service|__overlay-db");
-    expect(shim).toContain("service-state.json");
+    expect(shim).toContain("com.markwai.mtalk.service.plist");
     expect(shim).toContain("/overlays/abcd1234ef567890/current");
     expect(shim).toContain("--require");
     expect(shim).toContain("mtalk/overlayHook.cjs");

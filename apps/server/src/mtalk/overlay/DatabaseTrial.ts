@@ -176,8 +176,8 @@ export async function pruneOrphanedOverlayBackups(
   for (const db of resolveTrialDatabasePaths(baseDir)) {
     const backupsDir = NodePath.join(
       perDatabaseBaseDir(baseDir, shellBuildId, db.name),
-      "service-updates",
-      "backups",
+      "runtime",
+      "db-backup",
     );
     const entries = await NodeFSP.readdir(backupsDir, { withFileTypes: true }).catch(() => []);
     for (const entry of entries) {

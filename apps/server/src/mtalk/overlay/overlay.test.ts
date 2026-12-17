@@ -8,12 +8,16 @@ import * as NodeSqlite from "node:sqlite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   computeShellBuildId,
+  isLaunchdServiceManagedHome,
+  MTALK_LAUNCHD_SERVICE_LABEL,
   MTALK_OVERLAY_META_FILE,
   MTALK_OVERLAY_SUPERVISED_ENV,
+  MTALK_OVERLAY_SUPERVISOR_PID_ENV,
   MTALK_OVERLAY_TRIAL_DIR_ENV,
   MTALK_OVERLAY_TRIAL_ID_ENV,
   MTALK_TRIAL_DB_FILES,
   overlayCurrentLinkPath,
+  overlayDbBackupRoot,
   overlayRequestPath,
   overlayTrialSignalPath,
   readJsonFileSync,
@@ -35,6 +39,7 @@ import {
   discardOverlayDatabases,
   overlayDatabaseBackupBlocker,
   overlayDatabaseRestorePending,
+  pruneOrphanedOverlayBackups,
   restoreOverlayDatabases,
 } from "./DatabaseTrial.ts";
 import { stageOverlayFromDirectory, stageOverlayFromTarball } from "./extract.ts";
@@ -124,8 +129,60 @@ describe("mTalk split-updater overlay core", () => {
 
       await discardOverlayDatabases(baseDir, shellBuildId, trialId);
       expect(await overlayDatabaseRestorePending(baseDir, shellBuildId, trialId)).toBe(false);
+
+      // Verify `pruneOrphanedOverlayBackups` removes orphans in `runtime/db-backup` while preserving `keepTrialId`.
+      await backupOverlayDatabasesOnce(baseDir, shellBuildId, "trial-orphan");
+      await backupOverlayDatabasesOnce(baseDir, shellBuildId, "trial-keep");
+      const orphanDir = NodePath.join(
+        overlayDbBackupRoot(baseDir, shellBuildId),
+        MTALK_TRIAL_DB_FILES[0],
+        "runtime",
+        "db-backup",
+        "trial-orphan",
+      );
+      const keepDir = NodePath.join(
+        overlayDbBackupRoot(baseDir, shellBuildId),
+        MTALK_TRIAL_DB_FILES[0],
+        "runtime",
+        "db-backup",
+        "trial-keep",
+      );
+      expect(NodeFS.existsSync(orphanDir)).toBe(true);
+      expect(NodeFS.existsSync(keepDir)).toBe(true);
+      await pruneOrphanedOverlayBackups(baseDir, shellBuildId, "trial-keep");
+      expect(NodeFS.existsSync(orphanDir)).toBe(false);
+      expect(NodeFS.existsSync(keepDir)).toBe(true);
     } finally {
       NodeFS.rmSync(baseDir, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores leftover service-state.json when LaunchAgent plist is absent and matches installed plist home", () => {
+    const tmp = makeTempDir("mtalk-service-managed-");
+    const homeDir = NodePath.join(tmp, "user");
+    const baseDir = NodePath.join(homeDir, ".mtalk");
+    NodeFS.mkdirSync(NodePath.join(baseDir, "runtime"), { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(baseDir, "runtime", "service-state.json"), "{}");
+    try {
+      expect(isLaunchdServiceManagedHome(baseDir, homeDir)).toBe(false);
+
+      const plistPath = NodePath.join(
+        homeDir,
+        "Library",
+        "LaunchAgents",
+        `${MTALK_LAUNCHD_SERVICE_LABEL}.plist`,
+      );
+      NodeFS.mkdirSync(NodePath.dirname(plistPath), { recursive: true });
+      NodeFS.writeFileSync(
+        plistPath,
+        `<plist><dict><key>EnvironmentVariables</key><dict><key>T3CODE_HOME</key><string>${baseDir}</string></dict></dict></plist>`,
+      );
+      expect(isLaunchdServiceManagedHome(baseDir, homeDir)).toBe(true);
+      expect(isLaunchdServiceManagedHome(NodePath.join(homeDir, ".mtalk-other"), homeDir)).toBe(
+        false,
+      );
+    } finally {
+      NodeFS.rmSync(tmp, { recursive: true, force: true });
     }
   });
 
@@ -436,6 +493,7 @@ describe("mTalk split-updater overlay core", () => {
             Effect.provide(wrapped),
             Effect.provideService(HostProcess.Environment, {
               [MTALK_OVERLAY_SUPERVISED_ENV]: "1",
+              [MTALK_OVERLAY_SUPERVISOR_PID_ENV]: String(process.ppid),
               [MTALK_OVERLAY_TRIAL_DIR_ENV]: signalsDir,
               [MTALK_OVERLAY_TRIAL_ID_ENV]: trialId,
             }),
@@ -446,6 +504,24 @@ describe("mTalk split-updater overlay core", () => {
             true,
           );
           expect(readTrialProcessEnv()).toEqual({ dir: undefined, id: undefined });
+
+          // Missing or mismatched supervisor PID must fail closed and fall through to `base`.
+          const unverifiedResult = yield* Effect.gen(function* () {
+            const client = yield* ServiceLauncherClient;
+            return yield* client.prepareTrial({ baseDir: signalsDir });
+          }).pipe(
+            Effect.provide(wrapped),
+            Effect.provideService(HostProcess.Environment, {
+              [MTALK_OVERLAY_SUPERVISED_ENV]: "1",
+              [MTALK_OVERLAY_SUPERVISOR_PID_ENV]: "not-a-pid",
+              [MTALK_OVERLAY_TRIAL_DIR_ENV]: signalsDir,
+              [MTALK_OVERLAY_TRIAL_ID_ENV]: "trial-ignored",
+            }),
+          );
+          expect(unverifiedResult).toBeUndefined();
+          expect(
+            NodeFS.existsSync(overlayTrialSignalPath(signalsDir, "prepared", "trial-ignored")),
+          ).toBe(false);
         } finally {
           clearTrialProcessEnv();
           NodeFS.rmSync(signalsDir, { recursive: true, force: true });

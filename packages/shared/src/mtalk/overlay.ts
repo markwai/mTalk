@@ -2,6 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 export const MTALK_OVERLAY_ROOT_DIRNAME = "overlays";
@@ -87,6 +88,8 @@ export interface MtalkOverlayTrialRecord {
   readonly previousId: string | null;
   readonly releaseTag: string;
   readonly startedAt: string;
+  /** Written durably only after `current` is swapped AND the candidate acks `committed`. */
+  readonly committedAt?: string;
 }
 
 export interface MtalkOverlayStatus {
@@ -137,9 +140,37 @@ export function isValidOverlayGenerationId(raw: string): boolean {
   return raw === sanitizeOverlayGenerationId(raw);
 }
 
-export function isLaunchdServiceManagedHome(baseDir: string): boolean {
+export const MTALK_LAUNCHD_SERVICE_LABEL = "com.markwai.mtalk.service";
+
+export function isLaunchdServiceManagedHome(
+  baseDir: string,
+  homeDir: string = NodeOS.homedir(),
+): boolean {
   if (process.env.T3_BOOT_SERVICE_UNIT?.trim()) return true;
-  return NodeFS.existsSync(NodePath.join(baseDir, "runtime", "service-state.json"));
+  const plistPath = NodePath.join(
+    homeDir,
+    "Library",
+    "LaunchAgents",
+    `${MTALK_LAUNCHD_SERVICE_LABEL}.plist`,
+  );
+  if (!NodeFS.existsSync(plistPath)) return false;
+  try {
+    const plistText = NodeFS.readFileSync(plistPath, "utf8");
+    const match = /<key>(?:T3CODE_HOME|MTALK_HOME)<\/key>\s*<string>([^<]+)<\/string>/m.exec(
+      plistText,
+    );
+    if (!match?.[1]) return true;
+    const resolveReal = (target: string) => {
+      try {
+        return NodeFS.realpathSync(target);
+      } catch {
+        return NodePath.resolve(target);
+      }
+    };
+    return resolveReal(match[1].trim()) === resolveReal(baseDir);
+  } catch {
+    return false;
+  }
 }
 
 export function overlayShellRoot(baseDir: string, shellBuildId: string): string {
