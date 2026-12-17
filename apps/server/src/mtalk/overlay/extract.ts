@@ -8,6 +8,7 @@ import * as NodeUtil from "node:util";
 
 import {
   MTALK_OVERLAY_META_FILE,
+  overlayBaseGenerationId,
   overlayCurrentLinkPath,
   overlayGenerationDir,
   overlayRequestPath,
@@ -196,6 +197,7 @@ async function finalizeStagedGeneration(input: {
     forceSuffix: false,
   });
   let finalDir = overlayGenerationDir(baseDir, shellBuildId, generationId);
+  let renamed = false;
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     await writeJsonFileAtomic(NodePath.join(stagingDir, MTALK_OVERLAY_META_FILE), {
@@ -218,6 +220,7 @@ async function finalizeStagedGeneration(input: {
 
     try {
       await NodeFSP.rename(stagingDir, finalDir);
+      renamed = true;
       break;
     } catch (error) {
       const code =
@@ -236,6 +239,10 @@ async function finalizeStagedGeneration(input: {
       }
       throw error;
     }
+  }
+
+  if (!renamed) {
+    throw new Error(`Could not allocate a unique generation directory for ${baseGenerationId}.`);
   }
 
   const request: MtalkOverlayRequest = {
@@ -262,9 +269,7 @@ export async function stageOverlayFromTarball(input: {
   readonly generationDir: string;
   readonly request: MtalkOverlayRequest;
 }> {
-  const baseGenerationId = sanitizeOverlayGenerationId(
-    `${input.meta.releaseTag}-${input.meta.appCodeBuildId.slice(0, 12)}`,
-  );
+  const baseGenerationId = overlayBaseGenerationId(input.meta);
   const shellRoot = overlayShellRoot(input.baseDir, input.shellBuildId);
   await NodeFSP.mkdir(shellRoot, { recursive: true, mode: 0o700 });
   const stagingDir = `${overlayGenerationDir(input.baseDir, input.shellBuildId, baseGenerationId)}.staging-${NodeCrypto.randomBytes(4).toString("hex")}`;
@@ -308,9 +313,7 @@ export async function stageOverlayFromDirectory(input: {
   readonly generationDir: string;
   readonly request: MtalkOverlayRequest;
 }> {
-  const baseGenerationId = sanitizeOverlayGenerationId(
-    `${input.meta.releaseTag}-${input.meta.appCodeBuildId.slice(0, 12)}`,
-  );
+  const baseGenerationId = overlayBaseGenerationId(input.meta);
   const shellRoot = overlayShellRoot(input.baseDir, input.shellBuildId);
   await NodeFSP.mkdir(shellRoot, { recursive: true, mode: 0o700 });
   const stagingDir = `${overlayGenerationDir(input.baseDir, input.shellBuildId, baseGenerationId)}.staging-${NodeCrypto.randomBytes(4).toString("hex")}`;

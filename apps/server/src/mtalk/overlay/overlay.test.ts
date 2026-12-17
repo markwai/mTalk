@@ -8,6 +8,7 @@ import * as NodeSqlite from "node:sqlite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   computeShellBuildId,
+  hasOverlayDatabaseBackupsSync,
   isLaunchdServiceManagedHome,
   MTALK_LAUNCHD_SERVICE_LABEL,
   MTALK_OVERLAY_META_FILE,
@@ -19,6 +20,7 @@ import {
   overlayCurrentLinkPath,
   overlayDbBackupRoot,
   overlayRequestPath,
+  overlayShellRoot,
   overlayTrialSignalPath,
   readJsonFileSync,
   resolveActiveOverlaySync,
@@ -129,6 +131,9 @@ describe("mTalk split-updater overlay core", () => {
 
       await discardOverlayDatabases(baseDir, shellBuildId, trialId);
       expect(await overlayDatabaseRestorePending(baseDir, shellBuildId, trialId)).toBe(false);
+      // Discard must remove empty scaffold folders so boot prune and old-shell pruning do not see stale dirs.
+      expect(hasOverlayDatabaseBackupsSync(overlayShellRoot(baseDir, shellBuildId))).toBe(false);
+      expect(NodeFS.existsSync(overlayDbBackupRoot(baseDir, shellBuildId))).toBe(false);
 
       // Verify `pruneOrphanedOverlayBackups` removes orphans in `runtime/db-backup` while preserving `keepTrialId`.
       await backupOverlayDatabasesOnce(baseDir, shellBuildId, "trial-orphan");

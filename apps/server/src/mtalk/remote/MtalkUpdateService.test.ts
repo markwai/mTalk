@@ -584,3 +584,100 @@ it("trims oversized durable swap logs on a line boundary and reads large files f
     realFs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it.effect("rejects app-code overlay apply when SHA256SUMS omits mtalk-release-manifest.json", () =>
+  Effect.gen(function* () {
+    const realFs = yield* Effect.promise(() =>
+      vi.importActual<typeof import("node:fs")>("node:fs"),
+    );
+    const tmpDir = realFs.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-manifest-sha-"));
+    try {
+      vi.mocked(NodeFS.existsSync).mockImplementation((p) => {
+        const s = String(p);
+        if (s.endsWith(".sqlite") || s.endsWith(".plist") || s.endsWith("trial.json")) return false;
+        return true;
+      });
+      vi.mocked(NodeFS.accessSync).mockImplementation(() => undefined);
+      vi.mocked(NodeFS.readFileSync).mockReturnValue(
+        JSON.stringify({
+          releaseTag: "fleet-20261216-010000",
+          commit: "1111111",
+          builtAt: "2026-12-16T01:00:00.000Z",
+          arch: "arm64",
+          shellCompatHash: "compat-hash-1",
+          nativeRuntimeHash: "native-hash-1",
+          shellBuildId: "abcdef0123456789",
+        }),
+      );
+      using _platform = vi.spyOn(HostProcess.Platform, "defaultValue").mockReturnValue("darwin");
+
+      const manifestJson = JSON.stringify({
+        schemaVersion: 1,
+        releaseTag: "fleet-20261216-020000",
+        commit: "2222222",
+        builtAt: "2026-12-16T02:00:00.000Z",
+        arch: "arm64",
+        platform: "darwin",
+        shellCompatHash: "compat-hash-1",
+        nativeRuntimeHash: "native-hash-1",
+        appCode: {
+          assetName: "mTalk-appcode-arm64.tar.gz",
+          sha256: "a".repeat(64),
+          sizeBytes: 123,
+          buildId: "build-2222",
+        },
+        fullApp: {
+          assetName: "mTalk-darwin-arm64.tar.gz",
+          sha256: "b".repeat(64),
+          sizeBytes: 456,
+        },
+      });
+      const releaseJson = JSON.stringify({
+        tag_name: "fleet-20261216-020000",
+        assets: [
+          {
+            name: "mTalk-darwin-arm64.tar.gz",
+            browser_download_url: "https://example.test/full.tar.gz",
+          },
+          {
+            name: "mTalk-appcode-arm64.tar.gz",
+            browser_download_url: "https://example.test/appcode.tar.gz",
+          },
+          {
+            name: "mtalk-release-manifest.json",
+            browser_download_url: "https://example.test/mtalk-release-manifest.json",
+          },
+          { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
+        ],
+      });
+      // Deliberately omit `mtalk-release-manifest.json` from SHA256SUMS.
+      const checksumsText = `${"a".repeat(64)}  mTalk-appcode-arm64.tar.gz\n`;
+
+      using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+        const href = String(url);
+        if (href.includes("/releases/")) {
+          return Promise.resolve(new Response(releaseJson, { status: 200 }));
+        }
+        if (href.endsWith("/mtalk-release-manifest.json")) {
+          return Promise.resolve(new Response(manifestJson, { status: 200 }));
+        }
+        if (href.endsWith("/SHA256SUMS")) {
+          return Promise.resolve(new Response(checksumsText, { status: 200 }));
+        }
+        return Promise.resolve(new Response("unexpected", { status: 500 }));
+      });
+
+      const err = yield* Effect.gen(function* () {
+        const updater = yield* MtalkUpdateService.MtalkUpdateService;
+        return yield* updater.apply({ tag: "fleet-20261216-020000" }).pipe(Effect.flip);
+      }).pipe(Effect.provide(MtalkUpdateService.layer));
+
+      expect(err.message).toContain("SHA256SUMS did not list mtalk-release-manifest.json");
+    } finally {
+      vi.mocked(NodeFS.existsSync).mockReset();
+      vi.mocked(NodeFS.accessSync).mockReset();
+      vi.mocked(NodeFS.readFileSync).mockReset();
+      realFs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  }),
+);

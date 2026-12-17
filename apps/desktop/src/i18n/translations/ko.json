@@ -165,8 +165,11 @@
     ["port"],
     "). 다른 mTalk 앱이 SSH로 시작했다면 먼저 해당 앱에서 SSH 환경 연결을 해제하세요. 그런 다음 서버를 중지하고 mTalk을 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버에 연결할 수도 있습니다."
   ],
+  "5c21ce8088de27bd": "Could not recover interrupted mTalk update",
+  "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
   "6b3f9831fb91b9fb": "Could not restore mTalk database backup",
-  "aec442c71ac67ae4": "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.mtalk/overlays so you can retry or recover manually.",
+  "a258d23bbcdd20f2": "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.mtalk/overlays (see trial.json and db-backup). Free disk space or fix permissions, then relaunch mTalk to retry.",
+  "f69fc3953dcddad9": "Could not restore previous mTalk version",
   "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "f95954fbba6f7c31": "Your database was migrated by the newer app-code update and mTalk could not restore the previous overlay symlink. Please reinstall the latest mTalk update.",

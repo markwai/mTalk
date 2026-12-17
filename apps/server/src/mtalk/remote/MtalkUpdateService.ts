@@ -27,12 +27,12 @@ import {
   isOverlaySupervisorAliveSync,
   MTALK_OVERLAY_BUILD_INFO_ENV,
   MTALK_OVERLAY_SUPERVISED_ENV,
+  overlayBaseGenerationId,
   overlayFailedPath,
   overlayStatusPath,
   overlayTrialPath,
   readJsonFile,
   readJsonFileSync,
-  sanitizeOverlayGenerationId,
   type MtalkOverlayFailedRecord,
   type MtalkOverlayGenerationMeta,
   type MtalkOverlayStatus,
@@ -1628,15 +1628,16 @@ function make(options?: {
 
           const appCodeBuildId = manifest.appCode.buildId ?? downloaded.actualSha.slice(0, 16);
           if (!input.force) {
-            const candidateGenId = sanitizeOverlayGenerationId(
-              `${targetTag}-${appCodeBuildId.slice(0, 12)}`,
-            );
+            const candidateBaseId = overlayBaseGenerationId({
+              releaseTag: targetTag,
+              appCodeBuildId,
+            });
             const failedRecord = yield* Effect.promise(() =>
               readJsonFile<MtalkOverlayFailedRecord>(
                 overlayFailedPath(baseDir, current.shellBuildId!),
               ),
             );
-            const priorFailure = failedRecord?.failed[candidateGenId];
+            const priorFailure = failedRecord?.failed[candidateBaseId];
             if (priorFailure) {
               return yield* new MtalkRemoteError({
                 message: `Skipped previously failed app-code update ${targetTag} (${priorFailure.reason}). Pass force to retry.`,

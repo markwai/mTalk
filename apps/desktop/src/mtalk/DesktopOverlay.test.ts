@@ -474,7 +474,7 @@ describe("DesktopOverlay supervisor", () => {
             startedAt: "2026-12-16T03:60:00.000Z",
           }),
         );
-        // Also plant another shell's dir with preserved backups to verify `pruneOldOverlays` keeps it.
+        // Also plant another shell's dir with preserved backups AND one with only empty backup scaffolds.
         const otherShellBackup = NodePath.join(
           baseDir,
           "overlays",
@@ -484,6 +484,12 @@ describe("DesktopOverlay supervisor", () => {
         );
         NodeFS.mkdirSync(NodePath.dirname(otherShellBackup), { recursive: true });
         NodeFS.writeFileSync(otherShellBackup, "{}");
+
+        const emptyOldShellDir = NodePath.join(baseDir, "overlays", "old-shell-empty");
+        NodeFS.mkdirSync(
+          NodePath.join(emptyOldShellDir, "db-backup", "statev2.sqlite", "runtime", "db-backup"),
+          { recursive: true },
+        );
 
         try {
           const pathService = yield* Path.Path;
@@ -513,14 +519,29 @@ describe("DesktopOverlay supervisor", () => {
           expect(failedActions).toEqual(["pending", "restore"]);
           expect(NodeFS.existsSync(overlayTrialPath(baseDir, shell.shellBuildId))).toBe(true);
           expect(dialogErrors.length).toBe(1);
+          // Once recoveryBlocked is set, revertToBundled must refuse to proceed.
+          expect(yield* overlayFail.revertToBundled()).toBe(false);
 
-          // Second boot: restore succeeds -> rolls back uncommitted candidate symlink + keeps otherShellBackup.
+          // Second boot: even with `committedAt` set, a throwing `pending` probe must fail closed into restore.
+          yield* Effect.promise(() =>
+            writeJsonFileAtomic(overlayTrialPath(baseDir, shell.shellBuildId), {
+              schemaVersion: 1,
+              trialId: "trial-uncommitted-1",
+              requestId: "req-uncommitted-1",
+              candidateId: genId,
+              previousId: null,
+              releaseTag: "fleet-20261216-036000",
+              startedAt: "2026-12-16T03:60:00.000Z",
+              committedAt: "2026-12-16T03:60:05.000Z",
+            }),
+          );
           const recoverActions: Array<string> = [];
           const overlayRecover = yield* makeDesktopOverlayService({
             dbRunner: {
               run: async (action) => {
                 recoverActions.push(action);
-                return action === "pending" ? { pending: false } : { ok: true };
+                if (action === "pending") throw new Error("pending probe error");
+                return { ok: true };
               },
             },
           }).pipe(
@@ -536,6 +557,30 @@ describe("DesktopOverlay supervisor", () => {
           expect(recoverActions).toEqual(["pending", "restore", "discard"]);
           expect(overlayRecover.isOverlayActive()).toBe(false);
           expect(NodeFS.existsSync(overlayTrialPath(baseDir, shell.shellBuildId))).toBe(false);
+          expect(NodeFS.existsSync(otherShellBackup)).toBe(true);
+          expect(NodeFS.existsSync(emptyOldShellDir)).toBe(false);
+
+          // Corrupt `trial.json` on boot must fail closed (return false, skip prune, keep backups).
+          NodeFS.writeFileSync(overlayTrialPath(baseDir, shell.shellBuildId), "{corrupt json");
+          const corruptActions: Array<string> = [];
+          const corruptDialogs: Array<{ title: string; content: string }> = [];
+          const overlayCorrupt = yield* makeDesktopOverlayService({
+            dbRunner: {
+              run: async (action) => {
+                corruptActions.push(action);
+                return { ok: true };
+              },
+            },
+          }).pipe(
+            Effect.provideService(
+              DesktopEnvironment.DesktopEnvironment,
+              makeFakeEnvironment(baseDir, resourcesPath, pathService),
+            ),
+            Effect.provideService(ElectronDialog.ElectronDialog, makeFakeDialog(corruptDialogs)),
+          );
+          expect(yield* overlayCorrupt.reconcileAtBoot).toBe(false);
+          expect(corruptActions).toEqual([]);
+          expect(corruptDialogs.length).toBe(1);
           expect(NodeFS.existsSync(otherShellBackup)).toBe(true);
         } finally {
           NodeFS.rmSync(tmp, { recursive: true, force: true });

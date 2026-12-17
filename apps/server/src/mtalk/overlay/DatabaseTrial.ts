@@ -137,8 +137,19 @@ export async function restoreOverlayDatabases(
   }
 }
 
+async function removeEmptyBackupScaffolds(baseDir: string, shellBuildId: string): Promise<void> {
+  const backupRoot = overlayDbBackupRoot(baseDir, shellBuildId);
+  for (const db of resolveTrialDatabasePaths(baseDir)) {
+    const dbBase = perDatabaseBaseDir(baseDir, shellBuildId, db.name);
+    await NodeFSP.rmdir(NodePath.join(dbBase, "runtime", "db-backup")).catch(() => undefined);
+    await NodeFSP.rmdir(NodePath.join(dbBase, "runtime")).catch(() => undefined);
+    await NodeFSP.rmdir(dbBase).catch(() => undefined);
+  }
+  await NodeFSP.rmdir(backupRoot).catch(() => undefined);
+}
+
 /**
- * Discards snapshots for a completed or rolled-back trial.
+ * Discards snapshots for a completed or rolled-back trial and removes empty scaffold directories.
  */
 export async function discardOverlayDatabases(
   baseDir: string,
@@ -153,6 +164,7 @@ export async function discardOverlayDatabases(
   await NodeFSP.rm(backupManifestPath(baseDir, shellBuildId, trialId), { force: true }).catch(
     () => undefined,
   );
+  await removeEmptyBackupScaffolds(baseDir, shellBuildId);
 }
 
 /**
@@ -194,4 +206,5 @@ export async function pruneOrphanedOverlayBackups(
     if (pending) continue;
     await discardOverlayDatabases(baseDir, shellBuildId, id).catch(() => undefined);
   }
+  await removeEmptyBackupScaffolds(baseDir, shellBuildId);
 }

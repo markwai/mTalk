@@ -140,6 +140,22 @@ export function isValidOverlayGenerationId(raw: string): boolean {
   return raw === sanitizeOverlayGenerationId(raw);
 }
 
+export function overlayBaseGenerationId(meta: {
+  readonly releaseTag: string;
+  readonly appCodeBuildId: string;
+}): string {
+  return sanitizeOverlayGenerationId(`${meta.releaseTag}-${meta.appCodeBuildId.slice(0, 12)}`);
+}
+
+function unescapeXmlEntities(value: string): string {
+  return value
+    .replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'");
+}
+
 export const MTALK_LAUNCHD_SERVICE_LABEL = "com.markwai.mtalk.service";
 
 export function isLaunchdServiceManagedHome(
@@ -167,10 +183,42 @@ export function isLaunchdServiceManagedHome(
         return NodePath.resolve(target);
       }
     };
-    return resolveReal(match[1].trim()) === resolveReal(baseDir);
+    return resolveReal(unescapeXmlEntities(match[1].trim())) === resolveReal(baseDir);
   } catch {
     return false;
   }
+}
+
+/**
+ * Returns true only when `shellDir/db-backup` actually holds a trial manifest or at least one
+ * per-database backup entry under `<dbName>/runtime/db-backup/`. Empty directory scaffolds left
+ * behind after cleanup return false.
+ */
+export function hasOverlayDatabaseBackupsSync(shellDir: string): boolean {
+  const backupRoot = NodePath.join(shellDir, MTALK_OVERLAY_DB_BACKUP_DIRNAME);
+  if (!NodeFS.existsSync(backupRoot)) return false;
+  let rootEntries: Array<NodeFS.Dirent>;
+  try {
+    rootEntries = NodeFS.readdirSync(backupRoot, { withFileTypes: true });
+  } catch {
+    return true;
+  }
+  for (const entry of rootEntries) {
+    if (entry.isFile() && entry.name.startsWith("manifest-") && entry.name.endsWith(".json")) {
+      return true;
+    }
+    if (!entry.isDirectory()) continue;
+    const perDbBackupsDir = NodePath.join(backupRoot, entry.name, "runtime", "db-backup");
+    if (!NodeFS.existsSync(perDbBackupsDir)) continue;
+    try {
+      if (NodeFS.readdirSync(perDbBackupsDir).length > 0) {
+        return true;
+      }
+    } catch {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function overlayShellRoot(baseDir: string, shellBuildId: string): string {

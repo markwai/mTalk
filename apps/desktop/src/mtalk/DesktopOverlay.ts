@@ -21,10 +21,10 @@ import { msg } from "gt-i18n";
 
 import {
   computeShellBuildId,
+  hasOverlayDatabaseBackupsSync,
   isLaunchdServiceManagedHome,
   isValidOverlayGenerationId,
   MTALK_OVERLAY_BUILD_INFO_ENV,
-  MTALK_OVERLAY_DB_BACKUP_DIRNAME,
   MTALK_OVERLAY_META_FILE,
   MTALK_OVERLAY_PACKAGED_ASAR_ENV,
   MTALK_OVERLAY_ROOT_DIRNAME,
@@ -35,8 +35,8 @@ import {
   MTALK_OVERLAY_TRIAL_DIR_ENV,
   MTALK_OVERLAY_TRIAL_FILE,
   MTALK_OVERLAY_TRIAL_ID_ENV,
+  overlayBaseGenerationId,
   overlayCurrentLinkPath,
-  overlayDbBackupRoot,
   overlayFailedPath,
   overlayGenerationDir,
   overlayRequestPath,
@@ -214,7 +214,7 @@ function tryFs<A>(label: string, fn: () => Promise<A>) {
 async function recordFailedGeneration(
   baseDir: string,
   shellBuildId: string,
-  generationId: string,
+  generationIds: ReadonlyArray<string>,
   reason: string,
   failedAt: string,
 ): Promise<void> {
@@ -223,12 +223,17 @@ async function recordFailedGeneration(
     schemaVersion: 1 as const,
     failed: {},
   };
+  const updates: Record<string, { readonly reason: string; readonly failedAt: string }> = {
+    ...existing.failed,
+  };
+  for (const id of generationIds) {
+    if (id) {
+      updates[id] = { reason, failedAt };
+    }
+  }
   await writeJsonFileAtomic(path, {
     schemaVersion: 1 as const,
-    failed: {
-      ...existing.failed,
-      [generationId]: { reason, failedAt },
-    },
+    failed: updates,
   });
 }
 
@@ -241,15 +246,13 @@ async function pruneOldOverlays(input: {
   if (!NodeFS.existsSync(overlaysRoot)) return;
 
   // Remove overlay trees belonging to previous shell builds unless they still hold an unfinished
-  // trial record or preserved database backups for recovery.
+  // trial record or actual database backup payloads (ignoring empty scaffold directories).
   const shellEntries = await NodeFSP.readdir(overlaysRoot, { withFileTypes: true }).catch(() => []);
   for (const entry of shellEntries) {
     if (!entry.isDirectory() || entry.name === input.shellBuildId) continue;
     const otherShellDir = NodePath.join(overlaysRoot, entry.name);
     if (NodeFS.existsSync(NodePath.join(otherShellDir, MTALK_OVERLAY_TRIAL_FILE))) continue;
-    const otherBackupDir = NodePath.join(otherShellDir, MTALK_OVERLAY_DB_BACKUP_DIRNAME);
-    const otherBackups = await NodeFSP.readdir(otherBackupDir).catch(() => []);
-    if (otherBackups.length > 0) continue;
+    if (hasOverlayDatabaseBackupsSync(otherShellDir)) continue;
     await NodeFSP.rm(otherShellDir, {
       recursive: true,
       force: true,
@@ -313,10 +316,11 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
       shellBuildId,
     });
 
+  // Cache LaunchAgent plist detection at startup so ElectronProtocol asset requests stay lock-free.
+  const launchdServiceManaged = isLaunchdServiceManagedHome(environment.baseDir);
   let serviceAttached = false;
   let recoveryBlocked = false;
-  const isDisabledForService = () =>
-    serviceAttached || isLaunchdServiceManagedHome(environment.baseDir);
+  const isDisabledForService = () => serviceAttached || launchdServiceManaged;
 
   let cachedActive: ActiveOverlayResolution | null = isDisabledForService()
     ? null
@@ -465,9 +469,48 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
     }
 
     const trialPath = overlayTrialPath(environment.baseDir, shellBuildId);
-    const pendingTrial = yield* tryFs("read trial record", () =>
-      readJsonFile<MtalkOverlayTrialRecord>(trialPath),
-    ).pipe(Effect.orElseSucceed(() => null));
+    const trialFileExists = NodeFS.existsSync(trialPath);
+    let pendingTrial: MtalkOverlayTrialRecord | null = null;
+    if (trialFileExists) {
+      const parsedTrial = yield* tryFs("read trial record", async () => {
+        const raw = JSON.parse(await NodeFSP.readFile(trialPath, "utf8")) as unknown;
+        if (
+          typeof raw !== "object" ||
+          raw === null ||
+          (raw as Partial<MtalkOverlayTrialRecord>).schemaVersion !== 1 ||
+          typeof (raw as Partial<MtalkOverlayTrialRecord>).trialId !== "string" ||
+          typeof (raw as Partial<MtalkOverlayTrialRecord>).candidateId !== "string"
+        ) {
+          throw new Error("Invalid overlay trial.json schema");
+        }
+        return raw as MtalkOverlayTrialRecord;
+      }).pipe(
+        Effect.map((value) => ({ ok: true as const, value })),
+        Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
+      );
+      if (!parsedTrial.ok) {
+        recoveryBlocked = true;
+        yield* logWarning(
+          "corrupt or unreadable overlay trial.json at boot; preserving backups and keeping backend stopped",
+          {
+            trialPath,
+            error: parsedTrial.error.message,
+          },
+        );
+        yield* dialog
+          .showErrorBox(
+            m(msg("Could not recover interrupted mTalk update")),
+            m(
+              msg(
+                "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
+              ),
+            ),
+          )
+          .pipe(Effect.ignore);
+        return false;
+      }
+      pendingTrial = parsedTrial.value;
+    }
     const active = refreshCachedActive();
 
     let preservePendingTrialBackupId: string | undefined;
@@ -534,7 +577,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
               m(msg("Could not restore mTalk database backup")),
               m(
                 msg(
-                  "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.mtalk/overlays so you can retry or recover manually.",
+                  "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.mtalk/overlays (see trial.json and db-backup). Free disk space or fix permissions, then relaunch mTalk to retry.",
                 ),
               ),
             )
@@ -580,7 +623,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
             });
             yield* dialog
               .showErrorBox(
-                m(msg("Could not restore mTalk database backup")),
+                m(msg("Could not restore previous mTalk version")),
                 m(
                   msg(
                     "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
@@ -596,11 +639,20 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
           dbRunner.run("discard", pendingTrial.trialId),
         ).pipe(Effect.ignore);
         const failedAt = DateTime.formatIso(yield* DateTime.now);
+        const candidateMeta = readJsonFileSync<MtalkOverlayGenerationMeta>(
+          NodePath.join(
+            overlayGenerationDir(environment.baseDir, shellBuildId, pendingTrial.candidateId),
+            MTALK_OVERLAY_META_FILE,
+          ),
+        );
+        const failedIds = candidateMeta
+          ? [pendingTrial.candidateId, overlayBaseGenerationId(candidateMeta)]
+          : [pendingTrial.candidateId];
         yield* tryFs("record failed generation", () =>
           recordFailedGeneration(
             environment.baseDir,
             shellBuildId,
-            pendingTrial.candidateId,
+            failedIds,
             "Interrupted during trial startup; restored previous databases at boot.",
             failedAt,
           ),
@@ -616,13 +668,20 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         yield* tryFs("remove rolled-back trial record", () =>
           NodeFSP.rm(trialPath, { force: true }),
         ).pipe(Effect.ignore);
-        yield* tryFs("remove interrupted request", () =>
-          NodeFSP.rm(overlayRequestPath(environment.baseDir, shellBuildId), { force: true }),
-        ).pipe(Effect.ignore);
+        // Only clear `request.json` if it still belongs to the interrupted trial (never drop a newer queued update).
+        const reqPath = overlayRequestPath(environment.baseDir, shellBuildId);
+        const queuedForCheck = yield* tryFs("read request during boot rollback", () =>
+          readJsonFile<MtalkOverlayRequest>(reqPath),
+        ).pipe(Effect.orElseSucceed(() => null));
+        if (queuedForCheck?.requestId === pendingTrial.requestId) {
+          yield* tryFs("remove interrupted request", () =>
+            NodeFSP.rm(reqPath, { force: true }),
+          ).pipe(Effect.ignore);
+        }
       }
     }
 
-    if (NodeFS.existsSync(overlayDbBackupRoot(environment.baseDir, shellBuildId))) {
+    if (hasOverlayDatabaseBackupsSync(overlayShellRoot(environment.baseDir, shellBuildId))) {
       yield* tryFs("prune orphaned overlay backups", () =>
         dbRunner.run("prune", preservePendingTrialBackupId),
       ).pipe(Effect.ignore);
@@ -791,6 +850,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
     }
 
     if (probeOutcome.kind === "timeout") {
+      notifyOverlayChanged();
       if (requestId) {
         yield* writeStatus({
           requestId,
@@ -890,13 +950,15 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
       return;
     }
 
+    const baseGenerationId = overlayBaseGenerationId(meta);
     if (!request.force) {
       const failedRecord = yield* tryFs("read failed generations record", () =>
         readJsonFile<MtalkOverlayFailedRecord>(
           overlayFailedPath(environment.baseDir, shellBuildId),
         ),
       ).pipe(Effect.orElseSucceed(() => null));
-      const priorFailure = failedRecord?.failed[generationId];
+      const priorFailure =
+        failedRecord?.failed[generationId] ?? failedRecord?.failed[baseGenerationId];
       if (priorFailure) {
         yield* writeStatus({
           requestId: request.requestId,
@@ -1086,7 +1148,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         });
         yield* dialog
           .showErrorBox(
-            m(msg("Could not restore mTalk database backup")),
+            m(msg("Could not restore previous mTalk version")),
             m(
               msg(
                 "The app-code update failed and restoring the previous version pointer did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
@@ -1146,7 +1208,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         recordFailedGeneration(
           environment.baseDir,
           shellBuildId,
-          generationId,
+          [generationId, baseGenerationId],
           failureReason,
           abortedAt,
         ),
@@ -1300,21 +1362,38 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
           yield* Ref.set(activeTrialRef, null);
           backendStoppedNeedsRecovery = false;
 
-          // Durably mark `trial.json` committed before discarding backups so a crash mid-cleanup
-          // never confuses a committed trial with an uncommitted symlink swap on boot.
-          const durablyCommittedAt = DateTime.formatIso(yield* DateTime.now);
-          yield* tryFs("mark trial committed", () =>
-            writeJsonFileAtomic(trialPath, {
-              ...trialRecord,
-              committedAt: durablyCommittedAt,
-            } satisfies MtalkOverlayTrialRecord),
-          ).pipe(Effect.ignore);
-          yield* tryFs("discard committed trial backup", () =>
-            dbRunner.run("discard", trialId),
-          ).pipe(Effect.ignore);
-          yield* tryFs("remove committed trial record", () =>
+          // Clear `trial.json` BEFORE discarding database backups (`rm` works even under ENOSPC).
+          // If removing fails, fall back to marking `committedAt`; NEVER discard backups unless
+          // `trial.json` is durably cleared or marked committed so boot cannot roll back without backups.
+          const trialCleared = yield* tryFs("remove committed trial record", () =>
             NodeFSP.rm(trialPath, { force: true }),
-          ).pipe(Effect.ignore);
+          ).pipe(
+            Effect.as(true),
+            Effect.catch(() =>
+              DateTime.now.pipe(
+                Effect.flatMap((now) =>
+                  tryFs("mark trial committed", () =>
+                    writeJsonFileAtomic(trialPath, {
+                      ...trialRecord,
+                      committedAt: DateTime.formatIso(now),
+                    } satisfies MtalkOverlayTrialRecord),
+                  ),
+                ),
+                Effect.as(true),
+                Effect.orElseSucceed(() => false),
+              ),
+            ),
+          );
+          if (trialCleared) {
+            yield* tryFs("discard committed trial backup", () =>
+              dbRunner.run("discard", trialId),
+            ).pipe(Effect.ignore);
+          } else {
+            yield* logWarning(
+              "could not clear or mark committed trial.json; keeping database backup intact",
+              { trialId },
+            );
+          }
           yield* tryFs("remove committed trial signals", () =>
             Promise.all([
               NodeFSP.rm(preparedPath, { force: true }),
@@ -1480,9 +1559,13 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         const backend = opts?.backend ?? (yield* Ref.get(boundBackendRef));
         if (!backend) {
           const linkPath = overlayCurrentLinkPath(environment.baseDir, shellBuildId);
-          yield* tryFs("remove overlay symlink without backend", () =>
+          const removed = yield* tryFs("remove overlay symlink without backend", () =>
             NodeFSP.rm(linkPath, { force: true }),
-          ).pipe(Effect.ignore);
+          ).pipe(
+            Effect.as(true),
+            Effect.orElseSucceed(() => false),
+          );
+          if (!removed) return false;
           refreshCachedActive();
           notifyOverlayChanged();
           return true;
