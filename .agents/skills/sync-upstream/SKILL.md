@@ -3,7 +3,7 @@ name: sync-upstream
 description: Use for “sync upstream”, catching mTalk up to T3 Code (pingdotgg/t3code), planning or resuming a sync, or checking how far behind the fork is. Delegate the detailed work and get approval before merging locally.
 ---
 
-# Sync mTalk with upstream
+# Sync the fork with upstream
 
 You are the parent. Read `AGENTS.md` and `~/.agents/projects/mTalk.md`. Own the conversation,
 decisions, independent review and final report. If assigned a worker phase, follow only the
@@ -27,6 +27,12 @@ test counts in the linked report. Never forward raw worker output as the answer.
   only about that change.
 
 ## Delegate one phase at a time
+
+Branding is deterministic. `scripts/mtalk/brand.ts` is the fork's name map and
+`vp run brand:apply -- <paths>` reapplies it to product source, catalogs, and user docs. The sync
+runner resolves a conflict automatically when the fork side equals the map-applied merge base,
+then reapplies the map to cleanly merged upstream files. Preserve protected wire IDs and explicit
+references to a separate T3 Code install.
 
 In mTalk, call `orchestrator_capabilities` before the first `delegate_task`. For each task use
 a fresh `clientRequestId`, the project model in `target` and effort in `target.options`.

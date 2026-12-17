@@ -119,9 +119,12 @@ Check `HEAD` and `MERGE_HEAD` against the approved pair before resolving or comm
 1. Follow each feature's "On conflict" rule. Start from upstream's current implementation and
    restore the fork's intent, following moved code to its new owner. Check the complete path even
    when Git merged it cleanly. Return unresolved changes in behavior to the parent.
-2. Keep upstream logic and dependencies with mTalk's names, bundle ID, scheme, CLI, state paths,
-   port and exclusions. Start with upstream's lockfile, then run `vp i`. Restore mTalk names and
-   fork keys in translation catalogs. Keep real translations over English placeholders.
+2. Keep upstream logic and dependencies with the fork's bundle ID, scheme, CLI, state paths, port
+   and exclusions. Start with upstream's lockfile, then run `vp i`. The runner applies
+   `scripts/mtalk/brand.ts` to product source, catalogs, and user docs. Use
+   `vp run brand:apply -- <paths>` for remaining brand copy, while preserving protected wire IDs,
+   `~/.t3`, `migrate:t3`, and references to a separate T3 Code install. Keep real translations over
+   English placeholders.
 3. Check each entry in `mtalk/upstream-skips.txt` and undo any newly introduced skipped changes.
    The runner only reminds you. Set `apps/server/src/mtalk/upstreamVersion.ts` to the version from
    `git show "$upstream":apps/server/package.json`.
