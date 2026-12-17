@@ -156,16 +156,24 @@ export const make = Effect.gen(function* () {
     }
 
     return yield* Effect.gen(function* () {
-      // Reconcile user overrides: if a previously auto-placed thread is now ungrouped, remember opt-out.
-      // If it was moved to a different group, yield ownership to the user.
+      // Reconcile user overrides: only infer an opt-out after a placement was observed applied
+      // (`confirmed = true`), so skipped, failed, or raced mutations never opt out a thread.
       const prevPlacements = yield* store(() => db.allPlacements());
       const threadByKey = new Map(input.threads.map((t) => [podThreadKey(t), t]));
       for (const [key, prev] of prevPlacements) {
         const current = threadByKey.get(key);
         if (!current) continue;
         if (current.group === null) {
-          yield* store(() => db.setOptOut([key], true, now));
-        } else if (current.group.id !== prev.groupId) {
+          if (prev.confirmed) {
+            yield* store(() => db.setOptOut([key], true, now));
+          } else {
+            yield* store(() => db.deletePlacement(key));
+          }
+        } else if (current.group.id === prev.groupId) {
+          if (!prev.confirmed) {
+            yield* store(() => db.confirmPlacement(key));
+          }
+        } else {
           yield* store(() => db.deletePlacement(key));
         }
       }
@@ -231,6 +239,7 @@ export const make = Effect.gen(function* () {
       );
 
       const digestByKey = new Map(input.digests.map((d) => [podThreadKey(d), d]));
+      const noneByKey = yield* store(() => db.allNone());
 
       const candidates = input.threads
         .filter((thread) => {
@@ -238,7 +247,7 @@ export const make = Effect.gen(function* () {
           if (placedKeys.has(key) || optedOutKeys.has(key)) return false;
           if (!isPodAutoGroupEligible(thread, now)) return false;
           if (input.force) return true;
-          const prevNone = db.getNone(key);
+          const prevNone = noneByKey.get(key);
           if (!prevNone) return true;
           const msgDelta = thread.messageCount - prevNone.messageCount;
           const minDelta = prevNone.messageCount <= 2 ? 2 : 5;

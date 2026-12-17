@@ -100,10 +100,11 @@ export function useSetThreadGroups() {
         }),
       ),
     );
-    const ungroupedRefs = changes
+    const succeeded = changes.filter((_, index) => results[index]?._tag === "Success");
+    const ungroupedRefs = succeeded
       .filter(({ group }) => group === null)
       .map(({ thread }) => ({ environmentId: thread.environmentId, threadId: thread.id }));
-    const groupedRefs = changes
+    const groupedRefs = succeeded
       .filter(({ group }) => group !== null)
       .map(({ thread }) => ({ environmentId: thread.environmentId, threadId: thread.id }));
     if (ungroupedRefs.length > 0) void recordPodOptOut(ungroupedRefs, true);

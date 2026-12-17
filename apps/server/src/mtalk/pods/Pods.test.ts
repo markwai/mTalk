@@ -7,9 +7,10 @@ import {
 } from "@t3tools/contracts";
 import {
   computeRulePodPlacements,
+  filterThreadsForPodsView,
   findPodOrchestrator,
   isActivePodOrchestrator,
-  podLeadTag,
+  podOrchestratorThreadId,
   sanitizePodIcon,
   sanitizePodName,
 } from "@t3tools/shared/mtalk/pods";
@@ -129,11 +130,17 @@ describe("Pods deterministic rules & helpers", () => {
     expect(cleaned.name).toBe("Billing Retry 1");
   });
 
-  it("finds active Pod orchestrators and stops hiding them once dissolved", () => {
+  it("finds active Pod orchestrators and handles dissolved and memberless Pods safely", () => {
     const active = {
-      id: "pod-orch:pod-1",
+      id: podOrchestratorThreadId("pod-1", "abcd1234"),
       group: existingGroup,
-      tags: [podLeadTag("pod-1")],
+      archivedAt: null,
+      deletedAt: null,
+      updatedAt: "2026-12-16T12:00:00.000Z",
+    };
+    const member = {
+      id: "t1",
+      group: existingGroup,
       archivedAt: null,
       deletedAt: null,
       updatedAt: "2026-12-16T12:00:00.000Z",
@@ -141,15 +148,33 @@ describe("Pods deterministic rules & helpers", () => {
     const dissolved = { ...active, group: null };
     expect(isActivePodOrchestrator(active)).toBe(true);
     expect(isActivePodOrchestrator(dissolved)).toBe(false);
-    expect(findPodOrchestrator([active], "pod-1")?.id).toBe("pod-orch:pod-1");
+    expect(findPodOrchestrator([active], "pod-1")?.id).toBe(active.id);
     expect(findPodOrchestrator([dissolved], "pod-1")).toBeNull();
+
+    // Pods view hides active orchestrator when members exist, keeps it visible if memberless or on Threads tab.
+    expect(filterThreadsForPodsView([active, member], true).map((t) => t.id)).toEqual(["t1"]);
+    expect(filterThreadsForPodsView([active], true).map((t) => t.id)).toEqual([active.id]);
+    expect(filterThreadsForPodsView([active, member], false).map((t) => t.id)).toEqual([
+      active.id,
+      "t1",
+    ]);
   });
 
-  it("persists placements, opt-outs, none-memory, and leases in PodDb", () => {
+  it("persists placement confirmation, opt-outs, none-memory, and leases in PodDb", () => {
     const db = new PodDb(":memory:");
     try {
       db.savePlacement({ key: "env-a:t1", groupId: "pod-1", source: "model", placedAt: 1000 });
-      expect(db.getPlacement("env-a:t1")?.groupId).toBe("pod-1");
+      expect(db.getPlacement("env-a:t1")).toMatchObject({ groupId: "pod-1", confirmed: false });
+      db.confirmPlacement("env-a:t1");
+      expect(db.getPlacement("env-a:t1")?.confirmed).toBe(true);
+
+      db.saveNone({
+        key: "env-a:t2",
+        messageCount: 3,
+        groupSignature: "pod-1:Auth",
+        recordedAt: 1500,
+      });
+      expect(db.allNone().get("env-a:t2")?.messageCount).toBe(3);
 
       db.setOptOut(["env-a:t1"], true, 2000);
       expect(db.getPlacement("env-a:t1")).toBeNull();

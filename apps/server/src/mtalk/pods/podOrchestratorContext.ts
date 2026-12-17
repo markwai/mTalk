@@ -24,8 +24,18 @@ function memberStatus(shell: OrchestrationV2ThreadShell): string {
   return "idle";
 }
 
+function sanitizeContextField(value: string): string {
+  return value
+    .replaceAll("\r", " ")
+    .replaceAll("\n", " ")
+    .replaceAll("<", "‹")
+    .replaceAll(">", "›")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function formatThreadLink(environmentId: EnvironmentId, threadId: string, title: string): string {
-  const safeTitle = title.replace(/[[\]]/g, (ch) => `\\${ch}`);
+  const safeTitle = sanitizeContextField(title).replace(/[[\]]/g, (ch) => `\\${ch}`);
   return `[${safeTitle}](t3-thread://v2/${environmentId}/${threadId})`;
 }
 
@@ -73,24 +83,25 @@ export const buildPodOrchestratorTurnContext = Effect.fn("Pods.orchestratorTurnC
 
     const lines = members.map((shell) => {
       const project = projectById.get(shell.projectId);
-      const projectLabel = project ? project.title : "No project";
+      const projectLabel = sanitizeContextField(project ? project.title : "No project");
       const prs = visiblePodPrs(shell.pullRequests ?? [])
-        .map((pr) => `#${pr.number}(${pr.snapshot?.state ?? "open"})`)
+        .map((pr) => `#${pr.number}(${sanitizeContextField(pr.snapshot?.state ?? "open")})`)
         .join(", ");
       const link = environmentId
         ? formatThreadLink(environmentId, shell.id, shell.title)
-        : shell.title;
+        : sanitizeContextField(shell.title);
       const parts = [
         `- ${link}`,
         `threadId=${shell.id}`,
         `status=${memberStatus(shell)}`,
         `project=${projectLabel}`,
-        ...(shell.branch ? [`branch=${shell.branch}`] : []),
+        ...(shell.branch ? [`branch=${sanitizeContextField(shell.branch)}`] : []),
         ...(prs ? [`prs=${prs}`] : []),
       ];
       return parts.join(" | ");
     });
 
+    const safeGroupName = sanitizeContextField(group.name);
     const memberBlock =
       lines.length > 0
         ? lines.join("\n")
@@ -98,7 +109,7 @@ export const buildPodOrchestratorTurnContext = Effect.fn("Pods.orchestratorTurnC
 
     return [
       `<mtalk_pod_orchestrator>`,
-      `You are the top-level orchestrator for Pod "${group.name}" (groupId: ${group.id}).`,
+      `You are the top-level orchestrator for Pod "${safeGroupName}" (groupId: ${group.id}).`,
       ``,
       `## Local Pod members (${members.length})`,
       memberBlock,

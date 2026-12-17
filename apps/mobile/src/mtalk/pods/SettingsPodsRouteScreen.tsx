@@ -19,10 +19,10 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
+  mobilePodOrganizerAtom,
   mobilePodStatusesAtom,
   mobilePodsOrganizingAtom,
   refreshMobilePodStatuses,
-  resolveMobilePodOrganizer,
   triggerMobilePodAutoGroup,
 } from "./state";
 
@@ -38,7 +38,7 @@ export function SettingsPodsRouteScreen() {
   const statuses = useAtomValue(mobilePodStatusesAtom);
   const organizing = useAtomValue(mobilePodsOrganizingAtom);
   const { presentationById } = useEnvironments();
-  const organizerId = resolveMobilePodOrganizer();
+  const organizerId = useAtomValue(mobilePodOrganizerAtom);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes organizer statuses on screen open
   useEffect(() => {

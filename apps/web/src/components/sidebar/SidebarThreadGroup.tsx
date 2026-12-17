@@ -369,6 +369,7 @@ export function SidebarThreadGroup(props: {
       >
         <button
           type="button"
+          data-sidebar-toggle=""
           aria-expanded={!collapsed}
           aria-label={
             collapsed ? gt`Expand ${{ name: group.name }}` : gt`Collapse ${{ name: group.name }}`

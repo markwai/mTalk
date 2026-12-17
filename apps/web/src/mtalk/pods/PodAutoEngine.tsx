@@ -12,7 +12,12 @@ import {
   type ThreadGroup,
   type ThreadId,
 } from "@t3tools/contracts";
-import { isPodOrchestratorThread, podThreadKey } from "@t3tools/shared/mtalk/pods";
+import {
+  isPodOrchestratorThread,
+  POD_SETTLED_WINDOW_MS,
+  podPrKey,
+  podThreadKey,
+} from "@t3tools/shared/mtalk/pods";
 import { useEffect, useRef, type RefObject } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
@@ -39,6 +44,12 @@ function isExcludedThread(thread: ReturnType<typeof readThreadShells>[number]): 
   if (thread.delegatedFrom != null) return true;
   if (thread.workflowRun != null) return true;
   return false;
+}
+
+function isOutsideSettledWindow(settledAt: string | null | undefined, nowMs: number): boolean {
+  if (!settledAt) return false;
+  const settledMs = Date.parse(settledAt);
+  return !Number.isFinite(settledMs) || nowMs - settledMs > POD_SETTLED_WINDOW_MS;
 }
 
 type CommandResult<A> =
@@ -71,20 +82,29 @@ async function executePodOrganizePass(input: {
   if (!input.enabled || input.inFlightRef.current) return null;
   const { statuses, organizerId } = usePodsStore.getState();
   if (!organizerId) return null;
-  const organizerStatus = statuses.get(organizerId);
-  if (!input.force && organizerStatus?.mode === "manual") return null;
 
   input.inFlightRef.current = true;
   usePodsStore.setState({ organizing: true });
   try {
+    const nowMs = Date.now();
     const currentThreads = readThreadShells();
     const projects = readProjects();
     const projectByKey = new Map(projects.map((p) => [`${p.environmentId}:${p.id}`, p]));
 
+    // Only fetch digests for operable, recent ungrouped threads (newest first).
     const ungroupedByEnv = new Map<EnvironmentId, ThreadId[]>();
-    for (const t of currentThreads) {
-      if (!input.connectedIds.includes(t.environmentId)) continue;
-      if (t.group != null || isExcludedThread(t) || isPodOrchestratorThread(t)) continue;
+    const recentUngrouped = currentThreads
+      .filter(
+        (t) =>
+          input.connectedIds.includes(t.environmentId) &&
+          input.operableIds.has(t.environmentId) &&
+          t.group == null &&
+          !isExcludedThread(t) &&
+          !isPodOrchestratorThread(t) &&
+          !isOutsideSettledWindow(t.settledAt, nowMs),
+      )
+      .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    for (const t of recentUngrouped) {
       const list = ungroupedByEnv.get(t.environmentId) ?? [];
       if (list.length < 300) {
         list.push(t.id);
@@ -107,6 +127,10 @@ async function executePodOrganizePass(input: {
       .map((t) => {
         const project = projectByKey.get(`${t.environmentId}:${t.projectId}`);
         const d = digestByKey.get(`${t.environmentId}:${t.id}`);
+        // Keep grouped threads from non-operable machines as read-only anchors, but never propose
+        // placements for ungrouped threads on machines this client cannot operate.
+        const excluded =
+          isExcludedThread(t) || (t.group == null && !input.operableIds.has(t.environmentId));
         return {
           environmentId: t.environmentId,
           threadId: t.id,
@@ -117,7 +141,7 @@ async function executePodOrganizePass(input: {
           branch: t.branch ?? null,
           worktreePath: t.worktreePath ?? null,
           group: t.group ?? null,
-          excluded: isExcludedThread(t),
+          excluded,
           scheduled: d?.scheduled ?? false,
           isOrchestrator: isPodOrchestratorThread(t),
           settledAt: t.settledAt ?? null,
@@ -195,11 +219,32 @@ export function PodAutoEngine() {
 
   const inFlightRef = useRef(false);
 
+  const existingGroupIds = [
+    ...new Set(
+      threads
+        .filter((t) => t.group != null && !isExcludedThread(t) && !isPodOrchestratorThread(t))
+        .map((t) => t.group!.id),
+    ),
+  ]
+    .toSorted()
+    .join(",");
+
   const ungroupedSignature = threads
-    .filter((t) => !t.group && !isExcludedThread(t) && !isPodOrchestratorThread(t))
-    .map((t) => `${t.environmentId}:${t.id}:${t.latestRun?.runId ?? ""}`)
+    .filter(
+      (t) =>
+        !t.group &&
+        !isExcludedThread(t) &&
+        !isPodOrchestratorThread(t) &&
+        operableIds.has(t.environmentId),
+    )
+    .map((t) => {
+      const prs = visibleThreadPullRequests(t.pullRequests).map(podPrKey).toSorted().join(",");
+      return `${t.environmentId}:${t.id}:${t.latestRun?.runId ?? ""}:${t.latestRun?.status === "completed" ? "1" : "0"}:${t.branch ?? ""}:${prs}`;
+    })
     .toSorted()
     .join("|");
+
+  const organizeTriggerKey = ungroupedSignature ? `${ungroupedSignature}#${existingGroupIds}` : "";
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls organizer status across connected machines and publishes store actions
   useEffect(() => {
@@ -241,12 +286,17 @@ export function PodAutoEngine() {
           setGroup,
         }),
       recordOptOut: async (refs: readonly PodThreadRef[], optedOut: boolean) => {
-        const organizerId = usePodsStore.getState().organizerId;
-        if (!organizerId || refs.length === 0) return;
-        await writeOptOut({
-          environmentId: organizerId,
-          input: { threads: [...refs], optedOut },
-        });
+        if (refs.length === 0) return;
+        const targets = connectedIds.filter((id) => operableIds.has(id));
+        if (targets.length === 0) return;
+        await Promise.all(
+          targets.map((environmentId) =>
+            writeOptOut({
+              environmentId,
+              input: { threads: [...refs], optedOut },
+            }),
+          ),
+        );
       },
     });
 
@@ -267,9 +317,9 @@ export function PodAutoEngine() {
     setGroup,
   ]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- schedules debounced background auto-grouping when ungrouped threads change
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- schedules debounced background auto-grouping when ungrouped threads, PRs, or Pods change
   useEffect(() => {
-    if (!enabled || !ungroupedSignature) return;
+    if (!enabled || !organizeTriggerKey) return;
     const timer = window.setTimeout(() => {
       void executePodOrganizePass({
         enabled,
@@ -283,7 +333,7 @@ export function PodAutoEngine() {
       });
     }, AUTO_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [enabled, ungroupedSignature, connectedIds, operableIds, readDigest, runOrganize, setGroup]);
+  }, [enabled, organizeTriggerKey, connectedIds, operableIds, readDigest, runOrganize, setGroup]);
 
   return null;
 }

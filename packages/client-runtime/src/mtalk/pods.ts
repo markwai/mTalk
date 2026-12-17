@@ -115,7 +115,7 @@ export function pickPodOrchestratorEnvironment(input: {
     let best: EnvironmentId | null = null;
     let bestCount = -1;
     for (const [id, count] of counts) {
-      if (count > bestCount || (count === bestCount && id === input.primaryEnvironmentId)) {
+      if (count > bestCount || (count === bestCount && (best === null || id < best))) {
         best = id;
         bestCount = count;
       }

@@ -14,7 +14,7 @@ Pods group related threads in two tiers:
 1. **Deterministic rules** — threads sharing an owned pull request, or sharing a non-default feature branch/worktree in the same repository, join automatically.
 2. **Topic clustering** — when enabled on an organizer machine, a small model clusters remaining ungrouped threads with a completed turn after ~2 quiet minutes, picking a short Pod name, Lucide icon, and color.
 
-Your manual edits always win: moving a thread into a Pod or ungrouping it records an opt-out so background auto-grouping does not re-file it. Click the sparkle (**Auto-group Pods now**) button on the **Pods** tab or in **Settings → Pods** to run auto-grouping immediately.
+Your manual edits always win: moving a thread into a Pod or ungrouping it records an opt-out so background auto-grouping does not re-file it. Click the **Auto-group Pods now** button on the **Pods** tab or in **Settings → Pods** to run auto-grouping immediately.
 
 ## Pod Orchestrator chat
 

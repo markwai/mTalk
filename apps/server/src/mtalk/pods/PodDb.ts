@@ -9,6 +9,7 @@ export interface StoredPodPlacement {
   readonly groupId: string;
   readonly source: "rule" | "model";
   readonly placedAt: number;
+  readonly confirmed?: boolean;
 }
 
 export interface StoredPodNone {
@@ -29,7 +30,8 @@ export class PodDb {
         key TEXT PRIMARY KEY,
         group_id TEXT NOT NULL,
         source TEXT NOT NULL,
-        placed_at INTEGER NOT NULL
+        placed_at INTEGER NOT NULL,
+        confirmed INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS pod_opt_outs (
         key TEXT PRIMARY KEY,
@@ -55,13 +57,25 @@ export class PodDb {
         token TEXT NOT NULL,
         expires INTEGER NOT NULL
       );`);
+    const cols = this.#db.prepare("PRAGMA table_info(pod_placements)").all() as Array<{
+      name: string;
+    }>;
+    if (!cols.some((c) => c.name === "confirmed")) {
+      this.#db.exec("ALTER TABLE pod_placements ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0");
+    }
   }
 
   getPlacement(key: string): StoredPodPlacement | null {
     const row = this.#db
-      .prepare("SELECT key, group_id, source, placed_at FROM pod_placements WHERE key=?")
+      .prepare("SELECT key, group_id, source, placed_at, confirmed FROM pod_placements WHERE key=?")
       .get(key) as
-      | { key: string; group_id: string; source: "rule" | "model"; placed_at: number }
+      | {
+          key: string;
+          group_id: string;
+          source: "rule" | "model";
+          placed_at: number;
+          confirmed: number;
+        }
       | undefined;
     return row
       ? {
@@ -69,18 +83,20 @@ export class PodDb {
           groupId: row.group_id,
           source: row.source,
           placedAt: row.placed_at,
+          confirmed: row.confirmed === 1,
         }
       : null;
   }
 
   allPlacements(): Map<string, StoredPodPlacement> {
     const rows = this.#db
-      .prepare("SELECT key, group_id, source, placed_at FROM pod_placements")
+      .prepare("SELECT key, group_id, source, placed_at, confirmed FROM pod_placements")
       .all() as Array<{
       key: string;
       group_id: string;
       source: "rule" | "model";
       placed_at: number;
+      confirmed: number;
     }>;
     return new Map(
       rows.map((row) => [
@@ -90,19 +106,25 @@ export class PodDb {
           groupId: row.group_id,
           source: row.source,
           placedAt: row.placed_at,
+          confirmed: row.confirmed === 1,
         },
       ]),
     );
   }
 
   savePlacement(placement: StoredPodPlacement): void {
+    const confirmed = placement.confirmed ? 1 : 0;
     this.#db
       .prepare(
-        `INSERT INTO pod_placements (key, group_id, source, placed_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT(key) DO UPDATE SET group_id=excluded.group_id, source=excluded.source, placed_at=excluded.placed_at`,
+        `INSERT INTO pod_placements (key, group_id, source, placed_at, confirmed) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET group_id=excluded.group_id, source=excluded.source, placed_at=excluded.placed_at, confirmed=excluded.confirmed`,
       )
-      .run(placement.key, placement.groupId, placement.source, placement.placedAt);
+      .run(placement.key, placement.groupId, placement.source, placement.placedAt, confirmed);
     this.#db.prepare("DELETE FROM pod_none WHERE key=?").run(placement.key);
+  }
+
+  confirmPlacement(key: string): void {
+    this.#db.prepare("UPDATE pod_placements SET confirmed=1 WHERE key=?").run(key);
   }
 
   deletePlacement(key: string): void {
@@ -143,6 +165,28 @@ export class PodDb {
           recordedAt: row.recorded_at,
         }
       : null;
+  }
+
+  allNone(): Map<string, StoredPodNone> {
+    const rows = this.#db
+      .prepare("SELECT key, message_count, group_signature, recorded_at FROM pod_none")
+      .all() as Array<{
+      key: string;
+      message_count: number;
+      group_signature: string;
+      recorded_at: number;
+    }>;
+    return new Map(
+      rows.map((row) => [
+        row.key,
+        {
+          key: row.key,
+          messageCount: row.message_count,
+          groupSignature: row.group_signature,
+          recordedAt: row.recorded_at,
+        },
+      ]),
+    );
   }
 
   saveNone(entry: StoredPodNone): void {

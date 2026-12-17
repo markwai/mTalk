@@ -11,11 +11,7 @@ import {
   type ModelSelection,
   type ThreadGroup,
 } from "@t3tools/contracts";
-import {
-  findPodOrchestrator,
-  podOrchestratorCommandId,
-  podOrchestratorThreadId,
-} from "@t3tools/shared/mtalk/pods";
+import { findPodOrchestrator, podOrchestratorThreadId } from "@t3tools/shared/mtalk/pods";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ArrowUpIcon, LayersIcon, Loader2Icon } from "lucide-react";
@@ -161,18 +157,9 @@ export function PodOrchestratorDraft({ groupId }: { readonly groupId: string }) 
         return;
       }
 
-      const baseId = podOrchestratorThreadId(group.id);
-      const hasArchivedBase = threads.some(
-        (t) => t.environmentId === targetEnvId && t.id === baseId && t.archivedAt !== null,
-      );
-      const threadId = ThreadId.make(
-        hasArchivedBase ? `${baseId}:${randomUUID().slice(0, 8)}` : baseId,
-      );
-      const commandId = CommandId.make(
-        hasArchivedBase
-          ? `pod-orch:create:${group.id}:${randomUUID().slice(0, 8)}`
-          : podOrchestratorCommandId(group.id),
-      );
+      const attemptId = randomUUID();
+      const threadId = ThreadId.make(podOrchestratorThreadId(group.id, attemptId.slice(0, 8)));
+      const commandId = CommandId.make(attemptId);
       const messageId = MessageId.make(randomUUID());
 
       const result = await startTurn({

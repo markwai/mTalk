@@ -11,7 +11,11 @@ import {
   type PodThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
-import { isPodOrchestratorThread, podThreadKey } from "@t3tools/shared/mtalk/pods";
+import {
+  isPodOrchestratorThread,
+  POD_SETTLED_WINDOW_MS,
+  podThreadKey,
+} from "@t3tools/shared/mtalk/pods";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
@@ -39,34 +43,45 @@ export const mobilePodStatusesAtom = Atom.make<ReadonlyMap<EnvironmentId, PodOrg
 );
 export const mobilePodsOrganizingAtom = Atom.make(false);
 
-export function readConnectedPodEnvironmentIds(): ReadonlyArray<EnvironmentId> {
-  const presentations = appAtomRegistry.get(environmentPresentations.presentationsAtom);
+export const connectedPodEnvironmentIdsAtom = Atom.make<ReadonlyArray<EnvironmentId>>((get) => {
+  const presentations = get(environmentPresentations.presentationsAtom);
   return [...presentations.entries()]
     .filter(([, p]) => p.connection.phase === "connected")
     .map(([id]) => id);
-}
+});
 
-export function readOperablePodEnvironmentIds(
-  connectedIds: ReadonlyArray<EnvironmentId>,
-): ReadonlySet<EnvironmentId> {
+export const operablePodEnvironmentIdsAtom = Atom.make<ReadonlySet<EnvironmentId>>((get) => {
+  const connected = get(connectedPodEnvironmentIdsAtom);
   const operable = new Set<EnvironmentId>();
-  for (const id of connectedIds) {
-    const session = appAtomRegistry.get(environmentSession.sessionStateAtom(id));
+  for (const id of connected) {
+    const session = get(environmentSession.sessionStateAtom(id));
     if (sessionHasScope(session, AuthOrchestrationOperateScope)) {
       operable.add(id);
     }
   }
   return operable;
-}
+});
 
-export function resolveMobilePodOrganizer(): EnvironmentId | null {
-  const connected = readConnectedPodEnvironmentIds();
-  const operable = readOperablePodEnvironmentIds(connected);
-  const statuses = appAtomRegistry.get(mobilePodStatusesAtom);
+export const mobilePodOrganizerAtom = Atom.make<EnvironmentId | null>((get) => {
+  const connected = get(connectedPodEnvironmentIdsAtom);
+  const operable = get(operablePodEnvironmentIdsAtom);
+  const statuses = get(mobilePodStatusesAtom);
   const online = [...statuses]
     .filter(([id]) => connected.includes(id))
     .map(([id, status]) => ({ id, status }));
   return choosePodOrganizer(online, operable)?.id ?? null;
+});
+
+export function readConnectedPodEnvironmentIds(): ReadonlyArray<EnvironmentId> {
+  return appAtomRegistry.get(connectedPodEnvironmentIdsAtom);
+}
+
+export function readOperablePodEnvironmentIds(): ReadonlySet<EnvironmentId> {
+  return appAtomRegistry.get(operablePodEnvironmentIdsAtom);
+}
+
+export function resolveMobilePodOrganizer(): EnvironmentId | null {
+  return appAtomRegistry.get(mobilePodOrganizerAtom);
 }
 
 export async function refreshMobilePodStatuses(): Promise<
@@ -94,14 +109,24 @@ export async function recordMobilePodOptOut(
   optedOut: boolean,
 ): Promise<void> {
   if (threads.length === 0) return;
-  const organizerId = resolveMobilePodOrganizer();
-  if (!organizerId) return;
-  await runAtomCommand(
-    appAtomRegistry,
-    podCommands.recordOptOut,
-    { environmentId: organizerId, input: { threads: [...threads], optedOut } },
-    { reportFailure: false },
+  const targets = [...readOperablePodEnvironmentIds()];
+  if (targets.length === 0) return;
+  await Promise.all(
+    targets.map((environmentId) =>
+      runAtomCommand(
+        appAtomRegistry,
+        podCommands.recordOptOut,
+        { environmentId, input: { threads: [...threads], optedOut } },
+        { reportFailure: false },
+      ),
+    ),
   );
+}
+
+function isOutsideSettledWindow(settledAt: string | null | undefined, nowMs: number): boolean {
+  if (!settledAt) return false;
+  const settledMs = Date.parse(settledAt);
+  return !Number.isFinite(settledMs) || nowMs - settledMs > POD_SETTLED_WINDOW_MS;
 }
 
 export async function triggerMobilePodAutoGroup(): Promise<{
@@ -111,9 +136,10 @@ export async function triggerMobilePodAutoGroup(): Promise<{
   if (appAtomRegistry.get(mobilePodsOrganizingAtom)) return { placedCount: 0 };
   appAtomRegistry.set(mobilePodsOrganizingAtom, true);
   try {
+    const nowMs = Date.now();
     const statuses = await refreshMobilePodStatuses();
     const connected = readConnectedPodEnvironmentIds();
-    const operable = readOperablePodEnvironmentIds(connected);
+    const operable = readOperablePodEnvironmentIds();
     const organizerId = resolveMobilePodOrganizer();
     if (!organizerId) return { placedCount: 0, error: "no-organizer" };
 
@@ -122,18 +148,23 @@ export async function triggerMobilePodAutoGroup(): Promise<{
     const projectByKey = new Map(projects.map((p) => [`${p.environmentId}:${p.id}`, p]));
 
     const ungroupedByEnv = new Map<EnvironmentId, ThreadId[]>();
-    for (const t of threads) {
-      if (!connected.includes(t.environmentId)) continue;
-      if (
-        t.archivedAt !== null ||
-        t.group != null ||
-        t.lineage.relationshipToParent === "subagent" ||
-        t.lineage.sideChat ||
-        t.delegatedFrom != null ||
-        t.workflowRun != null ||
-        isPodOrchestratorThread(t)
+    const recentUngrouped = threads
+      .filter(
+        (t) =>
+          connected.includes(t.environmentId) &&
+          operable.has(t.environmentId) &&
+          t.archivedAt === null &&
+          t.group == null &&
+          t.lineage.relationshipToParent !== "subagent" &&
+          !t.lineage.sideChat &&
+          t.delegatedFrom == null &&
+          t.workflowRun == null &&
+          !isPodOrchestratorThread(t) &&
+          !isOutsideSettledWindow(t.settledAt, nowMs),
       )
-        continue;
+      .slice()
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    for (const t of recentUngrouped) {
       const list = ungroupedByEnv.get(t.environmentId) ?? [];
       if (list.length < 300) {
         list.push(t.id);
@@ -164,7 +195,8 @@ export async function triggerMobilePodAutoGroup(): Promise<{
           t.lineage.relationshipToParent === "subagent" ||
           Boolean(t.lineage.sideChat) ||
           t.delegatedFrom != null ||
-          t.workflowRun != null;
+          t.workflowRun != null ||
+          (t.group == null && !operable.has(t.environmentId));
         return {
           environmentId: t.environmentId,
           threadId: t.id,

@@ -27,8 +27,10 @@ export function PodSegmentedSwitch() {
 
   const onAutoGroup = async () => {
     const res = await triggerMobilePodAutoGroup();
-    if (res.error) {
-      Dialog.alert(gt`Could not auto-group Pods`, res.error);
+    if (res.error === "no-organizer") {
+      Dialog.alert(gt`Could not auto-group Pods`, gt`No connected organizer machine.`);
+    } else if (res.error) {
+      Dialog.alert(gt`Could not auto-group Pods`, gt`Check your connection and try again.`);
     } else if (res.placedCount > 0) {
       Dialog.alert(gt`Pods updated`, gt`Grouped ${{ count: res.placedCount }} threads into Pods.`);
     } else {

@@ -14,7 +14,6 @@ import {
 import {
   findPodOrchestrator,
   isPodOrchestratorThread,
-  podOrchestratorCommandId,
   podOrchestratorThreadId,
 } from "@t3tools/shared/mtalk/pods";
 import type { StaticScreenProps } from "@react-navigation/native";
@@ -32,7 +31,7 @@ import { useEnvironments } from "../../state/environments";
 import { projectEnvironment } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
-import { readConnectedPodEnvironmentIds, readOperablePodEnvironmentIds } from "./state";
+import { operablePodEnvironmentIdsAtom } from "./state";
 
 export type PodOrchestratorDraftScreenProps = StaticScreenProps<{
   readonly groupId: string;
@@ -62,7 +61,6 @@ async function startMobilePodOrchestrator(input: {
   readonly text: string;
   readonly targetEnvId: EnvironmentId;
   readonly settings: ServerSettings;
-  readonly hasArchivedBase: boolean;
 }): Promise<StartDraftOutcome> {
   try {
     const scratchResult = await runAtomCommand(
@@ -77,15 +75,9 @@ async function startMobilePodOrchestrator(input: {
     const fallbackModel = resolveFallbackModel(input.targetEnvId, settings);
     if (!fallbackModel) return { ok: false, reason: "no-model" };
 
-    const baseId = podOrchestratorThreadId(input.group.id);
-    const threadId = ThreadId.make(
-      input.hasArchivedBase ? `${baseId}:${uuidv4().slice(0, 8)}` : baseId,
-    );
-    const commandId = CommandId.make(
-      input.hasArchivedBase
-        ? `pod-orch:create:${input.group.id}:${uuidv4().slice(0, 8)}`
-        : podOrchestratorCommandId(input.group.id),
-    );
+    const attemptId = uuidv4();
+    const threadId = ThreadId.make(podOrchestratorThreadId(input.group.id, attemptId.slice(0, 8)));
+    const commandId = CommandId.make(attemptId);
 
     const started = await runAtomCommand(
       appAtomRegistry,
@@ -160,8 +152,7 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
 
-  const connected = readConnectedPodEnvironmentIds();
-  const operable = readOperablePodEnvironmentIds(connected);
+  const operable = useAtomValue(operablePodEnvironmentIdsAtom);
   const primaryId = environments[0]?.environmentId ?? null;
   const targetEnvId = pickPodOrchestratorEnvironment({
     memberEnvironmentIds: members.map((m) => m.environmentId),
@@ -173,17 +164,12 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
     const text = prompt.trim();
     if (!text || sending || !group || !targetEnvId) return;
     setSending(true);
-    const baseId = podOrchestratorThreadId(group.id);
-    const hasArchivedBase = threads.some(
-      (t) => t.environmentId === targetEnvId && t.id === baseId && t.archivedAt !== null,
-    );
     const outcome = await startMobilePodOrchestrator({
       group,
       text,
       targetEnvId,
       settings:
         presentationById.get(targetEnvId)?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS,
-      hasArchivedBase,
     });
     if (!outcome.ok) {
       if (outcome.reason === "scratch") {

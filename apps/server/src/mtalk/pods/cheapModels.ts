@@ -157,7 +157,8 @@ export function cheapModelStatus(
   const choice = pinned
     ? models.find((m) => modelKey(m.selection) === modelKey(pinned))
     : mode === "auto"
-      ? (models.find((m) => m.economical && m.reason !== "unavailable") ??
+      ? (models.find((m) => m.economical && m.reason === null) ??
+        models.find((m) => m.economical && m.reason !== "unavailable") ??
         models.find((m) => m.economical))
       : undefined;
   return {

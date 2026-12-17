@@ -116,7 +116,7 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadSearchHistory } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
-import { findPodOrchestrator, isActivePodOrchestrator } from "@t3tools/shared/mtalk/pods";
+import { filterThreadsForPodsView, findPodOrchestrator } from "@t3tools/shared/mtalk/pods";
 import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
 import { PodSegmentedSwitch } from "../../mtalk/pods/PodSegmentedSwitch";
 import { mobileChatsViewAtom, podsEnabledAtom } from "../../mtalk/pods/state";
@@ -190,10 +190,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
     tabActive,
   );
-  const threads = useMemo(
-    () => rawThreads.filter((t) => !isActivePodOrchestrator(t)),
-    [rawThreads],
-  );
+  const threads = rawThreads;
   const selectedThreadKey = useSidebarRowThreadKey(props.selectedThreadKey);
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const environmentLabelsById = useSavedEnvironmentLabels();
@@ -346,10 +343,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
   const effectiveBoringSidebarEnabled = !inPodsView && boringSidebarEnabled;
+  const rawThreadByKey = useMemo(
+    () => new Map(launchingThreads.map((t) => [scopedThreadKey(t.environmentId, t.id), t])),
+    [launchingThreads],
+  );
   const displayLaunchingThreads = useMemo(
     () =>
       inPodsView
-        ? launchingThreads
+        ? filterThreadsForPodsView(launchingThreads, true)
         : launchingThreads.map((t) => (t.group == null ? t : { ...t, group: null })),
     [inPodsView, launchingThreads],
   );
@@ -421,9 +422,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     selectedThreadKey,
     toggledGroupKeys,
   });
-  const visibleThreads = threadListItems.flatMap((item) =>
-    item.type === "list-thread" ? [item.item.thread] : [],
-  );
+  const visibleThreads = threadListItems.flatMap((item) => {
+    if (item.type !== "list-thread") return [];
+    const t = item.item.thread;
+    return [rawThreadByKey.get(scopedThreadKey(t.environmentId, t.id)) ?? t];
+  });
   const { selectionMode, selectedThreadKeys, startSelection, toggleSelection, selectionBar } =
     useThreadListSelection({
       selection: effectiveSelection,
@@ -623,7 +626,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             onStartMultiSelect={startSelection}
             onToggleMultiSelect={toggleSelection}
             onNewThreadOnBranch={props.onNewThreadOnBranch}
-            thread={thread}
+            thread={rawThreadByKey.get(threadKey) ?? thread}
             variant={item.item.variant}
             outline={item.item.outline}
             groupEnd={item.item.groupEnd}

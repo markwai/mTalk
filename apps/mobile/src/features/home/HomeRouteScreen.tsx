@@ -54,7 +54,7 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
-import { findPodOrchestrator, isActivePodOrchestrator } from "@t3tools/shared/mtalk/pods";
+import { findPodOrchestrator } from "@t3tools/shared/mtalk/pods";
 import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
 
 export function HomeRouteScreen() {
@@ -83,10 +83,7 @@ export function HomeRouteScreen() {
       visible,
     ),
   );
-  const threads = useMemo(
-    () => allThreads.filter((t) => !isActivePodOrchestrator(t)),
-    [allThreads],
-  );
+  const threads = allThreads;
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();

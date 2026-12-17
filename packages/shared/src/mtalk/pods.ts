@@ -7,18 +7,9 @@ import {
 } from "@t3tools/contracts";
 
 export const POD_ORCHESTRATOR_ID_PREFIX = "pod-orch:";
-export const POD_LEAD_TAG_PREFIX = "pod-lead:";
 
-export function podLeadTag(groupId: string): string {
-  return `${POD_LEAD_TAG_PREFIX}${groupId}`;
-}
-
-export function isPodOrchestratorThread(thread: {
-  readonly id?: string | undefined;
-  readonly tags?: ReadonlyArray<string> | undefined;
-}): boolean {
-  if (thread.id?.startsWith(POD_ORCHESTRATOR_ID_PREFIX)) return true;
-  return Boolean(thread.tags?.some((tag) => tag.startsWith(POD_LEAD_TAG_PREFIX)));
+export function isPodOrchestratorThread(thread: { readonly id?: string | undefined }): boolean {
+  return Boolean(thread.id?.startsWith(POD_ORCHESTRATOR_ID_PREFIX));
 }
 
 /**
@@ -27,36 +18,59 @@ export function isPodOrchestratorThread(thread: {
  */
 export function isActivePodOrchestrator(thread: {
   readonly id?: string | undefined;
-  readonly tags?: ReadonlyArray<string> | undefined;
   readonly group?: { readonly id: string } | null | undefined;
 }): boolean {
   return thread.group != null && isPodOrchestratorThread(thread);
 }
 
+/**
+ * Filters active Pod orchestrator rows out of the Pods tab when their Pod has at least one visible
+ * member thread (they live on the Pod heading instead). On the Threads tab—or if a Pod has no
+ * visible members left—the orchestrator stays visible so no conversation can ever become orphaned.
+ */
+export function filterThreadsForPodsView<
+  T extends {
+    readonly id?: string | undefined;
+    readonly archivedAt?: string | null | undefined;
+    readonly deletedAt?: string | null | undefined;
+    readonly group?: { readonly id: string } | null | undefined;
+  },
+>(threads: ReadonlyArray<T>, showingPods: boolean): ReadonlyArray<T> {
+  if (!showingPods) return threads;
+  const groupsWithMembers = new Set<string>();
+  for (const thread of threads) {
+    if (thread.archivedAt != null || thread.deletedAt != null) continue;
+    if (thread.group?.id && !isPodOrchestratorThread(thread)) {
+      groupsWithMembers.add(thread.group.id);
+    }
+  }
+  return threads.filter(
+    (thread) =>
+      !(
+        isActivePodOrchestrator(thread) &&
+        thread.group?.id &&
+        groupsWithMembers.has(thread.group.id)
+      ),
+  );
+}
+
 export function podOrchestratorGroupId(thread: {
   readonly id?: string | undefined;
-  readonly tags?: ReadonlyArray<string> | undefined;
   readonly group?: { readonly id: string } | null | undefined;
 }): string | null {
   if (thread.group?.id) return thread.group.id;
   if (thread.id?.startsWith(POD_ORCHESTRATOR_ID_PREFIX)) {
-    const id = thread.id.slice(POD_ORCHESTRATOR_ID_PREFIX.length).trim();
-    if (id.length > 0) return id;
-  }
-  const tagged = thread.tags?.find((tag) => tag.startsWith(POD_LEAD_TAG_PREFIX));
-  if (tagged) {
-    const id = tagged.slice(POD_LEAD_TAG_PREFIX.length).trim();
+    const rest = thread.id.slice(POD_ORCHESTRATOR_ID_PREFIX.length).trim();
+    const id = rest.split(":")[0]?.trim() ?? "";
     if (id.length > 0) return id;
   }
   return null;
 }
 
-export function podOrchestratorThreadId(groupId: string): string {
-  return `${POD_ORCHESTRATOR_ID_PREFIX}${groupId}`;
-}
-
-export function podOrchestratorCommandId(groupId: string): string {
-  return `pod-orch:create:${groupId}`;
+export function podOrchestratorThreadId(groupId: string, suffix?: string): string {
+  return suffix
+    ? `${POD_ORCHESTRATOR_ID_PREFIX}${groupId}:${suffix}`
+    : `${POD_ORCHESTRATOR_ID_PREFIX}${groupId}`;
 }
 
 export function findPodOrchestrator<
@@ -102,7 +116,17 @@ export function visiblePodPrs(
   return pullRequests.filter((pr) => pr.source !== "stack-dismissed");
 }
 
-const DEFAULT_BRANCHES = new Set(["main", "master", "trunk", "develop"]);
+const DEFAULT_BRANCHES = new Set([
+  "main",
+  "master",
+  "trunk",
+  "develop",
+  "dev",
+  "staging",
+  "release",
+  "production",
+  "prod",
+]);
 
 function isDefaultBranch(branch: string | null, defaultBranch: string | null): boolean {
   if (!branch) return true;

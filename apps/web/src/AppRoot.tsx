@@ -1,4 +1,5 @@
 import { UsageGatherer } from "./mtalk/usage/UsageGatherer";
+import { PodAutoEngine } from "./mtalk/pods/PodAutoEngine";
 import { RouterProvider } from "@tanstack/react-router";
 import { isElectron } from "./env";
 import { startDesktopUpdateLaunchNotice } from "./components/sidebar/updateEverythingRun";
@@ -49,6 +50,7 @@ export function AppRoot({ router }: { readonly router: AppRouter }) {
       <AppAtomRegistryProvider>
         <AppNotifications router={router} />
         <UsageGatherer />
+        <PodAutoEngine />
         <RouterProvider router={router} />
         <ElectronBrowserHost />
         <QuitHoldOverlay />

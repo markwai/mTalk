@@ -1,4 +1,5 @@
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
+import { filterThreadsForPodsView } from "@t3tools/shared/mtalk/pods";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -482,10 +483,17 @@ export function HomeScreen(props: HomeScreenProps) {
   const podsEnabled = useAtomValue(podsEnabledAtom);
   const chatsView = useAtomValue(mobileChatsViewAtom);
   const inPodsView = podsEnabled && chatsView === "pods";
+  const rawThreadByKey = useMemo(
+    () =>
+      new Map(
+        props.threads.map((thread) => [scopedThreadKey(thread.environmentId, thread.id), thread]),
+      ),
+    [props.threads],
+  );
   const displayThreads = useMemo(
     () =>
       inPodsView
-        ? props.threads
+        ? filterThreadsForPodsView(props.threads, true)
         : props.threads.map((thread) =>
             thread.group == null ? thread : { ...thread, group: null },
           ),
@@ -591,9 +599,11 @@ export function HomeScreen(props: HomeScreenProps) {
     }
     onSelectThread(thread);
   };
-  const visibleThreads = threadListItems.flatMap((item) =>
-    item.type === "list-thread" ? [item.item.thread] : [],
-  );
+  const visibleThreads = threadListItems.flatMap((item) => {
+    if (item.type !== "list-thread") return [];
+    const t = item.item.thread;
+    return [rawThreadByKey.get(scopedThreadKey(t.environmentId, t.id)) ?? t];
+  });
   const hasVisibleThreads = visibleThreads.length > 0;
   const { onHasSelectableThreadsChange } = props;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors filtered visible thread availability up to HomeRouteScreen's Android header filter menu
@@ -808,7 +818,7 @@ export function HomeScreen(props: HomeScreenProps) {
         onToggleMultiSelect={toggleSelection}
         fullSwipeWidth={fullSwipeWidth}
         onNewThreadOnBranch={props.onNewThreadOnBranch}
-        thread={thread}
+        thread={rawThreadByKey.get(threadKey) ?? thread}
         variant={item.item.variant}
         outline={item.item.outline}
         groupEnd={item.item.groupEnd}
