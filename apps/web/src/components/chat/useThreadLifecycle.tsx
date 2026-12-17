@@ -1,4 +1,3 @@
-import { useWorkstreamThreadOpen } from "../../mtalk/workstreams/chatContext";
 import { type M, msg, useGT, useMessages } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
@@ -165,7 +164,6 @@ interface ThreadLifecycleInput {
  * banners, opening related threads, and standalone slash commands.
  */
 export function useThreadLifecycle(input: ThreadLifecycleInput) {
-  const openBeside = useWorkstreamThreadOpen();
   const {
     environmentId,
     routeThreadKey,
@@ -503,10 +501,6 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     threadEnvironmentId: EnvironmentId = environmentId,
     intent?: SideThreadOpenIntent,
   ) => {
-    if (openBeside) {
-      openBeside(scopeThreadRef(threadEnvironmentId, threadId));
-      return;
-    }
     const generation = ++openRelatedThreadGenerationRef.current;
     const threadRef = scopeThreadRef(threadEnvironmentId, threadId);
     const isEnvironmentLive = () =>

@@ -1,5 +1,5 @@
-import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -8,18 +8,13 @@ import {
   threadTitleActions,
   threadTitleDeadline,
 } from "@t3tools/client-runtime/state/thread-list";
-import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
 import { CommonActions, StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult } from "effect/reactivity";
 import { use, useLayoutEffect } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { readWorkstreamTag } from "@t3tools/client-runtime/mtalk/workstreams";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { environmentThreadShells } from "../../state/threads";
-import { isExcludedWorkstreamShell } from "../../mtalk/workstreams/logic";
-import { workstreamsEnabledAtom } from "../../mtalk/workstreams/state";
 import { serverEnvironment } from "../../state/server";
 import { shellEnvironment } from "../../state/shell";
 import {
@@ -55,13 +50,6 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
-
-const EMPTY_THREAD_SHELL_ATOM =
-  Atom.make<
-    ReturnType<typeof environmentThreadShells.threadShellAtom> extends Atom.Atom<infer T>
-      ? T
-      : never
-  >(null);
 
 export function ThreadHeader(props: {
   readonly thread?: EnvironmentThreadShell;
@@ -155,7 +143,6 @@ export function ThreadHeader(props: {
     titleMenu.push({ id, ...action, onPress: () => void triage[id](thread) });
   }
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const workstreamsEnabled = useAtomValue(workstreamsEnabledAtom);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   // A folded Duo thread has no workspace tabs beside it, whether it spans or reserves the rail.
@@ -230,36 +217,6 @@ export function ThreadHeader(props: {
     overflowOnly: true,
     onPress: () => navigation.dispatch(StackActions.push("SettingsUsage")),
   });
-  const threadShellRef =
-    !props.draft && workstreamsEnabled && props.gitControls.threadId
-      ? scopeThreadRef(environmentId, ThreadId.make(String(props.gitControls.threadId)))
-      : null;
-  const threadShell = useAtomValue(
-    threadShellRef
-      ? environmentThreadShells.threadShellAtom(threadShellRef)
-      : EMPTY_THREAD_SHELL_ATOM,
-  );
-  if (threadShellRef && (!threadShell || !isExcludedWorkstreamShell(threadShell))) {
-    const currentWs = readWorkstreamTag(threadShell?.source.tags ?? []);
-    actions.push({
-      accessibilityLabel: gt`Move to workstream…`,
-      icon: "target",
-      subtitle: typeof currentWs === "string" ? currentWs : undefined,
-      overflowOnly: true,
-      disabled: !canOperate,
-      onPress: () => {
-        navigation.navigate("WorkstreamOrganize", {
-          threads: [
-            {
-              environmentId: String(threadShellRef.environmentId),
-              threadId: String(threadShellRef.threadId),
-            },
-          ],
-          ...(typeof currentWs === "string" ? { currentName: currentWs } : {}),
-        });
-      },
-    });
-  }
   const threadMenu =
     gitMenu && props.activityMenu
       ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }

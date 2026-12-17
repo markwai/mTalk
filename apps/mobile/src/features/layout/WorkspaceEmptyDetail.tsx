@@ -16,7 +16,6 @@ export function WorkspaceEmptyDetail(props: {
 }) {
   const gt = useGT();
   const pullRequests = props.tab === "pullRequests";
-  const workstreams = props.tab === "workstreams";
   const issues = props.tab === "issues";
   const settings = props.tab === "settings";
   if (props.tab !== undefined && props.tab !== "settings" && !workspaceUsesColumns(props.tab))
@@ -58,28 +57,24 @@ export function WorkspaceEmptyDetail(props: {
             <Text className="text-center text-xl font-t3-bold">
               {settings
                 ? gt`Select a setting`
-                : workstreams
-                  ? gt`Select a workstream`
-                  : pullRequests
-                    ? gt`Select a pull request`
-                    : issues
-                      ? gt`Select an issue`
-                      : gt`Select a thread`}
+                : pullRequests
+                  ? gt`Select a pull request`
+                  : issues
+                    ? gt`Select an issue`
+                    : gt`Select a thread`}
             </Text>
             <Text className="text-center text-base text-foreground-muted">
               {settings
                 ? gt`Choose a page from the sidebar.`
-                : workstreams
-                  ? gt`Choose a workstream from the sidebar to check its status and threads.`
-                  : pullRequests
-                    ? gt`Choose a pull request from the sidebar to review it.`
-                    : issues
-                      ? gt`Choose an issue from the sidebar to read it.`
-                      : Platform.OS === "android"
-                        ? gt`Choose a thread from the sidebar or start a new thread.`
-                        : gt`Choose a thread from the sidebar or start a new task.`}
+                : pullRequests
+                  ? gt`Choose a pull request from the sidebar to review it.`
+                  : issues
+                    ? gt`Choose an issue from the sidebar to read it.`
+                    : Platform.OS === "android"
+                      ? gt`Choose a thread from the sidebar or start a new thread.`
+                      : gt`Choose a thread from the sidebar or start a new task.`}
             </Text>
-            {props.onStartNewTask && !workstreams && !pullRequests && !issues && !settings ? (
+            {props.onStartNewTask && !pullRequests && !issues && !settings ? (
               Platform.OS === "android" ? (
                 <NewThreadButton extended className="mt-2" onPress={props.onStartNewTask} />
               ) : (

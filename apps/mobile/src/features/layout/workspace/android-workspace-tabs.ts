@@ -14,9 +14,7 @@ export type AndroidWorkspaceNavigationTab = WorkspaceTab | "settings";
 const WORKSPACE_ROUTES = new Set([
   "Home",
   "Thread",
-  "Workstream",
-  "WorkstreamGoals",
-  "WorkstreamUngrouped",
+  "PodOrchestratorDraft",
   "PullRequest",
   "Issue",
 ]);

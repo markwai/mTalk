@@ -1,4 +1,3 @@
-import { useWorkstreamFullThreadOpen } from "../mtalk/workstreams/chatContext";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
@@ -646,7 +645,6 @@ function useChatMarkdownState(
   }: ChatMarkdownProps,
   streamingBlocks: ReadonlyArray<string> | null,
 ) {
-  const openWorkstreamFullThread = useWorkstreamFullThreadOpen();
   const gt = useGT();
   const messages = useMessages();
   const resolvedTheme = useRenderedAppearance();
@@ -727,7 +725,6 @@ function useChatMarkdownState(
         createAssetUrl,
         onOpenFile: threadRef
           ? (path) => {
-              openWorkstreamFullThread?.();
               useRightPanelStore.getState().openFile(threadRef, path);
             }
           : undefined,
@@ -1042,7 +1039,6 @@ function useChatMarkdownState(
     );
   };
   const openFileInPanel = (fileLinkMeta: MarkdownFileLinkMeta, panelPath: string) => {
-    openWorkstreamFullThread?.();
     if (!threadRef) return;
     // The panel reads relative paths from the thread's folder. A pull request body's `cwd` is the
     // checkout of its repository, which can be another folder.

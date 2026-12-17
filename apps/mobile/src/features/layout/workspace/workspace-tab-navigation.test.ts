@@ -16,11 +16,6 @@ const pullRequest = {
   name: "PullRequest",
   params: { environmentId: "env", projectId: "project", repository: "o/r", number: 7 },
 };
-const workstream = {
-  key: "ws",
-  name: "Workstream",
-  params: { name: "mTalk" },
-};
 const settings = { key: "settings", name: "Settings" };
 const available = { thread: () => true, pullRequest: () => true, issue: () => true };
 const names = (state: { routes: readonly { name: string }[] }) =>
@@ -38,8 +33,6 @@ describe("workspace tab selections", () => {
       [home, settings, { key: "appearance", name: "SettingsAppearance" }],
       afterPullRequest,
     );
-    const afterWorkstream = workspaceSelectionsIn([home, workstream], afterSettings);
-    expect(afterWorkstream.workstreams).toMatchObject({ name: "mTalk", key: "ws" });
     expect(afterSettings.settings).toBe("SettingsAppearance");
     expect(workspaceSelectionsIn([home, thread], afterSettings)).toBe(afterSettings);
   });
@@ -52,13 +45,8 @@ describe("opening a workspace tab", () => {
     const state = { routes: [home, thread] };
     const selections = {
       threads: thread.params,
-      workstreams: workstream.params,
       pullRequests: pullRequest.params,
     };
-    expect(names(workspaceTabNavigationState(state, "workstreams", selections, columns))).toEqual([
-      "Home",
-      "Workstream",
-    ]);
     expect(names(workspaceTabNavigationState(state, "pullRequests", selections, columns))).toEqual([
       "Home",
       "PullRequest",
@@ -155,33 +143,5 @@ describe("opening a workspace tab", () => {
         ),
       ),
     ).toEqual(["Home", "Settings", "SettingsEnvironments"]);
-  });
-
-  it("remembers and restores WorkstreamUngrouped across tab switches", () => {
-    const ungrouped = { key: "ws-ungrouped", name: "WorkstreamUngrouped" };
-    const saved = workspaceSelectionsIn([home, ungrouped], {});
-    expect(saved.workstreams).toEqual({ name: "__ungrouped__", key: "ws-ungrouped" });
-    const restored = workspaceTabNavigationState({ routes: [home, thread] }, "workstreams", saved, {
-      columns: true,
-      check: available,
-    });
-    expect(restored.routes.at(-1)).toEqual({
-      key: "ws-ungrouped",
-      name: "WorkstreamUngrouped",
-    });
-  });
-
-  it("remembers and restores WorkstreamGoals across tab switches", () => {
-    const goals = { key: "ws-goals", name: "WorkstreamGoals" };
-    const saved = workspaceSelectionsIn([home, goals], {});
-    expect(saved.workstreams).toEqual({ name: "__goals__", key: "ws-goals" });
-    const restored = workspaceTabNavigationState({ routes: [home, thread] }, "workstreams", saved, {
-      columns: true,
-      check: available,
-    });
-    expect(restored.routes.at(-1)).toEqual({
-      key: "ws-goals",
-      name: "WorkstreamGoals",
-    });
   });
 });

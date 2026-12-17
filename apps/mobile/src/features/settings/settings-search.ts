@@ -142,10 +142,16 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`organization`,
     msg({ context: "settings search keyword" })`sidebar`,
     msg({ context: "settings search keyword" })`working section`,
-    msg("Workstreams"),
-    msg("Organizer model"),
     msg({ context: "settings search keyword" })`new threads`,
     msg({ context: "settings search keyword" })`last project`,
+  ],
+  SettingsPods: [
+    msg({ context: "settings search keyword" })`pods`,
+    msg({ context: "settings search keyword" })`auto-group`,
+    msg({ context: "settings search keyword" })`topic clustering`,
+    msg({ context: "settings search keyword" })`orchestrator`,
+    msg({ context: "settings search keyword" })`thread groups`,
+    msg({ context: "settings search keyword" })`grouping model`,
   ],
   SettingsThreads: [
     msg({ context: "settings search keyword" })`new threads`,

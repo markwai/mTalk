@@ -750,16 +750,22 @@ function ThreadGroupRail(props: {
   );
 }
 
-const GROUP_MENU_ACTION_IDS = { rename: "group:rename", ungroup: "group:ungroup" } as const;
+const GROUP_MENU_ACTION_IDS = {
+  openChat: "group:open-chat",
+  rename: "group:rename",
+  ungroup: "group:ungroup",
+} as const;
 
-/** A thread group's heading: toggles its rows, and long press or ⋯ renames or ungroups it. */
+/** A thread group's heading: chevron toggles its rows, body opens its Pod chat when provided, and long press or ⋯ renames or ungroups it. */
 export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
   readonly sharedWakeLabelText: string | undefined;
   /** Every machine under the heading lets this connection change its threads. */
   readonly canEdit: boolean;
   readonly pane?: "screen" | "sidebar";
+  readonly selected?: boolean;
   readonly onToggle: (heading: ThreadListGroupHeading) => void;
+  readonly onOpenOrchestrator?: (heading: ThreadListGroupHeading) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -779,6 +785,15 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const countLabel = `${heading.count}${heading.partial ? "+" : ""}`;
   const pullRequestLabel = `${heading.pullRequestCount}${heading.partial ? "+" : ""}`;
   const menuActions: MenuAction[] = [
+    ...(props.onOpenOrchestrator
+      ? [
+          {
+            id: GROUP_MENU_ACTION_IDS.openChat,
+            title: gt`Open Pod chat`,
+            image: "bubble.left.and.bubble.right",
+          },
+        ]
+      : []),
     {
       id: GROUP_MENU_ACTION_IDS.rename,
       title: gt`Rename group`,
@@ -793,8 +808,17 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     },
   ];
   const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
+    if (nativeEvent.event === GROUP_MENU_ACTION_IDS.openChat) props.onOpenOrchestrator?.(heading);
     if (nativeEvent.event === GROUP_MENU_ACTION_IDS.rename) renameThreadGroup(heading.group, m);
     if (nativeEvent.event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
+  };
+  const handleHeadingPress = () => {
+    if (props.onOpenOrchestrator) {
+      if (heading.collapsed) props.onToggle(heading);
+      props.onOpenOrchestrator(heading);
+      return;
+    }
+    props.onToggle(heading);
   };
   const accessibilityLabel = [
     heading.group.name,
@@ -811,14 +835,40 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   return (
     <View
       className={cn(
-        "mt-1 flex-row items-center pr-1",
+        "mt-1 flex-row items-center rounded-lg pr-1",
         !sidebarPane && THREAD_LIST_GROUP_INSETS.headingClassName,
+        props.selected && "bg-surface-subtle",
       )}
       style={{
         marginLeft: THREAD_LIST_GROUP_INSETS.marginLeft,
         ...(sidebarPane ? { paddingLeft: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
       }}
     >
+      {props.onOpenOrchestrator ? (
+        <Pressable
+          accessibilityHint={
+            heading.collapsed ? gt`Shows the group's threads.` : gt`Hides the group's threads.`
+          }
+          accessibilityLabel={gt`Toggle ${{ name: heading.group.name }}`}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: !heading.collapsed }}
+          hitSlop={8}
+          className="min-h-[44px] items-start justify-center android:min-h-[48px]"
+          style={({ pressed }) => ({
+            width: projectIconSize + 4,
+            opacity: pressed ? 0.6 : 1,
+          })}
+          onPress={() => props.onToggle(heading)}
+        >
+          <SymbolView
+            name="chevron.down"
+            size={12}
+            tintColorClassName={mutedTint}
+            type="monochrome"
+            style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
+          />
+        </Pressable>
+      ) : null}
       <Menu
         accessibilityLabel={accessibilityLabel}
         actions={menuActions}
@@ -828,31 +878,38 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       >
         <Pressable
           accessibilityHint={
-            heading.collapsed ? gt`Shows the group's threads.` : gt`Hides the group's threads.`
+            props.onOpenOrchestrator
+              ? gt`Opens the Pod orchestrator chat.`
+              : heading.collapsed
+                ? gt`Shows the group's threads.`
+                : gt`Hides the group's threads.`
           }
           accessibilityLabel={accessibilityLabel}
           accessibilityRole="button"
           accessibilityState={{ expanded: !heading.collapsed }}
           className="min-h-[44px] flex-row items-center gap-2 pr-1 android:min-h-[48px]"
-          onPress={() => props.onToggle(heading)}
+          onPress={handleHeadingPress}
           style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
         >
-          {/* As wide as a row's project icon, so the name starts where row titles do. */}
-          <View style={{ width: projectIconSize, alignItems: "flex-start" }}>
-            <SymbolView
-              name="chevron.down"
-              size={12}
-              tintColorClassName={mutedTint}
-              type="monochrome"
-              style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
-            />
-          </View>
+          {props.onOpenOrchestrator ? null : (
+            /* As wide as a row's project icon, so the name starts where row titles do. */
+            <View style={{ width: projectIconSize, alignItems: "flex-start" }}>
+              <SymbolView
+                name="chevron.down"
+                size={12}
+                tintColorClassName={mutedTint}
+                type="monochrome"
+                style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
+              />
+            </View>
+          )}
           <Text
             className={cn(
               "min-w-0 flex-1 text-sm font-t3-medium",
-              heading.active && (sidebarPane ? "text-drawer-foreground" : "text-foreground"),
+              (heading.active || props.selected) &&
+                (sidebarPane ? "text-drawer-foreground" : "text-foreground"),
             )}
-            style={heading.active ? undefined : { color: inactiveNameColor }}
+            style={heading.active || props.selected ? undefined : { color: inactiveNameColor }}
             numberOfLines={1}
           >
             {heading.group.name}

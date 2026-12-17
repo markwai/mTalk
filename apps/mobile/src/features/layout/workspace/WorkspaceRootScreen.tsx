@@ -35,7 +35,6 @@ import { HomeRouteScreen } from "../../home/HomeRouteScreen";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
-import { WorkstreamsScreen } from "../../../mtalk/workstreams/WorkstreamsScreen";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import {
   WorkspaceTabsContext,
@@ -210,8 +209,6 @@ function WorkspaceRootContent() {
             <WorkspaceNoTabs />
           ) : state.selectedTab === "threads" ? (
             <HomeRouteScreen />
-          ) : state.selectedTab === "workstreams" ? (
-            <WorkstreamsScreen />
           ) : state.selectedTab === "pullRequests" ? (
             <PullRequestsScreen />
           ) : state.selectedTab === "issues" ? (

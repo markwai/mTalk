@@ -1,5 +1,4 @@
 import { UsageGatherer } from "./mtalk/usage/UsageGatherer";
-import { WorkstreamReader } from "./mtalk/workstreams/WorkstreamReader";
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
@@ -445,7 +444,6 @@ export default function App(props: AppWindowLaunch) {
           <AppearancePreferencesProvider>
             <I18nProvider>
               <UsageGatherer />
-              <WorkstreamReader />
               <AppContent launch={launch} />
             </I18nProvider>
           </AppearancePreferencesProvider>

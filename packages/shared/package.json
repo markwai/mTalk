@@ -17,13 +17,9 @@
       "types": "./src/markdownFileIcon.ts",
       "import": "./src/markdownFileIcon.ts"
     },
-    "./mtalk/workstreamChat": {
-      "types": "./src/mtalk/workstreamChat.ts",
-      "import": "./src/mtalk/workstreamChat.ts"
-    },
-    "./mtalk/workstreamPlacement": {
-      "types": "./src/mtalk/workstreamPlacement.ts",
-      "import": "./src/mtalk/workstreamPlacement.ts"
+    "./mtalk/pods": {
+      "types": "./src/mtalk/pods.ts",
+      "import": "./src/mtalk/pods.ts"
     },
     "./mtalk/hubRouting": {
       "types": "./src/mtalk/hubRouting.ts",

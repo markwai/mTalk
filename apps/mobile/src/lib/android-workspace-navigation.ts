@@ -78,11 +78,9 @@ export function androidWorkspaceDestinationAnimation(
   if (!usesSplitView) return undefined;
   if (
     route.name === "Thread" ||
+    route.name === "PodOrchestratorDraft" ||
     route.name === "PullRequest" ||
-    route.name === "Issue" ||
-    route.name === "Workstream" ||
-    route.name === "WorkstreamGoals" ||
-    route.name === "WorkstreamUngrouped"
+    route.name === "Issue"
   )
     return "none" as const;
   if (route.name === "Settings" || !isSettingsRoute(route.name)) return undefined;

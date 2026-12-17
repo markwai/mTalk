@@ -1,3 +1,4 @@
+import { buildPodOrchestratorTurnContext } from "../mtalk/pods/podOrchestratorContext.ts";
 import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
 import {
   classifyCodexManagedError,
@@ -1870,6 +1871,10 @@ export const layer: Layer.Layer<
                 { subagentRunIds: stoppedRunIds },
               )).subagents,
             });
+      const podOrchestratorContext = yield* buildPodOrchestratorTurnContext({
+        thread: projection.thread,
+        projectionStore,
+      });
       const turnContext = [
         !compactionMessageIds().has(run.userMessageId) &&
         previousTurnInterruptedOnFailure({ run, runs: projection.runs, providerTurns })
@@ -1880,6 +1885,7 @@ export const layer: Layer.Layer<
           : restartCancelledBackgroundWorkNote(restartCancelledWork),
         stoppedTasks.length === 0 ? "" : stoppedDelegatedTasksNote(stoppedTasks),
         scheduledContext,
+        podOrchestratorContext,
       ]
         .filter((part) => part !== "")
         .join("\n\n");

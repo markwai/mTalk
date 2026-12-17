@@ -5,7 +5,6 @@ import {
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
 import {
-  EnvironmentId,
   ORCHESTRATION_V2_WS_METHODS,
   ThreadId,
   WS_METHODS,
@@ -19,25 +18,12 @@ import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
-import {
-  BearerConnectionTarget,
-  BearerConnectionRegistration,
-  BearerConnectionProfile,
-  BearerConnectionCredential,
-} from "@t3tools/client-runtime/connection";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { readThreadShell } from "~/state/entities";
-import { environmentCatalog } from "~/connection/catalog";
-import { attachmentEnvironment } from "~/state/attachments";
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
-import { useWorkstreamDrafts } from "~/mtalk/workstreams/actionState";
-import { useWorkstreamState } from "~/mtalk/workstreams/state";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
@@ -54,7 +40,6 @@ import {
   installFakeEnvironment,
   rejectPendingCommand,
   threadWithHistory,
-  updateShellThread,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";
@@ -136,99 +121,6 @@ it("a new draft does not load its reserved thread before the server lists it", a
     .filter((url) => url.includes(`/api/orchestration/threads/${threadId}/`));
   // A 404 here marks the thread deleted, and the view never loads it once the send creates it.
   expect(threadRequests).toEqual([]);
-});
-
-it("keeps a workstream draft and attachment on Enter until the destination is available", async () => {
-  await page.viewport(1440, 900);
-  const member = threadWithHistory("workstream-member", 1);
-  using _environment = installFakeEnvironment([member]);
-  using cleanup = new DisposableStack();
-  const before = useWorkstreamDrafts.getState();
-  const state = useWorkstreamState.getState();
-  cleanup.defer(() => useWorkstreamDrafts.setState(before));
-  cleanup.defer(() => useWorkstreamState.setState(state));
-  using _status = answerRpc("mtalk.workstreams.status", () =>
-    Effect.succeed({
-      mode: "manual",
-      state: "unconfigured",
-      accounts: [],
-      placements: [],
-      model: null,
-      selection: null,
-      unavailableUntil: null,
-    }),
-  );
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    workstreamsEnabled: true,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(createMemoryHistory({ initialEntries: ["/workstreams/Blocked"] }));
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
-  await expect.element(page.getByText(member.title, { exact: true }).first()).toBeInTheDocument();
-  await updateShellThread(member.id, { tags: ["ws:Blocked"] });
-  using _uploads = acceptAttachmentUploads();
-  using uploads = vi.spyOn(attachmentEnvironment.createUploadUrl, "run");
-  const editor = page.getByTestId("composer-editor");
-  await expect.element(editor).toBeVisible();
-  const pasteImage = async (name: string) => {
-    await userEvent.click(editor);
-    const clipboardData = new DataTransfer();
-    clipboardData.items.add(new File([PNG], name, { type: "image/png" }));
-    editor
-      .element()
-      .dispatchEvent(
-        new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-      );
-    const image = page.getByRole("img", { name });
-    await expect.element(image).toBeVisible();
-    return image;
-  };
-  const image = await pasteImage("draft.png");
-  await insertText("Keep me");
-  await userEvent.keyboard("{Enter}");
-  expect(useWorkstreamDrafts.getState().pendingSends.Blocked).toBeUndefined();
-  await expect.element(editor).toHaveTextContent("Keep me");
-  await expect.element(image).toBeVisible();
-  await expect
-    .element(page.getByRole("button", { name: /Destination unavailable/ }))
-    .toBeDisabled();
-  expect(uploads).not.toHaveBeenCalled();
-  await page.getByLabelText("Send to", { exact: true }).click();
-  await page.getByRole("option", { name: /Ask lead/ }).click();
-  await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
-  await vi.waitFor(() => expect(uploads).toHaveBeenCalledTimes(1));
-  const legacy = { type: "thread" as const, threadId: member.id };
-  const picker = page.getByLabelText("Send to", { exact: true });
-  for (const saved of [{ ...legacy, environmentId: EnvironmentId.make("other") }, legacy]) {
-    useWorkstreamDrafts.setState({ sendTargets: { Blocked: saved } });
-    await expect
-      .element(page.getByRole("button", { name: /Destination unavailable/ }))
-      .toBeDisabled();
-    await expect.element(picker).toHaveTextContent("Send to: Thread");
-    uploads.mockClear();
-    await pasteImage("environmentId" in saved ? "stale.png" : "legacy.png");
-    await userEvent.keyboard("{Enter}");
-    expect(useWorkstreamDrafts.getState().pendingSends.Blocked).toBeUndefined();
-    expect(uploads).not.toHaveBeenCalled();
-    await picker.click();
-    await page.getByRole("option").filter({ hasText: member.title }).click();
-    await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
-    await vi.waitFor(() => expect(uploads).toHaveBeenCalledTimes(1));
-    await expect.element(picker).toHaveTextContent(`Send to: ${member.title}`);
-    expect(useWorkstreamDrafts.getState().sendTargets.Blocked).toMatchObject({
-      threadId: member.id,
-      environmentId: ENVIRONMENT_ID,
-    });
-    expect(readComposerDraftPrompt(useWorkstreamDrafts.getState().chatDrafts.Blocked!)).toContain(
-      "Keep me",
-    );
-    await expect.element(image).toBeVisible();
-  }
 });
 
 it("a first New worktree send reaches launch while Git status is pending", async () => {
@@ -1372,113 +1264,4 @@ it("F2 right after clicking the open thread's sidebar row still starts its renam
   );
   // The focused surface (a terminal, when one has focus) must not also receive the F2.
   expect(focusedKeys).toEqual([]);
-});
-
-// Last in the file: its second environment leaves app state that later tests in this file would see.
-it("keeps an unsent workstream attachment on its machine through an organizer switch and reload", async () => {
-  await page.viewport(1440, 900);
-  const member = threadWithHistory("workstream-switch", 1);
-  using _environment = installFakeEnvironment([member]);
-  await using cleanup = new AsyncDisposableStack();
-  const before = useWorkstreamDrafts.getState();
-  const state = useWorkstreamState.getState();
-  cleanup.defer(() => {
-    useWorkstreamDrafts.setState(before);
-  });
-  cleanup.defer(() => {
-    useWorkstreamState.setState(state);
-  });
-  using _status = answerRpc("mtalk.workstreams.status", () =>
-    Effect.succeed({
-      mode: "manual",
-      state: "unconfigured",
-      accounts: [],
-      placements: [],
-      model: null,
-      selection: null,
-      unavailableUntil: null,
-    }),
-  );
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    workstreamsEnabled: true,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(createMemoryHistory({ initialEntries: ["/workstreams/Private"] }));
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
-  await expect.element(page.getByText(member.title, { exact: true }).first()).toBeInTheDocument();
-  await updateShellThread(member.id, { tags: ["ws:Private"] });
-  await page.getByLabelText("Send to", { exact: true }).click();
-  await page.getByRole("option").filter({ hasText: member.title }).click();
-  using _uploads = acceptAttachmentUploads();
-  using uploads = vi.spyOn(attachmentEnvironment.createUploadUrl, "run");
-  const destinations = () => uploads.mock.calls.map(([, input]) => input.environmentId);
-  const editor = page.getByTestId("composer-editor");
-  await expect.element(editor).toBeVisible();
-  await userEvent.click(editor);
-  const clipboardData = new DataTransfer();
-  clipboardData.items.add(new File([PNG], "private.png", { type: "image/png" }));
-  editor
-    .element()
-    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-  const id = useWorkstreamDrafts.getState().chatDrafts.Private!;
-  const store = useComposerDraftStore.getState();
-  await vi.waitFor(() => expect(store.getComposerDraft(id)?.persistedAttachments).toHaveLength(1));
-  await vi.waitFor(() => expect(destinations()).toEqual([ENVIRONMENT_ID]));
-
-  const other = EnvironmentId.make("environment-second");
-  const target = new BearerConnectionTarget({
-    environmentId: other,
-    label: "Second",
-    connectionId: "bearer:second",
-  });
-  const registration = new BearerConnectionRegistration({
-    target,
-    profile: new BearerConnectionProfile({
-      environmentId: other,
-      connectionId: target.connectionId,
-      label: target.label,
-      httpBaseUrl: window.location.origin,
-      wsBaseUrl: window.location.origin.replace(/^http/, "ws"),
-    }),
-    credential: new BearerConnectionCredential({ token: "fake" }),
-  });
-  cleanup.defer(async () => {
-    await runAtomCommand(appAtomRegistry, environmentCatalog.remove, other);
-  });
-  expect(
-    (await runAtomCommand(appAtomRegistry, environmentCatalog.register, registration))._tag,
-  ).toBe("Success");
-  await vi.waitFor(() =>
-    expect(useWorkstreamState.getState().machineStatuses.has(other)).toBe(true),
-  );
-  await vi.waitFor(() => expect(readThreadShell(scopeThreadRef(other, member.id))).toBeTruthy());
-  await updateShellThread(member.id, { tags: ["ws:Private"] });
-  await vi.waitFor(() =>
-    expect(readThreadShell(scopeThreadRef(other, member.id))?.source.tags).toEqual(["ws:Private"]),
-  );
-  useWorkstreamState.setState({ organizer: other });
-  const picker = page.getByLabelText(/^Move to /);
-  await vi.waitFor(() => expect(destinations().includes(other) || !!picker.query()).toBe(true));
-  expect(destinations()).toEqual([ENVIRONMENT_ID]);
-  expect(store.getDraftThread(id)?.environmentId).toBe(ENVIRONMENT_ID);
-  await router.navigate({ to: "/workstreams" });
-  await expect.element(picker).not.toBeInTheDocument();
-  await useComposerDraftStore.persist.rehydrate();
-  await useWorkstreamDrafts.persist.rehydrate();
-  await router.navigate({ to: "/workstreams/$workstream", params: { workstream: "Private" } });
-  await expect.element(picker).toBeVisible();
-  expect(store.getComposerDraft(id)?.images[0]?.previewUrl).toMatch(/^data:/);
-  expect(destinations()).toEqual([ENVIRONMENT_ID]);
-  expect(store.getDraftThread(id)?.environmentId).toBe(ENVIRONMENT_ID);
-  await picker.click();
-  await page.getByRole("option", { name: /New thread · new worktree/ }).click();
-  await expect.element(page.getByRole("img", { name: "private.png" })).toBeVisible();
-  await vi.waitFor(() => expect(destinations()).toEqual([ENVIRONMENT_ID, other]));
-  expect(store.getDraftThread(id)?.environmentId).toBe(other);
-  expect(useWorkstreamDrafts.getState().sendTargets.Private).toEqual({ type: "new" });
 });

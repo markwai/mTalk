@@ -108,7 +108,6 @@ function ColumnScreen(props: {
   readonly attached?: boolean;
   readonly animatesPush?: boolean;
   readonly selectedThreadKey?: string | null;
-  readonly selectedWorkstreamName?: string | null;
   readonly selectedPullRequestKey?: string | null;
   readonly selectedIssueKey?: string | null;
   readonly onDismiss: (routeKey: string, native: boolean) => void;
@@ -134,7 +133,6 @@ function ColumnScreen(props: {
     ? {
         presented,
         selectedThreadKey: props.selectedThreadKey ?? null,
-        selectedWorkstreamName: props.selectedWorkstreamName ?? null,
         selectedPullRequestKey: props.selectedPullRequestKey ?? null,
         selectedIssueKey: props.selectedIssueKey ?? null,
       }
@@ -297,22 +295,6 @@ function WorkspaceColumns(
     navigation: props.navigation,
   });
   const threadParams = props.detail.findLast((route) => route.name === "Thread")?.params;
-  const workstreamRoute = props.detail.findLast(
-    (route) =>
-      route.name === "Workstream" ||
-      route.name === "WorkstreamGoals" ||
-      route.name === "WorkstreamUngrouped",
-  );
-  const selectedWorkstreamName =
-    workstreamRoute?.name === "WorkstreamGoals"
-      ? "__goals__"
-      : workstreamRoute?.name === "WorkstreamUngrouped"
-        ? "__ungrouped__"
-        : workstreamRoute?.params &&
-            "name" in workstreamRoute.params &&
-            typeof workstreamRoute.params.name === "string"
-          ? workstreamRoute.params.name
-          : null;
   const pullRequestParams = props.detail.findLast(isPullRequestRoute)?.params;
   const selectedPullRequestKey =
     pullRequestParams &&
@@ -421,7 +403,6 @@ function WorkspaceColumns(
             primary
             footer={deviceType === "pad" ? <WorkspaceTabDock placement="column" /> : undefined}
             selectedThreadKey={selectedThreadKey}
-            selectedWorkstreamName={selectedWorkstreamName}
             selectedPullRequestKey={selectedPullRequestKey}
             selectedIssueKey={selectedIssueKey}
             onDismiss={handleNativeDismiss}

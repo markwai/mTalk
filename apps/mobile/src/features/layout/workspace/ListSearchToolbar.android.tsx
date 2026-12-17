@@ -5,7 +5,6 @@ import { BackHandler, Keyboard } from "react-native";
 import { AppBar } from "../../../components/ui/AppBar";
 import { appBarMenuItemsFromActions } from "../../../components/ui/menuActionItems";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
-import { CompactBrandTitle } from "../../../components/CompactBrandTitle";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import type { SharedSlotTab } from "./navigation-tab-order";
 import { SharedSlotTitle } from "./SharedSlotTitle";
@@ -16,7 +15,7 @@ import { useOpenPullRequestReference } from "../../pull-requests/useOpenPullRequ
 
 /** Pull request and issue search share the thread list's Android header. */
 export function ListSearchToolbar(props: {
-  readonly tab: SharedSlotTab | "workstreams";
+  readonly tab: SharedSlotTab;
   readonly filters?: PullRequestFilterMenu | null;
   readonly onRequestVisibility?: () => void;
 }) {
@@ -67,13 +66,7 @@ export function ListSearchToolbar(props: {
         <WorkspaceConnectionTitle
           grow
           onPress={() => openSettings(navigation, "SettingsEnvironments")}
-          brand={
-            section === "workstreams" ? (
-              <CompactBrandTitle accessibilityLabel={gt`mTalk, Workstreams`} fit />
-            ) : (
-              <SharedSlotTitle tab={section} />
-            )
-          }
+          brand={<SharedSlotTitle tab={section} />}
         />
       }
       search={{
@@ -83,12 +76,7 @@ export function ListSearchToolbar(props: {
           if (section === "pullRequests" && openPullRequestReference(tab.query))
             dispatch({ type: "query", tab: section, query: "" });
         },
-        placeholder:
-          section === "workstreams"
-            ? gt`Search workstreams`
-            : section === "issues"
-              ? gt`Search issues`
-              : gt`Search pull requests`,
+        placeholder: section === "issues" ? gt`Search issues` : gt`Search pull requests`,
         active: searching,
         onOpen: openSearch,
         onClose: closeSearch,

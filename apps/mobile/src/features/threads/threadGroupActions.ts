@@ -14,6 +14,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { readEnvironmentScope } from "../../state/session";
+import { recordMobilePodOptOut } from "../../mtalk/pods/state";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 
 // Native menus and prompts call these outside React, as the web dialog's actions do.
@@ -62,6 +63,15 @@ async function setThreadGroups(changes: ReadonlyArray<GroupChange>) {
       ),
     ),
   );
+  const succeeded = changes.filter((_, index) => results[index]?._tag === "Success");
+  const ungroupedRefs = succeeded
+    .filter(({ group }) => group === null)
+    .map(({ thread }) => ({ environmentId: thread.environmentId, threadId: thread.id }));
+  const groupedRefs = succeeded
+    .filter(({ group }) => group !== null)
+    .map(({ thread }) => ({ environmentId: thread.environmentId, threadId: thread.id }));
+  if (ungroupedRefs.length > 0) void recordMobilePodOptOut(ungroupedRefs, true);
+  if (groupedRefs.length > 0) void recordMobilePodOptOut(groupedRefs, false);
   const failures = results.flatMap((result) => (result._tag === "Failure" ? [result] : []));
   if (failures.length === 0) return;
   const m = await getMessages();

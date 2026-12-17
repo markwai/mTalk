@@ -33,6 +33,7 @@ import {
   ChevronDownIcon,
   CircleCheckIcon,
   EllipsisIcon,
+  MessageSquareTextIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -262,6 +263,10 @@ export function SidebarThreadGroup(props: {
   newThreadDestinations: () => readonly ThreadGroupDestination[];
   onNewThread: (projectRef: ScopedProjectRef) => void;
   tint: ProjectIconColor | undefined;
+  /** Clicking the Pod heading opens (or drafts) its top-level orchestrator chat and expands if collapsed. */
+  onOpenOrchestrator?: () => void;
+  /** True when the user is currently viewing this Pod's orchestrator chat or draft. */
+  isOrchestratorActive?: boolean;
 }) {
   const gt = useGT();
   const { group, active, collapsed, members, id, section } = props.outline;
@@ -354,80 +359,109 @@ export function SidebarThreadGroup(props: {
         setMenuOpen(true);
       }}
     >
-      <button
-        type="button"
-        data-sidebar-row={id}
-        data-sidebar-parent={
-          section === "active" || section === "pinned" ? undefined : `shelf:${section}`
-        }
-        aria-expanded={!collapsed}
-        onClick={props.onToggle}
+      <div
         className={cn(
-          // The count ends where the rows' status icons end. A touch screen shows the menu button beside it.
-          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          active
-            ? "text-sidebar-foreground"
-            : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
+          "flex h-full min-w-0 flex-1 items-center rounded-md",
+          props.isOrchestratorActive
+            ? "bg-sidebar-row-active text-sidebar-foreground"
+            : "hover:bg-sidebar-row-hover",
         )}
       >
-        <ChevronDownIcon
-          className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
-        />
-        {group.icon ? <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" /> : null}
-        <SharedTooltipTrigger
-          render={
-            <span
-              ref={(name) => {
-                if (name === null) return;
-                return observeResize(name, () =>
-                  setCutOffName(name.scrollWidth > name.clientWidth ? group.name : null),
-                );
-              }}
-              className="min-w-0 flex-1 truncate"
-              dir={textDirection(group.name)}
-            />
+        <button
+          type="button"
+          data-sidebar-toggle=""
+          aria-expanded={!collapsed}
+          aria-label={
+            collapsed ? gt`Expand ${{ name: group.name }}` : gt`Collapse ${{ name: group.name }}`
           }
-          label={group.name}
-          align="start"
-          disabled={cutOffName !== group.name || isDragging || menuOpen}
+          onClick={(event) => {
+            event.stopPropagation();
+            props.onToggle();
+          }}
+          className="flex h-full shrink-0 cursor-pointer items-center rounded-s-md ps-1.5 pe-1 text-icon-muted outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          {group.name}
-        </SharedTooltipTrigger>
-        {sharedWake ? (
-          <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-info-foreground">
-            <ClockIcon className="size-3" />
-            {sharedWake}
-          </span>
-        ) : null}
-        {pullRequestCount > 0 ? (
-          <span className="flex shrink-0 items-center gap-0.5 text-xs font-normal text-secondary-label tabular-nums">
-            <PullRequestGlyph.pullRequest aria-hidden className="size-3" />
-            <span aria-hidden>{pullRequestLabel}</span>
-            <span className="sr-only">{gt`Pull requests: ${{ count: pullRequestLabel }}`}</span>
-          </span>
-        ) : null}
-        <span
+          <ChevronDownIcon className={cn("size-3 shrink-0", collapsed && "-rotate-90")} />
+        </button>
+        <button
+          type="button"
+          data-sidebar-row={id}
+          data-sidebar-parent={
+            section === "active" || section === "pinned" ? undefined : `shelf:${section}`
+          }
+          aria-expanded={!collapsed}
+          aria-current={props.isOrchestratorActive ? "page" : undefined}
+          onClick={() => {
+            if (props.onOpenOrchestrator) {
+              if (collapsed) props.onToggle();
+              props.onOpenOrchestrator();
+            } else {
+              props.onToggle();
+            }
+          }}
           className={cn(
-            "flex min-w-3 justify-center text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
-            menuOpen && "not-any-pointer-coarse:opacity-0",
+            // The count ends where the rows' status icons end. A touch screen shows the menu button beside it.
+            "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-e-md ps-1 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            active || props.isOrchestratorActive
+              ? "text-sidebar-foreground"
+              : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
           )}
         >
-          {status ? (
-            <>
-              <TopStatusIcon
-                icon={status.icon}
-                className={status.icon === "waiting" ? "text-info-foreground" : status.className}
+          {group.icon ? <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" /> : null}
+          <SharedTooltipTrigger
+            render={
+              <span
+                ref={(name) => {
+                  if (name === null) return;
+                  return observeResize(name, () =>
+                    setCutOffName(name.scrollWidth > name.clientWidth ? group.name : null),
+                  );
+                }}
+                className="min-w-0 flex-1 truncate"
+                dir={textDirection(group.name)}
               />
-              <span className="sr-only">{status.label}</span>
-            </>
-          ) : (
-            <>
-              {members.length}
-              {props.outline.partial ? "+" : null}
-            </>
-          )}
-        </span>
-      </button>
+            }
+            label={group.name}
+            align="start"
+            disabled={cutOffName !== group.name || isDragging || menuOpen}
+          >
+            {group.name}
+          </SharedTooltipTrigger>
+          {sharedWake ? (
+            <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-info-foreground">
+              <ClockIcon className="size-3" />
+              {sharedWake}
+            </span>
+          ) : null}
+          {pullRequestCount > 0 ? (
+            <span className="flex shrink-0 items-center gap-0.5 text-xs font-normal text-secondary-label tabular-nums">
+              <PullRequestGlyph.pullRequest aria-hidden className="size-3" />
+              <span aria-hidden>{pullRequestLabel}</span>
+              <span className="sr-only">{gt`Pull requests: ${{ count: pullRequestLabel }}`}</span>
+            </span>
+          ) : null}
+          <span
+            className={cn(
+              "flex min-w-3 justify-center text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
+              menuOpen && "not-any-pointer-coarse:opacity-0",
+            )}
+          >
+            {status ? (
+              <>
+                <TopStatusIcon
+                  icon={status.icon}
+                  className={status.icon === "waiting" ? "text-info-foreground" : status.className}
+                />
+                <span className="sr-only">{status.label}</span>
+              </>
+            ) : (
+              <>
+                {members.length}
+                {props.outline.partial ? "+" : null}
+              </>
+            )}
+          </span>
+        </button>
+      </div>
       <Menu
         open={menuOpen}
         onOpenChange={(open) => {
@@ -470,6 +504,20 @@ export function SidebarThreadGroup(props: {
               }
             : {})}
         >
+          {props.onOpenOrchestrator ? (
+            <>
+              <MenuItem
+                onClick={() => {
+                  if (collapsed) props.onToggle();
+                  props.onOpenOrchestrator?.();
+                }}
+              >
+                <MessageSquareTextIcon />
+                <T>Open Pod chat</T>
+              </MenuItem>
+              <MenuSeparator />
+            </>
+          ) : null}
           {destinations.length > 1 ? (
             <MenuSub>
               <MenuSubTrigger>

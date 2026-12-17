@@ -123,18 +123,22 @@ export function installSidebarTree(root: HTMLElement) {
         target = rows.at(-1);
         break;
       case "ArrowRight":
-        if (row.getAttribute("aria-expanded") === "false") row.click();
-        else
+        if (row.getAttribute("aria-expanded") === "false") {
+          (row.parentElement?.querySelector<HTMLElement>("[data-sidebar-toggle]") ?? row).click();
+        } else {
           target = rows.find(
             (candidate) => candidate.dataset.sidebarParent === row.dataset.sidebarRow,
           );
+        }
         break;
       case "ArrowLeft":
-        if (row.getAttribute("aria-expanded") === "true") row.click();
-        else
+        if (row.getAttribute("aria-expanded") === "true") {
+          (row.parentElement?.querySelector<HTMLElement>("[data-sidebar-toggle]") ?? row).click();
+        } else {
           target = rows.find(
             (candidate) => candidate.dataset.sidebarRow === row.dataset.sidebarParent,
           );
+        }
         break;
       // Row handlers own Enter, Space, F2 rename, and the context menu.
       default:

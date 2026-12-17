@@ -182,24 +182,6 @@ export function workspaceSelectionsIn(
   ) {
     next = { ...next, threadsDraft: { key: thread.key, params: thread.params } };
   }
-  const workstreamRoute = routes.findLast(
-    (route) =>
-      route.name === "Workstream" ||
-      route.name === "WorkstreamGoals" ||
-      route.name === "WorkstreamUngrouped",
-  );
-  const workstreamName =
-    workstreamRoute?.name === "WorkstreamGoals"
-      ? "__goals__"
-      : workstreamRoute?.name === "WorkstreamUngrouped"
-        ? "__ungrouped__"
-        : stringParam(workstreamRoute?.params, "name");
-  if (
-    workstreamName &&
-    (next.workstreams?.name !== workstreamName || next.workstreams.key !== workstreamRoute?.key)
-  ) {
-    next = { ...next, workstreams: { name: workstreamName, key: workstreamRoute?.key } };
-  }
   const pullRequestRoute = routes.findLast((route) => route.name === "PullRequest");
   const pullRequest = pullRequestSelection(pullRequestRoute?.params);
   if (
@@ -251,41 +233,11 @@ function keyedPage<Route extends RouteLike>(route: Route): Route & { readonly ke
 
 function detailRoute(
   state: { readonly routes: readonly RouteLike[] },
-  tab: "threads" | "workstreams" | "pullRequests" | "issues",
+  tab: "threads" | "pullRequests" | "issues",
   selections: WorkspaceSelections,
   check: WorkspaceSelectionCheck,
   seedPullRequest?: (identity: Omit<PullRequestSelection, "key">) => object,
 ): RouteLike | undefined {
-  if (tab === "workstreams") {
-    const workstream = selections.workstreams;
-    if (!workstream) return undefined;
-    if (workstream.name === "__goals__") {
-      return (
-        state.routes.find((route) => route.name === "WorkstreamGoals") ?? {
-          key: workstream.key,
-          name: "WorkstreamGoals",
-        }
-      );
-    }
-    if (workstream.name === "__ungrouped__") {
-      return (
-        state.routes.find((route) => route.name === "WorkstreamUngrouped") ?? {
-          key: workstream.key,
-          name: "WorkstreamUngrouped",
-        }
-      );
-    }
-    return (
-      state.routes.find(
-        (route) =>
-          route.name === "Workstream" && stringParam(route.params, "name") === workstream.name,
-      ) ?? {
-        key: workstream.key,
-        name: "Workstream",
-        params: { name: workstream.name },
-      }
-    );
-  }
   if (tab === "threads") {
     const draft = selections.threadsDraft;
     if (draft) {
@@ -370,7 +322,7 @@ export function workspaceTabNavigationState<
   }
   const home = state.routes.find((route) => route.name === "Home") ?? { name: "Home" };
   const detail =
-    options.columns && (tab === "threads" || tab === "workstreams" || tab === "pullRequests")
+    options.columns && (tab === "threads" || tab === "pullRequests")
       ? detailRoute(state, tab, selections, options.check, options.seedPullRequest)
       : undefined;
   const routes = [keyed(home), ...(detail ? [keyedPage(detail)] : []), ...overlays];

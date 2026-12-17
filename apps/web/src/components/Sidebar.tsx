@@ -1,5 +1,10 @@
-import { WorkstreamSelect } from "../mtalk/workstreams/SelectBar";
-import { WorkstreamSwitch, WorkstreamSidebar } from "../mtalk/workstreams/Chrome";
+import { PodSwitch } from "../mtalk/pods/PodSwitch";
+import { recordPodOptOut } from "../mtalk/pods/state";
+import {
+  filterThreadsForPodsView,
+  findPodOrchestrator,
+  isPodOrchestratorThread,
+} from "@t3tools/shared/mtalk/pods";
 import { FleetSidebarResults } from "../mtalk/FleetSidebarResults";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
@@ -95,7 +100,13 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import { type AnyRouter, type HistoryState, useMatches, useRouter } from "@tanstack/react-router";
+import {
+  type AnyRouter,
+  type HistoryState,
+  useLocation,
+  useMatches,
+  useRouter,
+} from "@tanstack/react-router";
 
 import {
   isAtomCommandInterrupted,
@@ -1015,9 +1026,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const composerRef = useComposerHandleContext();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
+  const podsEnabled = useClientSettings((s) => s.workstreamsEnabled);
   const sidebarView = useUiStateStore((s) => s.sidebarView);
-  const showingWorkstreams = workstreamsEnabled && sidebarView === "workstreams";
+  const showingPods = podsEnabled && sidebarView === "pods";
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const activePodDraftGroupId = pathname.startsWith("/pod/")
+    ? decodeURIComponent(pathname.slice("/pod/".length).split("/")[0] ?? "")
+    : null;
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
@@ -1086,7 +1101,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       );
     },
   });
-  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
+  const boringSidebarPref = useClientSettings((settings) => settings.boringSidebarEnabled);
+  const boringSidebarEnabled = showingPods ? false : boringSidebarPref;
   const manualProjectOrder = useClientSettings(
     (settings) => settings.sidebarProjectSortOrder === "manual",
   );
@@ -1214,20 +1230,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const threads = useQuietThreadShells(isSearchingThreads);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
-  const listedThreads =
+  const rawListedThreads =
     promotingDraftThreadKeys.length === 0
-      ? threads.filter(
-          (t) => !workstreamsEnabled || !t.source.tags?.some((tag) => tag.startsWith("ws-lead:")),
-        )
-      : threads
-          .filter(
-            (t) => !workstreamsEnabled || !t.source.tags?.some((tag) => tag.startsWith("ws-lead:")),
-          )
-          .map((thread) =>
-            promotingDraftThreadKeys.includes(threadShellKey(thread))
-              ? asLaunchingThread(thread)
-              : thread,
-          );
+      ? threads
+      : threads.map((thread) =>
+          promotingDraftThreadKeys.includes(threadShellKey(thread))
+            ? asLaunchingThread(thread)
+            : thread,
+        );
+  // Pods tab renders upstream Thread Groups and hosts Pod orchestrators on group headings.
+  // Threads tab stays aligned with upstream's default flat sidebar (no thread groups).
+  const listedThreads = showingPods
+    ? filterThreadsForPodsView(rawListedThreads, true)
+    : rawListedThreads.map((t) => (t.group ? { ...t, group: undefined } : t));
+  const rawThreadByKey = new Map(
+    rawListedThreads.map((thread) => [threadShellKey(thread), thread] as const),
+  );
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -1594,6 +1612,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const orderedThreadKeysRef = useRef(orderedThreadKeys);
   // Read changing maps/sets through refs so streamed events preserve row callbacks.
   const threadByKeyRef = useRef(threadByKey);
+  const rawThreadByKeyRef = useRef(rawThreadByKey);
   const settledThreadKeysRef = useRef(settledThreadKeys);
   const snoozedThreadKeysRef = useRef(snoozedThreadKeys);
 
@@ -1786,11 +1805,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       rangeSelectTo(threadKey, orderedThreadKeysRef.current, openThreadKey);
       return;
     }
-    if (workstreamsEnabled && useThreadSelectionStore.getState().selecting) {
-      event.preventDefault();
-      toggleThreadSelection(threadKey);
-      return;
-    }
     // macOS keeps counting quick clicks across rows, so only the open row's trailing click is a double-click.
     if (routeThreadKey === threadKey) {
       if (isTrailingDoubleClick(event.detail)) return;
@@ -1926,7 +1940,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const settleThreads = (threadKeys: readonly string[]) => {
     const coSettlingKeys = new Set(threadKeys);
     for (const threadKey of threadKeys) {
-      const thread = threadByKeyRef.current.get(threadKey);
+      const thread =
+        rawThreadByKeyRef.current.get(threadKey) ?? threadByKeyRef.current.get(threadKey);
       if (!thread || thread.settledOverride === "settled") continue;
       attemptSettle(scopeThreadRef(thread.environmentId, thread.id), { coSettlingKeys });
     }
@@ -2169,6 +2184,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectGroupsRef.current = projectGroups;
     orderedThreadKeysRef.current = orderedThreadKeys;
     threadByKeyRef.current = threadByKey;
+    rawThreadByKeyRef.current = rawThreadByKey;
     settledThreadKeysRef.current = settledThreadKeys;
     snoozedThreadKeysRef.current = snoozedThreadKeys;
     sectionByThreadKeyRef.current = sectionByThreadKey;
@@ -2417,7 +2433,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       !Object.entries(store.draftThreadsByThreadKey).some(
         ([draftKey, session]) =>
           session.promotedTo == null &&
-          !session.logicalProjectKey?.startsWith("workstream:") &&
           (scopedProjectKeys === null ||
             scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)) &&
           (draftTerminalLabel(session, draftTerminalLabels) !== null ||
@@ -2824,17 +2839,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
       }
       if (group) {
-        await run(
-          setThreadGroup({
-            environmentId: activeThread.environmentId,
-            input: {
-              threadId: activeThread.id,
-              group: group.to,
-              expectedGroup: activeThread.group ?? null,
-            },
-          }),
-          gt`Failed to update the thread group`,
-        );
+        if (
+          await run(
+            setThreadGroup({
+              environmentId: activeThread.environmentId,
+              input: {
+                threadId: activeThread.id,
+                group: group.to,
+                expectedGroup: activeThread.group ?? null,
+              },
+            }),
+            gt`Failed to update the thread group`,
+          )
+        ) {
+          void recordPodOptOut(
+            [{ environmentId: activeThread.environmentId, threadId: activeThread.id }],
+            group.to === null,
+          );
+        }
       }
     })();
   };
@@ -2951,7 +2973,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const count = threadKeys.length;
       const selectionNow = new Date();
       const selectedThreads = threadKeys.flatMap((threadKey) => {
-        const thread = threadByKeyRef.current.get(threadKey);
+        const thread =
+          rawThreadByKeyRef.current.get(threadKey) ?? threadByKeyRef.current.get(threadKey);
         return thread ? [thread] : [];
       });
       const settlingThreads = selectedThreads.filter(
@@ -3303,6 +3326,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         }
         // Search results also reach threads in collapsed shelves, which are not rendered rows.
         const thread =
+          rawThreadByKeyRef.current.get(threadKey) ??
           threadByKeyRef.current.get(threadKey) ??
           searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
         if (!thread) return;
@@ -3679,11 +3703,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
-      <WorkstreamSwitch />
-      {showingWorkstreams ? <WorkstreamSidebar onNewThread={() => handleNewThreadClick()} /> : null}
+      <PodSwitch />
       <SidebarContent
         ref={sidebarContentRef}
-        hidden={showingWorkstreams}
         className={cn(
           "min-h-full",
           // dnd-kit scrolls by the labels that open above the lifted row; a short list must have that room.
@@ -3696,9 +3718,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         )}
         fixedHeader={
           <SidebarGroup className="z-[1]">
-            <WorkstreamSelect />
             <SidebarThreadHeader
-              selectionControl={<WorkstreamSelect control />}
               hasProjects={projectGroups.length > 0}
               projectScope={
                 <SidebarProjectScopeMenu
@@ -3822,10 +3842,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           const mod = isMacPlatform(navigator.platform)
                             ? event.metaKey
                             : event.ctrlKey;
-                          if (
-                            workstreamsEnabled &&
-                            (mod || event.shiftKey || useThreadSelectionStore.getState().selecting)
-                          ) {
+                          if (mod || event.shiftKey) {
                             event.preventDefault();
                             if (event.shiftKey && !mod)
                               rangeSelectTo(key, threadSearchResultKeys, openThreadKey);
@@ -4146,26 +4163,71 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }
                             timestampFormat={timestampFormat}
                             snoozeNow={snoozeNow}
-                            onSnooze={(choice) => void snoozeThreads(outline.members, choice)}
+                            onSnooze={(choice) => {
+                              const orchestrator = findPodOrchestrator(threads, outline.group.id);
+                              const targets = orchestrator
+                                ? [...outline.members, orchestrator]
+                                : outline.members;
+                              void snoozeThreads(targets, choice);
+                            }}
                             onWake={() => {
-                              if (!checkThreadOperations(outline.members, true, messages)) return;
-                              for (const member of outline.members)
+                              const orchestrator = findPodOrchestrator(threads, outline.group.id);
+                              const targets = orchestrator
+                                ? [...outline.members, orchestrator]
+                                : outline.members;
+                              if (!checkThreadOperations(targets, true, messages)) return;
+                              for (const member of targets)
                                 attemptUnsnooze(scopeThreadRef(member.environmentId, member.id));
                             }}
                             onToggle={() => toggleGroup(outline.section, outline.group.id)}
                             onSettle={() => {
-                              if (!checkThreadOperations(outline.members, true, messages)) return;
+                              const orchestrator = findPodOrchestrator(threads, outline.group.id);
+                              const targets = orchestrator
+                                ? [...outline.members, orchestrator]
+                                : outline.members;
+                              if (!checkThreadOperations(targets, true, messages)) return;
                               if (outline.section === "settled") {
-                                for (const member of outline.members)
+                                for (const member of targets)
                                   attemptUnsettle(scopeThreadRef(member.environmentId, member.id));
                               } else {
-                                settleThreads(outline.members.map(threadShellKey));
+                                settleThreads(targets.map(threadShellKey));
                               }
                             }}
+                            onOpenOrchestrator={() => {
+                              if (isMobile) setOpenMobile(false);
+                              const orchestrator = findPodOrchestrator(threads, outline.group.id);
+                              if (orchestrator) {
+                                void router.navigate({
+                                  to: "/$environmentId/$threadId",
+                                  params: buildThreadRouteParams(
+                                    scopeThreadRef(orchestrator.environmentId, orchestrator.id),
+                                  ),
+                                });
+                              } else {
+                                void router.navigate({
+                                  to: "/pod/$groupId",
+                                  params: { groupId: outline.group.id },
+                                });
+                              }
+                            }}
+                            isOrchestratorActive={(() => {
+                              if (activePodDraftGroupId === outline.group.id) return true;
+                              const orchestrator = findPodOrchestrator(threads, outline.group.id);
+                              return (
+                                orchestrator !== null &&
+                                routeThreadKey ===
+                                  scopedThreadKey(
+                                    scopeThreadRef(orchestrator.environmentId, orchestrator.id),
+                                  )
+                              );
+                            })()}
                             newThreadDestinations={() =>
                               threadGroupDestinations({
                                 members: threads.filter(
-                                  (t) => t.group?.id === outline.group.id && t.archivedAt === null,
+                                  (t) =>
+                                    t.group?.id === outline.group.id &&
+                                    t.archivedAt === null &&
+                                    !isPodOrchestratorThread(t),
                                 ),
                                 projectLabel: (projectRef) => {
                                   const key =

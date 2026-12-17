@@ -32,6 +32,7 @@ import {
 } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { toastManager } from "./ui/toast";
+import { recordPodOptOut } from "../mtalk/pods/state";
 import { ThreadGroupIcon } from "./ProjectFavicon";
 
 // The full Lucide set loads only when a group is edited.
@@ -99,6 +100,15 @@ export function useSetThreadGroups() {
         }),
       ),
     );
+    const succeeded = changes.filter((_, index) => results[index]?._tag === "Success");
+    const ungroupedRefs = succeeded
+      .filter(({ group }) => group === null)
+      .map(({ thread }) => ({ environmentId: thread.environmentId, threadId: thread.id }));
+    const groupedRefs = succeeded
+      .filter(({ group }) => group !== null)
+      .map(({ thread }) => ({ environmentId: thread.environmentId, threadId: thread.id }));
+    if (ungroupedRefs.length > 0) void recordPodOptOut(ungroupedRefs, true);
+    if (groupedRefs.length > 0) void recordPodOptOut(groupedRefs, false);
     const failed = results.find((result) => result._tag === "Failure");
     if (failed) {
       toastManager.add({

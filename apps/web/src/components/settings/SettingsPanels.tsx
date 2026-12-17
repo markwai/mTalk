@@ -1,4 +1,3 @@
-import { OrganizerSettings } from "../../mtalk/workstreams/OrganizerSettings";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
@@ -947,23 +946,6 @@ export function GeneralSettingsPanel() {
 
       <SettingsSection id="sidebar" title={gt`Sidebar`}>
         <SidebarNavigationSettings />
-        <SettingsRow
-          {...setting("workstreams")}
-          description={
-            <T>
-              Group related threads and pull requests on this device. Organizer settings apply to
-              each connected machine.
-            </T>
-          }
-          control={
-            <Switch
-              checked={settings.workstreamsEnabled}
-              onCheckedChange={(workstreamsEnabled) => updateSettings({ workstreamsEnabled })}
-              aria-label={gt`Workstreams`}
-            />
-          }
-        />
-        {settings.workstreamsEnabled ? <OrganizerSettings /> : null}
         <SettingsRow
           {...setting("project-grouping")}
           description={<T>Combine matching repositories across environments.</T>}

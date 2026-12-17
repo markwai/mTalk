@@ -165,7 +165,7 @@ describe("uiStateStore persistence", () => {
 
   it("persists raw UI preferences including thread visit markers", () => {
     const state = makeUiState({
-      sidebarView: "workstreams",
+      sidebarView: "pods",
       projectExpandedById: {
         logical: false,
       },
@@ -182,7 +182,7 @@ describe("uiStateStore persistence", () => {
       localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}",
     ) as PersistedUiState;
     expect(persisted).toEqual({
-      sidebarView: "workstreams",
+      sidebarView: "pods",
       projectExpandedById: {
         logical: false,
       },

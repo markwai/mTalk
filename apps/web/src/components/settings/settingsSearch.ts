@@ -21,6 +21,7 @@ import type { ResolvedSettingsScope } from "./settingsScope";
 export type SettingsPath =
   | "/settings/projects"
   | "/settings/general"
+  | "/settings/pods"
   | "/settings/diagnostics"
   | "/settings/voice"
   | "/settings/appearance"
@@ -111,6 +112,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
+  "/settings/pods": msg("Pods"),
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
   "/settings/diffs": msg("Diffs & pull requests"),
@@ -154,6 +156,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     headingHidden: true,
     paths: [
       "/settings/general",
+      "/settings/pods",
       "/settings/appearance",
       "/settings/chat",
       "/settings/diffs",
@@ -538,10 +541,22 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["mTalk", msg("Check for updates")],
   },
   {
-    id: "workstreams",
-    title: msg("Workstreams"),
-    to: "/settings/general",
-    searchTerms: [msg("Sidebar"), msg("Briefs"), msg("Organizer model")],
+    id: "pods-enabled",
+    title: msg("Enable Pods"),
+    to: "/settings/pods",
+    searchTerms: [msg("Sidebar"), msg("Groups"), msg("Orchestrator"), msg("Workstreams")],
+  },
+  {
+    id: "pods-tint",
+    title: msg("Pod color background"),
+    to: "/settings/pods",
+    searchTerms: [msg("Tint"), msg("Color"), msg("Groups"), msg("Sidebar")],
+  },
+  {
+    id: "pods-auto-group-now",
+    title: msg("Auto-group now"),
+    to: "/settings/pods",
+    searchTerms: [msg("Auto"), msg("Manual"), msg("Organizer model"), msg("Topic grouping")],
   },
   {
     id: "recent-changes",
@@ -1818,6 +1833,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/diagnostics": "environment",
   "/settings/projects": "project",
   "/settings/general": null,
+  "/settings/pods": null,
   "/settings/voice": null,
   "/settings/appearance": null,
   "/settings/chat": null,

@@ -1,4 +1,4 @@
-import { cheapModelStatus } from "../mtalk/workstreams/cheapModels.ts";
+import { cheapModelStatus } from "../mtalk/pods/cheapModels.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
