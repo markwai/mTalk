@@ -235,7 +235,7 @@ export const make = Effect.gen(function* () {
                 !custom &&
                 response.status === 404 &&
                 "assetDirectory" in input &&
-                /^\/assets\/[^/]+-[\w-]{8}\.[^/]+$/.test(new URL(request.url).pathname)
+                /^\/assets\/[^/]+-[\w-]{8,}\.[^/]+$/.test(new URL(request.url).pathname)
               ) {
                 response = await runPromise(
                   serveDesktopAsset(request, input.assetDirectory, false),

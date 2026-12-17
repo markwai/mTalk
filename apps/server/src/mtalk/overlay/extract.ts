@@ -126,7 +126,11 @@ async function preservePreviousHashedAssets(input: {
     if (preferHardlink) {
       await NodeFSP.link(src, dst).catch(() => NodeFSP.copyFile(src, dst).catch(() => undefined));
     } else {
-      await NodeFSP.copyFile(src, dst).catch(() => undefined);
+      // Avoid `fs.promises.copyFile` on `app.asar`: Electron's asar wrapper calls synchronous
+      // `copyFileOut` into `os.tmpdir()` and leaks those temp files.
+      await NodeFSP.readFile(src)
+        .then((bytes) => NodeFSP.writeFile(dst, bytes))
+        .catch(() => undefined);
     }
   }
 }
