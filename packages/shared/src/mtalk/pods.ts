@@ -54,19 +54,6 @@ export function filterThreadsForPodsView<
   );
 }
 
-export function podOrchestratorGroupId(thread: {
-  readonly id?: string | undefined;
-  readonly group?: { readonly id: string } | null | undefined;
-}): string | null {
-  if (thread.group?.id) return thread.group.id;
-  if (thread.id?.startsWith(POD_ORCHESTRATOR_ID_PREFIX)) {
-    const rest = thread.id.slice(POD_ORCHESTRATOR_ID_PREFIX.length).trim();
-    const id = rest.split(":")[0]?.trim() ?? "";
-    if (id.length > 0) return id;
-  }
-  return null;
-}
-
 export function podOrchestratorThreadId(groupId: string, suffix?: string): string {
   return suffix
     ? `${POD_ORCHESTRATOR_ID_PREFIX}${groupId}:${suffix}`

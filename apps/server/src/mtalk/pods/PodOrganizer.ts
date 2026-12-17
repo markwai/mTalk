@@ -1,5 +1,6 @@
 import {
   type EnvironmentId,
+  type PodCandidateThread,
   PodError,
   type PodOrganizeInput,
   type PodOrganizeResult,
@@ -34,7 +35,7 @@ import * as ProviderRegistry from "../../provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as SourceControl from "../../sourceControl/SourceControlProviderRegistry.ts";
 import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
-import { PodDb } from "./PodDb.ts";
+import { PodDb, type StoredPodPlacement } from "./PodDb.ts";
 import { cheapModelStatus, modelKey, signedInAccounts } from "./cheapModels.ts";
 import { readPodDigests } from "./podDigests.ts";
 import { POD_ORGANIZE_INSTRUCTIONS, PodOrganizeModelOutput } from "./podPrompts.ts";
@@ -57,6 +58,37 @@ function isQuotaRejection(error: unknown): boolean {
     error = error.cause;
   }
   return false;
+}
+
+/**
+ * Reconciles stored auto-placements against current thread groups. Only a placement previously
+ * observed applied (`confirmed = true`) is promoted to an opt-out when ungrouped; unconfirmed
+ * placements that were skipped, failed, or raced are deleted without opting out the thread.
+ */
+export function reconcilePodPlacements(
+  prevPlacements: ReadonlyMap<string, StoredPodPlacement>,
+  threadByKey: ReadonlyMap<string, Pick<PodCandidateThread, "group">>,
+): {
+  readonly optOut: ReadonlyArray<string>;
+  readonly remove: ReadonlyArray<string>;
+  readonly confirm: ReadonlyArray<string>;
+} {
+  const optOut: string[] = [];
+  const remove: string[] = [];
+  const confirm: string[] = [];
+  for (const [key, prev] of prevPlacements) {
+    const current = threadByKey.get(key);
+    if (!current) continue;
+    if (current.group === null) {
+      if (prev.confirmed) optOut.push(key);
+      else remove.push(key);
+    } else if (current.group.id === prev.groupId) {
+      if (!prev.confirmed) confirm.push(key);
+    } else {
+      remove.push(key);
+    }
+  }
+  return { optOut, remove, confirm };
 }
 
 export class PodOrganizer extends Context.Service<
@@ -156,26 +188,17 @@ export const make = Effect.gen(function* () {
     }
 
     return yield* Effect.gen(function* () {
-      // Reconcile user overrides: only infer an opt-out after a placement was observed applied
-      // (`confirmed = true`), so skipped, failed, or raced mutations never opt out a thread.
       const prevPlacements = yield* store(() => db.allPlacements());
       const threadByKey = new Map(input.threads.map((t) => [podThreadKey(t), t]));
-      for (const [key, prev] of prevPlacements) {
-        const current = threadByKey.get(key);
-        if (!current) continue;
-        if (current.group === null) {
-          if (prev.confirmed) {
-            yield* store(() => db.setOptOut([key], true, now));
-          } else {
-            yield* store(() => db.deletePlacement(key));
-          }
-        } else if (current.group.id === prev.groupId) {
-          if (!prev.confirmed) {
-            yield* store(() => db.confirmPlacement(key));
-          }
-        } else {
-          yield* store(() => db.deletePlacement(key));
-        }
+      const reconciled = reconcilePodPlacements(prevPlacements, threadByKey);
+      if (reconciled.optOut.length > 0) {
+        yield* store(() => db.setOptOut(reconciled.optOut, true, now));
+      }
+      for (const key of reconciled.remove) {
+        yield* store(() => db.deletePlacement(key));
+      }
+      for (const key of reconciled.confirm) {
+        yield* store(() => db.confirmPlacement(key));
       }
 
       const optedOutKeys = yield* store(() => db.optedOutKeys());

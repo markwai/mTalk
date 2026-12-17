@@ -2,8 +2,10 @@ import type {
   EnvironmentId,
   OrchestrationV2AppThread,
   OrchestrationV2ThreadShell,
+  ThreadGroup,
 } from "@t3tools/contracts";
 import { isPodOrchestratorThread, visiblePodPrs } from "@t3tools/shared/mtalk/pods";
+import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -34,9 +36,68 @@ function sanitizeContextField(value: string): string {
     .trim();
 }
 
-function formatThreadLink(environmentId: EnvironmentId, threadId: string, title: string): string {
-  const safeTitle = sanitizeContextField(title).replace(/[[\]]/g, (ch) => `\\${ch}`);
-  return `[${safeTitle}](t3-thread://v2/${environmentId}/${threadId})`;
+export function formatPodOrchestratorContext(input: {
+  readonly group: ThreadGroup;
+  readonly environmentId: EnvironmentId | null;
+  readonly members: ReadonlyArray<{
+    readonly shell: Pick<
+      OrchestrationV2ThreadShell,
+      | "id"
+      | "title"
+      | "branch"
+      | "settledAt"
+      | "snoozedUntil"
+      | "pendingRuntimeRequest"
+      | "activityRunStatus"
+      | "status"
+      | "pullRequests"
+    >;
+    readonly projectTitle: string;
+  }>;
+}): string {
+  const lines = input.members.map(({ shell, projectTitle }) => {
+    const projectLabel = sanitizeContextField(projectTitle);
+    const prs = visiblePodPrs(shell.pullRequests ?? [])
+      .map((pr) => `#${pr.number}(${sanitizeContextField(pr.snapshot?.state ?? "open")})`)
+      .join(", ");
+    const safeTitle = sanitizeContextField(shell.title);
+    const link = input.environmentId
+      ? formatThreadLink({ environmentId: input.environmentId, threadId: shell.id }, safeTitle)
+      : safeTitle;
+    const parts = [
+      `- ${link}`,
+      `threadId=${sanitizeContextField(shell.id)}`,
+      `status=${memberStatus(shell as OrchestrationV2ThreadShell)}`,
+      `project=${projectLabel}`,
+      ...(shell.branch ? [`branch=${sanitizeContextField(shell.branch)}`] : []),
+      ...(prs ? [`prs=${prs}`] : []),
+    ];
+    return parts.join(" | ");
+  });
+
+  const safeGroupName = sanitizeContextField(input.group.name);
+  const safeGroupId = sanitizeContextField(input.group.id);
+  const memberBlock =
+    lines.length > 0
+      ? lines.join("\n")
+      : "- (No local member threads in this Pod yet. Use `t3_thread_list` across linked environments if members live on another machine.)";
+
+  return [
+    `<mtalk_pod_orchestrator>`,
+    `You are the top-level orchestrator for Pod "${safeGroupName}" (groupId: ${safeGroupId}).`,
+    ``,
+    `## Local Pod members (${input.members.length})`,
+    memberBlock,
+    ``,
+    `## Orchestrator guidance`,
+    `- Read member threads with \`t3_thread_read\` before summarizing or acting on them.`,
+    `- Send follow-ups or steer member threads with \`t3_thread_send\`; check status first before interrupting a busy thread.`,
+    `- Start new parallel work with \`t3_thread_launch\` (threads you launch automatically join this Pod).`,
+    `- Organize, settle, or group threads with \`t3_thread_organize\` and \`t3_thread_group\`.`,
+    `- If this Pod spans linked Macs, check \`t3_environment_links\` and \`t3_thread_list\` with \`environmentId\`.`,
+    `- Always cite member threads using their markdown \`link\` verbatim so the user can open them beside this chat.`,
+    `</mtalk_pod_orchestrator>`,
+  ].join("\n");
 }
 
 /**
@@ -79,49 +140,12 @@ export const buildPodOrchestratorTurnContext = Effect.fn("Pods.orchestratorTurnC
           !isPodOrchestratorThread(shell),
       )
       .toSorted((a, b) => Number(a.settledAt != null) - Number(b.settledAt != null))
-      .slice(0, MAX_CONTEXT_MEMBERS);
+      .slice(0, MAX_CONTEXT_MEMBERS)
+      .map((shell) => ({
+        shell,
+        projectTitle: projectById.get(shell.projectId)?.title ?? "No project",
+      }));
 
-    const lines = members.map((shell) => {
-      const project = projectById.get(shell.projectId);
-      const projectLabel = sanitizeContextField(project ? project.title : "No project");
-      const prs = visiblePodPrs(shell.pullRequests ?? [])
-        .map((pr) => `#${pr.number}(${sanitizeContextField(pr.snapshot?.state ?? "open")})`)
-        .join(", ");
-      const link = environmentId
-        ? formatThreadLink(environmentId, shell.id, shell.title)
-        : sanitizeContextField(shell.title);
-      const parts = [
-        `- ${link}`,
-        `threadId=${shell.id}`,
-        `status=${memberStatus(shell)}`,
-        `project=${projectLabel}`,
-        ...(shell.branch ? [`branch=${sanitizeContextField(shell.branch)}`] : []),
-        ...(prs ? [`prs=${prs}`] : []),
-      ];
-      return parts.join(" | ");
-    });
-
-    const safeGroupName = sanitizeContextField(group.name);
-    const memberBlock =
-      lines.length > 0
-        ? lines.join("\n")
-        : "- (No local member threads in this Pod yet. Use `t3_thread_list` across linked environments if members live on another machine.)";
-
-    return [
-      `<mtalk_pod_orchestrator>`,
-      `You are the top-level orchestrator for Pod "${safeGroupName}" (groupId: ${group.id}).`,
-      ``,
-      `## Local Pod members (${members.length})`,
-      memberBlock,
-      ``,
-      `## Orchestrator guidance`,
-      `- Read member threads with \`t3_thread_read\` before summarizing or acting on them.`,
-      `- Send follow-ups or steer member threads with \`t3_thread_send\`; check status first before interrupting a busy thread.`,
-      `- Start new parallel work with \`t3_thread_launch\` (threads you launch automatically join this Pod).`,
-      `- Organize, settle, or group threads with \`t3_thread_organize\` and \`t3_thread_group\`.`,
-      `- If this Pod spans linked Macs, check \`t3_environment_links\` and \`t3_thread_list\` with \`environmentId\`.`,
-      `- Always cite member threads using their markdown \`link\` verbatim so the user can open them beside this chat.`,
-      `</mtalk_pod_orchestrator>`,
-    ].join("\n");
+    return formatPodOrchestratorContext({ group, environmentId, members });
   },
 );
