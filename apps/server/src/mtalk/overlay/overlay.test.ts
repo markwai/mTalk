@@ -163,7 +163,8 @@ describe("mTalk split-updater overlay core", () => {
         /Invalid overlay trialId/i,
       );
 
-      // A tampered manifest with mismatched trialId or empty list must NEVER delete backed-up live DBs.
+      // A tampered manifest (empty list or mismatched trialId) must NEVER delete live DBs,
+      // even for a DB that has no backup directory on disk.
       const keepManifestPath = NodePath.join(
         overlayDbBackupRoot(baseDir, shellBuildId),
         "manifest-trial-keep.json",
@@ -175,6 +176,25 @@ describe("mTalk split-updater overlay core", () => {
       });
       await restoreOverlayDatabases(baseDir, shellBuildId, "trial-keep");
       expect(NodeFS.existsSync(NodePath.join(userData, MTALK_TRIAL_DB_FILES[0]))).toBe(true);
+
+      const secondDb = MTALK_TRIAL_DB_FILES[1];
+      NodeFS.rmSync(
+        NodePath.join(
+          overlayDbBackupRoot(baseDir, shellBuildId),
+          secondDb,
+          "runtime",
+          "db-backup",
+          "trial-keep",
+        ),
+        { recursive: true, force: true },
+      );
+      await writeJsonFileAtomic(keepManifestPath, {
+        schemaVersion: 1,
+        trialId: "trial-wrong",
+        existingDatabases: [],
+      });
+      await restoreOverlayDatabases(baseDir, shellBuildId, "trial-keep");
+      expect(NodeFS.existsSync(NodePath.join(userData, secondDb))).toBe(true);
     } finally {
       NodeFS.rmSync(baseDir, { recursive: true, force: true });
     }

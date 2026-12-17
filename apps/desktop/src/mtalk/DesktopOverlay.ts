@@ -85,6 +85,8 @@ const TRIAL_POLL_INTERVAL = Duration.millis(150);
 const WATCHER_FALLBACK_INTERVAL = Duration.seconds(2);
 const REVERT_READY_TIMEOUT = Duration.seconds(30);
 const INCOMPATIBLE_DATABASE_EXIT_CODE = 76;
+const RECENT_GENERATION_PRUNE_GRACE_MS = 10 * 60 * 1000;
+const CLAIMED_REQUEST_PREFIX = "request.claimed-";
 
 export interface OverlayClientSource {
   readonly assetDirectory: string;
@@ -244,6 +246,7 @@ async function pruneOldOverlays(input: {
   readonly baseDir: string;
   readonly shellBuildId: string;
   readonly keepGenerationIds: ReadonlySet<string>;
+  readonly nowMs: number;
 }): Promise<void> {
   const overlaysRoot = NodePath.join(input.baseDir, MTALK_OVERLAY_ROOT_DIRNAME);
   if (!NodeFS.existsSync(overlaysRoot)) return;
@@ -263,7 +266,8 @@ async function pruneOldOverlays(input: {
   }
 
   // Within the current shell root, keep active + previous/queued generations (at most 2).
-  // Never prune in-flight `*.staging-*` directories.
+  // Never prune in-flight `*.staging-*` directories or recently created generations that a
+  // concurrent stager may have just renamed before writing `request.json`.
   const shellRoot = overlayShellRoot(input.baseDir, input.shellBuildId);
   const entries = await NodeFSP.readdir(shellRoot, { withFileTypes: true }).catch(() => []);
   const genDirs: Array<{
@@ -278,7 +282,9 @@ async function pruneOldOverlays(input: {
     if (input.keepGenerationIds.has(genId)) continue;
     const fullPath = NodePath.join(shellRoot, entry.name);
     const stat = await NodeFSP.stat(fullPath).catch(() => null);
-    genDirs.push({ name: entry.name, fullPath, mtimeMs: stat?.mtimeMs ?? 0 });
+    const mtimeMs = stat?.mtimeMs ?? 0;
+    if (mtimeMs > 0 && input.nowMs - mtimeMs < RECENT_GENERATION_PRUNE_GRACE_MS) continue;
+    genDirs.push({ name: entry.name, fullPath, mtimeMs });
   }
   genDirs.sort((a, b) => b.mtimeMs - a.mtimeMs);
   const maxExtras = Math.max(0, 2 - input.keepGenerationIds.size);
@@ -657,9 +663,12 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
             MTALK_OVERLAY_META_FILE,
           ),
         );
-        const failedIds = candidateMeta
-          ? [pendingTrial.candidateId, overlayBaseGenerationId(candidateMeta)]
-          : [pendingTrial.candidateId];
+        const failedIds =
+          candidateMeta &&
+          typeof candidateMeta.releaseTag === "string" &&
+          typeof candidateMeta.appCodeBuildId === "string"
+            ? [pendingTrial.candidateId, overlayBaseGenerationId(candidateMeta)]
+            : [pendingTrial.candidateId];
         yield* tryFs("record failed generation", () =>
           recordFailedGeneration(
             environment.baseDir,
@@ -680,21 +689,37 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         yield* tryFs("remove rolled-back trial record", () =>
           NodeFSP.rm(trialPath, { force: true }),
         ).pipe(Effect.ignore);
-        // Only clear `request.json` if it still belongs to the interrupted trial (never drop a newer queued update).
-        const reqPath = overlayRequestPath(environment.baseDir, shellBuildId);
-        const queuedForCheck = yield* tryFs("read request during boot rollback", () =>
-          readJsonFile<MtalkOverlayRequest>(reqPath),
-        ).pipe(Effect.orElseSucceed(() => null));
-        if (
-          Boolean(queuedForCheck?.requestId) &&
-          queuedForCheck?.requestId === pendingTrial.requestId
-        ) {
-          yield* tryFs("remove interrupted request", () =>
-            NodeFSP.rm(reqPath, { force: true }),
-          ).pipe(Effect.ignore);
-        }
+        // Remove any leftover claimed-request file belonging to the interrupted trial.
+        yield* tryFs("clean interrupted claimed requests", async () => {
+          const shellDir = overlayShellRoot(environment.baseDir, shellBuildId);
+          const entries = await NodeFSP.readdir(shellDir, { withFileTypes: true }).catch(() => []);
+          for (const entry of entries) {
+            if (!entry.isFile() || !entry.name.startsWith(CLAIMED_REQUEST_PREFIX)) continue;
+            const claimedPath = NodePath.join(shellDir, entry.name);
+            const claimedReq = await readJsonFile<MtalkOverlayRequest>(claimedPath);
+            if (!claimedReq || claimedReq.requestId === pendingTrial.requestId) {
+              await NodeFSP.rm(claimedPath, { force: true }).catch(() => undefined);
+            }
+          }
+        }).pipe(Effect.ignore);
       }
     }
+
+    // Recover any orphaned `request.claimed-*.json` from an Electron crash before `trial.json` was written.
+    const reqPath = overlayRequestPath(environment.baseDir, shellBuildId);
+    yield* tryFs("recover orphaned claimed requests", async () => {
+      const shellDir = overlayShellRoot(environment.baseDir, shellBuildId);
+      const entries = await NodeFSP.readdir(shellDir, { withFileTypes: true }).catch(() => []);
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.startsWith(CLAIMED_REQUEST_PREFIX)) continue;
+        const claimedPath = NodePath.join(shellDir, entry.name);
+        if (!NodeFS.existsSync(reqPath)) {
+          await NodeFSP.rename(claimedPath, reqPath).catch(() => undefined);
+        } else {
+          await NodeFSP.rm(claimedPath, { force: true }).catch(() => undefined);
+        }
+      }
+    }).pipe(Effect.ignore);
 
     const currentShellRoot = overlayShellRoot(environment.baseDir, shellBuildId);
     if (hasOverlayDatabaseBackupsSync(currentShellRoot)) {
@@ -733,11 +758,13 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
       keepIds.add(queuedRequest.generationId);
     }
 
+    const bootNowMs = yield* Clock.currentTimeMillis;
     yield* tryFs("prune old overlays", () =>
       pruneOldOverlays({
         baseDir: environment.baseDir,
         shellBuildId,
         keepGenerationIds: keepIds,
+        nowMs: bootNowMs,
       }),
     ).pipe(Effect.ignore);
     return true;
@@ -914,18 +941,14 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
   const processActivateRequest = Effect.fn("desktop.overlay.processActivate")(function* (
     backend: DesktopBackendInstance,
     request: MtalkOverlayRequest,
-    reqPath: string,
+    claimedReqPath: string,
   ) {
-    // Only delete `request.json` if it still carries this request's ID so a newer concurrently
-    // staged update is never discarded.
+    // `claimedReqPath` is exclusively owned by this invocation (atomically renamed from `request.json`),
+    // so removing it can never discard a concurrently staged newer `request.json`.
     const removeRequest = () =>
-      tryFs("remove consumed overlay request", async () => {
-        const currentReq = await readJsonFile<MtalkOverlayRequest>(reqPath);
-        if (currentReq && currentReq.requestId !== request.requestId) {
-          return;
-        }
-        await NodeFSP.rm(reqPath, { force: true });
-      }).pipe(Effect.ignore);
+      tryFs("remove claimed overlay request", () =>
+        NodeFSP.rm(claimedReqPath, { force: true }),
+      ).pipe(Effect.ignore);
 
     const generationId = request.generationId?.trim();
     if (!generationId || !isValidOverlayGenerationId(generationId)) {
@@ -1456,11 +1479,13 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
           ) {
             keepIds.add(pendingNextReq.generationId);
           }
+          const commitNowMs = yield* Clock.currentTimeMillis;
           yield* tryFs("prune old overlays after commit", () =>
             pruneOldOverlays({
               baseDir: environment.baseDir,
               shellBuildId,
               keepGenerationIds: keepIds,
+              nowMs: commitNowMs,
             }),
           ).pipe(Effect.ignore);
 
@@ -1507,23 +1532,42 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         if (isDisabledForService() || recoveryBlocked) return;
         const reqPath = overlayRequestPath(environment.baseDir, shellBuildId);
         if (!NodeFS.existsSync(reqPath)) return;
-        const request = yield* tryFs("read overlay request", () =>
-          readJsonFile<MtalkOverlayRequest>(reqPath),
+        // Atomically claim `request.json` via rename so a concurrent stager writing a newer
+        // `request.json` never races with this invocation's cleanup.
+        const claimedPath = NodePath.join(
+          overlayShellRoot(environment.baseDir, shellBuildId),
+          `${CLAIMED_REQUEST_PREFIX}${process.pid}-${NodeCrypto.randomBytes(4).toString("hex")}.json`,
+        );
+        const claimed = yield* tryFs("claim overlay request", () =>
+          NodeFSP.rename(reqPath, claimedPath),
+        ).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+        if (!claimed) return;
+        const request = yield* tryFs("read claimed overlay request", () =>
+          readJsonFile<MtalkOverlayRequest>(claimedPath),
         ).pipe(Effect.orElseSucceed(() => null));
-        if (!request || request.schemaVersion !== 1) {
-          yield* tryFs("remove invalid overlay request", () =>
-            NodeFSP.rm(reqPath, { force: true }),
+        if (
+          !request ||
+          request.schemaVersion !== 1 ||
+          typeof request.requestId !== "string" ||
+          request.requestId.trim().length === 0 ||
+          (request.action !== "activate" && request.action !== "revert")
+        ) {
+          yield* tryFs("remove invalid claimed overlay request", () =>
+            NodeFSP.rm(claimedPath, { force: true }),
           ).pipe(Effect.ignore);
           return;
         }
 
         if (request.action === "revert") {
-          yield* tryFs("remove revert request", () => NodeFSP.rm(reqPath, { force: true })).pipe(
-            Effect.ignore,
-          );
+          yield* tryFs("remove claimed revert request", () =>
+            NodeFSP.rm(claimedPath, { force: true }),
+          ).pipe(Effect.ignore);
           yield* runRevert(backend, request.requestId);
         } else {
-          yield* processActivateRequest(backend, request, reqPath);
+          yield* processActivateRequest(backend, request, claimedPath);
         }
       }),
     );

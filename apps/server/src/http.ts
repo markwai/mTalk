@@ -982,6 +982,11 @@ const SPA_FRAME_HEADERS = {
   "X-Frame-Options": "DENY",
 };
 
+export function isStaticAssetRequestPath(staticRelativePath: string): boolean {
+  const posixPath = staticRelativePath.replaceAll("\\", "/");
+  return posixPath === "assets" || posixPath.startsWith("assets/");
+}
+
 const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
   function* (immutableBuildAssets: ReadonlySet<string>) {
     const request = yield* HttpServerRequest.HttpServerRequest;
@@ -1053,7 +1058,7 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
 
     let opened = yield* openStaticFile(filePath);
     if (!opened) {
-      if (staticRelativePath === "assets" || staticRelativePath.startsWith("assets/")) {
+      if (isStaticAssetRequestPath(staticRelativePath)) {
         return HttpServerResponse.text("Not Found", { status: 404 });
       }
       filePath = path.resolve(staticRoot, "index.html");

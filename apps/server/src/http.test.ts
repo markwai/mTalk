@@ -53,7 +53,12 @@ import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 
-import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
+import {
+  assetResponseHeaders,
+  assetFileResponse,
+  downloadContentDisposition,
+  isStaticAssetRequestPath,
+} from "./http.ts";
 import * as ServerHttp from "./http.ts";
 
 describe("MCP app asset responses", () => {
@@ -1586,5 +1591,16 @@ describe("downloadContentDisposition", () => {
   it("quotes plain names and strips quotes and control characters", () => {
     expect(downloadContentDisposition("report.pdf")).toBe('attachment; filename="report.pdf"');
     expect(downloadContentDisposition('we"ird\n.pdf')).toBe('attachment; filename="we_ird_.pdf"');
+  });
+});
+
+describe("isStaticAssetRequestPath", () => {
+  it("matches POSIX and Windows normalized asset paths without matching SPA routes", () => {
+    expect(isStaticAssetRequestPath("assets")).toBe(true);
+    expect(isStaticAssetRequestPath("assets/index-12345678.js")).toBe(true);
+    expect(isStaticAssetRequestPath("assets\\index-12345678.js")).toBe(true);
+    expect(isStaticAssetRequestPath("assets\\nested\\chunk.css")).toBe(true);
+    expect(isStaticAssetRequestPath("assets-overview")).toBe(false);
+    expect(isStaticAssetRequestPath("settings/general")).toBe(false);
   });
 });

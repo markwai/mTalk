@@ -171,13 +171,33 @@ describe("DesktopOverlay supervisor", () => {
       NodeFS.mkdirSync(resourcesPath, { recursive: true });
       const shell = seedShellStamp(resourcesPath);
       const genId = "fleet-20261216-020000-appcode";
+      const concurrentGenId = "fleet-20261216-020500-appcode";
       seedOverlayGen(baseDir, shell, genId, "fleet-20261216-020000");
+      let concurrentStagedDir: string | null = null;
 
       const dbActions: Array<string> = [];
       let trialClearedBeforeDiscard: boolean | null = null;
       const dbRunner: BundledDbRunner = {
         run: async (action) => {
           dbActions.push(action);
+          if (action === "blocker") {
+            // Simulate a concurrent stager writing a newer generation + request while this
+            // claimed request is in flight: both must survive commit cleanup and pruning.
+            concurrentStagedDir = seedOverlayGen(
+              baseDir,
+              shell,
+              concurrentGenId,
+              "fleet-20261216-020500",
+            );
+            await writeJsonFileAtomic(overlayRequestPath(baseDir, shell.shellBuildId), {
+              schemaVersion: 1,
+              requestId: "req-queued-2",
+              action: "activate",
+              generationId: concurrentGenId,
+              releaseTag: "fleet-20261216-020500",
+              requestedAt: "2026-12-16T02:05:00.000Z",
+            });
+          }
           if (action === "discard") {
             const trialFile = overlayTrialPath(baseDir, shell.shellBuildId);
             const exists = NodeFS.existsSync(trialFile);
@@ -277,6 +297,12 @@ describe("DesktopOverlay supervisor", () => {
         expect(dbActions).toEqual(["blocker", "backup", "discard"]);
         expect(trialClearedBeforeDiscard).toBe(true);
         expect(NodeFS.existsSync(overlayTrialPath(baseDir, shell.shellBuildId))).toBe(false);
+        expect(
+          readJsonFileSync<{ readonly requestId?: string }>(
+            overlayRequestPath(baseDir, shell.shellBuildId),
+          )?.requestId,
+        ).toBe("req-queued-2");
+        expect(concurrentStagedDir !== null && NodeFS.existsSync(concurrentStagedDir)).toBe(true);
         // Post-commit crashes must NOT be claimed by the completed trial so DesktopBackendManager auto-restarts.
         expect(committedLaunchClaimExit).toBeDefined();
         const postCommitClaimed = yield* committedLaunchClaimExit!({
@@ -708,6 +734,8 @@ describe("DesktopOverlay supervisor", () => {
     });
     expect(shim).toContain("service|__overlay-db");
     expect(shim).toContain("com.markwai.mtalk.service.plist");
+    expect(shim).toContain("mtalk-build-info.json");
+    expect(shim).toContain("abcd1234ef567890");
     expect(shim).toContain("/overlays/abcd1234ef567890/current");
     expect(shim).toContain("--require");
     expect(shim).toContain("mtalk/overlayHook.cjs");
