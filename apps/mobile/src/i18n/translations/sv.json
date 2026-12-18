@@ -167,7 +167,7 @@
       }
     ]
   ],
-  "187ea7ee35ac62d2": "Agent activity is not available in Velo",
+  "187ea7ee35ac62d2": "Agentaktivitet är inte tillgänglig i Velo",
   "46031a631d8ffd36": "Läser in agenter…",
   "715f10c75e69c6df": "Konto",
   "018f9e5edf0f7b0a": ["Öppna ", ["app"], " för att uppdatera"],
@@ -257,12 +257,12 @@
     ["reason"],
     " Du kan fortfarande använda den strömmade webbläsaren för den här fliken."
   ],
-  "d78984630bc4c36c": ["Update Velo on ", ["environment"]],
+  "d78984630bc4c36c": ["Uppdatera Velo på ", ["environment"]],
   "75468727bc97f171": ["Inte ansluten till ", ["environment"]],
   "ef0966762e0bc8a2": ["Kan inte nå ", ["host"]],
   "0e9e5c4f0486466c": [
     ["environment"],
-    " runs a version of Velo that can't open its localhost pages on this device. Update it there, then try again."
+    " kör en version av Velo som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen."
   ],
   "e0024a2eaf9b5531": [
     "Sidor på localhost i ",
@@ -320,33 +320,33 @@
   ],
   "4392f6d10e5a9e1c": [
     ["device"],
-    " connected. If this was not you, remove it in Settings → Access in Velo on that computer."
+    " ansluten. Om det inte var du tar du bort den i Inställningar → Åtkomst i Velo på den datorn."
   ],
   "8baa6fd6271d9ea4": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
+        "one": [["count"], " enhet"],
+        "other": [["count"], " enheter"]
       }
     ],
-    " connected. If this was not you, remove them in Settings → Access in Velo on that computer."
+    " anslutna. Om det inte var du tar du bort dem i Inställningar → Åtkomst i Velo på den datorn."
   ],
   "4295d36bbf14f145": [
     ["device"],
-    " connected. If this was not you, remove it in Settings → Access in Velo on each computer."
+    " ansluten. Om det inte var du tar du bort den i Inställningar → Åtkomst i Velo på varje dator."
   ],
   "7a876cb71248311a": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
+        "one": [["count"], " enhet"],
+        "other": [["count"], " enheter"]
       }
     ],
-    " connected. If this was not you, remove them in Settings → Access in Velo on each computer."
+    " anslutna. Om det inte var du tar du bort dem i Inställningar → Åtkomst i Velo på varje dator."
   ],
   "1b724aa461039271": "Neka",
   "24cb27df6ff1c9fc": "Godkänn",
@@ -403,7 +403,7 @@
   "537ec701af9e7cd6": "Kopiera innehåll",
   "434e56cd74e98446": "Pausa",
   "da538f16f19de0d3": "Läser in…",
-  "b998addf21dc3711": "Update Velo",
+  "b998addf21dc3711": "Uppdatera Velo",
   "c8f628c10dd40f1c": "Spela",
   "8d035762fcba998e": "Tabellen är begränsad till de första 100 raderna och 30 kolumnerna. Källa visar resten.",
   "a7723be8b02333ac": "Ingen förhandsvisning för den här filen",
@@ -599,7 +599,7 @@
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
   "671a2323ec6d7894": [
     ["free"],
-    " left where Velo keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
+    " kvar där Velo sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
   ],
   "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
@@ -829,7 +829,7 @@
   "ae0851d12d2bdf5d": "Ärenden från dina miljöers projekt visas här.",
   "06f372b474ad4cc7": "Miljön är offline",
   "d499607681259951": "Anslut igen för att läsa in ärenden.",
-  "393d11e64eb1f4f3": "Update the environment's Velo server to browse issues.",
+  "393d11e64eb1f4f3": "Uppdatera miljöns Velo-server för att bläddra bland ärenden.",
   "9d4dd7d1d3c2c1bf": "Ärenden är inte tillgängliga",
   "a20baba0c6f9c47f": "Anslut en miljö",
   "6302509a41c43566": "Lägg till en miljö i Inställningar för att bläddra bland dess ärenden.",
@@ -2009,9 +2009,9 @@
   "0b069aa27d11360d": "Försök igen",
   "ca49803f0ea85df9": "Anslutningsdiagnostik",
   "5ab3528e1755be6b": [
-    "When the app connects to a computer through ",
+    "När appen ansluter till en dator via ",
     ["product"],
-    ", it sends the Velo team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
+    " skickar den hur lång tid varje steg tog, feltypen, ett ID för den här appsessionen och appversionen till Velo-teamet. Spårningar innehåller aldrig dina trådar, prompter eller din kod."
   ],
   "ae81653f020635c8": "Skicka anslutningsspårningar",
   "16f7045d6e848fd9": "Krascher vid start",
@@ -2212,7 +2212,7 @@
   "4679260d9418bfce": ["Flik ", ["position"]],
   "f60ebe9531017bac": "I Inställningar",
   "efc1c9bd6297535c": "Återställ flikar",
-  "f9153aa1dcb99278": "Notifications are not available in Velo.",
+  "f9153aa1dcb99278": "Aviseringar är inte tillgängliga i Velo.",
   "5489739014bd2a51": [
     "Uppdateringar av liveaktiviteter kräver ",
     ["product"],
@@ -3219,7 +3219,7 @@
   "08ace06c89b1257e": "Slutför inloggningen",
   "702686f194689cec": "Fråga inte igen",
   "688280f8a1e75025": "Stäng av",
-  "75bf7eb1b388d5cc": ["Turn off ", ["server"], " for agents in Velo"],
+  "75bf7eb1b388d5cc": ["Stäng av ", ["server"], " för agenter i Velo"],
   "2f534072153fe558": "Avstängd",
   "a10f79215faceff5": [["preview"], ", avstängd"],
   "9fe86c1eda93d28b": ["Bilden är inte tillgänglig. ", ["detail"]],
@@ -4013,10 +4013,10 @@
   "ece7c59acc26a52f": "Löser deltan",
   "72ff7998c0bc5796": "Checkar ut filer",
   "f999afca00c8768e": "Har stannat",
-  "dde9414d2ebd6433": [["organization"], " manages Velo updates."],
+  "dde9414d2ebd6433": [["organization"], " hanterar uppdateringar av Velo."],
   "5e272ac1a2b80b14": [
     ["organization"],
-    " manages Velo updates. Only stable releases can be installed."
+    " hanterar uppdateringar av Velo. Bara stabila versioner kan installeras."
   ],
   "78f24f0bffc911e5": [["organization"], " begränsar trådar till Övervakat."],
   "3d01047596ba4f86": [["organization"], " begränsar trådar till Godkänn ändringar automatiskt."],
@@ -4048,11 +4048,11 @@
     " tillåter inte projekts layoutkommandon för worktrees."
   ],
   "681c4f1967bec0a6": [
-    "Prepare context while the agent works with ",
+    "Förbered kontext medan agenten arbetar med ",
     ["providers"],
-    ". For ",
+    ". För ",
     ["openCode"],
-    ", changes apply the next time Velo starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+    " tillämpas ändringar nästa gång Velo startar servern. I Codex-tester minskade pauserna från 7–8 sekunder till omkring 20 ms. Codex kräver fjärrkomprimering v2 och tillämpar ändringar i nästa tur."
   ],
   "5d32a2f2dc3fa825": "Använd standard",
   "9166fb07e13f1ba7": "När du kommer tillbaka",
@@ -4061,7 +4061,7 @@
   "173fdc5b4643db9d": "Inte installerad på den här datorn.",
   "844111bf06abda7b": "Behöver åtkomst till nyckelringen för att läsa sina cookies.",
   "5200d1e06ba2b6af": "Ingen krypteringsnyckel i nyckelringen. Logga in i webbläsaren en gång och försök sedan igen.",
-  "02fa59b7c6863a2e": "Give Velo Full Disk Access in System Settings → Privacy & Security, then retry.",
+  "02fa59b7c6863a2e": "Ge Velo Full skivåtkomst i Systeminställningar → Integritet och säkerhet och försök sedan igen.",
   "0014fd338f658c7e": "Avsluta webbläsaren först så att dess cookie-databas kan läsas.",
   "a9c9b92f663fa340": "Import från den här webbläsaren går inte på den här plattformen.",
   "d8429a8868b599d8": "Systemets nyckelring kunde inte nås. Kontrollera att skrivbordets nyckelring körs och är upplåst och försök sedan igen.",
@@ -4213,11 +4213,11 @@
   "883d489d2c10e9c0": ["Godkänd för ", ["machine"]],
   "9438f05ee269d191": "Avböjd",
   "d507ee6caf81d7fd": "Stängd",
-  "1c8ff62cdb27038b": "macOS can include local agents and their tools in Velo’s memory total.",
+  "1c8ff62cdb27038b": "macOS kan räkna in lokala agenter och deras verktyg i Velos totala minne.",
   "b89a8d2c9e3ce37b": [
-    "Local agents and their tools use about ",
+    "Lokala agenter och deras verktyg använder ungefär ",
     ["usage"],
-    ". macOS can include this in Velo’s memory total."
+    ". macOS kan räkna in detta i Velos totala minne."
   ],
   "cd1f04ec5213bc69": ["stängde det här som ", ["reason"]],
   "37e7b53aa3d58048": "stängde det här",
@@ -6694,22 +6694,22 @@
     "."
   ],
   "d02119f5a74caa55": [
-    "This client requires a newer server. Update Velo on ",
+    "Den här klienten kräver en nyare server. Uppdatera Velo på ",
     ["host"],
-    " to connect."
+    " för att ansluta."
   ],
   "061db4286660c980": "Den här enheten är offline",
   "7ada273df5553bca": "Den här enheten läser fortfarande in sin T3 Connect-inloggning",
   "bc1e9f13486ec3a5": [["host"], " väntar på att någon ska godkänna den här enheten"],
-  "b50e00fe5e52bed5": [["host"], " runs an older Velo"],
+  "b50e00fe5e52bed5": [["host"], " kör en äldre Velo"],
   "1264a8595d7f54c0": "Den här enhetens klocka går fel",
   "7f1fbbeca06af652": [["host"], " är inte länkad till ditt T3 Connect-konto"],
   "a74cb03733de05dd": "T3 Connect returnerade ett fel",
   "9cb566bb725d2984": ["Tunneln för ", ["host"], " håller fortfarande på att konfigureras"],
   "57dea97fc7fb406f": ["T3 Connect är inte aktiverat för ", ["host"]],
   "ec84381209552a7a": ["Tunneln för ", ["host"], " är offline"],
-  "f3ab1b39a3cd8d16": ["Tunnel works, but Velo on ", ["host"], " did not answer"],
-  "1411e55cbff4c123": ["Velo on ", ["host"], " sent an unexpected answer"],
+  "f3ab1b39a3cd8d16": ["Tunneln fungerar, men Velo på ", ["host"], " svarade inte"],
+  "1411e55cbff4c123": ["Velo på ", ["host"], " skickade ett oväntat svar"],
   "1eaee247ae41504e": ["Tunneladressen för ", ["host"], " kunde inte slås upp"],
   "e10f24b8aaffb6cc": ["Den säkra anslutningen till tunneln för ", ["host"], " misslyckades"],
   "89afd6fd3f7e1da0": ["Tunneln för ", ["host"], " nekade anslutningen"],
@@ -6724,9 +6724,9 @@
     ["host"],
     " eller kör `t3 connect status`."
   ],
-  "923d1510d92f8493": "Connect this device to the internet. Velo reconnects on its own.",
-  "d87f9f4dd7cb2a47": "Wait a moment. Velo retries on its own.",
-  "d07e9f82c3830fa3": "If it keeps waiting, reload or restart Velo on this device.",
+  "923d1510d92f8493": "Anslut den här enheten till internet. Velo återansluter av sig själv.",
+  "d87f9f4dd7cb2a47": "Vänta en stund. Velo försöker igen av sig själv.",
+  "d07e9f82c3830fa3": "Om den fortsätter att vänta, läs in igen eller starta om Velo på den här enheten.",
   "d8acbd125d2486c5": [
     "Öppna Inställningar > Delning och åtkomst på en enhet som redan är ansluten till ",
     ["host"],
@@ -6746,7 +6746,7 @@
     ["host"],
     "."
   ],
-  "3b34cc5b3c689c8c": ["Update Velo on ", ["host"], "."],
+  "3b34cc5b3c689c8c": ["Uppdatera Velo på ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Aktivera automatiskt datum och tid på den här enheten och på ",
     ["host"],
@@ -6758,18 +6758,18 @@
     ["host"],
     " och aktivera T3 Connect."
   ],
-  "0439b244255f6d7c": "Wait a minute. Velo retries on its own.",
-  "415328111cb258cf": "Wait a few minutes. Velo retries on its own.",
+  "0439b244255f6d7c": "Vänta en minut. Velo försöker igen av sig själv.",
+  "415328111cb258cf": "Vänta några minuter. Velo försöker igen av sig själv.",
   "e3f82d69d5f4af68": "Om det fortsätter att misslyckas, kopiera diagnostiken och rapportera det.",
-  "3436e088bc21758e": ["Make sure ", ["host"], " is awake and Velo is running on it."],
+  "3436e088bc21758e": ["Se till att ", ["host"], " är vaken och att Velo körs på den."],
   "39eb7a38b5f05efa": [
     "Ett VPN eller en Tailscale-exitnod på ",
     ["host"],
     " kan blockera tunneln (port 7844). Stäng av det eller tillåt tunneln."
   ],
-  "57385e09f267ef96": ["Open or restart Velo on ", ["host"], "."],
+  "57385e09f267ef96": ["Öppna eller starta om Velo på ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Se till att ", ["host"], " är vaken och online."],
-  "aa1016a92434f6d9": "Restart Velo on this device.",
+  "aa1016a92434f6d9": "Starta om Velo på den här enheten.",
   "a06bdd94d9a766d7": [
     "Om det fortsätter att misslyckas, ta bort ",
     ["host"],
@@ -6787,10 +6787,10 @@
     ["host"],
     "."
   ],
-  "c2849213e8033647": ["Make sure Velo is running on ", ["host"], "."],
+  "c2849213e8033647": ["Se till att Velo körs på ", ["host"], "."],
   "908211dc25baaa25": "Försök igen. Om det fortsätter att misslyckas, kopiera diagnostiken.",
   "febd60fc49e52e52": ["Tunnel för ", ["host"]],
-  "25dc540a2b6d32dc": ["Velo on ", ["host"]],
+  "25dc540a2b6d32dc": ["Velo på ", ["host"]],
   "19525502f7f9d83d": "Orsak",
   "142615b813f083e3": "HTTP-status",
   "5097e97ca9105f0b": "Försök",
@@ -6809,11 +6809,11 @@
     " är inte tillgänglig."
   ],
   "9ab550cc2b95c856": [
-    "This address now runs a different Velo install (",
+    "Den här adressen kör nu en annan Velo-installation (",
     ["actual"],
-    ", not ",
+    ", inte ",
     ["expected"],
-    "). Remove this connection and add it again."
+    "). Ta bort anslutningen och lägg till den igen."
   ],
   "6a7eefcdebd51956": "Miljöns autentiseringsuppgift är ogiltig.",
   "0a923bdf389555ac": "Miljöns autentiseringsuppgift ger inte den åtkomst som krävs.",
@@ -6836,7 +6836,7 @@
     ],
     ")."
   ],
-  "49cb290eaacdf0b0": ["Velo on ", ["host"], " was too busy to answer."],
+  "49cb290eaacdf0b0": ["Velo på ", ["host"], " var för upptagen för att svara."],
   "8abbb805af80b2a5": "Uppgifterna för parkopplingen är ogiltiga.",
   "f0d1a3ad1f6a872f": [
     "Den adressen leder till ",
@@ -6846,8 +6846,12 @@
   "9e0bfb0117e752dd": "Miljöns URL är ogiltig.",
   "78b74c9039fcde9a": "Bara sparade bearer-miljöer kan redigeras.",
   "3aebd53b885b54da": "Den sparade bearer-uppgiften är inte tillgänglig.",
-  "275e14abd24aa382": ["Update Velo on ", ["host"], " manually; it cannot update itself."],
-  "8593fcd861133dee": [["host"], " did not come back on a compatible Velo version."],
+  "275e14abd24aa382": [
+    "Uppdatera Velo på ",
+    ["host"],
+    " manuellt; det kan inte uppdatera sig självt."
+  ],
+  "8593fcd861133dee": [["host"], " kom inte tillbaka med en kompatibel version av Velo."],
   "967e098b5f1cd486": "Tillgänglig",
   "e5178e2feb17b236": "Ansluter...",
   "fc6c336587b4276a": "Väntar på godkännande på värden",
@@ -6977,7 +6981,7 @@
   "95690dfe04bff138": ["Reläet råkade ut för ett internt fel (", ["reason"], ")."],
   "451052f59781a678": "Reläet fick timeout innan begäran var klar (HTTP 504). Försök igen om några minuter. Om det fortsätter att misslyckas, kopiera spårnings-ID:t när du rapporterar det.",
   "cd1b7f7fe4209f60": ["Reläet returnerade en oväntad HTTP ", ["status"], "."],
-  "eeb8c22b6d264abd": "Offline for a while, so its T3 Connect tunnel was removed. Start Velo on that computer and update it to the latest version to reconnect.",
+  "eeb8c22b6d264abd": "Har varit offline ett tag, så dess T3 Connect-tunnel togs bort. Starta Velo på den datorn och uppdatera till den senaste versionen för att återansluta.",
   "2047a3b7ca77f365": "Kunde inte läsa in reläets DPoP-bevisnyckel.",
   "9516251633488486": "Tidsgränsen nåddes vid utbyte av reläets DPoP-åtkomsttoken.",
   "1860144bdea16f13": "Tidsgränsen nåddes vid listning av reläets miljöer.",
@@ -7345,8 +7349,8 @@
   "94e485621988ab44": ["Sökväg: ", ["path"]],
   "ff56417bdb195448": ["Miljö: ", ["environment"]],
   "d4c2ae84e841347e": ["Det här tar bort ", ["count"], " grupperade projektposter."],
-  "394ecadc66d53b8d": "Those threads and any archived threads are deleted from Velo. Provider sessions are kept.",
-  "20ecc8925b827990": "Any archived threads are deleted from Velo. Provider sessions are kept.",
+  "394ecadc66d53b8d": "De trådarna och eventuella arkiverade trådar tas bort från Velo. Leverantörssessioner behålls.",
+  "20ecc8925b827990": "Eventuella arkiverade trådar tas bort från Velo. Leverantörssessioner behålls.",
   "bebcd316dae945d9": "Det här tar bara bort projektposterna, inte filerna på disken.",
   "35dbd4fa0d95b57e": "Andra poster i det här grupperade projektet påverkas inte.",
   "0e54bead1984a4c7": "Den här åtgärden kan inte ångras.",
@@ -7411,7 +7415,7 @@
     " igen."
   ],
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
-  "d0c73e6d5847fe6b": "Velo tools",
+  "d0c73e6d5847fe6b": "Velo-verktyg",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "1f18ce565b54190e": [
     [
@@ -7590,7 +7594,7 @@
   "86fd5e56fce46f08": "Konfigurerad hook",
   "983f531acc51c3c2": "Varför får jag den här frågan?",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
-  "9431b5532a72376d": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. Velo can't turn these off, so check the request and approve it if it's what you expect.",
+  "9431b5532a72376d": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. Velo kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
   "1c7d050a23500052": [
     [
       "count",
@@ -9622,14 +9626,14 @@
   "28876a1af0f91aaf": [["name"], " (installation)"],
   "88cabe9d3d76aa3c": [["name"], " (när klar)"],
   "7885313b2d2b8a81": [
-    "This prompt is longer than ",
+    "Den här prompten är längre än ",
     ["maxLength"],
-    " characters, so Velo did not open it."
+    " tecken, så Velo öppnade den inte."
   ],
-  "e3655a1a2535ec0d": "This prompt had only hidden characters, so it may be malicious. Velo did not open it.",
-  "5d28a90fd4f7bb3b": "This link names a pull request Velo cannot read.",
+  "e3655a1a2535ec0d": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. Velo öppnade den inte.",
+  "5d28a90fd4f7bb3b": "Den här länken pekar på en pull request som Velo inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
-  "99fe557dad01a701": "This link names a repository Velo cannot read.",
+  "99fe557dad01a701": "Den här länken pekar på ett repo som Velo inte kan läsa.",
   "f6dd82054d2c8b75": [
     "När du stoppar skickar ",
     ["environment"],
@@ -9880,7 +9884,7 @@
   "5d4dcc8a1fbee6bf": "Förhandsversion",
   "c6e5f7b0a78953bd": "Velo",
   "72204cfcf2944f48": "Mobil kontrollyta för dina aktiva kodmiljöer",
-  "510b68c02e51acbc": "Velo, Threads",
+  "510b68c02e51acbc": "Velo, trådar",
   "fef8fba3d31d6e90": ["Försök ladda upp ", ["name"], " igen"],
   "c487d01b5d9e8bf4": ["Laddar upp ", ["name"], ", ", ["percent"], " %"],
   "b7fc3c8b11777d62": ["Öppna ", ["name"]],
@@ -9982,7 +9986,7 @@
   "7cbaaa60f257a398": "Försök igen. Om det fortsätter att hända kopierar du detaljerna till en felrapport.",
   "aa068f21963581f9": ["Kunde inte ta bort den lokala anslutningskatalogen: ", ["cause"]],
   "8bac05ba4a2e72e0": ["Kunde inte migrera den lokala anslutningskatalogen: ", ["cause"]],
-  "8edf811e5e6e6049": "Cloud connections are not available in Velo. Pair this environment directly instead.",
+  "8edf811e5e6e6049": "Molnanslutningar är inte tillgängliga i Velo. Parkoppla den här miljön direkt i stället.",
   "fae7a198c6fa085d": ["Kunde inte läsa in den mobila enhetsidentiteten: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-miljöer är bara tillgängliga i skrivbordsappen."],
   "8d312dd412580772": "Återanslut till den här miljön och försök igen.",
@@ -10719,7 +10723,7 @@
   "dc7bb245682702c3": "Skicka kraschrapporter",
   "93eb8ae0bf209025": "Läser kraschloggen…",
   "4429ccae147b2b2f": "Klistra in rapporten i ett GitHub-ärende. Den innehåller appversionen, JavaScript-felmeddelandet och komponentstacken. Felmeddelanden kan citera värden från appen, så läs igenom den innan du delar den.",
-  "c7303fa559767c5c": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the Velo team. Each launch also sends startup timings. Reports carry a random ID for this install.",
+  "c7303fa559767c5c": "När appen kraschar eller stöter på ett fel skickas felmeddelandet, stackspårningen, appversionen samt enhetsmodell och OS-version till Velo-teamet. Varje start skickar också starttider. Rapporterna har ett slumpmässigt id för den här installationen.",
   "1dd993097b000338": "Kunde inte visa diffen",
   "9f5803fbf9c4c9f2": "Försök läsa in diff-vyn igen.",
   "6303d25312581389": "Försök med diffen igen",
@@ -12165,7 +12169,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
   "a2195e7a986c1341": "Väntar",
   "c2cd1abeed1da46d": "Kontextkomprimering",
-  "de093eb32a30036a": "Sent by Velo",
+  "de093eb32a30036a": "Skickat av Velo",
   "c37f986818531665": "Redigera väntande meddelande",
   "de5331276861cb54": "Kopiera meddelande",
   "afe99176d9110617": "Forka från det här svaret",
@@ -12556,7 +12560,7 @@
   ],
   "1f8486f9b5a75976": "Kunde inte spara användningsåtkomst",
   "411d9136c9e0dae3": "Visa agenternas användning?",
-  "8d69ef865d5d595b": "Velo reads these from each agent, system-wide. Pick which agents to allow.",
+  "8d69ef865d5d595b": "Velo läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
   "16d1331d666983ae": "Du kan ändra detta för varje agent under Inställningar → Leverantörer på webben eller i skrivbordsappen.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Tillåt",
@@ -12708,7 +12712,7 @@
   "7b24d6356be51736": "Starta diktering",
   "6cd19936ba9f9f89": "Försök diktera igen",
   "136e886dfbe5951a": "Röstinspelaren är inte redo. Försök igen.",
-  "46645d285a81c51b": "Update Velo to transcribe on an environment.",
+  "46645d285a81c51b": "Uppdatera Velo för att transkribera i en miljö.",
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
   "5609160185fd6322": [
     "frågade",
@@ -12969,7 +12973,7 @@
   "9d4f6d521e23b390": "Det gick inte att avvisa datorn:",
   "92ec6fee3f2afee1": "Logga in på T3 Connect innan du lägger till eller avvisar en dator.",
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
-  "f5d42b5cebebb4a5": "On a Mac, clone new worktrees from a checkout cached in the Velo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "f5d42b5cebebb4a5": "På en Mac klonas nya worktrees från en utcheckning som cachas i Velo-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "36cb362e5532a52c": "Stäng av enkelt sidofält",
   "2538540e3b2f58ed": "Slå på enkelt sidofält",
   "ccc1e5c173b087a2": "Enkelt sidofält (gruppera per projekt)",
@@ -13033,12 +13037,12 @@
   "d026e4c5624bd14c": ["Fäst ", ["title"]],
   "4b3c32488aeb6888": ["Den här enhetens session på ", ["host"], " har gått ut"],
   "4f999b756625e3c9": ["Den här enhetens åtkomst till ", ["host"], " har återkallats"],
-  "436c0eefea714b72": ["Velo on ", ["host"], " did not receive this device's sign-in"],
+  "436c0eefea714b72": ["Velo på ", ["host"], " tog inte emot den här enhetens inloggning"],
   "96b19540d3b0d48b": "T3 Connect avvisade den här enhetens inloggningsbevis",
-  "315db2ac48b38484": ["Velo on ", ["host"], " rejected this device's sign-in proof"],
+  "315db2ac48b38484": ["Velo på ", ["host"], " avvisade den här enhetens inloggningsbevis"],
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
-  "efc321b4f3344488": ["Velo on ", ["host"], " did not accept this device"],
-  "a2eb4983cd1a40e2": ["Velo on ", ["host"], " did not answer"],
+  "efc321b4f3344488": ["Velo på ", ["host"], " godtog inte den här enheten"],
+  "a2eb4983cd1a40e2": ["Velo på ", ["host"], " svarade inte"],
   "f121312ffb55e385": [
     "Den här enhetens session på ",
     ["host"],
@@ -13091,16 +13095,16 @@
     " som ger de behörigheter som behövs."
   ],
   "071af87843fa11a3": [
-    "Velo on ",
+    "Velo på ",
     ["host"],
-    " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
+    " godtog inte den här enhetens inloggning. Försök igen, eller logga ut från T3 Connect och logga in igen."
   ],
   "57b997ea239b01eb": "Miljön tog inte emot några autentiseringsuppgifter för den här begäran.",
   "4e35f20768655e8d": "Miljösessionen har gått ut.",
   "3db2fe8775c0c11c": "Miljösessionen har återkallats.",
   "dfed99393c514126": "Den här miljösessionen har gått ut. Uppdatera sidan eller parkoppla den här enheten igen.",
   "e86e515f1ecc08b7": "Den här miljösessionen har återkallats. Parkoppla den här enheten igen för att återställa åtkomsten.",
-  "63db6d3e1aa00cd8": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen Velo.",
+  "63db6d3e1aa00cd8": "Den här miljösessionen är inte längre giltig (invalid_credential). Uppdatera sidan eller avsluta och öppna Velo igen.",
   "efe351f7ec99eea8": "Det gick inte att läsa upp det här svaret.",
   "15dd6ee655517763": "Det gick inte att återuppta uppläsningen.",
   "a64fc1719e73c34e": "Läs upp härifrån",
@@ -13169,7 +13173,7 @@
   "06159fe223ae0433": "Hoppa över kodblock",
   "95be9183d2878d55": "Stoppa förhandsvisningen",
   "92d17671e6a4dff8": "Spela upp förhandsvisning",
-  "08d56f61c406e186": "This is Velo. Your agent’s response is ready to read aloud.",
+  "08d56f61c406e186": "Det här är Velo. Agentens svar är redo att läsas upp.",
   "8ed56457c94b3078": "Körs på den valda miljön, så svar läses upp utan att lämna den.",
   "635dac88b4f0e978": ["Avbryt nedladdningen av ", ["name"]],
   "f3df412f1662e110": [["percent"], " % nedladdat"],
@@ -13406,7 +13410,7 @@
   "ef47854ab3206640": "Parkopplar…",
   "38d7dab5d4d934bd": "Parkoppla direkt",
   "4d46008614db6682": "Anslut till den här miljön via T3 Connect innan du parkopplar direkt.",
-  "1e0d281ed33547d8": "Update Velo on this environment to pair directly.",
+  "1e0d281ed33547d8": "Uppdatera Velo i den här miljön för att parkoppla direkt.",
   "392aee0f679754d8": "Du loggade ut från T3 Connect under parkopplingen.",
   "e5b172ccc7d67441": "Parkopplad direkt",
   "58e50732a57c3e94": "Tas bort när du loggar ut från T3 Connect eller byter konto.",
@@ -13529,8 +13533,8 @@
   "36f90da0385c22bf": ["Ansluter till ", ["target"], "…"],
   "a225a064cdcfc41a": [["target"], " har inte godkänt den här enheten än."],
   "9a0dec0467a9d35e": ["Kunde inte ansluta till ", ["target"], "."],
-  "5761d17571e2cbfc": [["target"], " is not online in Velo."],
-  "aae9391148f45543": "Start Velo there, then reconnect to link without a pairing code.",
+  "5761d17571e2cbfc": [["target"], " är inte online i Velo."],
+  "aae9391148f45543": "Starta Velo där och anslut sedan igen för att länka utan en parkopplingskod.",
   "652e3e4292197762": "Bara när en tråd behöver dig",
   "c484a6192b725afd": "Godkännanden, frågor och fel. Avslutade turer förblir tysta.",
   "733b1f24386eec96": "Det gick inte att uppdatera aviseringar",
@@ -13944,7 +13948,7 @@
   "55f0ea2207e185b2": "Bläckfisk",
   "d5a57aa645485471": "Håll igång",
   "9f84e9e4766dd3b5": "Anges i hubbens konfiguration",
-  "6219ed65376b8f68": "Not managed from Velo",
+  "6219ed65376b8f68": "Hanteras inte från Velo",
   "fde1a9b6da43775d": "Det gick inte att ändra försöket vid överbelastning.",
   "9678dbe1bc0d4cb1": ["Klonar… · ", ["machine"]],
   "6e772cfdc9b0ec3e": "Inga pull requests skapade av dig",
@@ -13970,7 +13974,7 @@
   "ff188f4315664b4a": "CPU –",
   "6979c1e59fade2f9": "Användningskällor",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
-  "70ee85c63235df77": "Lost or stolen Mac? Remove it here, then revoke the Velo GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "70ee85c63235df77": "Har du tappat bort eller blivit av med en stulen Mac? Ta bort den här, återkalla sedan Velos GitHub-app på GitHub och logga in igen på dina återstående Mac-datorer och din telefon.",
   "5398e1b39df634a7": ["Cyber: ", ["programs"]],
   "8089bdd4c3b2fbd5": "No config repo installed",
   "c41fb93eabebcdac": "inte angivet",
@@ -13984,7 +13988,7 @@
   "3d799f1cb8173d21": [["minutes"], " min"],
   "d33ab425ff18035f": ["Väntar till ", ["time"]],
   "d0b056c21b4ea659": "Ändringar som görs av en inställningschatt eller mtalk-CLI visas här i 30 dagar, med Ångra.",
-  "8266e8ebdbeaf7fe": "Connect a machine running a Velo that includes Your Velo App.",
+  "8266e8ebdbeaf7fe": "Anslut en dator som kör ett Velo som innehåller Your Velo App.",
   "107ff5d9c23c6c12": "Fäst",
   "485f3c4ea11dc75a": "Vilande",
   "91bcd101c29a5ce7": "Keep local",
@@ -14010,7 +14014,7 @@
     ["machine"],
     "."
   ],
-  "7091af9ef873bb03": ["Update Velo on ", ["machine"]],
+  "7091af9ef873bb03": ["Uppdatera Velo på ", ["machine"]],
   "45d7da3c3cd7b7bd": "Sökvärd",
   "85003b82bafd73a6": ["Kontrollerat för ", ["age"], " sedan"],
   "fe0de592a034f8ce": "Kräver iOS 26",
@@ -14056,7 +14060,7 @@
     "”. Ta bort den för att skicka."
   ],
   "c85c68e8c84c1572": "Granska den här återkopplingsrapporten?",
-  "dbdc54b1f2cfae62": "Feedback reports stay on the host machine. Velo does not send them.",
+  "dbdc54b1f2cfae62": "Återkopplingsrapporter stannar på värddatorn. Velo skickar dem inte.",
   "419309f8a00fca56": ["Synkad ", ["synced"]],
   "6e1e547426706487": "Trådkort",
   "d5841ca951e154b3": [
@@ -14372,7 +14376,7 @@
   "49cacf3a3f47b251": ["Ändrade ", ["changed"]],
   "e48d7205e27641ee": "Behöver rebase",
   "bc689f2d231cc7f8": "Visa README",
-  "268f8af9b73d5abf": "Velo sends no telemetry. Read about privacy in the project README.",
+  "268f8af9b73d5abf": "Velo skickar ingen telemetri. Läs om integritet i projektets README.",
   "5b58fa3c0a4a729c": ["Saknas på en maskin ", ["count"]],
   "d9804a767d3ca658": "Inte ansluten från den här enheten",
   "ebc24f494f76d897": "Saknas på valda maskiner",
@@ -14405,7 +14409,7 @@
   "77dbdb1f4b8a0e94": ["Ta bort ", ["model"]],
   "5c6885854008746e": "Försök flytta igen",
   "ea77fd146f9935f5": "Den här datorn är frånkopplad. Anslut igen för att ångra eller godkänna ändringar.",
-  "b85a3df39397fc42": "Ask Velo",
+  "b85a3df39397fc42": "Fråga Velo",
   "cffef76e7b23740b": "For machines on your local network, tailnet, or personal Cloudflare Tunnel. The machine keeps its own provider credentials.",
   "77466fb3e83edd26": ["Matches: ", ["accounts"]],
   "b5041d59905ba988": "Välj hubb",
@@ -14451,7 +14455,7 @@
   "193f3869a9bd6057": ["Synkad ", ["synced"], " · speglat tillbaka till ", ["since"]],
   "7ec0b13f9ec978d0": "Agenter skickar ingen återkoppling.",
   "28192f6efe135731": "Försök igen vid överbelastad leverantör",
-  "fbf4be49525f669e": "Automatically retry overloaded providers during the hours below. The server keeps working while Velo is closed.",
+  "fbf4be49525f669e": "Försök automatiskt igen vid överbelastning under tiderna nedan. Försöket fortsätter på den här servern medan Velo är stängt.",
   "c35dbba3b342ab3b": ["Finns inte på ", ["machine"]],
   "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
   "26ae99e654c28a70": "Den här datorn",
@@ -14652,7 +14656,7 @@
   "4e7bd9c54634315a": "Klart. Uppdatera om listan inte har uppdaterats än.",
   "2692cb4cd2e746cf": "Redigera Mac-datorer",
   "879a0292ebec226d": "När du ber om det visas en kort rapport för ditt godkännande. Rapporter stannar på värddatorn.",
-  "218b3310204e0d73": "Agents also record Velo problems they hit on their own.",
+  "218b3310204e0d73": "Agenter registrerar även problem med Velo som de själva stöter på.",
   "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
   "3536211e16662d06": "Kräver en nyare enhet",
   "e36e6f5a7af9948d": ["Återansluter till ", ["machine"]],

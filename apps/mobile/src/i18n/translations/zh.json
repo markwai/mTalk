@@ -163,7 +163,7 @@
       }
     ]
   ],
-  "187ea7ee35ac62d2": "Agent activity is not available in Velo",
+  "187ea7ee35ac62d2": "Velo 不支持智能体活动",
   "46031a631d8ffd36": "正在加载智能体…",
   "715f10c75e69c6df": "账户",
   "018f9e5edf0f7b0a": ["打开 ", ["app"], " 以刷新"],
@@ -248,12 +248,12 @@
   "82bcca755b3375da": "那里的预览隧道已关闭，因此其本地服务器只能在串流浏览器中打开。",
   "02149a5e94cf92b9": "此设备无法打开 localhost 页面",
   "01e9eeba94f16e47": [["reason"], " 你仍可以为此标签页使用流式浏览器。"],
-  "d78984630bc4c36c": ["Update Velo on ", ["environment"]],
+  "d78984630bc4c36c": ["请更新 ", ["environment"], " 上的 Velo"],
   "75468727bc97f171": ["未连接到 ", ["environment"]],
   "ef0966762e0bc8a2": ["无法访问 ", ["host"]],
   "0e9e5c4f0486466c": [
     ["environment"],
-    " runs a version of Velo that can't open its localhost pages on this device. Update it there, then try again."
+    " 运行的 Velo 版本无法在此设备上打开其 localhost 页面。请在那里更新后重试。"
   ],
   "e0024a2eaf9b5531": [
     ["environment"],
@@ -308,33 +308,33 @@
   ],
   "4392f6d10e5a9e1c": [
     ["device"],
-    " connected. If this was not you, remove it in Settings → Access in Velo on that computer."
+    " 已连接。如果不是你本人操作，请在该电脑上的 Velo 中前往“设置”→“访问权限”将其移除。"
   ],
   "8baa6fd6271d9ea4": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
+        "one": [["count"], " 台设备"],
+        "other": [["count"], " 台设备"]
       }
     ],
-    " connected. If this was not you, remove them in Settings → Access in Velo on that computer."
+    " 已连接。如果不是你本人操作，请在该电脑上的 Velo 中前往“设置”→“访问权限”将其移除。"
   ],
   "4295d36bbf14f145": [
     ["device"],
-    " connected. If this was not you, remove it in Settings → Access in Velo on each computer."
+    " 已连接。如果不是你本人操作，请在每台电脑上的 Velo 中前往“设置”→“访问权限”将其移除。"
   ],
   "7a876cb71248311a": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
+        "one": [["count"], " 台设备"],
+        "other": [["count"], " 台设备"]
       }
     ],
-    " connected. If this was not you, remove them in Settings → Access in Velo on each computer."
+    " 已连接。如果不是你本人操作，请在每台电脑上的 Velo 中前往“设置”→“访问权限”将其移除。"
   ],
   "1b724aa461039271": "拒绝",
   "24cb27df6ff1c9fc": "批准",
@@ -391,7 +391,7 @@
   "537ec701af9e7cd6": "复制内容",
   "434e56cd74e98446": "暂停",
   "da538f16f19de0d3": "加载中…",
-  "b998addf21dc3711": "Update Velo",
+  "b998addf21dc3711": "更新 Velo",
   "c8f628c10dd40f1c": "播放",
   "8d035762fcba998e": "表格仅显示前 100 行和 30 列。其余内容请查看“源码”。",
   "a7723be8b02333ac": "此文件无法预览",
@@ -573,8 +573,9 @@
   "cc68f10e6c5a1150": "系统释放内存时智能体会反复等待，因此可能停止响应。停止占用最多的智能体可以帮助其余智能体。",
   "86bfd4007360f1b2": "磁盘满后智能体会失败。请删除不再需要的工作树。",
   "671a2323ec6d7894": [
+    "Velo 存放数据和工作树的位置还剩 ",
     ["free"],
-    " left where Velo keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
+    "。空间用尽后智能体会失败。请删除不再需要的工作树。"
   ],
   "79c1175191d93fb9": "大部分时间工作都在等待空闲的 CPU，因此智能体和构建运行缓慢。",
   "a6932d527b6e3772": "大部分时间工作都在等待磁盘读写，因此智能体运行缓慢。",
@@ -792,7 +793,7 @@
   "ae0851d12d2bdf5d": "你各环境中项目的 issue 会显示在这里。",
   "06f372b474ad4cc7": "环境离线",
   "d499607681259951": "重新连接以加载 issue。",
-  "393d11e64eb1f4f3": "Update the environment's Velo server to browse issues.",
+  "393d11e64eb1f4f3": "请更新该环境的 Velo 服务器以浏览 issue。",
   "9d4dd7d1d3c2c1bf": "issue 不可用",
   "a20baba0c6f9c47f": "连接环境",
   "6302509a41c43566": "请在设置中添加环境以浏览其 issue。",
@@ -1931,9 +1932,9 @@
   "0b069aa27d11360d": "重试",
   "ca49803f0ea85df9": "连接诊断",
   "5ab3528e1755be6b": [
-    "When the app connects to a computer through ",
+    "当应用通过 ",
     ["product"],
-    ", it sends the Velo team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
+    " 连接到电脑时，会向 Velo 团队发送每一步的耗时、错误类型、此应用会话的 ID 和应用版本。追踪数据绝不包含你的线程、提示词或代码。"
   ],
   "ae81653f020635c8": "发送连接追踪",
   "16f7045d6e848fd9": "启动崩溃",
@@ -2130,7 +2131,7 @@
   "4679260d9418bfce": ["标签 ", ["position"]],
   "f60ebe9531017bac": "在“设置”中",
   "efc1c9bd6297535c": "重置标签",
-  "f9153aa1dcb99278": "Notifications are not available in Velo.",
+  "f9153aa1dcb99278": "Velo 不支持通知。",
   "5489739014bd2a51": ["实时活动更新需要 ", ["product"], "，以便中继将更新推送到此设备。"],
   "3b3b00b87a721ef5": "通知已停用",
   "dfe4a75c3fdd310a": "此应用的通知已被拒绝。请打开“设置”以启用。",
@@ -3071,7 +3072,7 @@
   "08ace06c89b1257e": "完成登录",
   "702686f194689cec": "不再询问",
   "688280f8a1e75025": "关闭",
-  "75bf7eb1b388d5cc": ["Turn off ", ["server"], " for agents in Velo"],
+  "75bf7eb1b388d5cc": ["为 Velo 代理关闭 ", ["server"]],
   "2f534072153fe558": "已停用",
   "a10f79215faceff5": [["preview"], "，已停用"],
   "9fe86c1eda93d28b": ["图片不可用。", ["detail"]],
@@ -3839,11 +3840,8 @@
   "ece7c59acc26a52f": "正在解析增量",
   "72ff7998c0bc5796": "正在检出文件",
   "f999afca00c8768e": "已停滞",
-  "dde9414d2ebd6433": [["organization"], " manages Velo updates."],
-  "5e272ac1a2b80b14": [
-    ["organization"],
-    " manages Velo updates. Only stable releases can be installed."
-  ],
+  "dde9414d2ebd6433": [["organization"], " 管理 Velo 更新。"],
+  "5e272ac1a2b80b14": [["organization"], " 管理 Velo 更新。只能安装稳定版。"],
   "78f24f0bffc911e5": [["organization"], " 将会话权限限制为需审批。"],
   "3d01047596ba4f86": [["organization"], " 将会话权限限制为自动接受编辑。"],
   "82c17aed007413e9": [["organization"], " 将会话权限限制为自动。"],
@@ -3859,11 +3857,11 @@
   "dd955cc248d3f3c2": [["organization"], " 的策略不允许在其他设备上打开此机器的本地服务器。"],
   "dd51c3de69b95eeb": [["organization"], " 的策略不允许使用项目的工作树布局命令。"],
   "681c4f1967bec0a6": [
-    "Prepare context while the agent works with ",
+    "代理使用 ",
     ["providers"],
-    ". For ",
+    " 工作时准备上下文。对于 ",
     ["openCode"],
-    ", changes apply the next time Velo starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+    "，更改会在 Velo 下次启动服务器时应用。在 Codex 测试中，暂停时间从 7–8 秒降至约 20 毫秒。Codex 需要远程压缩 v2，并会在下一轮应用更改。"
   ],
   "5d32a2f2dc3fa825": "使用默认值",
   "9166fb07e13f1ba7": "在你回来后",
@@ -3872,7 +3870,7 @@
   "173fdc5b4643db9d": "此机器尚未安装。",
   "844111bf06abda7b": "需要钥匙串访问权限才能读取 Cookie。",
   "5200d1e06ba2b6af": "钥匙串中没有加密密钥。请先在该浏览器中登录一次，再重试。",
-  "02fa59b7c6863a2e": "Give Velo Full Disk Access in System Settings → Privacy & Security, then retry.",
+  "02fa59b7c6863a2e": "请在“系统设置”→“隐私与安全性”中授予 Velo 完全磁盘访问权限，然后重试。",
   "0014fd338f658c7e": "请先退出浏览器，才能读取其 Cookie 数据库。",
   "a9c9b92f663fa340": "此平台不支持从这个浏览器导入。",
   "d8429a8868b599d8": "无法访问系统密钥环。请确认桌面密钥环正在运行且已解锁，然后重试。",
@@ -4005,11 +4003,11 @@
   "883d489d2c10e9c0": ["已接受，移至 ", ["machine"]],
   "9438f05ee269d191": "已拒绝",
   "d507ee6caf81d7fd": "已关闭",
-  "1c8ff62cdb27038b": "macOS can include local agents and their tools in Velo’s memory total.",
+  "1c8ff62cdb27038b": "macOS 可能会将本地代理及其工具计入 Velo 的总内存。",
   "b89a8d2c9e3ce37b": [
-    "Local agents and their tools use about ",
+    "本地代理及其工具使用约 ",
     ["usage"],
-    ". macOS can include this in Velo’s memory total."
+    "。macOS 可能会将其计入 Velo 的总内存。"
   ],
   "cd1f04ec5213bc69": ["以“", ["reason"], "”关闭了此 issue"],
   "37e7b53aa3d58048": "关闭了此 issue",
@@ -6165,23 +6163,19 @@
     ["host"],
     "。"
   ],
-  "d02119f5a74caa55": [
-    "This client requires a newer server. Update Velo on ",
-    ["host"],
-    " to connect."
-  ],
+  "d02119f5a74caa55": ["此客户端需要更新的服务器。请更新 ", ["host"], " 上的 Velo 后再连接。"],
   "061db4286660c980": "此设备离线",
   "7ada273df5553bca": "此设备仍在加载 T3 Connect 登录状态",
   "bc1e9f13486ec3a5": [["host"], " 正在等待有人批准此设备"],
-  "b50e00fe5e52bed5": [["host"], " runs an older Velo"],
+  "b50e00fe5e52bed5": [["host"], " 运行的 Velo 版本较旧"],
   "1264a8595d7f54c0": "此设备的时钟不准确",
   "7f1fbbeca06af652": [["host"], " 未关联到你的 T3 Connect 账户"],
   "a74cb03733de05dd": "T3 Connect 返回了错误",
   "9cb566bb725d2984": [["host"], " 的隧道仍在设置中"],
   "57dea97fc7fb406f": [["host"], " 尚未开启 T3 Connect"],
   "ec84381209552a7a": [["host"], " 的隧道离线"],
-  "f3ab1b39a3cd8d16": ["Tunnel works, but Velo on ", ["host"], " did not answer"],
-  "1411e55cbff4c123": ["Velo on ", ["host"], " sent an unexpected answer"],
+  "f3ab1b39a3cd8d16": ["隧道正常，但 ", ["host"], " 上的 Velo 没有响应"],
+  "1411e55cbff4c123": [["host"], " 上的 Velo 返回了异常响应"],
   "1eaee247ae41504e": ["无法解析 ", ["host"], " 的隧道地址"],
   "e10f24b8aaffb6cc": ["无法与 ", ["host"], " 的隧道建立安全连接"],
   "89afd6fd3f7e1da0": [["host"], " 的隧道拒绝了连接"],
@@ -6196,9 +6190,9 @@
     ["host"],
     " 上查看“设置 > 共享与访问”，或运行 `t3 connect status`。"
   ],
-  "923d1510d92f8493": "Connect this device to the internet. Velo reconnects on its own.",
-  "d87f9f4dd7cb2a47": "Wait a moment. Velo retries on its own.",
-  "d07e9f82c3830fa3": "If it keeps waiting, reload or restart Velo on this device.",
+  "923d1510d92f8493": "请将此设备连接到互联网。Velo 会自动重新连接。",
+  "d87f9f4dd7cb2a47": "请稍等。Velo 会自动重试。",
+  "d07e9f82c3830fa3": "如果一直没有进展，请在此设备上重新加载或重启 Velo。",
   "d8acbd125d2486c5": [
     "在已连接到 ",
     ["host"],
@@ -6214,21 +6208,21 @@
     ["code"],
     "`。"
   ],
-  "3b34cc5b3c689c8c": ["Update Velo on ", ["host"], "."],
+  "3b34cc5b3c689c8c": ["请更新 ", ["host"], " 上的 Velo。"],
   "1bac9f2b328d0f1a": ["请在此设备和 ", ["host"], " 上开启自动日期与时间，然后重试。"],
   "959db46811a67482": "请确认此设备与主机登录了同一个 T3 Connect 账户。",
   "08623649139481e8": ["请在 ", ["host"], " 上打开“设置 > 共享与访问”，并开启 T3 Connect。"],
-  "0439b244255f6d7c": "Wait a minute. Velo retries on its own.",
-  "415328111cb258cf": "Wait a few minutes. Velo retries on its own.",
+  "0439b244255f6d7c": "请稍等片刻。Velo 会自动重试。",
+  "415328111cb258cf": "请等几分钟。Velo 会自动重试。",
   "e3f82d69d5f4af68": "如果仍然失败，请复制诊断信息并反馈。",
-  "3436e088bc21758e": ["Make sure ", ["host"], " is awake and Velo is running on it."],
+  "3436e088bc21758e": ["请确认 ", ["host"], " 未休眠，且 Velo 正在运行。"],
   "39eb7a38b5f05efa": [
     ["host"],
     " 上的 VPN 或 Tailscale 出口节点可能会阻止隧道连接（端口 7844）。请关闭它们或允许隧道连接。"
   ],
-  "57385e09f267ef96": ["Open or restart Velo on ", ["host"], "."],
+  "57385e09f267ef96": ["请在 ", ["host"], " 上打开或重启 Velo。"],
   "9bf7e48e6694d2cf": ["请确认 ", ["host"], " 未休眠且已联网。"],
-  "aa1016a92434f6d9": "Restart Velo on this device.",
+  "aa1016a92434f6d9": "请在此设备上重启 Velo。",
   "a06bdd94d9a766d7": ["如果仍然失败，请从此设备移除 ", ["host"], "，然后重新添加。"],
   "a300aff809415eee": "请退出 T3 Connect 后重新登录。",
   "e074b845dd506894": "请检查此设备的互联网连接。",
@@ -6242,10 +6236,10 @@
     ["host"],
     " 提供的新配对链接重新配对。"
   ],
-  "c2849213e8033647": ["Make sure Velo is running on ", ["host"], "."],
+  "c2849213e8033647": ["请确认 ", ["host"], " 上的 Velo 正在运行。"],
   "908211dc25baaa25": "请重试。如果仍然失败，请复制诊断信息。",
   "febd60fc49e52e52": [["host"], " 的隧道"],
-  "25dc540a2b6d32dc": ["Velo on ", ["host"]],
+  "25dc540a2b6d32dc": [["host"], " 上的 Velo"],
   "19525502f7f9d83d": "原因",
   "142615b813f083e3": "HTTP 状态",
   "5097e97ca9105f0b": "尝试次数",
@@ -6260,11 +6254,11 @@
   "f5ab5f07f6647836": ["连接配置 ", ["connectionId"], " 不可用。"],
   "1b71a62f4551088c": ["连接凭据 ", ["connectionId"], " 不可用。"],
   "9ab550cc2b95c856": [
-    "This address now runs a different Velo install (",
+    "此地址现在运行的是另一个 Velo 安装（",
     ["actual"],
-    ", not ",
+    "，而非 ",
     ["expected"],
-    "). Remove this connection and add it again."
+    "）。请移除此连接后重新添加。"
   ],
   "6a7eefcdebd51956": "环境凭据无效。",
   "0a923bdf389555ac": "环境凭据未授予所需的访问权限。",
@@ -6274,14 +6268,14 @@
   "c168c9fffdde7ad8": "环境无法授权此连接。",
   "306dc7a7b3d1ea18": [["host"], " 卡顿了 ", ["seconds"], " 秒"],
   "3fefb8cc98706b0e": ["其 CPU 过载（", ["cpuCount"], " 核负载 ", ["load"], "）。"],
-  "49cb290eaacdf0b0": ["Velo on ", ["host"], " was too busy to answer."],
+  "49cb290eaacdf0b0": [["host"], " 上的 Velo 太忙，未能响应。"],
   "8abbb805af80b2a5": "配对信息无效。",
   "f0d1a3ad1f6a872f": ["该地址指向另一台机器 ", ["host"], "。请将其添加为独立环境。"],
   "9e0bfb0117e752dd": "环境 URL 无效。",
   "78b74c9039fcde9a": "只能编辑已保存的 bearer 环境。",
   "3aebd53b885b54da": "已保存的 bearer 凭据不可用。",
-  "275e14abd24aa382": ["Update Velo on ", ["host"], " manually; it cannot update itself."],
-  "8593fcd861133dee": [["host"], " did not come back on a compatible Velo version."],
+  "275e14abd24aa382": ["请手动更新 ", ["host"], " 上的 Velo；它无法自行更新。"],
+  "8593fcd861133dee": [["host"], " 重启后未运行兼容的 Velo 版本。"],
   "967e098b5f1cd486": "可用",
   "e5178e2feb17b236": "正在连接…",
   "fc6c336587b4276a": "正在等待主机批准",
@@ -6390,7 +6384,7 @@
   "95690dfe04bff138": ["中继发生了内部错误（", ["reason"], "）。"],
   "451052f59781a678": "中继未能及时完成请求（HTTP 504）。请稍后重试。如果持续失败，请在报告问题时附上复制的追踪 ID。",
   "cd1b7f7fe4209f60": ["中继返回了意外的 HTTP ", ["status"], "。"],
-  "eeb8c22b6d264abd": "Offline for a while, so its T3 Connect tunnel was removed. Start Velo on that computer and update it to the latest version to reconnect.",
+  "eeb8c22b6d264abd": "离线时间较长，其 T3 Connect 隧道已被移除。请在那台电脑上启动 Velo 并更新到最新版本，即可重新连接。",
   "2047a3b7ca77f365": "无法加载中继 DPoP 证明密钥。",
   "9516251633488486": "中继交换 DPoP 访问 token 超时。",
   "1860144bdea16f13": "中继列出环境超时。",
@@ -6727,8 +6721,8 @@
   "94e485621988ab44": ["路径：", ["path"]],
   "ff56417bdb195448": ["环境：", ["environment"]],
   "d4c2ae84e841347e": ["将移除 ", ["count"], " 个已分组的项目条目。"],
-  "394ecadc66d53b8d": "Those threads and any archived threads are deleted from Velo. Provider sessions are kept.",
-  "20ecc8925b827990": "Any archived threads are deleted from Velo. Provider sessions are kept.",
+  "394ecadc66d53b8d": "这些会话及所有已归档会话将从 Velo 中删除。提供方自身保存的对话记录会保留。",
+  "20ecc8925b827990": "所有已归档会话将从 Velo 中删除。提供方自身保存的对话记录会保留。",
   "bebcd316dae945d9": "仅移除项目条目，磁盘上的文件会保留。",
   "35dbd4fa0d95b57e": "此项目组中的其他条目不受影响。",
   "0e54bead1984a4c7": "此操作无法撤销。",
@@ -6789,7 +6783,7 @@
     "。"
   ],
   "bea831d808c58a30": "服务器更新失败：",
-  "d0c73e6d5847fe6b": "Velo tools",
+  "d0c73e6d5847fe6b": "Velo 工具",
   "7d58eea9b7b3617b": "无法同步环境数据。",
   "1f18ce565b54190e": [
     [
@@ -6960,7 +6954,7 @@
   "86fd5e56fce46f08": "已配置的钩子",
   "983f531acc51c3c2": "为什么要问我这个？",
   "2f74dfe54d8347e3": "完全访问会跳过审批，但智能体自身设置里有一条“询问”规则匹配了这个操作，所以它仍会询问。删除或缩小这条规则即可不再提示。",
-  "9431b5532a72376d": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. Velo can't turn these off, so check the request and approve it if it's what you expect.",
+  "9431b5532a72376d": "完全访问会跳过审批，但智能体仍会因少数自带的安全检查而暂停，任何设置都无法跳过，例如无法确认路径的删除操作。Velo 无法关闭这些检查，请核对请求，符合预期再批准。",
   "1c7d050a23500052": [
     [
       "count",
@@ -8955,15 +8949,11 @@
   "b6696b946a92478c": [["name"], "（设置，标为已搞定时）"],
   "28876a1af0f91aaf": [["name"], "（设置）"],
   "88cabe9d3d76aa3c": [["name"], "（标为已搞定时）"],
-  "7885313b2d2b8a81": [
-    "This prompt is longer than ",
-    ["maxLength"],
-    " characters, so Velo did not open it."
-  ],
-  "e3655a1a2535ec0d": "This prompt had only hidden characters, so it may be malicious. Velo did not open it.",
-  "5d28a90fd4f7bb3b": "This link names a pull request Velo cannot read.",
+  "7885313b2d2b8a81": ["此提示词超过 ", ["maxLength"], " 个字符，因此 Velo 未打开它。"],
+  "e3655a1a2535ec0d": "此提示词只包含隐藏字符，可能是恶意内容。Velo 未打开它。",
+  "5d28a90fd4f7bb3b": "此链接指向 Velo 无法读取的 pull request。",
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
-  "99fe557dad01a701": "This link names a repository Velo cannot read.",
+  "99fe557dad01a701": "此链接指向 Velo 无法读取的仓库。",
   "f6dd82054d2c8b75": [
     "停止录音后，",
     ["environment"],
@@ -9195,7 +9185,7 @@
   "5d4dcc8a1fbee6bf": "预览版",
   "c6e5f7b0a78953bd": "Velo",
   "72204cfcf2944f48": "实时编码环境的移动控制界面",
-  "510b68c02e51acbc": "Velo, Threads",
+  "510b68c02e51acbc": "Velo，会话",
   "fef8fba3d31d6e90": ["重试上传 ", ["name"]],
   "c487d01b5d9e8bf4": ["正在上传 ", ["name"], "，", ["percent"], "%"],
   "b7fc3c8b11777d62": ["打开 ", ["name"]],
@@ -9297,7 +9287,7 @@
   "7cbaaa60f257a398": "请重试。如果问题持续出现，请复制详情用于提交错误报告。",
   "aa068f21963581f9": ["无法删除本地连接目录：", ["cause"]],
   "8bac05ba4a2e72e0": ["无法迁移本地连接目录：", ["cause"]],
-  "8edf811e5e6e6049": "Cloud connections are not available in Velo. Pair this environment directly instead.",
+  "8edf811e5e6e6049": "Velo 不支持云连接。请直接与此环境配对。",
   "fae7a198c6fa085d": ["无法加载移动设备身份：", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], " 环境仅在桌面应用中可用。"],
   "8d312dd412580772": "请重新连接此环境后重试。",
@@ -9902,7 +9892,7 @@
   "dc7bb245682702c3": "发送崩溃报告",
   "93eb8ae0bf209025": "正在读取崩溃日志…",
   "4429ccae147b2b2f": "将报告粘贴到 GitHub issue 中。报告包含应用版本、JavaScript 错误消息和组件堆栈。错误消息可能会引用应用中的值，分享前请先通读。",
-  "c7303fa559767c5c": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the Velo team. Each launch also sends startup timings. Reports carry a random ID for this install.",
+  "c7303fa559767c5c": "当应用崩溃或出错时，会将错误消息、堆栈追踪、应用版本以及设备型号和系统版本发送给 Velo 团队。每次启动也会发送启动耗时。报告带有此安装的随机 ID。",
   "1dd993097b000338": "无法显示差异",
   "9f5803fbf9c4c9f2": "请尝试重新加载差异视图。",
   "6303d25312581389": "重试差异",
@@ -11286,7 +11276,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
   "a2195e7a986c1341": "待发送",
   "c2cd1abeed1da46d": "上下文压缩",
-  "de093eb32a30036a": "Sent by Velo",
+  "de093eb32a30036a": "由 Velo 发送",
   "c37f986818531665": "编辑待发送消息",
   "de5331276861cb54": "复制消息",
   "afe99176d9110617": "从这条回复分叉",
@@ -11658,7 +11648,7 @@
   ],
   "1f8486f9b5a75976": "无法保存用量访问设置",
   "411d9136c9e0dae3": "显示智能体用量吗？",
-  "8d69ef865d5d595b": "Velo reads these from each agent, system-wide. Pick which agents to allow.",
+  "8d69ef865d5d595b": "Velo 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
   "16d1331d666983ae": "你可以在网页版或桌面版的“设置”→“提供方”中为每个智能体更改此项。",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "允许",
@@ -11800,7 +11790,7 @@
   "7b24d6356be51736": "开始听写",
   "6cd19936ba9f9f89": "重试听写",
   "136e886dfbe5951a": "录音器尚未就绪。请重试。",
-  "46645d285a81c51b": "Update Velo to transcribe on an environment.",
+  "46645d285a81c51b": "更新 Velo 以在环境上转写。",
   "60fbd9ca94b40a70": [["title"], " 的理由"],
   "5609160185fd6322": [
     {
@@ -12056,7 +12046,7 @@
   "9d4f6d521e23b390": "无法拒绝该机器：",
   "92ec6fee3f2afee1": "添加或拒绝机器前，请先登录 T3 Connect。",
   "305873990baf4738": "按项目文件夹对侧边栏的会话分组。置顶会话保留在顶部，“稍后处理”和“已搞定”分组显示在文件夹下方。",
-  "f5d42b5cebebb4a5": "On a Mac, clone new worktrees from a checkout cached in the Velo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "f5d42b5cebebb4a5": "在 Mac 上，从缓存在 Velo 主目录中的工作副本克隆新的工作树，无需逐个写入每个文件。无法使用时改为 Git 的常规检出。关闭后会删除缓存。",
   "36cb362e5532a52c": "关闭简洁侧边栏",
   "2538540e3b2f58ed": "开启简洁侧边栏",
   "ccc1e5c173b087a2": "简洁侧边栏（按项目分组）",
@@ -12118,12 +12108,12 @@
   "d026e4c5624bd14c": ["置顶 ", ["title"]],
   "4b3c32488aeb6888": ["此设备在 ", ["host"], " 上的登录状态已过期"],
   "4f999b756625e3c9": ["此设备对 ", ["host"], " 的访问权限已被撤销"],
-  "436c0eefea714b72": ["Velo on ", ["host"], " did not receive this device's sign-in"],
+  "436c0eefea714b72": [["host"], " 上的 Velo 未收到此设备的登录信息"],
   "96b19540d3b0d48b": "T3 Connect 拒绝了此设备的登录证明",
-  "315db2ac48b38484": ["Velo on ", ["host"], " rejected this device's sign-in proof"],
+  "315db2ac48b38484": [["host"], " 上的 Velo 拒绝了此设备的登录证明"],
   "99764ff16fb386f2": ["此设备没有访问 ", ["host"], " 的权限"],
-  "efc321b4f3344488": ["Velo on ", ["host"], " did not accept this device"],
-  "a2eb4983cd1a40e2": ["Velo on ", ["host"], " did not answer"],
+  "efc321b4f3344488": [["host"], " 上的 Velo 未接受此设备"],
+  "a2eb4983cd1a40e2": [["host"], " 上的 Velo 没有响应"],
   "f121312ffb55e385": [
     "此设备在 ",
     ["host"],
@@ -12176,16 +12166,15 @@
     " 提供且包含所需权限的配对链接重新配对。"
   ],
   "071af87843fa11a3": [
-    "Velo on ",
     ["host"],
-    " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
+    " 上的 Velo 未接受此设备的登录。请重试，或退出 T3 Connect 后重新登录。"
   ],
   "57b997ea239b01eb": "环境未收到此请求的凭据。",
   "4e35f20768655e8d": "环境的登录状态已过期。",
   "3db2fe8775c0c11c": "环境的登录状态已被撤销。",
   "dfed99393c514126": "此环境的登录状态已过期。请刷新页面或重新配对此设备。",
   "e86e515f1ecc08b7": "此环境的登录状态已被撤销。请重新配对此设备以恢复访问权限。",
-  "63db6d3e1aa00cd8": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen Velo.",
+  "63db6d3e1aa00cd8": "此环境的登录状态已失效（invalid_credential）。请刷新页面，或退出并重新打开 Velo。",
   "efe351f7ec99eea8": "无法朗读此回复。",
   "15dd6ee655517763": "无法继续朗读。",
   "a64fc1719e73c34e": "从这里朗读",
@@ -12254,7 +12243,7 @@
   "06159fe223ae0433": "跳过代码块",
   "95be9183d2878d55": "停止试听",
   "92d17671e6a4dff8": "播放试听",
-  "08d56f61c406e186": "This is Velo. Your agent’s response is ready to read aloud.",
+  "08d56f61c406e186": "这里是 Velo。你的代理回复已可以朗读。",
   "8ed56457c94b3078": "在所选环境上运行，朗读回复时文本不会离开该环境。",
   "635dac88b4f0e978": ["取消 ", ["name"], " 下载"],
   "f3df412f1662e110": ["已下载 ", ["percent"], "%"],
@@ -12474,7 +12463,7 @@
   "ef47854ab3206640": "正在配对…",
   "38d7dab5d4d934bd": "直接配对",
   "4d46008614db6682": "请先通过 T3 Connect 连接到此环境，再进行直接配对。",
-  "1e0d281ed33547d8": "Update Velo on this environment to pair directly.",
+  "1e0d281ed33547d8": "请在此环境中更新 Velo 以直接配对。",
   "392aee0f679754d8": "你在配对过程中退出了 T3 Connect。",
   "e5b172ccc7d67441": "已直接配对",
   "58e50732a57c3e94": "退出 T3 Connect 或切换账号时会被移除。",
@@ -12595,8 +12584,8 @@
   "36f90da0385c22bf": ["正在连接到 ", ["target"], "…"],
   "a225a064cdcfc41a": [["target"], " 尚未批准此设备。"],
   "9a0dec0467a9d35e": ["无法连接到 ", ["target"], "。"],
-  "5761d17571e2cbfc": [["target"], " is not online in Velo."],
-  "aae9391148f45543": "Start Velo there, then reconnect to link without a pairing code.",
+  "5761d17571e2cbfc": ["Velo 中的 ", ["target"], " 不在线。"],
+  "aae9391148f45543": "在那台设备上启动 Velo，然后重新连接，无需配对码即可链接。",
   "652e3e4292197762": "仅在会话需要你时",
   "c484a6192b725afd": "仅审批、提问和失败。已完成的轮次不再提醒。",
   "733b1f24386eec96": "无法更新通知",
@@ -12992,7 +12981,7 @@
   "55f0ea2207e185b2": "章鱼",
   "d5a57aa645485471": "保持运行",
   "9f84e9e4766dd3b5": "在中枢配置中设置",
-  "6219ed65376b8f68": "Not managed from Velo",
+  "6219ed65376b8f68": "无法通过 Velo 管理",
   "fde1a9b6da43775d": "无法更改过载重试设置。",
   "9678dbe1bc0d4cb1": ["正在克隆… · ", ["machine"]],
   "6e772cfdc9b0ec3e": "没有你创建的拉取请求",
@@ -13018,7 +13007,7 @@
   "ff188f4315664b4a": "CPU –",
   "6979c1e59fade2f9": "用量来源",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
-  "70ee85c63235df77": "Lost or stolen Mac? Remove it here, then revoke the Velo GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "70ee85c63235df77": "Mac 丢失或被盗？请在此处移除它，然后在 GitHub 上撤销 Velo 的 GitHub 应用，并在剩余的 Mac 和手机上重新登录。",
   "5398e1b39df634a7": ["Cyber：", ["programs"]],
   "8089bdd4c3b2fbd5": "No config repo installed",
   "c41fb93eabebcdac": "未设置",
@@ -13032,7 +13021,7 @@
   "3d799f1cb8173d21": [["minutes"], " 分钟"],
   "d33ab425ff18035f": ["冷却至 ", ["time"]],
   "d0b056c21b4ea659": "由设置聊天或 mtalk CLI 所做的更改会在此显示 30 天，并可撤销。",
-  "8266e8ebdbeaf7fe": "Connect a machine running a Velo that includes Your Velo App.",
+  "8266e8ebdbeaf7fe": "请连接一台运行包含 Your Velo App 的 Velo 的机器。",
   "107ff5d9c23c6c12": "置顶",
   "485f3c4ea11dc75a": "空闲",
   "91bcd101c29a5ce7": "Keep local",
@@ -13058,7 +13047,7 @@
     ["machine"],
     " 的 设置 → 连接 中授予完全访问权限。"
   ],
-  "7091af9ef873bb03": ["Update Velo on ", ["machine"]],
+  "7091af9ef873bb03": ["请更新 ", ["machine"], " 上的 Velo"],
   "45d7da3c3cd7b7bd": "搜索主机",
   "85003b82bafd73a6": [["age"], "前检查"],
   "fe0de592a034f8ce": "需要 iOS 26",
@@ -13103,7 +13092,7 @@
     "”。请将其移除后再发送。"
   ],
   "c85c68e8c84c1572": "查看这份反馈报告？",
-  "dbdc54b1f2cfae62": "Feedback reports stay on the host machine. Velo does not send them.",
+  "dbdc54b1f2cfae62": "反馈报告保留在主机上。Velo 不会发送这些报告。",
   "419309f8a00fca56": ["同步于 ", ["synced"]],
   "6e1e547426706487": "对话卡片",
   "d5841ca951e154b3": ["截至 ", ["time"], " · ", ["mac"], " 已暂停检查（已锁定、使用电池或空闲）"],
@@ -13400,7 +13389,7 @@
   "49cacf3a3f47b251": ["已更改 ", ["changed"]],
   "e48d7205e27641ee": "需要变基",
   "bc689f2d231cc7f8": "查看 README",
-  "268f8af9b73d5abf": "Velo sends no telemetry. Read about privacy in the project README.",
+  "268f8af9b73d5abf": "Velo 不发送遥测数据。请参阅项目 README 中的隐私说明。",
   "5b58fa3c0a4a729c": ["机器上缺少 ", ["count"]],
   "d9804a767d3ca658": "未从此设备连接",
   "ebc24f494f76d897": "不在所选机器上",
@@ -13433,7 +13422,7 @@
   "77dbdb1f4b8a0e94": ["移除 ", ["model"]],
   "5c6885854008746e": "重试移动",
   "ea77fd146f9935f5": "这台机器已断开连接。请重新连接以撤销或批准更改。",
-  "b85a3df39397fc42": "Ask Velo",
+  "b85a3df39397fc42": "询问 Velo",
   "cffef76e7b23740b": "For machines on your local network, tailnet, or personal Cloudflare Tunnel. The machine keeps its own provider credentials.",
   "77466fb3e83edd26": ["Matches: ", ["accounts"]],
   "b5041d59905ba988": "选择中心",
@@ -13479,7 +13468,7 @@
   "193f3869a9bd6057": ["同步于 ", ["synced"], " · 镜像回溯至 ", ["since"]],
   "7ec0b13f9ec978d0": "智能体不会发送反馈。",
   "28192f6efe135731": "重试服务提供商过载",
-  "fbf4be49525f669e": "Automatically retry overloaded providers during the hours below. The server keeps working while Velo is closed.",
+  "fbf4be49525f669e": "在以下时间段自动重试服务提供商过载。即使 Velo 已关闭，服务器仍会继续重试。",
   "c35dbba3b342ab3b": ["不在 ", ["machine"], " 上"],
   "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
   "26ae99e654c28a70": "本机",
@@ -13655,7 +13644,7 @@
   "4e7bd9c54634315a": "已完成。如果列表尚未更新，请刷新。",
   "2692cb4cd2e746cf": "编辑 Mac",
   "879a0292ebec226d": "当你要求时，会看到一份简短报告，供你批准。报告保留在主机上。",
-  "218b3310204e0d73": "Agents also record Velo problems they hit on their own.",
+  "218b3310204e0d73": "智能体还会主动记录自己遇到的 Velo 问题。",
   "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
   "3536211e16662d06": "需要更新的设备",
   "e36e6f5a7af9948d": ["正在重新连接 ", ["machine"]],
