@@ -46,6 +46,7 @@ import {
   promoteQueuedRun,
   reorderQueuedRun,
   resumeThreadQueue,
+  retryVoiceClipTranscription,
   retryWorkspacePreparation,
   linkThreadPullRequest,
   linkThreadIssue,
@@ -545,6 +546,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     retryWorkspacePreparation: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:retry-workspace-preparation",
       execute: retryWorkspacePreparation,
+      scheduler,
+      concurrency,
+    }),
+    retryVoiceClipTranscription: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:retry-voice-clip-transcription",
+      execute: retryVoiceClipTranscription,
       scheduler,
       concurrency,
     }),

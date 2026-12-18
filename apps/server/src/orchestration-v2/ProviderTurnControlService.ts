@@ -1,4 +1,9 @@
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
+import {
+  hasFailedVoiceClips,
+  hasPendingVoiceClips,
+  isVoiceClipAttachment,
+} from "@t3tools/shared/speech";
 import { Quiescence } from "@t3tools/shared/Quiescence";
 import {
   MessageId,
@@ -434,6 +439,17 @@ export const layer: Layer.Layer<
             mcpAppModelContext,
             input.threadId,
           );
+          if (
+            hasPendingVoiceClips(message.attachments) ||
+            hasFailedVoiceClips(message.attachments)
+          ) {
+            return yield* new ProviderTurnControlError({
+              threadId: input.threadId,
+              operation: "steer",
+              providerTurnId: input.providerTurnId,
+              cause: new Error("Voice clip must be transcribed before steering the turn."),
+            });
+          }
           yield* loaded.session.value
             .steerTurn({
               threadId: input.threadId,
@@ -453,7 +469,9 @@ export const layer: Layer.Layer<
                     records: message.context?.records ?? [],
                   }),
                 ),
-                attachments: message.attachments,
+                attachments: message.attachments.filter(
+                  (attachment) => !isVoiceClipAttachment(attachment),
+                ),
                 createdBy: message.createdBy,
                 creationSource: message.creationSource,
                 ...(message.scheduledTaskId === undefined

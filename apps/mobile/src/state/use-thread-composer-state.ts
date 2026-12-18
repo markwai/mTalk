@@ -127,6 +127,9 @@ import { Atom } from "effect/reactivity";
 import { AsyncResult } from "effect/reactivity";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { prepareTurnAttachments } from "../lib/attachmentUpload";
+import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { voiceRecordingModeAtom } from "../features/voice-input/VoiceInputProvider";
+import { environmentPresentations } from "./presentation";
 import { DEFAULT_FOLLOW_UP_BEHAVIOR } from "../lib/followUpBehavior";
 import { mobilePreferencesAtom } from "./preferences";
 import { environmentThreadDetails } from "./threads";
@@ -627,12 +630,16 @@ export function useThreadComposerState(input: {
     savingQueuedEditRef.current = true;
     setIsSavingQueuedEdit(true);
     const capabilities = selectedEnvironmentRuntime?.serverConfig?.environment.capabilities;
+    const transcribeVoiceClips =
+      appAtomRegistry.get(voiceRecordingModeAtom) === "voice-clip" &&
+      capabilities?.voiceClipTranscription === true;
     const prepared = await settlePromise(() =>
       Effect.runPromise(
         prepareTurnAttachments({
           environmentId: thread.environmentId,
           attachments: draft.attachments,
           supportsImageUploads: capabilities !== undefined,
+          transcribeVoiceClips,
           uploadAttachment: (attachment) =>
             uploadComposerAttachmentShared(thread.environmentId, attachment),
         }),
@@ -808,11 +815,16 @@ export function useThreadComposerState(input: {
           .map(retainComposerAttachmentFileForPreview);
         clearComposerDraftContent(threadKey, { deferAttachmentCleanup: true });
         const started = await settlePromise(async () => {
+          const transcribeVoiceClips =
+            appAtomRegistry.get(voiceRecordingModeAtom) === "voice-clip" &&
+            selectedEnvironmentRuntime?.serverConfig?.environment.capabilities
+              ?.voiceClipTranscription === true;
           const prepared = await Effect.runPromise(
             prepareTurnAttachments({
               environmentId: thread.environmentId,
               attachments,
               supportsImageUploads: true,
+              transcribeVoiceClips,
               uploadAttachment: (attachment) =>
                 uploadComposerAttachmentShared(thread.environmentId, attachment),
             }),
@@ -971,11 +983,28 @@ export function useThreadComposerState(input: {
       // The draft keeps the message until the server has it, so a closed app loses nothing.
       const messageId = MessageId.make(makeQueuedMessageMetadata().messageId);
       const moved = await settlePromise(async () => {
+        const hasVoiceClipAttachment = attachments.some(
+          (attachment) => attachment.type === "file" && voiceMessageDuration(attachment) !== null,
+        );
+        const moveTargetSupportsVoiceClips =
+          appAtomRegistry.get(environmentPresentations.presentationAtom(pick.environmentId))
+            ?.serverConfig?.environment.capabilities?.voiceClipTranscription === true;
+        const transcribeMoveVoiceClips =
+          appAtomRegistry.get(voiceRecordingModeAtom) === "voice-clip";
+        if (transcribeMoveVoiceClips && hasVoiceClipAttachment && !moveTargetSupportsVoiceClips) {
+          return {
+            outcome: "failed" as const,
+            reason: resolve(
+              msg`${{ machine: pick.label }} doesn’t support voice clip transcription yet. Update Velo there or remove the voice clip.`,
+            ),
+          };
+        }
         const prepared = await Effect.runPromise(
           prepareTurnAttachments({
             environmentId: thread.environmentId,
             attachments,
             supportsImageUploads: true,
+            transcribeVoiceClips: transcribeMoveVoiceClips && moveTargetSupportsVoiceClips,
             uploadAttachment: (attachment) =>
               uploadComposerAttachmentShared(thread.environmentId, attachment),
           }),
@@ -1123,6 +1152,10 @@ export function useThreadComposerState(input: {
     const messageId = MessageId.make(metadata.messageId);
     onWillEnqueue?.();
     clearThreadComposerError(threadKey);
+    const transcribeVoiceClips =
+      appAtomRegistry.get(voiceRecordingModeAtom) === "voice-clip" &&
+      selectedEnvironmentRuntime?.serverConfig?.environment.capabilities?.voiceClipTranscription ===
+        true;
     const enqueuePromise = enqueueThreadOutboxMessage({
       environmentId: selectedThreadShell.environmentId,
       threadId: selectedThreadShell.id,
@@ -1140,6 +1173,7 @@ export function useThreadComposerState(input: {
           ? {}
           : { dispatchMode: followUpDispatchMode }),
       ...(freshContext ? { freshContext: true } : {}),
+      ...(transcribeVoiceClips ? { transcribeVoiceClips: true } : {}),
       createdAt: metadata.createdAt,
     });
     clearComposerDraftContent(threadKey, { deferAttachmentCleanup: true });

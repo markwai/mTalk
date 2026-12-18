@@ -8,6 +8,7 @@ import {
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { msg } from "gt-react-native";
 import { translatableDetail, translatableError } from "@t3tools/client-runtime/errors";
+import { stampPendingVoiceClipAttachment } from "@t3tools/client-runtime/voice-input";
 import type {
   ChatFileAttachment,
   ChatImageAttachment,
@@ -399,6 +400,7 @@ export const prepareTurnAttachments = Effect.fn("prepareTurnAttachments")(functi
   readonly environmentId: EnvironmentId;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly supportsImageUploads?: boolean;
+  readonly transcribeVoiceClips?: boolean;
   readonly uploadAttachment: (
     attachment: DraftComposerAttachment,
   ) => Effect.Effect<string, AttachmentUploadError>;
@@ -441,7 +443,12 @@ export const prepareTurnAttachments = Effect.fn("prepareTurnAttachments")(functi
     }
     const uploadedId = yield* input.uploadAttachment(attachment);
     pendingAttachmentIds.push(uploadedId);
-    uploadedAttachments.push(uploadedReference(attachment, uploadedId));
+    const ref = uploadedReference(attachment, uploadedId);
+    uploadedAttachments.push(
+      "dataUrl" in ref
+        ? ref
+        : stampPendingVoiceClipAttachment(ref, input.transcribeVoiceClips === true),
+    );
   }
 
   const draftAttachments = withUploadedMobileAttachmentReferences({

@@ -1,4 +1,5 @@
 import { ThreadSwipePreferences } from "@t3tools/client-runtime/state/thread-list";
+import type { VoiceRecordingMode } from "@t3tools/client-runtime/voice-input";
 import { ReadAloudSettings, UsageProviderKind } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -200,6 +201,7 @@ export interface Preferences {
   readonly projectParityMachines?: readonly string[];
   readonly dictationEnabled?: boolean;
   readonly rawAudioEnabled?: boolean;
+  readonly voiceRecordingMode?: VoiceRecordingMode;
   readonly projectGroupingEnabled?: boolean;
   readonly projectGroupingMode?: SidebarProjectGroupingMode;
   readonly toolCallVisibility?: ToolCallVisibility;
@@ -334,6 +336,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     projectParityMachines?: readonly string[];
     dictationEnabled?: boolean;
     rawAudioEnabled?: boolean;
+    voiceRecordingMode?: VoiceRecordingMode;
     projectGroupingEnabled?: boolean;
     projectGroupingMode?: SidebarProjectGroupingMode;
     toolCallVisibility?: ToolCallVisibility;
@@ -527,6 +530,13 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.rawAudioEnabled === "boolean") {
     preferences.rawAudioEnabled = parsed.rawAudioEnabled;
+  }
+  if (
+    parsed.voiceRecordingMode === "dictate" ||
+    parsed.voiceRecordingMode === "voice-clip" ||
+    parsed.voiceRecordingMode === "raw-audio"
+  ) {
+    preferences.voiceRecordingMode = parsed.voiceRecordingMode;
   }
   if (Array.isArray(parsed.microphones)) {
     preferences.microphones = parsed.microphones.flatMap((entry): MicrophoneEntry[] => {

@@ -106,6 +106,7 @@ import {
   userMessageFileLabel,
 } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { VoiceClipTranscriptionStatus } from "./VoiceClipTranscriptionStatus";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
@@ -1178,25 +1179,37 @@ function UserTimelineRow({
               {userAudio.length > 0 ? (
                 <div className={cn("flex max-w-full flex-col gap-1", !audioOnly && "mb-2")}>
                   {userAudio.map((file) => (
-                    <InlineAudioPreview
-                      key={file.id}
-                      name={file.name}
-                      voiceDuration={voiceMessageDuration(file)}
-                      variant={audioOnly ? "bubble" : "chip"}
-                      environmentId={ctx.activeThreadEnvironmentId}
-                      resource={
-                        file.downloadable === false
-                          ? undefined
-                          : {
-                              _tag: "attachment",
-                              attachmentId: file.id,
-                              fileName: file.name,
-                              mimeType: file.mimeType,
-                              disposition: "inline",
-                            }
-                      }
-                      onOpen={file.downloadable === false ? undefined : () => ctx.onFileOpen(file)}
-                    />
+                    <div key={file.id} className="flex max-w-full flex-col gap-1">
+                      <InlineAudioPreview
+                        name={file.name}
+                        voiceDuration={voiceMessageDuration(file)}
+                        variant={audioOnly ? "bubble" : "chip"}
+                        environmentId={ctx.activeThreadEnvironmentId}
+                        resource={
+                          file.downloadable === false
+                            ? undefined
+                            : {
+                                _tag: "attachment",
+                                attachmentId: file.id,
+                                fileName: file.name,
+                                mimeType: file.mimeType,
+                                disposition: "inline",
+                              }
+                        }
+                        onOpen={
+                          file.downloadable === false ? undefined : () => ctx.onFileOpen(file)
+                        }
+                      />
+                      {file.transcription && file.transcription.status !== "completed" ? (
+                        <VoiceClipTranscriptionStatus
+                          environmentId={ctx.activeThreadEnvironmentId}
+                          threadId={ctx.threadRef?.threadId ?? null}
+                          messageId={row.message.id}
+                          transcription={file.transcription}
+                          canOperateThread={ctx.canOperateThread}
+                        />
+                      ) : null}
+                    </div>
                   ))}
                 </div>
               ) : null}

@@ -141,6 +141,11 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
     ]),
   }),
   Schema.Struct({
+    type: Schema.Literal("voice-clip.transcribe"),
+    messageId: MessageId,
+    allowAutoDownload: Schema.optional(Schema.Boolean),
+  }),
+  Schema.Struct({
     type: Schema.Literal("delegated-tasks.stop"),
     reason: Schema.optional(Schema.String),
   }),
@@ -158,6 +163,7 @@ export const REPLAY_SAFE_EFFECT_TYPES_AFTER_PROCESS_LOSS = [
   "attachment.cleanup",
   "thread-content.purge",
   "thread-title.generate",
+  "voice-clip.transcribe",
   "delegated-tasks.stop",
 ] as const satisfies ReadonlyArray<OrchestrationEffectRequestV2["type"]>;
 
@@ -171,7 +177,7 @@ export const PROCESS_BOUND_EFFECT_TYPES = [
   "runtime-request.respond",
 ] as const satisfies ReadonlyArray<OrchestrationEffectRequestV2["type"]>;
 
-export const EFFECT_LANES = ["control", "turns", "titles", "housekeeping"] as const;
+export const EFFECT_LANES = ["control", "turns", "titles", "voice", "housekeeping"] as const;
 export type EffectLane = (typeof EFFECT_LANES)[number];
 
 // Each lane has its own worker pool, so a wedged provider turn cannot starve a Stop or a cleanup.
@@ -187,6 +193,7 @@ const EFFECT_LANE_BY_TYPE: Record<OrchestrationEffectRequestV2["type"], EffectLa
   "provider-turn.steer": "turns",
   "provider-runtime.continue": "turns",
   "thread-title.generate": "titles",
+  "voice-clip.transcribe": "voice",
   "checkpoint.capture": "housekeeping",
   "provider-thread.rollback": "housekeeping",
   "scheduled-tasks.cleanup": "housekeeping",
@@ -204,6 +211,7 @@ const EFFECT_TYPES_BY_LANE: Record<
     control: [],
     turns: [],
     titles: [],
+    voice: [],
     housekeeping: [],
   };
   for (const [effectType, lane] of Object.entries(EFFECT_LANE_BY_TYPE) as Array<
@@ -399,6 +407,7 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
       control: yield* Queue.dropping<void>(64),
       turns: yield* Queue.dropping<void>(64),
       titles: yield* Queue.dropping<void>(64),
+      voice: yield* Queue.dropping<void>(64),
       housekeeping: yield* Queue.dropping<void>(64),
     } satisfies Record<EffectLane, Queue.Queue<void>>;
     const cancellationSignals = new Map<string, Deferred.Deferred<void>>();
@@ -472,8 +481,13 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
               )
               OR
               (
-                candidate.effect_type != 'thread-title.generate'
-                AND active.effect_type != 'thread-title.generate'
+                candidate.effect_type = 'voice-clip.transcribe'
+                AND active.effect_type = 'voice-clip.transcribe'
+              )
+              OR
+              (
+                candidate.effect_type NOT IN ('thread-title.generate', 'voice-clip.transcribe')
+                AND active.effect_type NOT IN ('thread-title.generate', 'voice-clip.transcribe')
               )
             )
             -- A conversation-only rewind touches no files, and a capture that commits after it

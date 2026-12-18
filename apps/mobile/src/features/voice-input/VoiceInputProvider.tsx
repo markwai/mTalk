@@ -22,7 +22,9 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
   resolveVoiceInputState,
+  resolveVoiceRecordingMode,
   voiceInputBlocksSubmission,
+  type VoiceRecordingMode,
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
@@ -89,6 +91,17 @@ export const rawAudioChoiceAtom = Atom.make((get) => {
   return AsyncResult.isSuccess(preferences) && preferences.value.dictationEnabled !== false
     ? preferences.value.rawAudioEnabled
     : false;
+});
+
+export const voiceRecordingModeAtom = Atom.make((get): VoiceRecordingMode | null => {
+  const preferences = get(mobilePreferencesAtom);
+  if (!AsyncResult.isSuccess(preferences) || preferences.value.dictationEnabled === false) {
+    return null;
+  }
+  return resolveVoiceRecordingMode(
+    preferences.value.voiceRecordingMode,
+    preferences.value.rawAudioEnabled,
+  );
 });
 
 const dictationEnabledAtom = Atom.make((get) => {
@@ -217,7 +230,10 @@ export const voiceInputAtom = Atom.make((get) => {
   const session: VoiceInputSession = new VoiceInputSession({
     recorder,
     canStart: (rawAudio) =>
-      rawAudio ? registry.get(rawAudioChoiceAtom) === true : registry.get(voiceInputAvailableAtom),
+      rawAudio
+        ? registry.get(voiceRecordingModeAtom) === "voice-clip" ||
+          registry.get(voiceRecordingModeAtom) === "raw-audio"
+        : registry.get(voiceInputAvailableAtom),
     getTranscriber: ({ signal }) => resolveVoiceTranscriber(sources, signal),
     requestPermission: permission.requestPermission,
     configureRecording: async () => {
@@ -266,9 +282,14 @@ export const voiceInputAtom = Atom.make((get) => {
   get.subscribe(voiceRouteAtom, () => {
     if (readingRoute.count === 0 && !session.getSnapshot().rawAudio) session.controller.cancel();
   });
-  get.subscribe(rawAudioChoiceAtom, (enabled) => {
+  get.subscribe(voiceRecordingModeAtom, (mode) => {
     const { rawAudio, state } = session.getSnapshot();
-    if (!enabled && rawAudio && (state.phase === "preparing" || state.phase === "error")) {
+    if (
+      mode !== "voice-clip" &&
+      mode !== "raw-audio" &&
+      rawAudio &&
+      (state.phase === "preparing" || state.phase === "error")
+    ) {
       session.controller.cancel();
     }
   });

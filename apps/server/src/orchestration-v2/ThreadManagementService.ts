@@ -903,6 +903,27 @@ const make = Effect.gen(function* () {
                   });
             }),
           );
+      case "voice-clip.retry":
+        return orchestrator
+          .getThreadRecords(command.threadId, ["messages", "runs"], {
+            messageIds: [command.messageId],
+          })
+          .pipe(
+            Effect.flatMap((projection) => {
+              const message = projection.messages.find(
+                (candidate) => candidate.id === command.messageId,
+              );
+              const run =
+                message?.runId == null
+                  ? undefined
+                  : projection.runs.find((candidate) => candidate.id === message.runId);
+              return assertProviderInstanceEnabled({
+                projectId: projection.thread.projectId,
+                commandId: command.commandId,
+                instanceId: run?.providerInstanceId ?? projection.thread.modelSelection.instanceId,
+              });
+            }),
+          );
       default:
         return Effect.void;
     }

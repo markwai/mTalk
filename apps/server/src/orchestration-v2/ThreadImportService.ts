@@ -32,6 +32,7 @@ import * as Schema from "effect/Schema";
 import * as ServerConfig from "../config.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as AttachmentClaims from "./AttachmentClaims.ts";
+import { sanitizeIncomingVoiceClipAttachments } from "../mtalk/voice/sanitizeAttachments.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as EventSink from "./EventSink.ts";
 import { withoutGuestAttribution } from "./GuestShareDecider.ts";
@@ -408,7 +409,10 @@ const make = Effect.gen(function* () {
     // Only this server marks a message as a guest's; a peer's mark would show under a guest name.
     const message = withoutGuestAttribution(sent);
     const messageId = threadMoveUserMessageId(threadId);
-    const attachments: ReadonlyArray<ChatAttachment> = claimed.attachments;
+    const attachments: ReadonlyArray<ChatAttachment> = sanitizeIncomingVoiceClipAttachments({
+      attachments: claimed.attachments,
+      allowPending: true,
+    });
     const context = remapComposerContextAttachments(
       message.context,
       message.attachments,

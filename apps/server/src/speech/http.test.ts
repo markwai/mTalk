@@ -134,6 +134,7 @@ const makeSpeechService = (overrides: Partial<SpeechService.SpeechService["Servi
       updateAcceleration: () => Effect.succeed({ supported: false as const, reason: "test" }),
       updateModelUnloadTimeout: () => Effect.succeed({ supported: false as const, reason: "test" }),
       transcribe: () => Effect.succeed(""),
+      transcribeVoiceClip: () => Effect.succeed({ text: "", modelId: "test-model" }),
       startStream: () => Effect.die("not used"),
       removeModel: () => Effect.succeed({ models: [] }),
       ...overrides,

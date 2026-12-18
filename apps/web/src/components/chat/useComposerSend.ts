@@ -156,6 +156,9 @@ import {
 } from "./composerAttachmentFiles";
 import { useLinkedEnvironments, useLinkedEnvironmentsRead } from "../../state/peerLinks";
 import { readEnvironmentScope, readPreparedConnection } from "../../state/session";
+import { readVoiceRecordingMode } from "../../speech/voiceConsent";
+import { stampPendingVoiceClipAttachment } from "@t3tools/client-runtime/voice-input";
+import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import {
@@ -772,11 +775,16 @@ export function useComposerSend(input: ComposerSendInput) {
         composerRef.current?.resetCursorState();
       }
       const result = await settlePromise(async () => {
+        const transcribeVoiceClips =
+          readVoiceRecordingMode() === "voice-clip" &&
+          readEnvironmentPresentation(environmentId)?.serverConfig?.environment.capabilities
+            ?.voiceClipTranscription === true;
         const attachments = await prepareTurnAttachments({
           environmentId,
           attachments: snapshot.attachments,
           usesAttachmentUploads: capabilities.supportsAttachmentUploads,
           draftTarget: composerDraftTarget,
+          transcribeVoiceClips,
         });
         const attachmentIds = boundAttachmentIds(attachments, snapshot.attachments);
         return redirectSend({
@@ -885,11 +893,16 @@ export function useComposerSend(input: ComposerSendInput) {
       }
       const started = await settlePromise(async () => {
         if (!hasSendableContent) return onSideChat(undefined);
+        const transcribeVoiceClips =
+          readVoiceRecordingMode() === "voice-clip" &&
+          readEnvironmentPresentation(environmentId)?.serverConfig?.environment.capabilities
+            ?.voiceClipTranscription === true;
         const attachments = await prepareTurnAttachments({
           environmentId,
           attachments: snapshot.attachments,
           usesAttachmentUploads: capabilities.supportsAttachmentUploads,
           draftTarget: composerDraftTarget,
+          transcribeVoiceClips,
         });
         // `onSideChat` forks the thread on screen, which may have changed during the upload.
         if (currentRouteThreadKeyRef.current !== routeThreadKey) return false;
@@ -1337,11 +1350,26 @@ export function useComposerSend(input: ComposerSendInput) {
           interactionMode: DEFAULT_INTERACTION_MODE,
         });
         if (settings._tag === "Failure") throw squashAtomCommandFailure(settings);
+        const hasVoiceClipAttachment = composerAttachmentsSnapshot.some(
+          (attachment) => attachment.type === "file" && voiceMessageDuration(attachment) !== null,
+        );
+        const moveTargetSupportsVoiceClips =
+          readEnvironmentPresentation(moveTarget.environmentId)?.serverConfig?.environment
+            .capabilities?.voiceClipTranscription === true;
+        const transcribeMoveVoiceClips = readVoiceRecordingMode() === "voice-clip";
+        if (transcribeMoveVoiceClips && hasVoiceClipAttachment && !moveTargetSupportsVoiceClips) {
+          throw new Error(
+            m(
+              msg`${{ machine: moveTarget.label }} doesn’t support voice clip transcription yet. Update Velo there or remove the voice clip.`,
+            ),
+          );
+        }
         const attachments = await prepareTurnAttachments({
           environmentId,
           attachments: composerAttachmentsSnapshot,
           usesAttachmentUploads: true,
           draftTarget: composerDraftTarget,
+          transcribeVoiceClips: transcribeMoveVoiceClips && moveTargetSupportsVoiceClips,
         });
         const context = buildOutgoingMessageContext(
           boundAttachmentIds(attachments, composerAttachmentsSnapshot),
@@ -1840,11 +1868,16 @@ export function useComposerSend(input: ComposerSendInput) {
       );
     }
 
+    const transcribeVoiceClips =
+      readVoiceRecordingMode() === "voice-clip" &&
+      readEnvironmentPresentation(environmentId)?.serverConfig?.environment.capabilities
+        ?.voiceClipTranscription === true;
     const turnAttachmentsPromise = prepareTurnAttachments({
       environmentId,
       attachments: composerAttachmentsSnapshot,
       usesAttachmentUploads: turnUsesAttachmentUploads,
       draftTarget: composerDraftTarget,
+      transcribeVoiceClips,
     });
     if (multipleModelSelections !== null) {
       await sendToMultipleModels({
@@ -1864,7 +1897,9 @@ export function useComposerSend(input: ComposerSendInput) {
       });
       return;
     }
-    const optimisticAttachments = optimisticMessageAttachments(composerAttachmentsSnapshot);
+    const optimisticAttachments = optimisticMessageAttachments(composerAttachmentsSnapshot).map(
+      (attachment) => stampPendingVoiceClipAttachment(attachment, transcribeVoiceClips),
+    );
     if (!shouldQueueBehindActiveRun) {
       anchorNewTurn(
         scopedThreadKey(scopeThreadRef(activeThread.environmentId, threadIdForSend)),

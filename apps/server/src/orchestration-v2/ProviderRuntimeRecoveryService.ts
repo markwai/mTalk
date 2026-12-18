@@ -91,6 +91,14 @@ export class ProviderRuntimeRecoveryService extends Context.Service<
 function nonterminalRuns(projection: ProjectionStore.ProjectionRuntimeRecoveryState) {
   return projection.runs.filter((run) => {
     const status: string = run.status;
+    // A run waiting only on replay-safe voice-clip transcription resumes automatically via the outbox.
+    if (
+      status === "preparing" &&
+      run.awaitingVoiceClipTranscription === true &&
+      run.workspacePreparation === undefined
+    ) {
+      return false;
+    }
     return (
       status === "preparing" ||
       run.status === "starting" ||

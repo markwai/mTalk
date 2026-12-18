@@ -277,6 +277,7 @@ export const prepareQueuedMessageAttachments = Effect.fn("ThreadOutbox.prepareAt
       environmentId: queuedMessage.environmentId,
       attachments: queuedMessage.attachments,
       supportsImageUploads: true,
+      ...(queuedMessage.transcribeVoiceClips === true ? { transcribeVoiceClips: true } : {}),
       uploadAttachment: (attachment) =>
         uploadComposerAttachmentShared(queuedMessage.environmentId, attachment),
       persistUploadedReferences: Effect.fn("ThreadOutbox.persistUploadedReferences")(function* (

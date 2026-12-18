@@ -4,9 +4,15 @@ Dictate into the composer, citation comments, diff/file annotations, PR comments
 
 ## Send a recording
 
-Turn on **Settings → Voice → Raw audio** on this device to record a message for a model that accepts audio. Press **Send** while recording to stop and send in one step. To review the recording first, press **Stop**. You can remove it or keep typing. When you send, your text and recording go together in one message. The recording skips transcription and transcript cleanup. Once sent, it stays in the thread for playback.
+Choose how voice recordings behave under **Settings → Voice → Voice recordings** on this device:
 
-Dictation is the default. It still applies to other editors and models that don’t advertise audio support. You can also attach an existing `.wav` file.
+- **Dictate into draft** (default): Transcribes into your draft for review before sending.
+- **Send voice clips**: Records a clip for any model and sends the audio straight to the thread's destination machine, which transcribes it locally (auto-downloading its selected speech model, Parakeet by default, if not yet installed) before running the turn.
+- **Send raw audio**: Records a message for a model that accepts audio and skips transcription and transcript cleanup.
+
+In either recording mode, press **Send** while recording to stop and send in one step, or press **Stop** to review, remove, or add text before sending. Once sent, the recording stays in the thread for playback.
+
+Dictation still applies to non-composer editors (such as citation or PR comments), and in **Send raw audio** mode models that don't advertise audio support fall back to dictation. You can also attach an existing `.wav` file.
 
 - Codex sends audio to models that advertise audio input.
 - [Antigravity](./providers-antigravity.md#skills-and-attachments) supports WAV and other audio formats up to 20 MiB per file.
@@ -26,9 +32,9 @@ These destinations apply to dictation. With **Raw audio**, the WAV can upload to
 
 ## Where settings live
 
-To hide the microphone and disable the shortcut, open **Settings → Voice**. On web and desktop, set **Transcribe with** to **Off** and turn off **Raw audio**. If you leave **Raw audio** on, you can still record for supported models. On mobile, turning off **Enable dictation** disables both modes. Read aloud stays available.
+To hide the microphone and disable the shortcut, open **Settings → Voice**. On web and desktop, set **Transcribe with** to **Off** and set **Voice recordings** to **Dictate into draft**. If you choose **Send voice clips** or **Send raw audio**, you can still record for supported targets. On mobile, turning off **Enable dictation** disables all modes. Read aloud stays available.
 
-**Settings → Voice** shows what most people change: **Transcribe with**, the model in use (with a **Download** button if it isn't on disk yet), **Language**, **Your dictionary**, **Clean up transcripts**, and **Raw audio** (off by default). Everything else is under **Advanced**: Microphone, Recognition, Models, the project dictionary, and cleanup options. Settings search opens **Advanced** for you.
+**Settings → Voice** shows what most people change: **Transcribe with**, the model in use (with a **Download** button if it isn't on disk yet), **Language**, **Your dictionary**, **Clean up transcripts**, and **Voice recordings**. Everything else is under **Advanced**: Microphone, Recognition, Models, the project dictionary, and cleanup options. Settings search opens **Advanced** for you.
 
 ## Set up a local transcription model
 

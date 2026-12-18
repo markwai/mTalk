@@ -869,10 +869,13 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "voice-raw-audio",
-    title: msg("Raw audio"),
+    title: msg("Voice recordings"),
     to: "/settings/voice",
     searchTerms: [
-      msg("Attach a recording instead of transcribing it when the model supports audio."),
+      msg("Raw audio"),
+      msg("Send voice clips"),
+      msg("Dictate into draft"),
+      msg("Parakeet destination machine transcription voice message"),
     ],
   },
   {

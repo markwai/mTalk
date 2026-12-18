@@ -27,6 +27,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { stampPendingVoiceClipAttachment } from "@t3tools/client-runtime/voice-input";
 import {
   restoreAttachmentOnlyBootstrapPrompt,
   stripAttachmentOnlyBootstrapPrompt,
@@ -63,6 +64,7 @@ import type { ReviewCommentContext } from "../../reviewCommentContext";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { readPreparedConnection } from "../../state/session";
+import { readVoiceRecordingMode } from "../../speech/voiceConsent";
 import {
   environmentThreadDetails,
   environmentThreadShells,
@@ -160,7 +162,13 @@ async function submitQueuedRunEdit(input: {
     const uploaded = getUploadedAttachments({ environmentId, images: files });
     if (uploaded === null)
       throw new Error((await getMessages())(msg("Retry or remove failed uploads before saving.")));
-    return uploaded;
+    const transcribeVoiceClips =
+      readVoiceRecordingMode() === "voice-clip" &&
+      appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.environment.capabilities
+        ?.voiceClipTranscription === true;
+    return uploaded.map((attachment) =>
+      stampPendingVoiceClipAttachment(attachment, transcribeVoiceClips),
+    );
   };
   try {
     const uploads = await prepareQueuedEditAttachments({

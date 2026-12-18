@@ -764,3 +764,66 @@ it.effect("recovers Auto stream finalization on a fresh CPU worker with retained
     expect(cpu.dispose).toHaveBeenCalledOnce();
   }).pipe(Effect.provide(layer));
 });
+
+it.effect(
+  "transcribeVoiceClip auto-downloads when allowed, refuses when disallowed, and surfaces cancellation",
+  () => {
+    const { download, readyModels, layer } = makeHarness(PRIMARY_MODEL_ID);
+    readyModels.delete(PRIMARY_MODEL_ID);
+    const pcm16 = new Uint8Array(new Int16Array([0, 8192, -8192, 0]).buffer);
+
+    return Effect.gen(function* () {
+      const speech = yield* SpeechService.SpeechService;
+
+      const disallowed = yield* Effect.result(
+        speech.transcribeVoiceClip({
+          pcmBytes: pcm16,
+          options: DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+          encoding: "pcm16",
+          allowAutoDownload: false,
+        }),
+      );
+      expect(Result.isFailure(disallowed) && disallowed.failure).toMatchObject({
+        _tag: "SpeechModelNotFoundError",
+      });
+      expect(download).not.toHaveBeenCalled();
+
+      // Cancelled auto-download surfaces SpeechDownloadCancelledError.
+      const started = yield* Deferred.make<void>();
+      download.mockImplementationOnce(() =>
+        Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)),
+      );
+      const clipFiber = yield* Effect.forkChild(
+        Effect.result(
+          speech.transcribeVoiceClip({
+            pcmBytes: pcm16,
+            options: DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+            encoding: "pcm16",
+            allowAutoDownload: true,
+          }),
+        ),
+      );
+      yield* Deferred.await(started);
+      yield* speech.cancelDownload(PRIMARY_MODEL_ID);
+      const cancelledResult = yield* Fiber.join(clipFiber);
+      expect(Result.isFailure(cancelledResult) && cancelledResult.failure).toMatchObject({
+        _tag: "SpeechDownloadCancelledError",
+      });
+
+      // Successful auto-download installs the model and transcribes.
+      download.mockImplementationOnce((model) =>
+        Effect.sync(() => {
+          readyModels.add(model.id);
+          return "test.gguf";
+        }),
+      );
+      const ok = yield* speech.transcribeVoiceClip({
+        pcmBytes: pcm16,
+        options: DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+        encoding: "pcm16",
+        allowAutoDownload: true,
+      });
+      expect(ok).toEqual({ text: "hello", modelId: PRIMARY_MODEL_ID });
+    }).pipe(Effect.provide(layer));
+  },
+);

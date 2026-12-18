@@ -45,6 +45,7 @@ import {
   chooseAudioDestination,
   useAudioChoice,
   useRawAudioChoice,
+  useVoiceRecordingMode,
 } from "./voiceConsent";
 import {
   IDLE_VOICE_STATE,
@@ -101,6 +102,8 @@ export type VoiceInputPersistentDraft = {
 type HookInput = {
   /** Model support gates starting a recording. The same draft can still finish it after a switch. */
   readonly acceptsAudio?: boolean;
+  readonly supportsVoiceClips?: boolean;
+  readonly voiceClipTargetEnvironmentId?: EnvironmentId;
   readonly attachAudio?: ((wav: Uint8Array<ArrayBuffer>) => Promise<void>) | undefined;
   /** The draft's own environment. Optional transcript cleanup runs there, never on the audio destination. */
   readonly environmentId: EnvironmentId;
@@ -202,12 +205,22 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const m = useStableCallback(useMessages());
   const navigate = useNavigate();
   const [rawAudioChoice, setRawAudioChoice] = useRawAudioChoice();
+  const [voiceRecordingMode] = useVoiceRecordingMode();
   const destination = useVoiceTranscriptionDestination();
   const prepared = destination.prepared;
   const onDevice = destination.onDevice === true;
   const grantId = destination.grantId;
   const cloudProvider = destination.cloudProvider;
   const cloudModel = destination.cloudModel;
+  const voiceClipTargetId = input.voiceClipTargetEnvironmentId ?? input.environmentId;
+  const voiceClipTargetEnv = useEnvironment(voiceClipTargetId);
+  const voiceClipTargetLabel =
+    voiceClipTargetEnv?.serverConfig?.environment.label ??
+    voiceClipTargetEnv?.entry.target.label ??
+    null;
+  const voiceClipSupported =
+    voiceClipTargetEnv?.serverConfig?.environment.capabilities?.voiceClipTranscription === true;
+  const voiceClipMode = input.supportsVoiceClips === true && voiceRecordingMode === "voice-clip";
   const draftCapabilities = useEnvironment(input.environmentId)?.serverConfig?.environment
     .capabilities;
   const originatingConnection = Option.getOrNull(usePreparedConnection(input.environmentId));
@@ -268,7 +281,9 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     !snapshot.target?.attachRecording;
   const rawAudio = voiceInputBlocksSubmission(state)
     ? Boolean(snapshot.target?.attachRecording)
-    : !retryingDictation && rawAudioChoice === true && input.acceptsAudio === true;
+    : !retryingDictation &&
+      ((voiceClipMode && voiceClipSupported) ||
+        (voiceRecordingMode === "raw-audio" && input.acceptsAudio === true));
   // One microphone: another draft's recording leaves this editor without voice input until it ends.
   const busyElsewhere = !owns && voiceInputBlocksSubmission(snapshot.state);
 
@@ -581,6 +596,25 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     if (latestRef.current.input.disabled || (session && voiceInputBlocksSubmission(session.state)))
       return;
     if (session !== destinationSession && session?.state.phase === "error") session.cancel();
+    if (voiceClipMode && !voiceClipSupported) {
+      toastManager.add({
+        type: "info",
+        title: voiceClipTargetLabel
+          ? m(
+              msg`${{ machine: voiceClipTargetLabel }} doesn’t support voice clip transcription yet.`,
+            )
+          : m(msg("This machine doesn’t support voice clip transcription yet.")),
+        description: m(
+          msg("Update Velo on that machine or switch Voice recordings in Voice settings."),
+        ),
+        timeout: 8000,
+        actionProps: {
+          children: m(msg("Voice settings")),
+          onClick: () => void navigate({ to: "/settings/voice", hash: "voice-raw-audio" }),
+        },
+      });
+      return;
+    }
     if (rawAudio) {
       if (destinationSession) await destinationSession.start(createTarget());
       return;
@@ -612,7 +646,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       return;
     }
     if (!destinationSession) return;
-    if (rawAudioChoice === null && input.acceptsAudio) {
+    if (rawAudioChoice === null && voiceRecordingMode === "dictate" && input.acceptsAudio) {
       setRawAudioChoice(false);
       toastManager.add({
         type: "info",
@@ -716,7 +750,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const { inline: inlineSetup, ...setupState } = setup;
   return {
     available:
-      (rawAudio || destinationReady) &&
+      (rawAudio || voiceClipMode || destinationReady) &&
       !busyElsewhere &&
       typeof navigator !== "undefined" &&
       Boolean(navigator.mediaDevices?.getUserMedia) &&

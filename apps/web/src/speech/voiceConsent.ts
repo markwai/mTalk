@@ -1,4 +1,8 @@
 import { VoiceTranscriptionDestination } from "@t3tools/contracts";
+import {
+  resolveVoiceRecordingMode,
+  type VoiceRecordingMode,
+} from "@t3tools/client-runtime/voice-input";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 import { randomUUID } from "../lib/utils";
@@ -14,7 +18,11 @@ import {
 const AUDIO_KEY = "t3code:voice-audio-grant:v1";
 const CLEANUP_KEY = "t3code:voice-cleanup-grant:v1";
 const RAW_AUDIO_KEY = "t3code:voice-raw-audio:v1";
+const VOICE_RECORDING_MODE_KEY = "t3code:voice-recording-mode:v1";
 const RawAudioChoice = Schema.NullOr(Schema.Boolean);
+const VoiceRecordingModeChoice = Schema.NullOr(
+  Schema.Literals(["dictate", "voice-clip", "raw-audio"]),
+);
 
 /** Unset and false both dictate. Only unset still needs the first-use hint. */
 export function useRawAudioChoice() {
@@ -22,6 +30,29 @@ export function useRawAudioChoice() {
 }
 export function readRawAudioChoice() {
   return readLocalStorageValue(RAW_AUDIO_KEY, null, RawAudioChoice);
+}
+
+export function readVoiceRecordingMode(): VoiceRecordingMode {
+  const mode = readLocalStorageValue(VOICE_RECORDING_MODE_KEY, null, VoiceRecordingModeChoice);
+  return resolveVoiceRecordingMode(mode, readRawAudioChoice());
+}
+
+export function useVoiceRecordingMode(): readonly [
+  VoiceRecordingMode,
+  (mode: VoiceRecordingMode) => void,
+] {
+  const [storedMode, setStoredMode] = useLocalStorage(
+    VOICE_RECORDING_MODE_KEY,
+    null,
+    VoiceRecordingModeChoice,
+  );
+  const [legacyRawAudio, setLegacyRawAudio] = useRawAudioChoice();
+  const mode = resolveVoiceRecordingMode(storedMode, legacyRawAudio);
+  const setMode = (next: VoiceRecordingMode) => {
+    setStoredMode(next);
+    setLegacyRawAudio(next === "raw-audio");
+  };
+  return [mode, setMode] as const;
 }
 // "device" is Apple Speech in the macOS desktop app. Audio stays on this device, so it stays out of the shared contract.
 const AudioDestination = Schema.Union([

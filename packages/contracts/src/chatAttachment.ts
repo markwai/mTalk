@@ -161,6 +161,26 @@ export type ChatImageAttachment = typeof ChatImageAttachment.Type;
 export const PastedTextAttachmentSource = Schema.TaggedStruct("pasted-text", {});
 export type PastedTextAttachmentSource = typeof PastedTextAttachmentSource.Type;
 
+export const VoiceClipTranscriptionErrorCode = Schema.Literals([
+  "no_speech",
+  "invalid_audio",
+  "file_too_large",
+  "model_not_installed",
+  "download_failed",
+  "download_cancelled",
+  "speech_unavailable",
+  "transcription_failed",
+]);
+export type VoiceClipTranscriptionErrorCode = typeof VoiceClipTranscriptionErrorCode.Type;
+
+export const VoiceClipTranscription = Schema.Struct({
+  status: Schema.Literals(["pending", "completed", "failed"]),
+  transcript: Schema.optional(Schema.String),
+  errorCode: Schema.optional(VoiceClipTranscriptionErrorCode),
+  modelId: Schema.optional(TrimmedNonEmptyString),
+});
+export type VoiceClipTranscription = typeof VoiceClipTranscription.Type;
+
 const chatFileAttachmentFields = (maxBytes: number) => ({
   type: Schema.Literal("file"),
   id: ChatAttachmentId,
@@ -179,9 +199,10 @@ export const AgentChatFileAttachment = Schema.Struct(
   chatFileAttachmentFields(PROVIDER_SEND_TURN_MAX_FILE_BYTES),
 );
 
-const directFileAttachmentFields = chatFileAttachmentFields(
-  PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
-);
+const directFileAttachmentFields = {
+  ...chatFileAttachmentFields(PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES),
+  transcription: Schema.optional(VoiceClipTranscription),
+};
 // Older clients and servers refuse a `sizeBytes` past the usual cap and fail the whole thread, so
 // a larger file is written with `sizeBytes` held at that cap and its real size in `fullSizeBytes`.
 export const ChatFileAttachment = Schema.Struct({

@@ -283,6 +283,7 @@ export function ComposerDictationButton(props: {
   readonly state: VoiceInputState;
   readonly statusLabel: string | null;
   readonly rawAudio?: boolean;
+  readonly voiceClip?: boolean;
   readonly isAvailable: boolean;
   readonly disabled?: boolean;
   /** Names which text box the mic dictates into, where several share a screen. */
@@ -322,11 +323,13 @@ export function ComposerDictationButton(props: {
             ? gt`Stop voice input`
             : openSettings
               ? gt`Open microphone settings`
-              : props.rawAudio
-                ? gt`Raw audio`
-                : props.targetLabel
-                  ? `${gt`Start dictation`}, ${props.targetLabel}`
-                  : gt`Start dictation`
+              : props.voiceClip
+                ? gt`Record voice clip`
+                : props.rawAudio
+                  ? gt`Raw audio`
+                  : props.targetLabel
+                    ? `${gt`Start dictation`}, ${props.targetLabel}`
+                    : gt`Start dictation`
       }
       disabled={busy || (!recording && props.disabled)}
       icon={recording ? "stop.fill" : "mic"}

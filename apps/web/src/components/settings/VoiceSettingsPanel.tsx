@@ -77,11 +77,12 @@ import {
   rememberMicrophones,
 } from "../../speech/microphoneOrder";
 import { preferredSpeechLanguages } from "../../speech/preferredSpeechLanguages";
+import type { VoiceRecordingMode } from "@t3tools/client-runtime/voice-input";
 import {
   chooseAudioDestination,
   chooseTranscriptCleanup,
   useCleanupGrant,
-  useRawAudioChoice,
+  useVoiceRecordingMode,
 } from "../../speech/voiceConsent";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
@@ -1399,7 +1400,7 @@ function TranscriptionTest(props: {
 }
 
 export function VoiceSettingsPanel() {
-  const [rawAudio, setRawAudio] = useRawAudioChoice();
+  const [voiceRecordingMode, setVoiceRecordingMode] = useVoiceRecordingMode();
   const messages = useMessages();
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -1844,13 +1845,43 @@ export function VoiceSettingsPanel() {
         <SettingsRow
           {...setting("voice-raw-audio")}
           devicePreference
-          description={gt`Attach a recording instead of transcribing it when the model supports audio.`}
+          description={
+            voiceRecordingMode === "voice-clip"
+              ? gt`Send voice clips straight to the thread’s machine and transcribe them there using its voice model (Parakeet by default). Works with every model.`
+              : voiceRecordingMode === "raw-audio"
+                ? gt`Attach a recording instead of transcribing it when the model supports audio.`
+                : gt`Transcribe voice input into your draft before sending.`
+          }
           control={
-            <Switch
-              aria-label={gt`Raw audio`}
-              checked={rawAudio === true}
-              onCheckedChange={setRawAudio}
-            />
+            <Select
+              value={voiceRecordingMode}
+              onValueChange={(value) => {
+                if (value === "dictate" || value === "voice-clip" || value === "raw-audio") {
+                  setVoiceRecordingMode(value satisfies VoiceRecordingMode);
+                }
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Voice recordings`} className="max-w-72">
+                <SelectValue>
+                  {voiceRecordingMode === "voice-clip"
+                    ? gt`Send voice clips`
+                    : voiceRecordingMode === "raw-audio"
+                      ? gt`Send raw audio`
+                      : gt`Dictate into draft`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem value="dictate">
+                  <T>Dictate into draft</T>
+                </SelectItem>
+                <SelectItem value="voice-clip">
+                  <T>Send voice clips</T>
+                </SelectItem>
+                <SelectItem value="raw-audio">
+                  <T>Send raw audio</T>
+                </SelectItem>
+              </SelectPopup>
+            </Select>
           }
         />
         <AdvancedSettings targetIds={advancedTargetIds} keepsState>

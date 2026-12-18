@@ -25,6 +25,12 @@ export const CanRememberProjectApproval = Context.Reference<boolean>(
   { defaultValue: () => false },
 );
 
+/** True only when the authenticated caller holds `settings:write` (may trigger model auto-download). */
+export const CanAutoDownloadSpeechModel = Context.Reference<boolean>(
+  "t3/orchestration-v2/CanAutoDownloadSpeechModel",
+  { defaultValue: () => false },
+);
+
 export const SteeringExecutionPolicyV2 = Schema.Literals(["active_steering", "interrupt_restart"]);
 export type SteeringExecutionPolicyV2 = typeof SteeringExecutionPolicyV2.Type;
 

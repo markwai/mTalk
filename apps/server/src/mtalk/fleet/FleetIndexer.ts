@@ -1,3 +1,4 @@
+import { isAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import {
   ProjectId,
   ThreadId,
@@ -291,7 +292,9 @@ export const scanLocalState = Effect.fn("FleetIndexer.scanLocalState")(function*
 
   for (const row of messageRows) {
     if (skippedSubagentThreadIds.has(row.thread_id)) continue;
-    const text = clamp(row.message_text ?? "", MAX_MESSAGE_CHARS);
+    const rawText = row.message_text ?? "";
+    if (isAttachmentOnlyBootstrapPrompt(rawText)) continue;
+    const text = clamp(rawText, MAX_MESSAGE_CHARS);
     if (!text) continue;
     items.push({
       itemId: `msg:${row.message_id}`,

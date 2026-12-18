@@ -1,14 +1,26 @@
 import { describe, expect, it } from "vite-plus/test";
-import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, SPEECH_MAX_OPTIONS_BYTES } from "@t3tools/contracts";
+import {
+  ChatAttachmentId,
+  ComposerContextId,
+  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+  SPEECH_MAX_OPTIONS_BYTES,
+} from "@t3tools/contracts";
 
 import {
   chooseSetupSpeechModel,
-  recommendSpeechModels,
+  composeVoiceClipMessageText,
   decodeSpeechPcmRequest,
+  decodeVoiceClipWavPcm16,
   encodeSpeechPcm16,
   encodeSpeechPcmRequest,
+  encodeSpeechWav,
+  recommendSpeechModels,
   resolveSpeechVocabulary,
 } from "./speech.ts";
+import {
+  ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+  formatComposerContextReference,
+} from "./composerContextReferences.ts";
 
 describe("speech PCM request framing", () => {
   it("round-trips options and unaligned PCM without changing audio bytes", () => {
@@ -195,5 +207,103 @@ describe("recommendSpeechModels", () => {
     expect([...recommendSpeechModels(models, ["en", "de"], "cpu")]).toEqual([
       ["fast", "recommended"],
     ]);
+  });
+});
+
+describe("decodeVoiceClipWavPcm16", () => {
+  it("extracts exact 16 kHz mono PCM16 bytes from canonical WAVs and WAVs with extra RIFF chunks", () => {
+    const pcm = new Uint8Array([0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
+    const canonical = encodeSpeechWav({ s16le: pcm });
+    expect([...(decodeVoiceClipWavPcm16(canonical) ?? [])]).toEqual([...pcm]);
+
+    // Insert a 12-byte JUNK chunk (8-byte header + 4-byte payload) between fmt and data.
+    const withJunk = new Uint8Array(canonical.byteLength + 12);
+    withJunk.set(canonical.subarray(0, 36), 0);
+    const view = new DataView(withJunk.buffer);
+    view.setUint32(4, withJunk.byteLength - 8, true);
+    withJunk.set([0x4a, 0x55, 0x4e, 0x4b], 36);
+    view.setUint32(40, 4, true);
+    withJunk.set([0xde, 0xad, 0xbe, 0xef], 44);
+    withJunk.set(canonical.subarray(36), 48);
+    expect([...(decodeVoiceClipWavPcm16(withJunk) ?? [])]).toEqual([...pcm]);
+  });
+
+  it("rejects wrong sample rates, stereo audio, and truncated WAV headers", () => {
+    const valid = encodeSpeechWav({ s16le: new Uint8Array([0, 0, 1, 0]) });
+    const stereo = Uint8Array.from(valid);
+    new DataView(stereo.buffer).setUint16(22, 2, true);
+    expect(decodeVoiceClipWavPcm16(stereo)).toBeNull();
+
+    const rate48k = Uint8Array.from(valid);
+    new DataView(rate48k.buffer).setUint32(24, 48_000, true);
+    expect(decodeVoiceClipWavPcm16(rate48k)).toBeNull();
+
+    expect(decodeVoiceClipWavPcm16(valid.subarray(0, 20))).toBeNull();
+  });
+});
+
+describe("composeVoiceClipMessageText", () => {
+  const clip = (id: string, transcript: string) => ({
+    type: "file" as const,
+    id: id as never,
+    name: "recording-1700000000000.wav",
+    mimeType: "audio/wav",
+    sizeBytes: 320_044,
+    transcription: { status: "completed" as const, transcript },
+  });
+
+  it("replaces bootstrap prompt while preserving Ultrathink prefix and combines user prose", () => {
+    expect(
+      composeVoiceClipMessageText(ATTACHMENT_ONLY_BOOTSTRAP_PROMPT, [clip("a1", "hello world")]),
+    ).toBe("hello world");
+
+    expect(
+      composeVoiceClipMessageText(`Ultrathink:\n${ATTACHMENT_ONLY_BOOTSTRAP_PROMPT}`, [
+        clip("a1", "think deeply"),
+      ]),
+    ).toBe("Ultrathink:\nthink deeply");
+
+    expect(
+      composeVoiceClipMessageText("Please check:", [
+        clip("a1", "first clip"),
+        clip("a2", "second clip"),
+      ]),
+    ).toBe("Please check:\n\nfirst clip\n\nsecond clip");
+  });
+
+  it("replaces inline voice-clip context references in place and clamps to maxChars", () => {
+    const contextId = ComposerContextId.make("ctx-1");
+    const context = {
+      version: 1 as const,
+      records: [
+        {
+          version: 1 as const,
+          kind: "file" as const,
+          contextId,
+          label: "recording-1700000000000.wav",
+          attachmentId: ChatAttachmentId.make("a1"),
+          name: "recording-1700000000000.wav",
+          mimeType: "audio/wav",
+          sizeBytes: 320_044,
+        },
+      ],
+    };
+    const chip = formatComposerContextReference({
+      kind: "file",
+      label: "recording-1700000000000.wav",
+      contextId,
+    });
+    expect(
+      composeVoiceClipMessageText(`Before ${chip} after`, [clip("a1", "middle words")], context),
+    ).toBe("Before middle words after");
+
+    expect(
+      composeVoiceClipMessageText(
+        ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+        [clip("a1", "abcdef")],
+        undefined,
+        4,
+      ),
+    ).toBe("abcd");
   });
 });

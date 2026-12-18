@@ -1,3 +1,7 @@
+import {
+  resolveVoiceRecordingMode,
+  type VoiceRecordingMode,
+} from "@t3tools/client-runtime/voice-input";
 import { ReadAloudSection } from "./ReadAloudSection";
 import { type M, msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -364,16 +368,48 @@ export function SettingsVoiceRouteScreen() {
           </SettingsSection>
         ) : null}
         {hasEnvironmentVoiceCapture ? (
-          <SettingsSection>
-            <SettingsSwitchRow
-              label={gt`Raw audio`}
-              subtitle={gt`Attach a recording instead of transcribing it when the model supports audio.`}
-              value={
-                AsyncResult.isSuccess(preferences) && preferences.value.rawAudioEnabled === true
-              }
-              disabled={!AsyncResult.isSuccess(preferences) || preferences.waiting}
-              onValueChange={(rawAudioEnabled) => void savePreferences({ rawAudioEnabled })}
-            />
+          <SettingsSection title={gt`Voice recordings`}>
+            {(() => {
+              const mode: VoiceRecordingMode = AsyncResult.isSuccess(preferences)
+                ? resolveVoiceRecordingMode(
+                    preferences.value.voiceRecordingMode,
+                    preferences.value.rawAudioEnabled,
+                  )
+                : "dictate";
+              const disabled = !AsyncResult.isSuccess(preferences) || preferences.waiting;
+              const selectMode = (next: VoiceRecordingMode) =>
+                void savePreferences({
+                  voiceRecordingMode: next,
+                  rawAudioEnabled: next === "raw-audio",
+                });
+              return (
+                <>
+                  <ListChoiceRow
+                    label={gt`Dictate into draft`}
+                    description={gt`Transcribe voice input into your draft before sending.`}
+                    selected={mode === "dictate"}
+                    disabled={disabled}
+                    onPress={() => selectMode("dictate")}
+                  />
+                  <ListChoiceRow
+                    label={gt`Send voice clips`}
+                    description={gt`Send clips to the thread’s machine and transcribe them there using its voice model (Parakeet by default).`}
+                    separated
+                    selected={mode === "voice-clip"}
+                    disabled={disabled}
+                    onPress={() => selectMode("voice-clip")}
+                  />
+                  <ListChoiceRow
+                    label={gt`Send raw audio`}
+                    description={gt`Attach a recording instead of transcribing it when the model supports audio.`}
+                    separated
+                    selected={mode === "raw-audio"}
+                    disabled={disabled}
+                    onPress={() => selectMode("raw-audio")}
+                  />
+                </>
+              );
+            })()}
           </SettingsSection>
         ) : null}
         <SettingsSection>

@@ -53,8 +53,10 @@ import { AuthMcpClientAccess } from "./auth.ts";
 import { AssetImageDimensions } from "./assets.ts";
 import {
   ChatAttachment,
+  ChatAttachmentId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+  VoiceClipTranscription,
 } from "./chatAttachment.ts";
 import { ThreadGuestShare } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
@@ -1025,6 +1027,8 @@ export const OrchestrationV2Run = Schema.Struct({
   status: OrchestrationV2RunStatus,
   queuePosition: Schema.optional(Schema.NullOr(PositiveInt)),
   queueHeld: Schema.optional(Schema.Boolean),
+  /** Run is held until voice clip attachments on its message finish destination-machine STT. */
+  awaitingVoiceClipTranscription: Schema.optional(Schema.Literal(true)),
   /** The sender asked for a separate turn; it is not an ordering barrier for a later auto send. */
   explicitQueue: Schema.optional(Schema.Literal(true)),
   steerWhenReadyRunId: Schema.optional(RunId),
@@ -4168,6 +4172,12 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     modelSelection: ModelSelection,
   }),
+  Schema.Struct({
+    type: Schema.Literal("voice-clip.retry"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    messageId: MessageId,
+  }),
 ]);
 export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
 
@@ -4487,6 +4497,18 @@ const OrchestrationV2InternalCommand = Schema.Union([
         messageId: MessageId,
         text: Schema.String,
         notification: OrchestrationV2Notification,
+      }),
+    ),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("voice-clip.transcription.settle"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    messageId: MessageId,
+    results: Schema.Array(
+      Schema.Struct({
+        attachmentId: ChatAttachmentId,
+        transcription: VoiceClipTranscription,
       }),
     ),
   }),

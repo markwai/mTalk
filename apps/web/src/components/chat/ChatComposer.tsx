@@ -2286,6 +2286,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             }),
         })
       : undefined;
+  const machinePickEnvironmentId = useComposerDraftStore(
+    (store) => store.getComposerDraft(composerDraftTarget)?.machinePick?.environmentId,
+  );
   const acceptsAudio =
     !activePendingProgress &&
     fileStagingLimit !== null &&
@@ -2294,8 +2297,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProviderStatus.models.some(
       (model) => model.slug === selectedModel && model.supportsAudioInput === true,
     );
+  const supportsVoiceClips =
+    !activePendingProgress && fileStagingLimit !== null && multipleModelSelections === null;
   const speechInput = useEnvironmentSpeechInput({
     acceptsAudio,
+    supportsVoiceClips,
+    voiceClipTargetEnvironmentId: machinePickEnvironmentId ?? environmentId,
     attachAudio: async (wav) => {
       const { staged } = await stageComposerAttachments([recordingFile(wav)]);
       if (!staged) throw new Error(gt`Could not finish voice recording.`);

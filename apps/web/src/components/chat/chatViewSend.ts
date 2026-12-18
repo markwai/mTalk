@@ -10,6 +10,7 @@ import {
   wasBootstrapThreadDeleted,
   wasBootstrapThreadNotCreated,
 } from "@t3tools/client-runtime/errors";
+import { stampPendingVoiceClipAttachment } from "@t3tools/client-runtime/voice-input";
 import { Atom } from "effect/reactivity";
 import { type M, getMessages, msg, plural, part } from "gt-react";
 import {
@@ -500,8 +501,9 @@ export function prepareTurnAttachments(input: {
   readonly attachments: ReadonlyArray<ComposerImageAttachment | ComposerFileAttachment>;
   readonly usesAttachmentUploads: boolean;
   readonly draftTarget: ComposerThreadTarget;
+  readonly transcribeVoiceClips?: boolean;
 }) {
-  const { environmentId, usesAttachmentUploads, draftTarget } = input;
+  const { environmentId, usesAttachmentUploads, draftTarget, transcribeVoiceClips = false } = input;
   return Promise.all(
     input.attachments.map(async (attachment) => {
       const m = await getMessages();
@@ -515,7 +517,7 @@ export function prepareTurnAttachments(input: {
         if (!uploaded) {
           throw new Error(m(msg`Attachment '${{ name: attachment.name }}' failed to upload.`));
         }
-        return uploaded;
+        return stampPendingVoiceClipAttachment(uploaded, transcribeVoiceClips);
       }
       if (attachment.type !== "image") {
         throw new Error(m(msg("This server does not support file attachments.")));

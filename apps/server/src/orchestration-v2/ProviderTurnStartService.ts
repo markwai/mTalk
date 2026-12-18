@@ -8,6 +8,11 @@ import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import {
+  hasFailedVoiceClips,
+  hasPendingVoiceClips,
+  isVoiceClipAttachment,
+} from "@t3tools/shared/speech";
+import {
   CommandId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   findProviderHandoffAtRewindBoundary,
@@ -1151,7 +1156,13 @@ export const layer: Layer.Layer<
         resumeSource !== undefined
           ? projection.messages.find((source) => source.id === resumeSource.userMessageId)
           : undefined;
-      const providerMessage = unsentResumeMessage ?? message;
+      const rawProviderMessage = unsentResumeMessage ?? message;
+      const providerMessage = {
+        ...rawProviderMessage,
+        attachments: rawProviderMessage.attachments.filter(
+          (attachment) => !isVoiceClipAttachment(attachment),
+        ),
+      };
       const settleStartFailure = Effect.fn("ProviderTurnStartService.settleStartFailure")(
         function* (failed: {
           readonly signal: string;
@@ -1183,6 +1194,20 @@ export const layer: Layer.Layer<
           });
         },
       );
+      if (
+        hasPendingVoiceClips(rawProviderMessage.attachments) ||
+        hasFailedVoiceClips(rawProviderMessage.attachments)
+      ) {
+        yield* settleStartFailure({
+          signal: "voice_clip_not_transcribed",
+          title: "Voice clip transcription required",
+          error: new Error("Voice clip must be transcribed before starting the turn."),
+          message:
+            "Voice clip transcription did not finish. Retry transcription to send this turn.",
+          code: "voice_clip_not_transcribed",
+        });
+        return;
+      }
       if (
         expandAssistantCitationsForProvider(providerMessage.text).length >
         PROVIDER_SEND_TURN_MAX_INPUT_CHARS
@@ -2107,7 +2132,7 @@ export const layer: Layer.Layer<
             item.type === "user_message" &&
             item.runId !== null &&
             (runsById.get(item.runId)?.ordinal ?? 0) > lastPromptOrdinal
-              ? item.attachments
+              ? item.attachments.filter((attachment) => !isVoiceClipAttachment(attachment))
               : [],
           );
           return { handoffs, attachments };

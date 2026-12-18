@@ -322,6 +322,10 @@ export interface RetryWorkspacePreparationInput extends ThreadCommandInput {
   readonly runId: RunId;
 }
 
+export interface RetryVoiceClipTranscriptionInput extends ThreadCommandInput {
+  readonly messageId: MessageId;
+}
+
 export interface EditQueuedRunInput extends ThreadCommandInput {
   readonly modelSelection?: ModelSelection;
   readonly runId: RunId;
@@ -1346,6 +1350,17 @@ export const retryWorkspacePreparation = Effect.fn("EnvironmentCommands.retryWor
     });
   },
 );
+
+export const retryVoiceClipTranscription = Effect.fn(
+  "EnvironmentCommands.retryVoiceClipTranscription",
+)(function* (input: RetryVoiceClipTranscriptionInput) {
+  return yield* dispatch({
+    type: "voice-clip.retry",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    messageId: input.messageId,
+  });
+});
 
 export const editQueuedRun = Effect.fn("EnvironmentCommands.editQueuedRun")(function* (
   input: EditQueuedRunInput,

@@ -372,6 +372,7 @@ import { useLinkedEnvironments } from "../../state/peerLinks";
 import { serverEnvironment } from "../../state/server";
 import { useModelMentions } from "../../state/model-mentions";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { VoiceClipTranscriptionStatus } from "./VoiceClipTranscriptionStatus";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
 import * as Option from "effect/Option";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -845,6 +846,7 @@ function isMediaAttachment(attachment: ChatAttachment): boolean {
 
 function MessageAttachmentFile(props: {
   readonly environmentId: EnvironmentId;
+  readonly messageId?: MessageId;
   readonly attachment: ChatFileAttachment;
   readonly onPressPreview: (source: FilePreviewSource) => void;
   readonly onPlaybackStart: () => void;
@@ -961,29 +963,41 @@ function MessageAttachmentFile(props: {
   const inlineKind = inlineFilePreviewKind(attachment);
   if (inlineKind) {
     return (
-      <PresentationSource identifier={sourceIdentifier}>
-        <ThreadInlineFilePreview
-          key={attachment.id}
-          source={{
-            kind: "document",
-            name: attachment.name,
-            mimeType: attachment.mimeType,
-            environmentId: props.environmentId,
-            resource: {
-              _tag: "attachment",
-              attachmentId: attachment.id,
-              fileName: attachment.name,
+      <View className="gap-1">
+        <PresentationSource identifier={sourceIdentifier}>
+          <ThreadInlineFilePreview
+            key={attachment.id}
+            source={{
+              kind: "document",
+              name: attachment.name,
               mimeType: attachment.mimeType,
-              disposition: "inline",
-            },
-          }}
-          sizeBytes={attachment.sizeBytes}
-          voiceDuration={voiceMessageDuration(attachment)}
-          onOpen={openAttachment}
-          onPlaybackStart={props.onPlaybackStart}
-          onLongPress={() => shareFile(sourceIdentifier)}
-        />
-      </PresentationSource>
+              environmentId: props.environmentId,
+              resource: {
+                _tag: "attachment",
+                attachmentId: attachment.id,
+                fileName: attachment.name,
+                mimeType: attachment.mimeType,
+                disposition: "inline",
+              },
+            }}
+            sizeBytes={attachment.sizeBytes}
+            voiceDuration={voiceMessageDuration(attachment)}
+            onOpen={openAttachment}
+            onPlaybackStart={props.onPlaybackStart}
+            onLongPress={() => shareFile(sourceIdentifier)}
+          />
+        </PresentationSource>
+        {attachment.transcription &&
+        attachment.transcription.status !== "completed" &&
+        props.messageId !== undefined ? (
+          <VoiceClipTranscriptionStatus
+            environmentId={props.environmentId}
+            threadId={selectedThread?.id ?? null}
+            messageId={props.messageId}
+            transcription={attachment.transcription}
+          />
+        ) : null}
+      </View>
     );
   }
 
@@ -2816,6 +2830,7 @@ function renderFeedEntry(
                           <MessageAttachmentFile
                             key={attachment.id}
                             environmentId={props.environmentId}
+                            messageId={message.id}
                             attachment={attachment}
                             onPressPreview={props.onPressPreview}
                             onPlaybackStart={props.onPlaybackStart}

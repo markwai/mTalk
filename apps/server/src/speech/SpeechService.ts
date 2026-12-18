@@ -187,6 +187,12 @@ export class SpeechService extends Context.Service<
       options: SpeechTranscriptionOptions,
       encoding?: SpeechAudioEncoding,
     ) => Effect.Effect<string, SpeechError>;
+    readonly transcribeVoiceClip: (input: {
+      readonly pcmBytes: Uint8Array;
+      readonly options: SpeechTranscriptionOptions;
+      readonly encoding?: SpeechAudioEncoding;
+      readonly allowAutoDownload: boolean;
+    }) => Effect.Effect<{ readonly text: string; readonly modelId: string }, SpeechError>;
     readonly startStream: (
       options: SpeechTranscriptionOptions,
       wire?: SpeechStreamWire,
@@ -1043,6 +1049,75 @@ const make = Effect.gen(function* () {
     };
   });
 
+  const waitUntilIdle = Effect.fnUntraced(function* () {
+    while (!closing) {
+      if (activeOperation) {
+        const pending = activeOperation;
+        yield* Effect.promise(() => pending);
+        continue;
+      }
+      if (downloading) {
+        const current = downloading;
+        yield* Deferred.await(current.fiber).pipe(Effect.flatMap(Fiber.await), Effect.ignore);
+        continue;
+      }
+      return;
+    }
+  });
+
+  const transcribeVoiceClip: SpeechService["Service"]["transcribeVoiceClip"] = Effect.fn(
+    "SpeechService.transcribeVoiceClip",
+  )(function* (input) {
+    yield* requireSupported;
+    const encoding = input.encoding ?? "pcm16";
+    let attempts = 0;
+    while (attempts < 12) {
+      attempts += 1;
+      const settings = yield* readSettings("voice clip transcription");
+      const definition = selectedModel(settings);
+      const ready = yield* store.isReady(definition);
+      if (!ready) {
+        if (!input.allowAutoDownload) {
+          return yield* new SpeechModelNotFoundError({ modelId: definition.id });
+        }
+        if (downloading && downloading.modelId !== definition.id) {
+          yield* waitUntilIdle();
+          continue;
+        }
+        if (!downloading && activeOperation) {
+          yield* waitUntilIdle();
+          continue;
+        }
+        const downloadOutcome = yield* download(definition.id).pipe(
+          Effect.as("downloaded" as const),
+          Effect.catchTags({
+            SpeechBusyError: () => Effect.succeed("busy" as const),
+          }),
+        );
+        if (downloadOutcome === "busy") {
+          yield* waitUntilIdle();
+        }
+        // Re-check settings after download in case the user switched models mid-transfer.
+        continue;
+      }
+      const result = yield* transcribe(input.pcmBytes, input.options, encoding).pipe(
+        Effect.map((text) => ({ ok: true as const, text })),
+        Effect.catchTags({
+          SpeechBusyError: () => Effect.succeed({ ok: false as const, retry: "busy" as const }),
+          SpeechModelNotFoundError: () =>
+            Effect.succeed({ ok: false as const, retry: "missing" as const }),
+        }),
+      );
+      if (result.ok) {
+        return { text: result.text, modelId: definition.id };
+      }
+      if (result.retry === "busy") {
+        yield* waitUntilIdle();
+      }
+    }
+    return yield* new SpeechBusyError({ operation: "voice clip transcription" });
+  });
+
   return SpeechService.of({
     status: freshStatus("status"),
     models: readModels,
@@ -1058,6 +1133,7 @@ const make = Effect.gen(function* () {
       ),
     ),
     transcribe,
+    transcribeVoiceClip,
     startStream: Effect.fn("SpeechService.startStream")(function* (
       options,
       wire = DEFAULT_STREAM_WIRE,

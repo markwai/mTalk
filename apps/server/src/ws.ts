@@ -36,7 +36,10 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
-import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
+import {
+  CanAutoDownloadSpeechModel,
+  CanRememberProjectApproval,
+} from "./orchestration-v2/CommandPolicy.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
@@ -3353,6 +3356,10 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                       CanRememberProjectApproval,
                       currentSession.scopes.includes(AuthSettingsWriteScope),
                     ),
+                    Effect.provideService(
+                      CanAutoDownloadSpeechModel,
+                      currentSession.scopes.includes(AuthSettingsWriteScope),
+                    ),
                   ),
                 )
                 .pipe(
@@ -4036,7 +4043,13 @@ const layerWsRpc = (
                         createdBy: "user",
                         creationSource: input.creationSource ?? "web",
                       });
-                    }).pipe(Effect.provide(intakeContext)),
+                    }).pipe(
+                      Effect.provide(intakeContext),
+                      Effect.provideService(
+                        CanAutoDownloadSpeechModel,
+                        currentSession.scopes.includes(AuthSettingsWriteScope),
+                      ),
+                    ),
                   )
                   .pipe(
                     // A resumed launch is a retry of one already counted.

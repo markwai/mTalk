@@ -141,7 +141,8 @@ import {
   ComposerDictationLevelPill,
 } from "../voice-input/ComposerDictationControl";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
-import { rawAudioChoiceAtom } from "../voice-input/VoiceInputProvider";
+import { rawAudioChoiceAtom, voiceRecordingModeAtom } from "../voice-input/VoiceInputProvider";
+import { environmentPresentations } from "../../state/presentation";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
@@ -496,6 +497,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     offersSideChat: props.offersSideChat === true,
   });
   const rawAudioEnabled = useAtomValue(rawAudioChoiceAtom);
+  const voiceRecordingMode = useAtomValue(voiceRecordingModeAtom);
+  const voiceClipTargetId = props.machineChip?.environmentId ?? props.selectedThread.environmentId;
+  const voiceClipTargetEnv = useAtomValue(
+    environmentPresentations.presentationAtom(voiceClipTargetId),
+  );
+  const voiceClipTargetLabel =
+    voiceClipTargetEnv?.serverConfig?.environment.label ??
+    voiceClipTargetEnv?.entry.target.label ??
+    props.machineChip?.label ??
+    null;
+  const voiceClipSupported =
+    voiceClipTargetEnv?.serverConfig?.environment.capabilities?.voiceClipTranscription === true;
+  const voiceClipMode = hasEnvironmentVoiceCapture && voiceRecordingMode === "voice-clip";
   const showingAudioHint = useRef(false);
   const closeInspectorSheet = use(InspectorSheetContext);
   const savePreferences = useAtomCommand(saveMobilePreferences);
@@ -506,30 +520,32 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     maxAudioBytes !== undefined &&
     findSelectedModel(selectedProviderStatus ?? undefined, currentModelSelection.model)
       ?.supportsAudioInput === true;
+  const recordAsAttachment =
+    maxAudioBytes !== undefined &&
+    ((voiceClipMode && voiceClipSupported) || (voiceRecordingMode === "raw-audio" && acceptsAudio));
   const composerLocked = props.interactionLocked === true || queuedEdit?.saving === true;
   const voiceInput = useVoiceInputController({
     disabled: composerLocked,
     ownerKey: composerDraftKey,
     autoStartToken: props.autoStartVoiceToken,
-    recordingHandler:
-      acceptsAudio && rawAudioEnabled
-        ? (uri, { signal }) =>
-            attachVoiceRecording({
-              draftKey: composerDraftKey,
-              uri,
-              signal,
-              maxBytes: maxAudioBytes,
-              readExistingCount: () => {
-                if (!queuedEdit) return 0;
-                const edit = getQueuedRunEdit(composerOwnerKey);
-                if (edit?.runId !== queuedEdit.edit.runId) return null;
-                return keptQueuedEditAttachments(
-                  edit,
-                  getComposerDraftSnapshot(composerDraftKey).context,
-                ).length;
-              },
-            })
-        : null,
+    recordingHandler: recordAsAttachment
+      ? (uri, { signal }) =>
+          attachVoiceRecording({
+            draftKey: composerDraftKey,
+            uri,
+            signal,
+            maxBytes: maxAudioBytes,
+            readExistingCount: () => {
+              if (!queuedEdit) return 0;
+              const edit = getQueuedRunEdit(composerOwnerKey);
+              if (edit?.runId !== queuedEdit.edit.runId) return null;
+              return keptQueuedEditAttachments(
+                edit,
+                getComposerDraftSnapshot(composerDraftKey).context,
+              ).length;
+            },
+          })
+      : null,
     label: props.selectedThread.title || gt`Untitled thread`,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     waitForDraft: (signal) => waitForComposerContextImport(composerDraftKey, signal),
@@ -545,7 +561,29 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   });
   const startVoiceInput = () => {
     if (showingAudioHint.current) return;
-    if (!acceptsAudio || rawAudioEnabled !== undefined) return voiceInput.start();
+    if (voiceClipMode && !voiceClipSupported) {
+      Dialog.alert(
+        voiceClipTargetLabel
+          ? gt`${{ machine: voiceClipTargetLabel }} doesn’t support voice clip transcription yet.`
+          : gt`This machine doesn’t support voice clip transcription yet.`,
+        gt`Update Velo on that machine or switch Voice recordings in Voice settings.`,
+        [
+          { text: gt`Cancel`, style: "cancel" },
+          {
+            text: gt`Voice settings`,
+            onPress: () => {
+              const openVoice = () => navigation.navigate("SettingsVoice");
+              if (closeInspectorSheet) closeInspectorSheet(openVoice);
+              else openVoice();
+            },
+          },
+        ],
+      );
+      return;
+    }
+    if (!acceptsAudio || voiceRecordingMode !== "dictate" || rawAudioEnabled !== undefined) {
+      return voiceInput.start();
+    }
     showingAudioHint.current = true;
     const dismiss = () => {
       showingAudioHint.current = false;
@@ -1297,7 +1335,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   size={usesLargeControls ? "large" : "regular"}
                   state={voiceInput.state}
                   statusLabel={voicePresentation.statusLabel}
-                  rawAudio={acceptsAudio && rawAudioEnabled === true}
+                  rawAudio={recordAsAttachment}
+                  voiceClip={voiceRecordingMode === "voice-clip"}
                   isAvailable={voiceInput.isAvailable}
                   disabled={isSubmissionLocked || voiceInput.busyElsewhere}
                   onStart={startVoiceInput}

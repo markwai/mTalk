@@ -57,6 +57,12 @@ import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edi
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
+  hasFailedVoiceClips,
+  hasPendingVoiceClips,
+  isVoiceClipAttachment,
+} from "@t3tools/shared/speech";
+import { VoiceClipTranscriptionStatus } from "./VoiceClipTranscriptionStatus";
+import {
   REMOVE_QUEUED_MESSAGE_ACCESSIBILITY_LABEL,
   buildCancelQueuedRunCommand,
   resolveThreadQueueRowControls,
@@ -316,14 +322,19 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         </Text>
       ) : null}
       {queuedRuns.map(({ run, text, attachments, context, message }, index) => {
+        const blockedByVoiceClip =
+          run.awaitingVoiceClipTranscription === true ||
+          hasPendingVoiceClips(attachments) ||
+          hasFailedVoiceClips(attachments);
         const controls = resolveThreadQueueRowControls({
           busy: busyRunId !== null,
           canPromoteToSteer:
             !workspaceMissing &&
+            !blockedByVoiceClip &&
             (workflow?.canPromoteToSteer ?? false) &&
             !queuedRuns[index]!.stopBlocksPromotion &&
             (!queuedRuns[index]!.startsOwnTurn || workflow?.promoteSkipsCompaction === true),
-          canSendNow: !workspaceMissing && workflow?.canSendNow === true,
+          canSendNow: !workspaceMissing && !blockedByVoiceClip && workflow?.canSendNow === true,
           editBlocked: editBlockedReason !== null,
           isEditing: editing?.runId === run.id,
           isGuestMessage: context?.guest !== undefined,
@@ -414,6 +425,23 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                         )}
                         {title}
                       </Text>
+                      {message
+                        ? attachments.flatMap((attachment) =>
+                            isVoiceClipAttachment(attachment) &&
+                            attachment.transcription.status !== "completed"
+                              ? [
+                                  <VoiceClipTranscriptionStatus
+                                    key={attachment.id}
+                                    environmentId={target.environmentId}
+                                    threadId={target.threadId}
+                                    messageId={message.id}
+                                    transcription={attachment.transcription}
+                                    canOperateThread={canOperate}
+                                  />,
+                                ]
+                              : [],
+                          )
+                        : null}
                     </View>
                     {controls.isEditing ? (
                       <Text className="shrink-0 text-2xs uppercase tracking-wide text-primary">

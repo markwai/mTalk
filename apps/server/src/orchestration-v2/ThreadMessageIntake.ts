@@ -4,7 +4,9 @@ import {
   AuthProvidersManageScope,
   type ChatAttachment,
   type OrchestrationV2Command,
+  type VoiceClipTranscription,
 } from "@t3tools/contracts";
+import { isVoiceClipAttachment } from "@t3tools/shared/speech";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
@@ -12,6 +14,7 @@ import { extractedTextPath } from "../attachmentPaths.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import { rpcAuthorizationError } from "../auth/RpcAuthorization.ts";
 import * as ServerConfig from "../config.ts";
+import { sanitizeIncomingVoiceClipAttachments } from "../mtalk/voice/sanitizeAttachments.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 
 import * as AttachmentClaims from "./AttachmentClaims.ts";
@@ -261,20 +264,58 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
       }
     }
   }
+  const incomingAttachments = command.attachments ?? [];
+  const pendingUploadIndices = new Set(
+    incomingAttachments.flatMap((attachment, index) =>
+      AttachmentClaims.attachmentIsPendingUpload(attachment) ? [index] : [],
+    ),
+  );
+  const existingById = new Map<string, VoiceClipTranscription | undefined>();
+  if (command.type === "queued-run.edit") {
+    const existingRecords = yield* threads
+      .getThreadRecords(command.threadId, ["runs"], { runIds: [command.runId] })
+      .pipe(Effect.orElseSucceed(() => null));
+    const existingRun = existingRecords?.runs.find((run) => run.id === command.runId);
+    if (existingRun !== undefined) {
+      const existingMessage = (yield* threads
+        .getMessagesById(command.threadId, [existingRun.userMessageId])
+        .pipe(Effect.orElseSucceed(() => new Map()))).get(existingRun.userMessageId);
+      for (const attachment of existingMessage?.attachments ?? []) {
+        existingById.set(
+          attachment.id,
+          isVoiceClipAttachment(attachment) ? attachment.transcription : undefined,
+        );
+      }
+    }
+  }
   const claimed = yield* AttachmentClaims.claimPendingAttachments({
     threadId: command.threadId,
-    attachments: command.attachments ?? [],
+    attachments: incomingAttachments,
+  });
+  const newlyClaimedIds = new Set(
+    claimed.attachments.flatMap((attachment, index) =>
+      pendingUploadIndices.has(index) ? [attachment.id] : [],
+    ),
+  );
+  const sanitizedAttachments = sanitizeIncomingVoiceClipAttachments({
+    attachments: claimed.attachments,
+    allowPending:
+      command.type === "message.dispatch"
+        ? command.guestMessageId === undefined && command.creationSource !== "mcp"
+        : true,
+    newlyClaimedIds,
+    ...(existingById.size > 0 ? { existingById } : {}),
   });
   return yield* threads
     .dispatch({
       ...command,
-      attachments: claimed.attachments,
+      attachments: sanitizedAttachments,
       ...(command.context
         ? {
             context: remapComposerContextAttachments(
               command.context,
-              command.attachments ?? [],
-              claimed.attachments,
+              incomingAttachments,
+              sanitizedAttachments,
             ),
           }
         : {}),
@@ -301,7 +342,11 @@ export const sendToThread = Effect.fn("ThreadMessageIntake.sendToThread")(functi
 ) {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const claimed = yield* AttachmentClaims.claimPendingAttachments(input);
-  return yield* threads.sendToThread({ ...input, attachments: claimed.attachments }).pipe(
+  const sanitizedAttachments = sanitizeIncomingVoiceClipAttachments({
+    attachments: claimed.attachments,
+    allowPending: false,
+  });
+  return yield* threads.sendToThread({ ...input, attachments: sanitizedAttachments }).pipe(
     Effect.tap((result) => releaseUnusedClaims(claimed.claimedPaths, result.message.attachments)),
     Effect.tapError((error) =>
       dispatchWasNotAccepted(error)
@@ -316,30 +361,60 @@ export const launchThread = Effect.fn("ThreadMessageIntake.launchThread")(functi
 ) {
   const launches = yield* ThreadLaunch.ThreadLaunchService;
   yield* AttachmentClaims.validateAttachmentLimits(input.initialMessage?.attachments ?? []);
+  const allowPending = input.creationSource !== "mcp";
   if (!input.initialMessage?.attachments.some(AttachmentClaims.attachmentIsPendingUpload)) {
-    return yield* launches.launch(input);
+    const sanitizedInput =
+      input.initialMessage === undefined
+        ? input
+        : {
+            ...input,
+            initialMessage: {
+              ...input.initialMessage,
+              attachments: sanitizeIncomingVoiceClipAttachments({
+                attachments: input.initialMessage.attachments,
+                allowPending: false,
+              }),
+            },
+          };
+    return yield* launches.launch(sanitizedInput);
   }
   if (input.threadId === undefined) {
     return yield* new AttachmentClaims.AttachmentClaimError({
       message: "Uploaded attachments need a thread id at launch.",
     });
   }
+  const incomingAttachments = input.initialMessage.attachments;
+  const pendingUploadIndices = new Set(
+    incomingAttachments.flatMap((attachment, index) =>
+      AttachmentClaims.attachmentIsPendingUpload(attachment) ? [index] : [],
+    ),
+  );
   const claimed = yield* AttachmentClaims.claimPendingAttachments({
     threadId: input.threadId,
-    attachments: input.initialMessage.attachments,
+    attachments: incomingAttachments,
+  });
+  const newlyClaimedIds = new Set(
+    claimed.attachments.flatMap((attachment, index) =>
+      pendingUploadIndices.has(index) ? [attachment.id] : [],
+    ),
+  );
+  const sanitizedAttachments = sanitizeIncomingVoiceClipAttachments({
+    attachments: claimed.attachments,
+    allowPending,
+    newlyClaimedIds,
   });
   return yield* launches
     .launch({
       ...input,
       initialMessage: {
         ...input.initialMessage,
-        attachments: claimed.attachments,
+        attachments: sanitizedAttachments,
         ...(input.initialMessage.context
           ? {
               context: remapComposerContextAttachments(
                 input.initialMessage.context,
-                input.initialMessage.attachments,
-                claimed.attachments,
+                incomingAttachments,
+                sanitizedAttachments,
               ),
             }
           : {}),

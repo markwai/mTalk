@@ -19,6 +19,12 @@ import {
 } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import {
+  hasFailedVoiceClips,
+  hasPendingVoiceClips,
+  isVoiceClipAttachment,
+} from "@t3tools/shared/speech";
+import { VoiceClipTranscriptionStatus } from "./VoiceClipTranscriptionStatus";
+import {
   parseGoalCommand,
   type ChatAttachment as ContractChatAttachment,
   type EnvironmentId,
@@ -241,6 +247,8 @@ export function QueuedRunsControl({
       // so it cannot fall through to submit the composer draft or insert a line break.
       if (
         next.run.id === props.editingRunId ||
+        hasPendingVoiceClips(next.attachments) ||
+        hasFailedVoiceClips(next.attachments) ||
         !canSendRun(next.startsOwnTurn, next.stopBlocksPromotion)
       ) {
         return true;
@@ -352,7 +360,10 @@ export function QueuedRunsControl({
             >
               <QueuedMessage
                 environmentId={props.environmentId}
+                threadId={props.threadId}
+                canOperateThread={props.canOperateThread}
                 message={item.message}
+                attachments={item.attachments}
                 previewText={previewText}
                 thumbnails={item.thumbnails}
                 isEditing={isEditing}
@@ -393,7 +404,10 @@ export function QueuedRunsControl({
                     )}
                   </span>
                 ) : null}
-                {canSendRun(item.startsOwnTurn, item.stopBlocksPromotion) && !isEditing ? (
+                {canSendRun(item.startsOwnTurn, item.stopBlocksPromotion) &&
+                !isEditing &&
+                !hasPendingVoiceClips(item.attachments) &&
+                !hasFailedVoiceClips(item.attachments) ? (
                   <>
                     <SharedTooltipTrigger
                       render={<span className="flex shrink-0" />}
@@ -584,7 +598,10 @@ function QueuedMessageText({ text }: { readonly text: string }) {
 /** A queued turn wears its sent form's attribution; only the dashed edge and controls differ. */
 function QueuedMessage(props: {
   readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly canOperateThread: boolean;
   readonly message: QueuedRunMessage | undefined;
+  readonly attachments: ReadonlyArray<ContractChatAttachment>;
   readonly previewText: string;
   readonly thumbnails: ReadonlyArray<ChatImageAttachment>;
   readonly isEditing: boolean;
@@ -706,6 +723,23 @@ function QueuedMessage(props: {
             ) : null}
             {/* In full, like a sent turn: a queued message is read before it is sent. */}
             {props.previewText ? <QueuedMessageText text={props.previewText} /> : null}
+            {props.message
+              ? props.attachments.flatMap((attachment) =>
+                  isVoiceClipAttachment(attachment) &&
+                  attachment.transcription.status !== "completed"
+                    ? [
+                        <VoiceClipTranscriptionStatus
+                          key={attachment.id}
+                          environmentId={props.environmentId}
+                          threadId={props.threadId}
+                          messageId={props.message!.id}
+                          transcription={attachment.transcription}
+                          canOperateThread={props.canOperateThread}
+                        />,
+                      ]
+                    : [],
+                )
+              : null}
           </div>
         ) : null}
       </div>

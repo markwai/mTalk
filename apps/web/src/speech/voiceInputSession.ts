@@ -36,8 +36,8 @@ import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import {
   bindAudioGrant,
   readCleanupGrant,
-  readRawAudioChoice,
-  useRawAudioChoice,
+  readVoiceRecordingMode,
+  useVoiceRecordingMode,
 } from "./voiceConsent";
 import { getMessages, msg, useMessages } from "gt-react";
 import { translatableError } from "@t3tools/client-runtime/errors";
@@ -251,7 +251,7 @@ export class VoiceInputSession {
     this.controller = new VoiceInputController({
       retryFailedRecording: true,
       recorder: platform.recorder,
-      canStart: () => !this.target?.attachRecording || readRawAudioChoice() === true,
+      canStart: () => !this.target?.attachRecording || readVoiceRecordingMode() !== "dictate",
       getRecordingHandler: () => {
         const target = this.target;
         const attach = target?.attachRecording;
@@ -530,14 +530,14 @@ export function useRetainedVoiceInputSession(input: {
   readonly cloudProvider?: CloudSpeechProvider | undefined;
   readonly cloudModel?: CloudSpeechModelId | undefined;
 }) {
-  const [rawAudio] = useRawAudioChoice();
+  const [voiceRecordingMode] = useVoiceRecordingMode();
   const recording = useSyncExternalStore(subscribeRegistry, activeRecording);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retain raw capture independently of changes to the transcription destination
   useEffect(() => (recording ? retainVoiceInputSession(recording.key) : undefined), [recording]);
   const { cloudProvider, cloudModel } = input;
   const prepared = input.onDevice ? null : input.prepared;
   const grantId = input.onDevice || prepared ? input.grantId : null;
-  const ready = grantId !== null || rawAudio === true;
+  const ready = grantId !== null || voiceRecordingMode !== "dictate";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retains the shared recording session for this destination while mounted
   useEffect(() => {
     if (!ready || typeof navigator === "undefined") return;

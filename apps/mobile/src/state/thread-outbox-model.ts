@@ -114,6 +114,8 @@ export interface QueuedThreadMessage {
   readonly compactBeforeSend?: boolean;
   /** Starts a new provider session (`/clear`). */
   readonly freshContext?: boolean;
+  /** Captured at enqueue: stamp newly uploaded voice clips for destination-machine STT. */
+  readonly transcribeVoiceClips?: boolean;
   readonly creation?: QueuedThreadCreation;
   readonly createdAt: string;
 }

@@ -51,6 +51,13 @@ export {
 } from "./transcription.ts";
 
 export {
+  resolveVoiceRecordingMode,
+  stampPendingVoiceClipAttachment,
+  voiceClipErrorMessage,
+  type VoiceRecordingMode,
+} from "./voiceClip.ts";
+
+export {
   cancelSpeechSynthesisModelDownload,
   downloadSpeechSynthesisModel,
   getSpeechSynthesisModels,

@@ -33,6 +33,7 @@ import * as ProviderTurnStartService from "./ProviderTurnStartService.ts";
 import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import * as ThreadTitleRegenerationService from "./ThreadTitleRegenerationService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
+import * as VoiceClipTranscriber from "../mtalk/voice/VoiceClipTranscriber.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { continueRestartedRun } from "./RestartContinuation.ts";
 
@@ -120,6 +121,9 @@ export const layerExecutor: Layer.Layer<
     const runtimeRequests = yield* RuntimeRequestService.RuntimeRequestServiceV2;
     const threadTitleRegeneration =
       yield* ThreadTitleRegenerationService.ThreadTitleRegenerationService;
+    const voiceClipTranscriber = yield* Effect.serviceOption(
+      VoiceClipTranscriber.VoiceClipTranscriber,
+    );
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const projectionMaintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
@@ -741,6 +745,30 @@ export const layerExecutor: Layer.Layer<
                     }),
                 ),
               );
+          case "voice-clip.transcribe": {
+            const request = effect.request;
+            return Option.match(voiceClipTranscriber, {
+              onNone: () => Effect.void,
+              onSome: (transcriber) =>
+                transcriber
+                  .transcribeMessage({
+                    threadId: effect.threadId,
+                    messageId: request.messageId,
+                    effectId: effect.id,
+                    allowAutoDownload: request.allowAutoDownload === true,
+                  })
+                  .pipe(
+                    Effect.mapError(
+                      (cause) =>
+                        new OrchestrationEffectExecutionError({
+                          effectId: effect.id,
+                          effectType: request.type,
+                          cause,
+                        }),
+                    ),
+                  ),
+            });
+          }
           case "delegated-tasks.stop":
             return threads
               .stopDelegatedTasks({
@@ -1116,6 +1144,8 @@ const DEFAULT_EFFECT_LANE_OPTIONS: Record<EffectOutbox.EffectLane, Orchestration
     turns: { concurrency: 20, hardCap: 64, slotWait: Duration.seconds(10) },
     // Equal caps keep at most three generations running even after their slots time out.
     titles: { concurrency: 3, hardCap: 3, slotWait: Duration.seconds(30) },
+    // Serialize destination-machine voice-clip STT so clips never fight over SpeechService.
+    voice: { concurrency: 1, hardCap: 1, slotWait: Duration.seconds(30) },
     housekeeping: { concurrency: 4, hardCap: 8, slotWait: Duration.seconds(30) },
   };
 const DEFAULT_EFFECT_WORKER_LIVENESS_POLL_INTERVAL_MS = 30_000;

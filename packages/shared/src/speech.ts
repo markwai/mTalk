@@ -1,11 +1,18 @@
 import {
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   SPEECH_MAX_OPTIONS_BYTES,
+  type ChatAttachment,
+  type OrchestrationMessageContext,
   type SpeechCustomWords,
   type SpeechAudioEncoding,
   type SpeechBenchmarkTier,
   SpeechTranscriptionOptions,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import {
+  replaceComposerContextReferences,
+  stripAttachmentOnlyBootstrapPrompt,
+} from "./composerContextReferences.ts";
 import recommendationPolicy from "./speechRecommendationPolicy.json" with { type: "json" };
 
 const decodeOptions = Schema.decodeUnknownSync(Schema.fromJsonString(SpeechTranscriptionOptions));
@@ -311,4 +318,147 @@ export function decodeSpeechPcmRequestRaw(body: Uint8Array) {
 export function decodeSpeechPcmRequest(body: Uint8Array) {
   const { audio, encoding, options } = decodeSpeechPcmRequestRaw(body);
   return { pcm: encoding === "pcm16" ? speechPcm16ToFloat32(audio) : audio, options };
+}
+
+/**
+ * Walks RIFF chunks of a voice-clip WAV and returns its exact 16 kHz mono 16-bit PCM `data` slice,
+ * or `null` if the header, format chunk, or bounds are invalid.
+ */
+export function decodeVoiceClipWavPcm16(bytes: Uint8Array): Uint8Array | null {
+  if (bytes.byteLength < 44) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0, false) !== WAV_TAG_RIFF || view.getUint32(8, false) !== WAV_TAG_WAVE) {
+    return null;
+  }
+  const riffSize = view.getUint32(4, true);
+  if (riffSize !== 0xffffffff && riffSize + 8 > bytes.byteLength) {
+    return null;
+  }
+  let validFmt = false;
+  for (let offset = 12; offset + 8 <= bytes.byteLength;) {
+    const chunkTag = view.getUint32(offset, false);
+    const chunkSize = view.getUint32(offset + 4, true);
+    const chunkStart = offset + 8;
+    const chunkEnd = chunkStart + chunkSize;
+    if (chunkTag === WAV_TAG_FMT) {
+      if (chunkSize < 16 || chunkEnd > bytes.byteLength) return null;
+      const audioFormat = view.getUint16(chunkStart, true);
+      const channels = view.getUint16(chunkStart + 2, true);
+      const sampleRate = view.getUint32(chunkStart + 4, true);
+      const bitsPerSample = view.getUint16(chunkStart + 14, true);
+      if (audioFormat !== 1 || channels !== 1 || sampleRate !== 16_000 || bitsPerSample !== 16) {
+        return null;
+      }
+      validFmt = true;
+    } else if (chunkTag === WAV_TAG_DATA) {
+      if (!validFmt) return null;
+      const clampedSize = Math.min(chunkSize, bytes.byteLength - chunkStart);
+      if (clampedSize <= 0 || clampedSize % 2 !== 0) return null;
+      return bytes.subarray(chunkStart, chunkStart + clampedSize);
+    } else if (chunkEnd > bytes.byteLength) {
+      return null;
+    }
+    const next = chunkEnd + (chunkSize & 1);
+    if (next <= offset) return null;
+    offset = next;
+  }
+  return null;
+}
+
+export function isVoiceClipAttachment(attachment: ChatAttachment): attachment is Extract<
+  ChatAttachment,
+  { readonly type: "file"; readonly transcription?: unknown }
+> & {
+  readonly transcription: NonNullable<
+    Extract<
+      ChatAttachment,
+      { readonly type: "file"; readonly transcription?: unknown }
+    >["transcription"]
+  >;
+} {
+  return (
+    attachment.type === "file" &&
+    "transcription" in attachment &&
+    attachment.transcription !== undefined
+  );
+}
+
+export function hasPendingVoiceClips(attachments: ReadonlyArray<ChatAttachment>): boolean {
+  return attachments.some(
+    (attachment) =>
+      isVoiceClipAttachment(attachment) && attachment.transcription.status === "pending",
+  );
+}
+
+export function hasFailedVoiceClips(attachments: ReadonlyArray<ChatAttachment>): boolean {
+  return attachments.some(
+    (attachment) =>
+      isVoiceClipAttachment(attachment) && attachment.transcription.status === "failed",
+  );
+}
+
+/**
+ * Composes the finalized user message text from current message text (preserving Ultrathink prefix
+ * and any user-typed prose) plus completed voice-clip transcripts in attachment order. Inline
+ * composer references pointing to completed clips are replaced in-place so the audio chip stays
+ * playable in the attachment strip without leaving dangling inline placeholders.
+ */
+export function composeVoiceClipMessageText(
+  currentText: string,
+  attachments: ReadonlyArray<ChatAttachment>,
+  context?: OrchestrationMessageContext,
+  maxChars: number = PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+): string {
+  const transcriptByAttachmentId = new Map<string, string>();
+  const orderedAttachmentIds: Array<string> = [];
+  for (const attachment of attachments) {
+    if (!isVoiceClipAttachment(attachment) || attachment.transcription.status !== "completed") {
+      continue;
+    }
+    const text = attachment.transcription.transcript?.trim() ?? "";
+    if (text.length === 0) continue;
+    transcriptByAttachmentId.set(attachment.id, text);
+    orderedAttachmentIds.push(attachment.id);
+  }
+  if (orderedAttachmentIds.length === 0) return currentText;
+
+  const attachmentIdByContextId = new Map<string, string>();
+  for (const record of context?.records ?? []) {
+    if (
+      record.kind === "file" &&
+      "attachmentId" in record &&
+      record.attachmentId !== undefined &&
+      transcriptByAttachmentId.has(record.attachmentId)
+    ) {
+      attachmentIdByContextId.set(record.contextId, record.attachmentId);
+    }
+  }
+
+  const stripped = stripAttachmentOnlyBootstrapPrompt(currentText);
+  const ultrathinkMatch = stripped.match(/^(Ultrathink:\s*)/i);
+  const prefix = ultrathinkMatch ? "Ultrathink:\n" : "";
+  const rawBody = ultrathinkMatch ? stripped.slice(ultrathinkMatch[0].length) : stripped;
+
+  const placedAttachmentIds = new Set<string>();
+  const body = replaceComposerContextReferences(rawBody, (reference) => {
+    if (reference.kind !== "file") return reference.source;
+    const attachmentId = attachmentIdByContextId.get(reference.contextId);
+    if (attachmentId === undefined) return reference.source;
+    const transcript = transcriptByAttachmentId.get(attachmentId);
+    if (transcript === undefined) return reference.source;
+    placedAttachmentIds.add(attachmentId);
+    return transcript;
+  }).trim();
+
+  const remaining = orderedAttachmentIds.flatMap((id) =>
+    placedAttachmentIds.has(id) ? [] : [transcriptByAttachmentId.get(id)!],
+  );
+  const transcriptBlock = remaining.join("\n\n");
+  const combined =
+    body.length > 0 && transcriptBlock.length > 0
+      ? `${prefix}${body}\n\n${transcriptBlock}`
+      : body.length > 0
+        ? `${prefix}${body}`
+        : `${prefix}${transcriptBlock}`;
+  return combined.length <= maxChars ? combined : combined.slice(0, maxChars);
 }
