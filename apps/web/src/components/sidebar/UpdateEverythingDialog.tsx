@@ -171,9 +171,9 @@ function UpdateEverythingDialogContent({
                 </span>
               </T>
             ) : (
-              <T>
+              <>
                 Velo <span className="font-mono text-xs">{version}</span>
-              </T>
+              </>
             )}
             {version !== null && providerCount > 0 ? " · " : null}
             {providerCount > 0
