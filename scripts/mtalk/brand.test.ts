@@ -87,3 +87,11 @@ it("keeps the upstream launcher names in uninstall comments", () => {
     "/** The `t3` launchers in the install bin dir. */";
   expect(applyBrandToText(source, "apps/server/src/cli/uninstall.ts")).toBe(source);
 });
+
+it("protects a package command without masking later copy on the same line", () => {
+  const source =
+    "Run `npm install foo` then `t3 serve`. Install with `npm install -g @opencode/cli`. T3 Code's update button works.";
+  expect(applyBrandToText(source, "apps/server/src/cli/serve.ts")).toBe(
+    "Run `npm install foo` then `velo serve`. Install with `npm install -g @opencode/cli`. Velo's update button works.",
+  );
+});

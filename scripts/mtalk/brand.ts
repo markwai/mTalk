@@ -92,7 +92,7 @@ const CLI_PROTECTED_PATTERNS = [
   /runtime\/versions\/<version>\/t3\b/g,
   /\b(?:npx|bunx) t3(?=\s|@|`)/g,
   /\bpnpm dlx t3(?=\s|@|`)/g,
-  /\b(?:npm|pnpm|yarn|bun)\s+(?:install|i|add|uninstall|un|remove|rm)\b[^\n]*?\bt3(?=\s|@|`|$)/gi,
+  /\b(?:npm|pnpm|yarn|bun)\s+(?:install|i|add|uninstall|un|remove|rm)\b[^`\n]*?\bt3(?=\s|@|`|$)/g,
   /`t3`(?= script| launchers)/g,
   /`t3@\$\{channel\}`/g,
 ] as const;
