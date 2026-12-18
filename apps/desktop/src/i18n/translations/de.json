@@ -57,7 +57,7 @@
     ["port"],
     "). Falls eine andere Velo-App ihn über SSH gestartet hat, trenne dort zuerst die SSH-Umgebung. Stoppe dann den Server und öffne Velo erneut. Du kannst auch ein separates T3CODE_HOME festlegen und dich mit dem laufenden Server koppeln."
   ],
-  "57d890d66f02c802": "Die unterbrochene Velo-Aktualisierung konnte nicht wiederhergestellt werden.",
+  "57d890d66f02c802": "Die unterbrochene Velo-Aktualisierung konnte nicht wiederhergestellt werden",
   "8d0e24a49eef1cd1": "Prüfe den Entwicklungsserver und versuche es erneut.",
   "84da4a267b180590": "Baue die Web-App in diesen Ordner. Das Fenster lädt neu, sobald index.html erscheint.",
   "248cca9d2ff58753": "Eigenes Frontend nicht verfügbar",
@@ -172,9 +172,9 @@
     ["logPath"]
   ],
   "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
-  "d87b61a2ee1de38e": "Die Velo-Datenbanksicherung konnte nicht wiederhergestellt werden.",
+  "d87b61a2ee1de38e": "Die Velo-Datenbanksicherung konnte nicht wiederhergestellt werden",
   "d36851ca3dd62fee": "Ein unterbrochenes App-Code-Update konnte die Datenbanksicherung nicht wiederherstellen. Ihre Sicherungsdateien blieben intakt in ~/.mtalk/overlays (siehe trial.json und db-backup). Geben Sie Speicherplatz frei oder beheben Sie die Berechtigungen und starten Sie Velo erneut.",
-  "e5ade46f1480add3": "Die vorherige Velo-Version konnte nicht wiederhergestellt werden.",
+  "e5ade46f1480add3": "Die vorherige Velo-Version konnte nicht wiederhergestellt werden",
   "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "Ihre Datenbank wurde durch das neuere App-Code-Update migriert, und Velo konnte den vorherigen Overlay-Symlink nicht wiederherstellen. Installieren Sie das neueste Velo-Update erneut.",

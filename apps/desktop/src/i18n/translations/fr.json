@@ -57,7 +57,7 @@
     ["port"],
     "). Si une autre application Velo l’a lancé via SSH, déconnectez-y d’abord cet environnement SSH. Arrêtez ensuite le serveur et rouvrez Velo. Vous pouvez aussi définir un T3CODE_HOME distinct et vous associer au serveur actif."
   ],
-  "57d890d66f02c802": "Impossible de récupérer la mise à jour interrompue de Velo.",
+  "57d890d66f02c802": "Impossible de récupérer la mise à jour interrompue de Velo",
   "8d0e24a49eef1cd1": "Vérifiez le serveur de développement et réessayez.",
   "84da4a267b180590": "Compilez l’application web dans ce dossier. La fenêtre se recharge dès que index.html apparaît.",
   "248cca9d2ff58753": "Frontend personnalisé indisponible",
@@ -175,9 +175,9 @@
     ["logPath"]
   ],
   "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
-  "d87b61a2ee1de38e": "Impossible de restaurer la sauvegarde de la base de données de Velo.",
+  "d87b61a2ee1de38e": "Impossible de restaurer la sauvegarde de la base de données de Velo",
   "d36851ca3dd62fee": "Une mise à jour interrompue du code de l’app n’a pas pu restaurer la sauvegarde de la base de données. Vos fichiers de sauvegarde sont restés intacts dans ~/.mtalk/overlays (voir trial.json et db-backup). Libérez de l’espace disque ou corrigez les permissions, puis relancez Velo.",
-  "e5ade46f1480add3": "Impossible de restaurer la version précédente de Velo.",
+  "e5ade46f1480add3": "Impossible de restaurer la version précédente de Velo",
   "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "Votre base de données a été migrée par la mise à jour plus récente du code de l’app, et Velo n’a pas pu restaurer le lien symbolique de l’overlay précédent. Réinstallez la dernière mise à jour de Velo.",

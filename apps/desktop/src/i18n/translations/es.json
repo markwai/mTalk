@@ -57,7 +57,7 @@
     ["port"],
     "). Si otra app de Velo lo inició por SSH, desconecta primero ese entorno SSH allí. Después detén el servidor y vuelve a abrir Velo. También puedes configurar un T3CODE_HOME distinto y vincularte con el servidor en ejecución."
   ],
-  "57d890d66f02c802": "No se pudo recuperar la actualización interrumpida de Velo.",
+  "57d890d66f02c802": "No se pudo recuperar la actualización interrumpida de Velo",
   "8d0e24a49eef1cd1": "Comprueba el servidor de desarrollo y vuelve a intentarlo.",
   "84da4a267b180590": "Compila la app web en esta carpeta. La ventana se recarga cuando aparece index.html.",
   "248cca9d2ff58753": "Frontend personalizado no disponible",
@@ -172,9 +172,9 @@
     ["logPath"]
   ],
   "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
-  "d87b61a2ee1de38e": "No se pudo restaurar la copia de seguridad de la base de datos de Velo.",
+  "d87b61a2ee1de38e": "No se pudo restaurar la copia de seguridad de la base de datos de Velo",
   "d36851ca3dd62fee": "Una actualización interrumpida del código de la app no pudo restaurar la copia de seguridad de la base de datos. Los archivos de copia se conservaron intactos en ~/.mtalk/overlays (consulta trial.json y db-backup). Libera espacio en disco o corrige los permisos y vuelve a iniciar Velo.",
-  "e5ade46f1480add3": "No se pudo restaurar la versión anterior de Velo.",
+  "e5ade46f1480add3": "No se pudo restaurar la versión anterior de Velo",
   "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "La base de datos se migró con la actualización más reciente del código de la app y Velo no pudo restaurar el enlace simbólico de la superposición anterior. Vuelve a instalar la última actualización de Velo.",

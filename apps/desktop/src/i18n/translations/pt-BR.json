@@ -53,7 +53,7 @@
     ["port"],
     "). Se outro app Velo o iniciou por SSH, desconecte primeiro esse ambiente SSH naquele app. Depois pare o servidor e reabra o Velo. Você também pode definir um T3CODE_HOME separado e fazer o pareamento com o servidor em execução."
   ],
-  "57d890d66f02c802": "Não foi possível recuperar a atualização interrompida do Velo.",
+  "57d890d66f02c802": "Não foi possível recuperar a atualização interrompida do Velo",
   "8d0e24a49eef1cd1": "Verifique o servidor de desenvolvimento e tente novamente.",
   "84da4a267b180590": "Compile o app web nesta pasta. A janela recarrega quando o index.html aparecer.",
   "248cca9d2ff58753": "Frontend personalizado indisponível",
@@ -171,9 +171,9 @@
     ["logPath"]
   ],
   "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
-  "d87b61a2ee1de38e": "Não foi possível restaurar o backup do banco de dados do Velo.",
+  "d87b61a2ee1de38e": "Não foi possível restaurar o backup do banco de dados do Velo",
   "d36851ca3dd62fee": "Uma atualização interrompida do código do app não conseguiu restaurar o backup do banco de dados. Os arquivos de backup foram mantidos intactos em ~/.mtalk/overlays (consulte trial.json e db-backup). Libere espaço em disco ou corrija as permissões e reinicie o Velo.",
-  "e5ade46f1480add3": "Não foi possível restaurar a versão anterior do Velo.",
+  "e5ade46f1480add3": "Não foi possível restaurar a versão anterior do Velo",
   "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "Seu banco de dados foi migrado pela atualização mais recente do código do app, e o Velo não conseguiu restaurar o link simbólico do overlay anterior. Reinstale a atualização mais recente do Velo.",

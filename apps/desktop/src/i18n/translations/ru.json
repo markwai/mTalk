@@ -53,7 +53,7 @@
     ["port"],
     "). Если его запустило другое приложение Velo по SSH, сначала отключите там среду SSH. Затем остановите сервер и снова откройте Velo. Можно также задать отдельный T3CODE_HOME и подключиться к работающему серверу."
   ],
-  "57d890d66f02c802": "Не удалось восстановить прерванное обновление Velo.",
+  "57d890d66f02c802": "Не удалось восстановить прерванное обновление Velo",
   "8d0e24a49eef1cd1": "Проверьте сервер разработки и повторите попытку.",
   "84da4a267b180590": "Соберите веб-приложение в эту папку. Окно перезагрузится, когда появится index.html.",
   "248cca9d2ff58753": "Собственный фронтенд недоступен",
@@ -171,9 +171,9 @@
     ["logPath"]
   ],
   "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
-  "d87b61a2ee1de38e": "Не удалось восстановить резервную копию базы данных Velo.",
+  "d87b61a2ee1de38e": "Не удалось восстановить резервную копию базы данных Velo",
   "d36851ca3dd62fee": "Прерванное обновление кода приложения не смогло восстановить резервную копию базы данных. Файлы резервной копии сохранились в целости в ~/.mtalk/overlays (см. trial.json и db-backup). Освободите место на диске или исправьте разрешения, затем снова запустите Velo.",
-  "e5ade46f1480add3": "Не удалось восстановить предыдущую версию Velo.",
+  "e5ade46f1480add3": "Не удалось восстановить предыдущую версию Velo",
   "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "База данных была перенесена новым обновлением кода приложения, но Velo не смог восстановить предыдущую символическую ссылку overlay. Переустановите последнее обновление Velo.",

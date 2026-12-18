@@ -57,7 +57,7 @@
     ["port"],
     "). Om en annan Velo-app startade den via SSH, koppla först från SSH-miljön där. Stoppa sedan servern och öppna Velo igen. Du kan också ange ett separat T3CODE_HOME och parkoppla med den server som körs."
   ],
-  "57d890d66f02c802": "Det gick inte att återställa den avbrutna Velo-uppdateringen.",
+  "57d890d66f02c802": "Det gick inte att återställa den avbrutna Velo-uppdateringen",
   "8d0e24a49eef1cd1": "Kontrollera utvecklingsservern och försök igen.",
   "84da4a267b180590": "Bygg webbappen till den här mappen. Fönstret laddas om när index.html dyker upp.",
   "248cca9d2ff58753": "Eget gränssnitt är inte tillgängligt",
@@ -172,9 +172,9 @@
     ["logPath"]
   ],
   "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
-  "d87b61a2ee1de38e": "Det gick inte att återställa Velo-databasens säkerhetskopia.",
+  "d87b61a2ee1de38e": "Det gick inte att återställa Velo-databasens säkerhetskopia",
   "d36851ca3dd62fee": "En avbruten uppdatering av appkoden kunde inte återställa databassäkerhetskopian. Säkerhetskopiorna finns intakta i ~/.mtalk/overlays (se trial.json och db-backup). Frigör diskutrymme eller åtgärda behörigheterna och starta om Velo.",
-  "e5ade46f1480add3": "Det gick inte att återställa den tidigare Velo-versionen.",
+  "e5ade46f1480add3": "Det gick inte att återställa den tidigare Velo-versionen",
   "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "Databasen migrerades av den nyare appkoduppdateringen, men Velo kunde inte återställa den tidigare overlay-symboliska länken. Installera om den senaste Velo-uppdateringen.",

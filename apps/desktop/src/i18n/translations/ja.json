@@ -57,7 +57,7 @@
     ["port"],
     "）。別のVeloアプリがSSHで起動した場合は、まずそのアプリでSSH環境を切断してください。その後サーバーを停止し、Veloを開き直してください。別のT3CODE_HOMEを設定して実行中のサーバーとペアリングすることもできます。"
   ],
-  "57d890d66f02c802": "中断された Velo の更新を復旧できませんでした。",
+  "57d890d66f02c802": "中断された Velo の更新を復旧できませんでした",
   "8d0e24a49eef1cd1": "開発サーバーを確認してから、もう一度お試しください。",
   "84da4a267b180590": "このフォルダーに Web アプリをビルドしてください。index.html が現れるとウィンドウが再読み込みされます。",
   "248cca9d2ff58753": "カスタムフロントエンドを利用できません",
@@ -178,9 +178,9 @@
     ["logPath"]
   ],
   "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
-  "d87b61a2ee1de38e": "Velo のデータベースバックアップを復元できませんでした。",
+  "d87b61a2ee1de38e": "Velo のデータベースバックアップを復元できませんでした",
   "d36851ca3dd62fee": "中断されたアプリコード更新でデータベースのバックアップを復元できませんでした。バックアップファイルは ~/.mtalk/overlays（trial.json と db-backup を参照）にそのまま残っています。ディスク容量を確保するか権限を修正して、Velo を再起動してください。",
-  "e5ade46f1480add3": "以前の Velo バージョンを復元できませんでした。",
+  "e5ade46f1480add3": "以前の Velo バージョンを復元できませんでした",
   "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "データベースは新しいアプリコード更新で移行されましたが、Velo は以前のオーバーレイシンボリックリンクを復元できませんでした。最新の Velo 更新を再インストールしてください。",

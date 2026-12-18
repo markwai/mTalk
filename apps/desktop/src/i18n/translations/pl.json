@@ -53,7 +53,7 @@
     ["port"],
     "). Jeśli inna aplikacja Velo uruchomiła go przez SSH, najpierw odłącz w niej to środowisko SSH. Następnie zatrzymaj serwer i otwórz Velo ponownie. Możesz też ustawić osobny T3CODE_HOME i sparować się z działającym serwerem."
   ],
-  "57d890d66f02c802": "Nie udało się odzyskać przerwanej aktualizacji Velo.",
+  "57d890d66f02c802": "Nie udało się odzyskać przerwanej aktualizacji Velo",
   "8d0e24a49eef1cd1": "Sprawdź serwer deweloperski i spróbuj ponownie.",
   "84da4a267b180590": "Zbuduj aplikację webową do tego folderu. Okno przeładuje się, gdy pojawi się index.html.",
   "248cca9d2ff58753": "Własny frontend jest niedostępny",
@@ -168,9 +168,9 @@
     ["logPath"]
   ],
   "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
-  "d87b61a2ee1de38e": "Nie udało się przywrócić kopii zapasowej bazy danych Velo.",
+  "d87b61a2ee1de38e": "Nie udało się przywrócić kopii zapasowej bazy danych Velo",
   "d36851ca3dd62fee": "Przerwana aktualizacja kodu aplikacji nie mogła przywrócić kopii zapasowej bazy danych. Pliki kopii zapasowej pozostały nienaruszone w ~/.mtalk/overlays (zobacz trial.json i db-backup). Zwolnij miejsce na dysku lub napraw uprawnienia, a następnie uruchom ponownie Velo.",
-  "e5ade46f1480add3": "Nie udało się przywrócić poprzedniej wersji Velo.",
+  "e5ade46f1480add3": "Nie udało się przywrócić poprzedniej wersji Velo",
   "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "Baza danych została zmigrowana przez nowszą aktualizację kodu aplikacji, a Velo nie mógł przywrócić poprzedniego dowiązania symbolicznego overlay. Zainstaluj ponownie najnowszą aktualizację Velo.",

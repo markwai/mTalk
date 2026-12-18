@@ -57,7 +57,7 @@
     ["port"],
     "). 다른 Velo 앱이 SSH로 시작했다면 먼저 해당 앱에서 SSH 환경 연결을 해제하세요. 그런 다음 서버를 중지하고 Velo을 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버에 연결할 수도 있습니다."
   ],
-  "57d890d66f02c802": "중단된 Velo 업데이트를 복구할 수 없습니다.",
+  "57d890d66f02c802": "중단된 Velo 업데이트를 복구할 수 없습니다",
   "8d0e24a49eef1cd1": "개발 서버를 확인한 후 다시 시도하세요.",
   "84da4a267b180590": "이 폴더에 웹 앱을 빌드하세요. index.html이 생기면 창이 다시 로드됩니다.",
   "248cca9d2ff58753": "사용자 지정 프런트엔드를 사용할 수 없음",
@@ -172,9 +172,9 @@
     ["logPath"]
   ],
   "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
-  "d87b61a2ee1de38e": "Velo 데이터베이스 백업을 복원할 수 없습니다.",
+  "d87b61a2ee1de38e": "Velo 데이터베이스 백업을 복원할 수 없습니다",
   "d36851ca3dd62fee": "중단된 앱 코드 업데이트가 데이터베이스 백업을 복원하지 못했습니다. 백업 파일은 ~/.mtalk/overlays에 그대로 보존되어 있습니다(trial.json 및 db-backup 참조). 디스크 공간을 확보하거나 권한을 수정한 뒤 Velo를 다시 시작하세요.",
-  "e5ade46f1480add3": "이전 Velo 버전을 복원할 수 없습니다.",
+  "e5ade46f1480add3": "이전 Velo 버전을 복원할 수 없습니다",
   "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "데이터베이스가 최신 앱 코드 업데이트로 마이그레이션되었지만 Velo가 이전 오버레이 심볼릭 링크를 복원하지 못했습니다. 최신 Velo 업데이트를 다시 설치하세요.",
