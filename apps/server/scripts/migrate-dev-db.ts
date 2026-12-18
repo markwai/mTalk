@@ -834,7 +834,7 @@ export const migrateDevDbCommand = Command.make(
     ),
     baseDir: Flag.String("base-dir").pipe(
       Flag.optional,
-      Flag.withDescription("Isolated mTalk home. Defaults to the current worktree's .mtalk."),
+      Flag.withDescription("Isolated Velo home. Defaults to the current worktree's .mtalk."),
     ),
     source: Flag.String("source").pipe(
       Flag.optional,

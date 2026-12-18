@@ -73,7 +73,7 @@ export function getProviderSummary(
       headline: resolve(msg({ context: "provider status" })`Disabled`),
       detail:
         provider.message ??
-        resolve(msg("This provider is installed but disabled for new sessions in mTalk.")),
+        resolve(msg("This provider is installed but disabled for new sessions in Velo.")),
     };
   }
   if (!provider.installed) {

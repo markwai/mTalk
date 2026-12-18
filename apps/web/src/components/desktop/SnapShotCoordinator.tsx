@@ -567,7 +567,7 @@ function useRememberLastUsedProject(route: ThreadRouteTarget | null) {
       : null;
     return draft && !isMtalkAppProject({ id: draft.projectId }) ? scopedProjectKey(draft) : null;
   });
-  // Like mobile, a Settings chat in Your mTalk App never becomes the last-used project.
+  // Like mobile, a Settings chat in Your Velo App never becomes the last-used project.
   const projectKey =
     routeThreadRef && workspace
       ? isMtalkAppProject({ id: workspace.projectId })

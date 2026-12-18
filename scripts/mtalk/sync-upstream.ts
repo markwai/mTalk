@@ -6,6 +6,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeUtil from "node:util";
 import { checkInvariants } from "./invariants.ts";
 import { runStrip } from "./strip.ts";
+import { applyBrandToText, isBrandOnlyChange, isBrandPath } from "./brand.ts";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../..");
 
@@ -33,6 +34,16 @@ function git(args: ReadonlyArray<string>, cwd = REPO_ROOT): string {
     encoding: "utf8",
     maxBuffer: GIT_MAX_BUFFER,
   }).trim();
+}
+
+/** Read file contents without normalizing whitespace. Git conflict stages can contain a BOM,
+ * leading indentation, or a significant final newline that must survive brand-only resolution. */
+function gitRaw(args: ReadonlyArray<string>, cwd = REPO_ROOT): string {
+  return NodeChildProcess.execFileSync("git", [...args], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: GIT_MAX_BUFFER,
+  });
 }
 
 function gitRun(args: ReadonlyArray<string>, cwd = REPO_ROOT) {
@@ -219,16 +230,57 @@ function main() {
     process.exit(1);
   }
   const remainingConflicts: string[] = [];
+  const brandOnlyResolved: string[] = [];
 
   for (const file of unmerged) {
     const deleted = isMechanicalDeletePath(file) && gitRun(["rm", "-rf", "--", file]).status === 0;
-    if (!deleted) remainingConflicts.push(file);
+    if (deleted) continue;
+    if (isBrandPath(file)) {
+      try {
+        const base = gitRaw(["show", `:1:${file}`]);
+        const fork = gitRaw(["show", `:2:${file}`]);
+        const upstream = gitRaw(["show", `:3:${file}`]);
+        if (isBrandOnlyChange(file, base, fork)) {
+          NodeFS.writeFileSync(NodePath.join(REPO_ROOT, file), applyBrandToText(upstream), "utf8");
+          if (gitRun(["add", "--", file]).status === 0) {
+            brandOnlyResolved.push(file);
+            continue;
+          }
+        }
+      } catch {
+        // Binary files and deleted stages continue through normal conflict handling.
+      }
+    }
+    remainingConflicts.push(file);
   }
 
   // Always run mechanical stripper to keep removed paths & forbidden deps clean.
   const stripActions = runStrip(REPO_ROOT);
   if (stripActions.length > 0) {
     console.log(`==> Strip applied ${stripActions.length} cleanup(s).`);
+  }
+
+  // Clean merges can still import newly added upstream product copy. Reapply the map to every
+  // upstream-changed brand file after conflict handling and before invariant checks.
+  const mergeBase = git(["merge-base", beforeHead, upstreamHead]);
+  const incomingPaths = git(["diff", "--name-only", `${mergeBase}..${upstreamHead}`])
+    .split("\n")
+    .filter((file) => file && isBrandPath(file));
+  const brandApplied: string[] = [];
+  for (const file of incomingPaths) {
+    if (gitRun(["diff", "--name-only", "--diff-filter=U", "--", file]).stdout?.trim()) continue;
+    const fullPath = NodePath.join(REPO_ROOT, file);
+    if (!NodeFS.existsSync(fullPath)) continue;
+    const before = NodeFS.readFileSync(fullPath, "utf8");
+    const after = applyBrandToText(before);
+    if (before === after) continue;
+    NodeFS.writeFileSync(fullPath, after, "utf8");
+    // Stage clean-merge rebrands so the sync can finish as a clean commit.
+    if (gitRun(["add", "--", file]).status !== 0) {
+      console.error(`Could not stage clean-merge brand update: ${file}`);
+      process.exit(1);
+    }
+    brandApplied.push(file);
   }
 
   // Write SYNC-REPORT.md (gitignored or review artifact in mtalk/SYNC-REPORT.md).
@@ -242,8 +294,26 @@ function main() {
     `- Touches fork-edited files: **${triage.forkHits.length}**`,
     `- Touches invariant surfaces: **${triage.invariantHits.length}**`,
     `- Remaining content conflicts: **${remainingConflicts.length}**`,
+    `- Brand-only conflicts auto-resolved: **${brandOnlyResolved.length}**`,
+    `- Cleanly merged files rebranded: **${brandApplied.length}**`,
     "",
   ];
+  if (brandOnlyResolved.length > 0) {
+    reportLines.push(
+      "## Brand-Only Conflicts Auto-Resolved",
+      "",
+      ...brandOnlyResolved.map((f) => `- \`${f}\``),
+      "",
+    );
+  }
+  if (brandApplied.length > 0) {
+    reportLines.push(
+      "## Clean Merge Brand Reapplication",
+      "",
+      ...brandApplied.map((f) => `- \`${f}\``),
+      "",
+    );
+  }
   if (remainingConflicts.length > 0) {
     reportLines.push("## Remaining Conflicts (resolve before committing)", "");
     for (const f of remainingConflicts) reportLines.push(`- \`${f}\``);

@@ -95,7 +95,7 @@ function readWalDatabaseValue(dbPath: string): string | null {
   }
 }
 
-describe("mTalk split-updater overlay core", () => {
+describe("Velo split-updater overlay core", () => {
   it("snapshots, mutates, and restores all 4 WAL SQLite databases without touching server-owner.sqlite", async () => {
     const baseDir = makeTempDir("mtalk-db-trial-");
     const userData = NodePath.join(baseDir, "userdata");
@@ -440,7 +440,7 @@ describe("mTalk split-updater overlay core", () => {
       platform: "darwin" as const,
       shellCompatHash: "compat-1",
       nativeRuntimeHash: "native-1",
-      appCode: { assetName: "mTalk-appcode-arm64.tar.gz", sha256: "a".repeat(64), sizeBytes: 100 },
+      appCode: { assetName: "Velo-appcode-arm64.tar.gz", sha256: "a".repeat(64), sizeBytes: 100 },
       fullApp: { assetName: "mTalk-darwin-arm64.tar.gz", sha256: "b".repeat(64), sizeBytes: 200 },
     };
     const baseCurrent = {

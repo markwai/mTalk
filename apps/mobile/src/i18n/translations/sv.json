@@ -167,6 +167,7 @@
       }
     ]
   ],
+  "187ea7ee35ac62d2": "Agentaktivitet är inte tillgänglig i Velo",
   "46031a631d8ffd36": "Läser in agenter…",
   "715f10c75e69c6df": "Konto",
   "018f9e5edf0f7b0a": ["Öppna ", ["app"], " för att uppdatera"],
@@ -256,8 +257,13 @@
     ["reason"],
     " Du kan fortfarande använda den strömmade webbläsaren för den här fliken."
   ],
+  "d78984630bc4c36c": ["Uppdatera Velo på ", ["environment"]],
   "75468727bc97f171": ["Inte ansluten till ", ["environment"]],
   "ef0966762e0bc8a2": ["Kan inte nå ", ["host"]],
+  "0e9e5c4f0486466c": [
+    ["environment"],
+    " kör en version av Velo som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen."
+  ],
   "e0024a2eaf9b5531": [
     "Sidor på localhost i ",
     ["environment"],
@@ -311,6 +317,36 @@
         "other": [["count"], " miljöer"]
       }
     ]
+  ],
+  "4392f6d10e5a9e1c": [
+    ["device"],
+    " ansluten. Om det inte var du tar du bort den i Inställningar → Åtkomst i Velo på den datorn."
+  ],
+  "8baa6fd6271d9ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " enhet"],
+        "other": [["count"], " enheter"]
+      }
+    ],
+    " anslutna. Om det inte var du tar du bort dem i Inställningar → Åtkomst i Velo på den datorn."
+  ],
+  "4295d36bbf14f145": [
+    ["device"],
+    " ansluten. Om det inte var du tar du bort den i Inställningar → Åtkomst i Velo på varje dator."
+  ],
+  "7a876cb71248311a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " enhet"],
+        "other": [["count"], " enheter"]
+      }
+    ],
+    " anslutna. Om det inte var du tar du bort dem i Inställningar → Åtkomst i Velo på varje dator."
   ],
   "1b724aa461039271": "Neka",
   "24cb27df6ff1c9fc": "Godkänn",
@@ -367,6 +403,7 @@
   "537ec701af9e7cd6": "Kopiera innehåll",
   "434e56cd74e98446": "Pausa",
   "da538f16f19de0d3": "Läser in…",
+  "b998addf21dc3711": "Uppdatera Velo",
   "c8f628c10dd40f1c": "Spela",
   "8d035762fcba998e": "Tabellen är begränsad till de första 100 raderna och 30 kolumnerna. Källa visar resten.",
   "a7723be8b02333ac": "Ingen förhandsvisning för den här filen",
@@ -560,6 +597,10 @@
   "20de429f218cecde": [["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
+  "671a2323ec6d7894": [
+    ["free"],
+    " kvar där Velo sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
+  ],
   "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
   "8331636ba4228be0": [["agent"], " (delad)"],
@@ -788,6 +829,7 @@
   "ae0851d12d2bdf5d": "Ärenden från dina miljöers projekt visas här.",
   "06f372b474ad4cc7": "Miljön är offline",
   "d499607681259951": "Anslut igen för att läsa in ärenden.",
+  "393d11e64eb1f4f3": "Uppdatera miljöns Velo-server för att bläddra bland ärenden.",
   "9d4dd7d1d3c2c1bf": "Ärenden är inte tillgängliga",
   "a20baba0c6f9c47f": "Anslut en miljö",
   "6302509a41c43566": "Lägg till en miljö i Inställningar för att bläddra bland dess ärenden.",
@@ -1966,6 +2008,11 @@
   "f1717c61ed32a017": "Sidan kunde inte läsas in.",
   "0b069aa27d11360d": "Försök igen",
   "ca49803f0ea85df9": "Anslutningsdiagnostik",
+  "5ab3528e1755be6b": [
+    "När appen ansluter till en dator via ",
+    ["product"],
+    " skickar den hur lång tid varje steg tog, feltypen, ett ID för den här appsessionen och appversionen till Velo-teamet. Spårningar innehåller aldrig dina trådar, prompter eller din kod."
+  ],
   "ae81653f020635c8": "Skicka anslutningsspårningar",
   "16f7045d6e848fd9": "Krascher vid start",
   "02a6498aa557646c": "Inga krascher vid start",
@@ -2165,6 +2212,7 @@
   "4679260d9418bfce": ["Flik ", ["position"]],
   "f60ebe9531017bac": "I Inställningar",
   "efc1c9bd6297535c": "Återställ flikar",
+  "f9153aa1dcb99278": "Aviseringar är inte tillgängliga i Velo.",
   "5489739014bd2a51": [
     "Uppdateringar av liveaktiviteter kräver ",
     ["product"],
@@ -2692,6 +2740,7 @@
   "7ad97e99a67c320a": "återställ",
   "dbe4d4294fc7cffa": "avarkivera",
   "776b57ff6b80a04d": "Sök i inställningar",
+  "6245e0aec5514264": "Your Velo App",
   "a2e7c3bdcb180f43": ["Inga inställningar matchar ”", ["query"], "”."],
   "92d06a062c5b5236": "Lägg till miljö",
   "fe315230bfb476ef": "Transkriberingsmodeller",
@@ -3174,7 +3223,7 @@
   "08ace06c89b1257e": "Slutför inloggningen",
   "702686f194689cec": "Fråga inte igen",
   "688280f8a1e75025": "Stäng av",
-  "724206d8b81b0055": ["Turn off ", ["server"], " for agents in mTalk"],
+  "75bf7eb1b388d5cc": ["Stäng av ", ["server"], " för agenter i Velo"],
   "2f534072153fe558": "Avstängd",
   "a10f79215faceff5": [["preview"], ", avstängd"],
   "9fe86c1eda93d28b": ["Bilden är inte tillgänglig. ", ["detail"]],
@@ -3968,6 +4017,11 @@
   "ece7c59acc26a52f": "Löser deltan",
   "72ff7998c0bc5796": "Checkar ut filer",
   "f999afca00c8768e": "Har stannat",
+  "dde9414d2ebd6433": [["organization"], " hanterar uppdateringar av Velo."],
+  "5e272ac1a2b80b14": [
+    ["organization"],
+    " hanterar uppdateringar av Velo. Bara stabila versioner kan installeras."
+  ],
   "78f24f0bffc911e5": [["organization"], " begränsar trådar till Övervakat."],
   "3d01047596ba4f86": [["organization"], " begränsar trådar till Godkänn ändringar automatiskt."],
   "82c17aed007413e9": [["organization"], " begränsar trådar till Auto."],
@@ -3997,12 +4051,12 @@
     ["organization"],
     " tillåter inte projekts layoutkommandon för worktrees."
   ],
-  "51ba3a8e380cc2f8": [
-    "Prepare context while the agent works with ",
+  "681c4f1967bec0a6": [
+    "Förbered kontext medan agenten arbetar med ",
     ["providers"],
-    ". For ",
+    ". För ",
     ["openCode"],
-    ", changes apply the next time mTalk starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+    " tillämpas ändringar nästa gång Velo startar servern. I Codex-tester minskade pauserna från 7–8 sekunder till omkring 20 ms. Codex kräver fjärrkomprimering v2 och tillämpar ändringar i nästa tur."
   ],
   "5d32a2f2dc3fa825": "Använd standard",
   "9166fb07e13f1ba7": "När du kommer tillbaka",
@@ -4011,6 +4065,7 @@
   "173fdc5b4643db9d": "Inte installerad på den här datorn.",
   "844111bf06abda7b": "Behöver åtkomst till nyckelringen för att läsa sina cookies.",
   "5200d1e06ba2b6af": "Ingen krypteringsnyckel i nyckelringen. Logga in i webbläsaren en gång och försök sedan igen.",
+  "02fa59b7c6863a2e": "Ge Velo Full skivåtkomst i Systeminställningar → Integritet och säkerhet och försök sedan igen.",
   "0014fd338f658c7e": "Avsluta webbläsaren först så att dess cookie-databas kan läsas.",
   "a9c9b92f663fa340": "Import från den här webbläsaren går inte på den här plattformen.",
   "d8429a8868b599d8": "Systemets nyckelring kunde inte nås. Kontrollera att skrivbordets nyckelring körs och är upplåst och försök sedan igen.",
@@ -4162,11 +4217,11 @@
   "883d489d2c10e9c0": ["Godkänd för ", ["machine"]],
   "9438f05ee269d191": "Avböjd",
   "d507ee6caf81d7fd": "Stängd",
-  "f317d79210683c5e": "macOS can include local agents and their tools in mTalk’s memory total.",
-  "cfe9b8793bc3e450": [
-    "Local agents and their tools use about ",
+  "1c8ff62cdb27038b": "macOS kan räkna in lokala agenter och deras verktyg i Velos totala minne.",
+  "b89a8d2c9e3ce37b": [
+    "Lokala agenter och deras verktyg använder ungefär ",
     ["usage"],
-    ". macOS can include this in mTalk’s memory total."
+    ". macOS kan räkna in detta i Velos totala minne."
   ],
   "cd1f04ec5213bc69": ["stängde det här som ", ["reason"]],
   "37e7b53aa3d58048": "stängde det här",
@@ -6642,15 +6697,23 @@
     ["host"],
     "."
   ],
+  "d02119f5a74caa55": [
+    "Den här klienten kräver en nyare server. Uppdatera Velo på ",
+    ["host"],
+    " för att ansluta."
+  ],
   "061db4286660c980": "Den här enheten är offline",
   "7ada273df5553bca": "Den här enheten läser fortfarande in sin T3 Connect-inloggning",
   "bc1e9f13486ec3a5": [["host"], " väntar på att någon ska godkänna den här enheten"],
+  "b50e00fe5e52bed5": [["host"], " kör en äldre Velo"],
   "1264a8595d7f54c0": "Den här enhetens klocka går fel",
   "7f1fbbeca06af652": [["host"], " är inte länkad till ditt T3 Connect-konto"],
   "a74cb03733de05dd": "T3 Connect returnerade ett fel",
   "9cb566bb725d2984": ["Tunneln för ", ["host"], " håller fortfarande på att konfigureras"],
   "57dea97fc7fb406f": ["T3 Connect är inte aktiverat för ", ["host"]],
   "ec84381209552a7a": ["Tunneln för ", ["host"], " är offline"],
+  "f3ab1b39a3cd8d16": ["Tunneln fungerar, men Velo på ", ["host"], " svarade inte"],
+  "1411e55cbff4c123": ["Velo på ", ["host"], " skickade ett oväntat svar"],
   "1eaee247ae41504e": ["Tunneladressen för ", ["host"], " kunde inte slås upp"],
   "e10f24b8aaffb6cc": ["Den säkra anslutningen till tunneln för ", ["host"], " misslyckades"],
   "89afd6fd3f7e1da0": ["Tunneln för ", ["host"], " nekade anslutningen"],
@@ -6665,6 +6728,9 @@
     ["host"],
     " eller kör `t3 connect status`."
   ],
+  "923d1510d92f8493": "Anslut den här enheten till internet. Velo återansluter av sig själv.",
+  "d87f9f4dd7cb2a47": "Vänta en stund. Velo försöker igen av sig själv.",
+  "d07e9f82c3830fa3": "Om den fortsätter att vänta, läs in igen eller starta om Velo på den här enheten.",
   "d8acbd125d2486c5": [
     "Öppna Inställningar > Delning och åtkomst på en enhet som redan är ansluten till ",
     ["host"],
@@ -6684,6 +6750,7 @@
     ["host"],
     "."
   ],
+  "3b34cc5b3c689c8c": ["Uppdatera Velo på ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Aktivera automatiskt datum och tid på den här enheten och på ",
     ["host"],
@@ -6695,13 +6762,18 @@
     ["host"],
     " och aktivera T3 Connect."
   ],
+  "0439b244255f6d7c": "Vänta en minut. Velo försöker igen av sig själv.",
+  "415328111cb258cf": "Vänta några minuter. Velo försöker igen av sig själv.",
   "e3f82d69d5f4af68": "Om det fortsätter att misslyckas, kopiera diagnostiken och rapportera det.",
+  "3436e088bc21758e": ["Se till att ", ["host"], " är vaken och att Velo körs på den."],
   "39eb7a38b5f05efa": [
     "Ett VPN eller en Tailscale-exitnod på ",
     ["host"],
     " kan blockera tunneln (port 7844). Stäng av det eller tillåt tunneln."
   ],
+  "57385e09f267ef96": ["Öppna eller starta om Velo på ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Se till att ", ["host"], " är vaken och online."],
+  "aa1016a92434f6d9": "Starta om Velo på den här enheten.",
   "a06bdd94d9a766d7": [
     "Om det fortsätter att misslyckas, ta bort ",
     ["host"],
@@ -6719,8 +6791,10 @@
     ["host"],
     "."
   ],
+  "c2849213e8033647": ["Se till att Velo körs på ", ["host"], "."],
   "908211dc25baaa25": "Försök igen. Om det fortsätter att misslyckas, kopiera diagnostiken.",
   "febd60fc49e52e52": ["Tunnel för ", ["host"]],
+  "25dc540a2b6d32dc": ["Velo på ", ["host"]],
   "19525502f7f9d83d": "Orsak",
   "142615b813f083e3": "HTTP-status",
   "5097e97ca9105f0b": "Försök",
@@ -6737,6 +6811,13 @@
     "Autentiseringsuppgiften för anslutningen ",
     ["connectionId"],
     " är inte tillgänglig."
+  ],
+  "9ab550cc2b95c856": [
+    "Den här adressen kör nu en annan Velo-installation (",
+    ["actual"],
+    ", inte ",
+    ["expected"],
+    "). Ta bort anslutningen och lägg till den igen."
   ],
   "6a7eefcdebd51956": "Miljöns autentiseringsuppgift är ogiltig.",
   "0a923bdf389555ac": "Miljöns autentiseringsuppgift ger inte den åtkomst som krävs.",
@@ -6759,6 +6840,7 @@
     ],
     ")."
   ],
+  "49cb290eaacdf0b0": ["Velo på ", ["host"], " var för upptagen för att svara."],
   "8abbb805af80b2a5": "Uppgifterna för parkopplingen är ogiltiga.",
   "f0d1a3ad1f6a872f": [
     "Den adressen leder till ",
@@ -6768,6 +6850,12 @@
   "9e0bfb0117e752dd": "Miljöns URL är ogiltig.",
   "78b74c9039fcde9a": "Bara sparade bearer-miljöer kan redigeras.",
   "3aebd53b885b54da": "Den sparade bearer-uppgiften är inte tillgänglig.",
+  "275e14abd24aa382": [
+    "Uppdatera Velo på ",
+    ["host"],
+    " manuellt; det kan inte uppdatera sig självt."
+  ],
+  "8593fcd861133dee": [["host"], " kom inte tillbaka med en kompatibel version av Velo."],
   "967e098b5f1cd486": "Tillgänglig",
   "e5178e2feb17b236": "Ansluter...",
   "fc6c336587b4276a": "Väntar på godkännande på värden",
@@ -6897,6 +6985,7 @@
   "95690dfe04bff138": ["Reläet råkade ut för ett internt fel (", ["reason"], ")."],
   "451052f59781a678": "Reläet fick timeout innan begäran var klar (HTTP 504). Försök igen om några minuter. Om det fortsätter att misslyckas, kopiera spårnings-ID:t när du rapporterar det.",
   "cd1b7f7fe4209f60": ["Reläet returnerade en oväntad HTTP ", ["status"], "."],
+  "eeb8c22b6d264abd": "Har varit offline ett tag, så dess T3 Connect-tunnel togs bort. Starta Velo på den datorn och uppdatera till den senaste versionen för att återansluta.",
   "2047a3b7ca77f365": "Kunde inte läsa in reläets DPoP-bevisnyckel.",
   "9516251633488486": "Tidsgränsen nåddes vid utbyte av reläets DPoP-åtkomsttoken.",
   "1860144bdea16f13": "Tidsgränsen nåddes vid listning av reläets miljöer.",
@@ -7264,6 +7353,8 @@
   "94e485621988ab44": ["Sökväg: ", ["path"]],
   "ff56417bdb195448": ["Miljö: ", ["environment"]],
   "d4c2ae84e841347e": ["Det här tar bort ", ["count"], " grupperade projektposter."],
+  "394ecadc66d53b8d": "De trådarna och eventuella arkiverade trådar tas bort från Velo. Leverantörssessioner behålls.",
+  "20ecc8925b827990": "Eventuella arkiverade trådar tas bort från Velo. Leverantörssessioner behålls.",
   "bebcd316dae945d9": "Det här tar bara bort projektposterna, inte filerna på disken.",
   "35dbd4fa0d95b57e": "Andra poster i det här grupperade projektet påverkas inte.",
   "0e54bead1984a4c7": "Den här åtgärden kan inte ångras.",
@@ -7328,7 +7419,7 @@
     " igen."
   ],
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
-  "c04d872b2e17c218": "mTalk-verktyg",
+  "d0c73e6d5847fe6b": "Velo-verktyg",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "1f18ce565b54190e": [
     [
@@ -7507,6 +7598,7 @@
   "86fd5e56fce46f08": "Konfigurerad hook",
   "983f531acc51c3c2": "Varför får jag den här frågan?",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
+  "9431b5532a72376d": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. Velo kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
   "1c7d050a23500052": [
     [
       "count",
@@ -9537,7 +9629,15 @@
   "b6696b946a92478c": [["name"], " (installation, när klar)"],
   "28876a1af0f91aaf": [["name"], " (installation)"],
   "88cabe9d3d76aa3c": [["name"], " (när klar)"],
+  "7885313b2d2b8a81": [
+    "Den här prompten är längre än ",
+    ["maxLength"],
+    " tecken, så Velo öppnade den inte."
+  ],
+  "e3655a1a2535ec0d": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. Velo öppnade den inte.",
+  "5d28a90fd4f7bb3b": "Den här länken pekar på en pull request som Velo inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
+  "99fe557dad01a701": "Den här länken pekar på ett repo som Velo inte kan läsa.",
   "f6dd82054d2c8b75": [
     "När du stoppar skickar ",
     ["environment"],
@@ -9786,7 +9886,9 @@
   "cf063d4a1ffd5c6e": "Kommentaren gör meddelandet för långt för att skickas. Korta ned den för att spara och stänga.",
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Förhandsversion",
+  "c6e5f7b0a78953bd": "Velo",
   "72204cfcf2944f48": "Mobil kontrollyta för dina aktiva kodmiljöer",
+  "510b68c02e51acbc": "Velo, trådar",
   "fef8fba3d31d6e90": ["Försök ladda upp ", ["name"], " igen"],
   "c487d01b5d9e8bf4": ["Laddar upp ", ["name"], ", ", ["percent"], " %"],
   "b7fc3c8b11777d62": ["Öppna ", ["name"]],
@@ -9888,6 +9990,7 @@
   "7cbaaa60f257a398": "Försök igen. Om det fortsätter att hända kopierar du detaljerna till en felrapport.",
   "aa068f21963581f9": ["Kunde inte ta bort den lokala anslutningskatalogen: ", ["cause"]],
   "8bac05ba4a2e72e0": ["Kunde inte migrera den lokala anslutningskatalogen: ", ["cause"]],
+  "8edf811e5e6e6049": "Molnanslutningar är inte tillgängliga i Velo. Parkoppla den här miljön direkt i stället.",
   "fae7a198c6fa085d": ["Kunde inte läsa in den mobila enhetsidentiteten: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], "-miljöer är bara tillgängliga i skrivbordsappen."],
   "8d312dd412580772": "Återanslut till den här miljön och försök igen.",
@@ -10624,6 +10727,7 @@
   "dc7bb245682702c3": "Skicka kraschrapporter",
   "93eb8ae0bf209025": "Läser kraschloggen…",
   "4429ccae147b2b2f": "Klistra in rapporten i ett GitHub-ärende. Den innehåller appversionen, JavaScript-felmeddelandet och komponentstacken. Felmeddelanden kan citera värden från appen, så läs igenom den innan du delar den.",
+  "c7303fa559767c5c": "När appen kraschar eller stöter på ett fel skickas felmeddelandet, stackspårningen, appversionen samt enhetsmodell och OS-version till Velo-teamet. Varje start skickar också starttider. Rapporterna har ett slumpmässigt id för den här installationen.",
   "1dd993097b000338": "Kunde inte visa diffen",
   "9f5803fbf9c4c9f2": "Försök läsa in diff-vyn igen.",
   "6303d25312581389": "Försök med diffen igen",
@@ -12069,6 +12173,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
   "a2195e7a986c1341": "Väntar",
   "c2cd1abeed1da46d": "Kontextkomprimering",
+  "de093eb32a30036a": "Skickat av Velo",
   "c37f986818531665": "Redigera väntande meddelande",
   "de5331276861cb54": "Kopiera meddelande",
   "afe99176d9110617": "Forka från det här svaret",
@@ -12459,6 +12564,7 @@
   ],
   "1f8486f9b5a75976": "Kunde inte spara användningsåtkomst",
   "411d9136c9e0dae3": "Visa agenternas användning?",
+  "8d69ef865d5d595b": "Velo läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
   "16d1331d666983ae": "Du kan ändra detta för varje agent under Inställningar → Leverantörer på webben eller i skrivbordsappen.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Tillåt",
@@ -12610,6 +12716,7 @@
   "7b24d6356be51736": "Starta diktering",
   "6cd19936ba9f9f89": "Försök diktera igen",
   "136e886dfbe5951a": "Röstinspelaren är inte redo. Försök igen.",
+  "46645d285a81c51b": "Uppdatera Velo för att transkribera i en miljö.",
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
   "5609160185fd6322": [
     "frågade",
@@ -12870,6 +12977,7 @@
   "9d4f6d521e23b390": "Det gick inte att avvisa datorn:",
   "92ec6fee3f2afee1": "Logga in på T3 Connect innan du lägger till eller avvisar en dator.",
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
+  "f5d42b5cebebb4a5": "På en Mac klonas nya worktrees från en utcheckning som cachas i Velo-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "36cb362e5532a52c": "Stäng av enkelt sidofält",
   "2538540e3b2f58ed": "Slå på enkelt sidofält",
   "ccc1e5c173b087a2": "Enkelt sidofält (gruppera per projekt)",
@@ -12933,8 +13041,12 @@
   "d026e4c5624bd14c": ["Fäst ", ["title"]],
   "4b3c32488aeb6888": ["Den här enhetens session på ", ["host"], " har gått ut"],
   "4f999b756625e3c9": ["Den här enhetens åtkomst till ", ["host"], " har återkallats"],
+  "436c0eefea714b72": ["Velo på ", ["host"], " tog inte emot den här enhetens inloggning"],
   "96b19540d3b0d48b": "T3 Connect avvisade den här enhetens inloggningsbevis",
+  "315db2ac48b38484": ["Velo på ", ["host"], " avvisade den här enhetens inloggningsbevis"],
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
+  "efc321b4f3344488": ["Velo på ", ["host"], " godtog inte den här enheten"],
+  "a2eb4983cd1a40e2": ["Velo på ", ["host"], " svarade inte"],
   "f121312ffb55e385": [
     "Den här enhetens session på ",
     ["host"],
@@ -12986,11 +13098,17 @@
     ["host"],
     " som ger de behörigheter som behövs."
   ],
+  "071af87843fa11a3": [
+    "Velo på ",
+    ["host"],
+    " godtog inte den här enhetens inloggning. Försök igen, eller logga ut från T3 Connect och logga in igen."
+  ],
   "57b997ea239b01eb": "Miljön tog inte emot några autentiseringsuppgifter för den här begäran.",
   "4e35f20768655e8d": "Miljösessionen har gått ut.",
   "3db2fe8775c0c11c": "Miljösessionen har återkallats.",
   "dfed99393c514126": "Den här miljösessionen har gått ut. Uppdatera sidan eller parkoppla den här enheten igen.",
   "e86e515f1ecc08b7": "Den här miljösessionen har återkallats. Parkoppla den här enheten igen för att återställa åtkomsten.",
+  "63db6d3e1aa00cd8": "Den här miljösessionen är inte längre giltig (invalid_credential). Uppdatera sidan eller avsluta och öppna Velo igen.",
   "efe351f7ec99eea8": "Det gick inte att läsa upp det här svaret.",
   "15dd6ee655517763": "Det gick inte att återuppta uppläsningen.",
   "a64fc1719e73c34e": "Läs upp härifrån",
@@ -13059,6 +13177,7 @@
   "06159fe223ae0433": "Hoppa över kodblock",
   "95be9183d2878d55": "Stoppa förhandsvisningen",
   "92d17671e6a4dff8": "Spela upp förhandsvisning",
+  "08d56f61c406e186": "Det här är Velo. Agentens svar är redo att läsas upp.",
   "8ed56457c94b3078": "Körs på den valda miljön, så svar läses upp utan att lämna den.",
   "635dac88b4f0e978": ["Avbryt nedladdningen av ", ["name"]],
   "f3df412f1662e110": [["percent"], " % nedladdat"],
@@ -13295,6 +13414,7 @@
   "ef47854ab3206640": "Parkopplar…",
   "38d7dab5d4d934bd": "Parkoppla direkt",
   "4d46008614db6682": "Anslut till den här miljön via T3 Connect innan du parkopplar direkt.",
+  "1e0d281ed33547d8": "Uppdatera Velo i den här miljön för att parkoppla direkt.",
   "392aee0f679754d8": "Du loggade ut från T3 Connect under parkopplingen.",
   "e5b172ccc7d67441": "Parkopplad direkt",
   "58e50732a57c3e94": "Tas bort när du loggar ut från T3 Connect eller byter konto.",
@@ -13417,8 +13537,8 @@
   "36f90da0385c22bf": ["Ansluter till ", ["target"], "…"],
   "a225a064cdcfc41a": [["target"], " har inte godkänt den här enheten än."],
   "9a0dec0467a9d35e": ["Kunde inte ansluta till ", ["target"], "."],
-  "830609da99ee67f4": [["target"], " is not online in mTalk."],
-  "9c8293b1148f029a": "Start mTalk there, then reconnect to link without a pairing code.",
+  "5761d17571e2cbfc": [["target"], " är inte online i Velo."],
+  "aae9391148f45543": "Starta Velo där och anslut sedan igen för att länka utan en parkopplingskod.",
   "652e3e4292197762": "Bara när en tråd behöver dig",
   "c484a6192b725afd": "Godkännanden, frågor och fel. Avslutade turer förblir tysta.",
   "733b1f24386eec96": "Det gick inte att uppdatera aviseringar",
@@ -13546,7 +13666,6 @@
     " stops mirroring the other Macs and drops what it mirrored."
   ],
   "f92be5a9eea7202d": "Parakeet kunde inte läsas in. Försök igen.",
-  "5e0ad8c1c9657813": "Den här miljösessionen är inte längre giltig (invalid_credential). Uppdatera sidan eller avsluta och öppna mTalk igen.",
   "1a2aab4a118d4507": "Öppna README i webbläsaren",
   "d3e8faff7944933a": "Start för försöksfönster",
   "573fc9808abed4c2": [
@@ -13566,7 +13685,6 @@
   "bdc1033113124070": "Kontroller är inte tillgängliga",
   "99dc2bc33b72657d": "Konton",
   "4072ca2a4e08d4f7": ["Inga ", ["provider"], "-konton i denna hubb."],
-  "453e15772afee11d": ["mTalk på ", ["host"], " skickade ett oväntat svar"],
   "c61b2a37cfab50ee": "Svara först på agentens begäran att flytta den här tråden.",
   "59dee2df826e345a": "Reservera bara så länge ett annat Claude-konto kan hantera övriga modeller.",
   "8c80d344438840fa": "Gul",
@@ -13598,23 +13716,15 @@
   ],
   "d876e63eacd00598": "Återställer arkiverat projekt",
   "d2ab31a194e6bdba": "Cacheträff",
-  "e5fc11c531026e43": [["host"], " kör en äldre mTalk"],
   "dcbd71ce769c33c2": "Run routing now",
   "db63e2b90bb2849f": "Lågt diskutrymme",
-  "60a70dd16905e5f0": [
-    "Den här klienten kräver en nyare server. Uppdatera mTalk på ",
-    ["host"],
-    " för att ansluta."
-  ],
   "1d1ff1445a04f5c0": ["Hantera i ", ["hub"], " på ", ["mac"]],
   "4495541457033308": "Använd denna Macs egen agy-inloggning",
   "2b54c039e43778f1": "Idé",
-  "4e20401674931304": "Försök automatiskt igen vid överbelastning under tiderna nedan. Försöket fortsätter på den här servern medan mTalk är stängt.",
   "876845af7eedf2a0": "Ta bort kontot?",
   "6526628c1a28d2a6": "Utkastet ändrades medan meddelandet förbereddes. Granska det och skicka igen.",
   "dd0d13afb0d894f2": [["label"], " återställdes ", ["time"], ", inte läst sedan dess"],
   "2753a3e4baa36a2a": "Metod på den här enheten",
-  "99076abc746af596": "Den här länken pekar på ett repo som mTalk inte kan läsa.",
   "0005094d3280c657": "Det gick inte att avgöra om tråden flyttades. Kontrollera den innan du skickar igen.",
   "1fd36ece520b22eb": "Robot",
   "6c2661df66310cd0": "Öppna PR som du skapat visas här när de är redo för en granskningsgrind eller blockerade av ett förkrav.",
@@ -13654,11 +13764,9 @@
   "0124224f61475edb": ["Per ", ["time"], " · ", ["mac"], " är inte ansluten"],
   "6858fc2ff8774167": "Ångra ändringen",
   "a4a0d41b7b8aefed": "Lägg till ett projekt på den maskinen och välj undermappen.",
-  "ad28303ff0058ce5": ["mTalk på ", ["host"], " avvisade den här enhetens inloggningsbevis"],
   "8e73b883d41d4102": "Av",
   "d3dea87e98115bb3": "Follow fleet",
   "2b53541f3703cb39": "Saved locally and applied.",
-  "74def92d148bd26e": "Uppdatera mTalk i den här miljön för att parkoppla direkt.",
   "a00020804c977c5b": "Hantera konton",
   "6e7978865df6e703": "Blå",
   "108b2864fff59596": "konfiguration",
@@ -13673,10 +13781,6 @@
   "58a43b8df06010db": "Overridden on this Mac. Tap to follow fleet again.",
   "06af9bedf6addac8": [["machine"], " · inte ansluten (", ["syncedAgo"], ")"],
   "cff5a7f7d13ccb4d": "Lägg till en CLIProxyAPI-hubb för att hantera konton på den här datorn.",
-  "5bf1a96faf0228df": [
-    ["organization"],
-    " hanterar uppdateringar av mTalk. Bara stabila versioner kan installeras."
-  ],
   "2404b13e5cbcdedf": "återställ",
   "927744668789ab1a": "Samla pågående och övervakade trådar tills de behöver dig. Aktiva trådar ligger i tidsordning och kan inte flyttas.",
   "30830abd37c0a167": "e.g. work*, *@example.com, or /^team\\+[12]/",
@@ -13712,29 +13816,21 @@
   ],
   "d46302eae0e76514": "Lugn",
   "a49c674cb3929708": "Tangentbord",
-  "aa7acd79d6f60a93": ["mTalk på ", ["host"], " var för upptagen för att svara."],
   "c08c18635fb77cf6": [["machine"], " · viloläge (", ["syncedAgo"], ")"],
   "069652bc1fe584b3": ["Last run ", ["time"]],
   "9df230d51daed0c1": "Flottsökningen, även sovande Mac-datorer, går via den här Macen.",
-  "d23004d3c6ce7752": "Agenter registrerar även problem med mTalk som de själva stöter på.",
   "7baf3eda5d3a25cb": ["Kontrollerade funktioner för ", ["checked"], " konto(n)."],
-  "a44cec27c80bb929": "Om den fortsätter att vänta, läs in igen eller starta om mTalk på den här enheten.",
-  "1f94e4162ed24e34": "Eventuella arkiverade trådar tas bort från mTalk. Leverantörssessioner behålls.",
   "fa91f4009b52b50d": "Ditt meddelande skickades inte. Försök flytta igen här eller redigera det i redigeraren på dator eller webb.",
   "f214744b8172554a": "En annan inloggning väntar",
   "8a9aeb4e2966083e": "Stäng README",
   "d0ce484f794ecea0": ["Alla ", ["count"]],
-  "27a7a3673418f3a2": ["Uppdatera mTalk på ", ["machine"]],
-  "7f81b06a9c613aa7": ["mTalk på ", ["host"], " godtog inte den här enheten"],
   "783bc75769839629": "Lägg till konto",
   "6a59578d19c67cc9": "Inga framsteg på ett tag",
   "0b1ccb46083434d3": "mtalk-CLI",
   "35e426290622feb7": "Hanterad fjärranslutning. Anslutningsuppgifter uppdateras automatiskt.",
   "cdbc2b213394df54": [["requests"], " förfrågningar · ", ["failures"], " misslyckade"],
-  "4a35b53ac244b6f8": "Hanteras inte från mTalk",
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "024e8e74fe3b6cd9": "Flytta konversation",
-  "ae8257f5b9e04adb": "Vänta några minuter. mTalk försöker igen av sig själv.",
   "5864eb588a942030": "Avsluta /regex/-mönster med ett snedstreck.",
   "e0252ce3f9d8228e": "Waiting for first pass",
   "6ee7e8115ea3c968": "Byta sökvärd?",
@@ -13795,8 +13891,6 @@
     " repo to discover all of your Macs and sync routes automatically across Wi-Fi and cellular."
   ],
   "07002b88ac8fb6b8": "Smaragd",
-  "459ec6d0ae541511": "Skickat av mTalk",
-  "b5c98c89d1c5de5e": ["Öppna eller starta om mTalk på ", ["host"], "."],
   "e9d174ffaee753e6": "ios simulator rensning inaktiv minnestryck",
   "6aaca7fc1d00da69": "Det gick inte att ångra ändringen",
   "3cbbd60df20d4944": "Välj projektikon",
@@ -13804,7 +13898,6 @@
   "db30cb90467b0d08": [["label"], ": ", ["remaining"], " % kvar, ", ["resetsIn"]],
   "a5278f023c9e64c6": "Disk-I/O förhöjd",
   "76f3a5f8c66572c5": ["Hantera ", ["hub"]],
-  "3c881815f1bd801a": "Aviseringar är inte tillgängliga i mTalk.",
   "8f3ec02a7e9b8153": "Inte ansluten från den här enheten. Flottsökningen visar bara det den anslutna Macen har.",
   "9cfb277a32dbc4ec": "Återställ och flytta",
   "2d5d9e64f883589c": ["Ta bort ändå: väntetiden återkommer till ", ["reset"]],
@@ -13833,7 +13926,6 @@
   "e4d5f2d31d5cf162": "Använder abonnemangets kvot",
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "4f4d3d7ca4669e03": "Kopiering förbereder ett Slack-meddelande. Den begär inte en granskningsgrind och ändrar inte PR-status. Grindens hämtning och resultat följs inte här.",
-  "a5f36b2a5670caa2": "mTalk skickar ingen telemetri. Läs om integritet i projektets README.",
   "eb2762ced90b31fa": "Ångrad",
   "576fc5842c874e67": "Kopiera redo länkar",
   "dbac604f9339f484": "Rapporter stannar på värddatorn. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
@@ -13847,7 +13939,6 @@
     },
     "."
   ],
-  "9d25e949b29cc42b": [["organization"], " hanterar uppdateringar av mTalk."],
   "a7d0d6a53a6771ad": [
     [
       "count",
@@ -13860,13 +13951,12 @@
   ],
   "55f0ea2207e185b2": "Bläckfisk",
   "d5a57aa645485471": "Håll igång",
-  "2097298e3f5eb740": "Starta om mTalk på den här enheten.",
   "9f84e9e4766dd3b5": "Anges i hubbens konfiguration",
+  "6219ed65376b8f68": "Hanteras inte från Velo",
   "fde1a9b6da43775d": "Det gick inte att ändra försöket vid överbelastning.",
   "9678dbe1bc0d4cb1": ["Klonar… · ", ["machine"]],
   "6e772cfdc9b0ec3e": "Inga pull requests skapade av dig",
   "f715ad55960db17d": "Efter ångring",
-  "26cc6ef0742afa22": "mTalk läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
   "de1ac003fcf0c7ca": ["Other accounts (last): ", ["accounts"]],
   "478d50438e548ee1": "Sänk prioriteten för Claude-konton vid (% använt)",
   "6e8cd32cebbde641": "Claude tiers",
@@ -13888,6 +13978,7 @@
   "ff188f4315664b4a": "CPU –",
   "6979c1e59fade2f9": "Användningskällor",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "70ee85c63235df77": "Har du tappat bort eller blivit av med en stulen Mac? Ta bort den här, återkalla sedan Velos GitHub-app på GitHub och logga in igen på dina återstående Mac-datorer och din telefon.",
   "5398e1b39df634a7": ["Cyber: ", ["programs"]],
   "8089bdd4c3b2fbd5": "No config repo installed",
   "c41fb93eabebcdac": "inte angivet",
@@ -13901,6 +13992,7 @@
   "3d799f1cb8173d21": [["minutes"], " min"],
   "d33ab425ff18035f": ["Väntar till ", ["time"]],
   "d0b056c21b4ea659": "Ändringar som görs av en inställningschatt eller mtalk-CLI visas här i 30 dagar, med Ångra.",
+  "8266e8ebdbeaf7fe": "Anslut en dator som kör ett Velo som innehåller Your Velo App.",
   "107ff5d9c23c6c12": "Fäst",
   "485f3c4ea11dc75a": "Vilande",
   "91bcd101c29a5ce7": "Keep local",
@@ -13926,6 +14018,7 @@
     ["machine"],
     "."
   ],
+  "7091af9ef873bb03": ["Uppdatera Velo på ", ["machine"]],
   "45d7da3c3cd7b7bd": "Sökvärd",
   "85003b82bafd73a6": ["Kontrollerat för ", ["age"], " sedan"],
   "fe0de592a034f8ce": "Kräver iOS 26",
@@ -13939,7 +14032,6 @@
   "f9a19c64479d4bfe": "Open in New Window",
   "ae6f351d081f2eb1": "Kugghjul",
   "921e608e5fef7ef6": "Fel",
-  "354704e793e6f54c": ["mTalk på ", ["host"], " tog inte emot den här enhetens inloggning"],
   "ce06666d9510bde4": "Endast konversation",
   "a8d6ec42504ecc21": "Inga gränser ännu. Logga in hos en leverantör som stöds på vald Mac, tillåt åtkomst till användningsdata när du tillfrågas och uppdatera. Vissa abonnemang visar bara gränser på leverantörens webbplats.",
   "5d462a08a1760132": "Use automatic search host?",
@@ -13972,6 +14064,7 @@
     "”. Ta bort den för att skicka."
   ],
   "c85c68e8c84c1572": "Granska den här återkopplingsrapporten?",
+  "dbdc54b1f2cfae62": "Återkopplingsrapporter stannar på värddatorn. Velo skickar dem inte.",
   "419309f8a00fca56": ["Synkad ", ["synced"]],
   "6e1e547426706487": "Trådkort",
   "d5841ca951e154b3": [
@@ -14011,7 +14104,6 @@
     ["snippet"]
   ],
   "346c97dc569be883": "Save routing policy",
-  "d1d28fd5d1249473": "Fråga mTalk",
   "6e7873c9631c9b20": [
     "Sökvärd: ",
     {
@@ -14019,7 +14111,6 @@
       "v": "v"
     }
   ],
-  "e747dd80b0dd4898": "Uppdatera mTalk",
   "4bd6d5c945dae995": "Testa",
   "f399a7259d97d27a": "Grind redo",
   "ac2fb2d63b5f3d84": [
@@ -14053,7 +14144,6 @@
   "aa8a2303603a510f": "Apple Speech är inte tillgängligt här. Ladda ned Parakeet under Inställningar → Röst.",
   "b5c550d8f9afe1e3": "Kopierar Slack-länkar utan att begära en granskningsgrind.",
   "fd3efa53e1612a1a": ["Ingen ", ["provider"], " på ", ["machine"], ". Byt modell först."],
-  "64513325f49330c6": "Anslut den här enheten till internet. mTalk återansluter av sig själv.",
   "47037ee1b60a2eaa": "Minne –",
   "dcccbcef03a19423": [
     "First time? Create ",
@@ -14070,10 +14160,6 @@
   "d57eef71f53204b9": "Kostnad",
   "19f4e16502adb991": "Behåll sparad nyckel",
   "ccc8bcafa5a08c36": "Stoppa efter",
-  "312d0f810054de55": [
-    ["environment"],
-    " kör en version av mTalk som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen."
-  ],
   "3ed9b5909615b2eb": "Ange en enda emoji.",
   "37c44c4a7d92c39f": "Fungerar där den här miljöns adress kan nås, till exempel via Tailscale eller din egen proxy.",
   "2437518b6c870cbf": [
@@ -14087,17 +14173,6 @@
     " godkända"
   ],
   "2ef84085e7a5f114": "inställningschatt",
-  "60851d933b0fd081": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
-      }
-    ],
-    " connected. If this was not you, remove them in Settings → Access in mTalk on each computer."
-  ],
   "85c39a6b8c168241": "Avbryt installationen",
   "aaf39180d27ad66d": "historik",
   "92e1506dea6be915": "Lägg till hubb",
@@ -14108,7 +14183,6 @@
   "196f10d90dcf0729": "Verktyg",
   "f922ff76358c424b": "Den här enheten kan inte länka de här maskinerna.",
   "713e62905a105d79": "Snabb",
-  "0a4bd5d6426358b3": [["host"], " kom inte tillbaka med en kompatibel version av mTalk."],
   "f10249027e25d81c": ["Konton i ", ["hub"]],
   "226f216d4807b637": "Anpassad emoji",
   "83de9b2ccc8fe5dd": "Den här tråden kan inte flyttas till en annan dator just nu.",
@@ -14116,20 +14190,13 @@
   "6f38954318655a14": "Leverantören är upptagen",
   "d3ff5da1e09bfa2d": "Anslut igen eller välj en annan modell",
   "0093abe7e68f686e": "Auto uses small first-party plan models. Choosing a specific model may use quota or incur charges for background Pod grouping.",
-  "187460c783c51607": "Vänta en minut. mTalk försöker igen av sig själv.",
   "d82bf8f661432ebd": "Not routed here (remote hub)",
   "5739aaca3ebea32a": "Inbyggt i iOS, på många språk.",
-  "a65fe20b8f616c70": [
-    "Uppdatera mTalk på ",
-    ["host"],
-    " manuellt; det kan inte uppdatera sig självt."
-  ],
   "438699a7e0ef251b": "Sign in with GitHub",
   "e07f9354e39abd91": ["En ", ["provider"], "-inloggning väntar i ", ["hub"], "."],
   "cf6a9d19804b5af2": "Up",
   "45fbb45a285eaaf5": "Att ändra användningskällor kräver behörighet att hantera leverantörer och skriva inställningar.",
   "f5c507ea234ef6c0": "Anslut till den här miljön via Tailscale eller din egen proxy för att få en URL som går att anropa.",
-  "8afbd8b38fa4ef96": "Det här är mTalk. Agentens svar är redo att läsas upp.",
   "0a2c958ecacb3e66": ["Daybreak: ", ["status"]],
   "3bb403727623f546": ["Använd ", ["machine"]],
   "b7b146396f41e9b9": "Hub source disabled",
@@ -14143,7 +14210,6 @@
       }
     ]
   ],
-  "b236dc6eb0bb7c44": "Har varit offline ett tag, så dess T3 Connect-tunnel togs bort. Starta mTalk på den datorn och uppdatera till den senaste versionen för att återansluta.",
   "2ec9d29bb9e01c96": ["Uppskattat per miljon token: $", ["input"], " in / $", ["output"], " ut"],
   "29d1d60bb6b7928a": "Det gick inte att kopiera länkarna för granskningsgrinden.",
   "fd3cc74b6b900628": "Disk nästan full",
@@ -14208,6 +14274,10 @@
   "e3fadbd0703dfb6f": "No connected organizer machine.",
   "a88b305242f5c6a6": "Enable Pods",
   "ce230032b3af5098": "Show the Threads / Pods toggle at the top of Chats with automatic topic grouping and a top-level orchestrator chat per Pod.",
+  "a1dc684db5605ea2": "Pod sort order",
+  "469e4687cd8d25ac": "Sort strictly by recent finished work, or pin unread and needs-you Pods above read ones.",
+  "9bef99671bbd8384": "Recent done",
+  "4ec1a00b2a5b2282": "Unread first",
   "38b80465b91262be": "Auto-group now",
   "40e5803218e2e948": "Run PR/branch rules and topic clustering across ungrouped threads.",
   "ed5e720f5652d369": "Automatic grouping",
@@ -14221,17 +14291,6 @@
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "5a2706142f66dcab": [["machine"], " kan inte längre ta emot den här tråden."],
   "cb54450eca2eafaa": "Webb",
-  "e69925ef0242a75e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
-      }
-    ],
-    " connected. If this was not you, remove them in Settings → Access in mTalk on that computer."
-  ],
   "39a5185690f1f6ea": "Använd 1–100 %, en reservationsnivå under Claude-gränsen och minst ett modellmönster.",
   "ed6ccada01458be7": "Den här tråden har ett meddelande som inte skickades. Hämta tillbaka det på datorn eller webben först.",
   "d4ea04bcfed735c4": [
@@ -14280,23 +14339,16 @@
   "903dd0af9be69c75": ["Ingen adress når ", ["machine"], "."],
   "b1b54a6ff4cd5d41": "GitHub App Client ID (Iv23...)",
   "946bbc4ea3a0fc28": "Routing pass completed.",
-  "312ce633c66753e1": [
-    "Den här prompten är längre än ",
-    ["maxLength"],
-    " tecken, så mTalk öppnade den inte."
-  ],
   "dbf30432626b9014": ["Flyttas till ", ["machine"], " när du skickar nästa gång"],
   "9c0488abbe136f07": "Reservera Claude-konton för Fable",
   "53bad3b15b9ab2d6": "Synced with your fleet (saving changes…). Tap to override on this Mac.",
   "dbcec9874945a3ca": "Checking GitHub…",
-  "10865955ab4f6075": ["Uppdatera mTalk på ", ["environment"]],
   "deac3ea8d60804a3": "Inaktivera",
   "ab7c875c1e7bc9ee": "Codex-konton i CLIProxy",
   "8dc5f9bc5221fb28": "Det här tar bara bort den från den här enheten.",
   "c5dcf7a5f83a2671": "Välj maskiner",
   "bc5f2e666a5f8efd": "Inga ikoner hittades.",
   "631c511784f0e632": "Nedladdningen är ofullständig · Tryck för att fortsätta",
-  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "04df83d8760cb4e0": "Ångra",
   "de9996aeadba7dec": "Parakeet kräver en nyare enhet.",
   "f8d861b1a30a9c26": "Mobil",
@@ -14311,7 +14363,6 @@
   "80dc9f43cb069120": ["Konto på ", ["macs"]],
   "40a5dc7485c8277f": "Cyan",
   "b95f8cd60503ad77": ["Logga in igen som ", ["name"]],
-  "20b695870f427555": "Den här länken pekar på en pull request som mTalk inte kan läsa.",
   "36bf294d4a25daf2": "Behåll sparad nyckel",
   "806e2b5eac3166ab": "Inga aktiva Codex- eller Claude-konton att kontrollera.",
   "825983e2bd68b425": "Apple Speech kräver iOS 26. Välj Parakeet under Inställningar → Röst.",
@@ -14329,13 +14380,11 @@
   "49cacf3a3f47b251": ["Ändrade ", ["changed"]],
   "e48d7205e27641ee": "Behöver rebase",
   "bc689f2d231cc7f8": "Visa README",
+  "268f8af9b73d5abf": "Velo skickar ingen telemetri. Läs om integritet i projektets README.",
   "5b58fa3c0a4a729c": ["Saknas på en maskin ", ["count"]],
   "d9804a767d3ca658": "Inte ansluten från den här enheten",
-  "0683947dbe3ca2b7": "Anslut en dator som kör ett mTalk som innehåller Your mTalk App.",
   "ebc24f494f76d897": "Saknas på valda maskiner",
-  "3798cb2ae5695656": "Agentaktivitet är inte tillgänglig i mTalk",
   "6935c2db23e386b8": "Klistra in webbläsarens slutliga adress",
-  "e82c449af76d44ab": "Återkopplingsrapporter stannar på värddatorn. mTalk skickar dem inte.",
   "66e4509e30eefa4a": "Fjärranslutning",
   "d84506957044dd87": "Välj en användningsvärd i Inställningar för att spara kontoordningen.",
   "57e9fd618c72e663": "Himmelsblå",
@@ -14364,13 +14413,11 @@
   "77dbdb1f4b8a0e94": ["Ta bort ", ["model"]],
   "5c6885854008746e": "Försök flytta igen",
   "ea77fd146f9935f5": "Den här datorn är frånkopplad. Anslut igen för att ångra eller godkänna ändringar.",
-  "e9f7663c742b0b80": "Vänta en stund. mTalk försöker igen av sig själv.",
+  "b85a3df39397fc42": "Fråga Velo",
   "cffef76e7b23740b": "For machines on your local network, tailnet, or personal Cloudflare Tunnel. The machine keeps its own provider credentials.",
   "77466fb3e83edd26": ["Matches: ", ["accounts"]],
   "b5041d59905ba988": "Välj hubb",
   "3e8dee447ebf69c9": "Reservera vid (% använt)",
-  "dae9d3d648b1a9a3": ["mTalk på ", ["host"], " svarade inte"],
-  "d0da19cb9c0a5623": "Ge mTalk Full skivåtkomst i Systeminställningar → Integritet och säkerhet och försök sedan igen.",
   "2c85087e081fedbe": "Loopback-port",
   "c23bff417172c50d": [
     "Den här datorns agent kan inte läsa ”",
@@ -14399,7 +14446,6 @@
   "4650289399883fd1": "Rosa",
   "4a28b56ab348075e": "Aktivera",
   "3090dd8224411d70": "Regex-mönstret får inte vara tomt.",
-  "1a9fa8863a5cbee2": "Molnanslutningar är inte tillgängliga i mTalk. Parkoppla den här miljön direkt i stället.",
   "143cfe80090c5c1f": "Shopping",
   "a6ef9390819c1e70": "Ta bort väntetid",
   "380320b1296dc6f1": "Länkningen avbröts.",
@@ -14409,20 +14455,12 @@
   "3a269e8718ab037e": "Kvarvarande användning",
   "e3149348ae6d1a75": "Avbryt inloggning",
   "262b629fedc268a3": "Blågrön",
-  "03380082d38a3585": ["Uppdatera mTalk på ", ["host"], "."],
   "0c944a8bfc0a3f71": "ångra",
   "193f3869a9bd6057": ["Synkad ", ["synced"], " · speglat tillbaka till ", ["since"]],
   "7ec0b13f9ec978d0": "Agenter skickar ingen återkoppling.",
-  "93bb7568484c19c9": [
-    "Den här adressen kör nu en annan mTalk-installation (",
-    ["actual"],
-    ", inte ",
-    ["expected"],
-    "). Ta bort anslutningen och lägg till den igen."
-  ],
   "28192f6efe135731": "Försök igen vid överbelastad leverantör",
+  "fbf4be49525f669e": "Försök automatiskt igen vid överbelastning under tiderna nedan. Försöket fortsätter på den här servern medan Velo är stängt.",
   "c35dbba3b342ab3b": ["Finns inte på ", ["machine"]],
-  "8936cf6f5374578d": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. mTalk kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
   "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
   "26ae99e654c28a70": "Den här datorn",
   "9e6a8bbcdda1e063": ["En flytt till ", ["machine"], " väntar redan."],
@@ -14431,7 +14469,6 @@
   "2b08b246866e2591": ["Kunde inte kontrollera ", ["failed"]],
   "adb2fcd66efeadc6": "Expandera",
   "26cc7c4b65595117": "Stäng av Enkelt sidofält i Labs för att se avsnittet Arbetar.",
-  "e40aa4387071155f": "De trådarna och eventuella arkiverade trådar tas bort från mTalk. Leverantörssessioner behålls.",
   "03b14f64e7e3c42c": "Slut för försöksfönster",
   "c8736e3e59638471": "Provrör",
   "8a69b50605f341b7": "Föredragen insamlare; andra anslutna Mac-datorer tar över när den inte är tillgänglig.",
@@ -14465,14 +14502,12 @@
   "175948416284284c": "CLI · Inte inloggad",
   "fe4d7cc5e6043c9d": "Endast konversationen flyttas. Filer i den här mappen stannar på den här datorn. Den här kopian blir skrivskyddad.",
   "05216c3e89162c2b": "Kodförrådet finns där",
-  "26dc4a4d768a051a": ["mTalk på ", ["host"]],
   "46030495f4878aad": "Manual or QR pairing",
   "146520b52fc8d0d7": "Ingen avläsning",
   "c5eeb70175e6c20a": "Återställ till automatiskt",
   "c4c8b5aab3fd01ec": "Included",
   "65627697e643097f": "Hub routing priority",
   "3a13323fd1a83450": "Kön har ändrats. Inga länkar kopierades.",
-  "e324792618bcb052": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. mTalk öppnade den inte.",
   "21d5bc7c0f5169c7": ["Klonar ", ["percent"], "% · ", ["machine"]],
   "3c4875cc1b78c41b": "Connecting fleet…",
   "0dc9300f04d93351": "Auto · bara små modeller i abonnemanget",
@@ -14486,9 +14521,6 @@
     ["timeLeft"],
     " % av fönstret kvar"
   ],
-  "761b55058582ae46": ["Se till att ", ["host"], " är vaken och att mTalk körs på den."],
-  "aa8fa41e016fd213": ["Tunneln fungerar, men mTalk på ", ["host"], " svarade inte"],
-  "2647dcfe9ba03e6e": "På en Mac klonas nya worktrees från en utcheckning som cachas i mTalk-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "05ca049054aeb614": "Dirigering",
   "57d74bc31fa71210": [
     [
@@ -14499,10 +14531,6 @@
         "other": ["Även öppen i ", ["count"], " andra trådar"]
       }
     ]
-  ],
-  "2ded69de47213dc4": [
-    ["device"],
-    " connected. If this was not you, remove it in Settings → Access in mTalk on that computer."
   ],
   "4514acf730547a8e": "Etikett (valfritt)",
   "bba2028df2049381": "Inga användningskällor konfigurerade",
@@ -14525,16 +14553,11 @@
   "bcec195b968831a6": "mTalk Mobile",
   "b60b1077581bbc65": "Custom GitHub App",
   "86e4610e4992f0fb": "Ingen användningsvärd",
-  "3db4ee7c63081e7e": "När appen kraschar eller stöter på ett fel skickas felmeddelandet, stackspårningen, appversionen samt enhetsmodell och OS-version till mTalk-teamet. Varje start skickar också starttider. Rapporterna har ett slumpmässigt id för den här installationen.",
   "b35f3e01cce70c76": "Återställ",
   "7736542f212e609d": ["Klonar till ", ["path"]],
   "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "cef3a9cf24a5aa9a": "Hjärna",
   "6978ab80f6061671": "Försök igen manuellt eller schemalägg ett nattligt försök.",
-  "8c7d2b4fb89f62eb": [
-    ["free"],
-    " kvar där mTalk sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
-  ],
   "d303b914d0d35758": "Försök igen manuellt.",
   "b3b87fb870e58948": "Lossa",
   "1b81b5020415a27d": [
@@ -14549,15 +14572,10 @@
     ["failed"],
     " misslyckades."
   ],
-  "7e1a02407ad13f41": "mTalk, trådar",
   "8a135e63b19b5636": "Inställningar",
   "9d8661ea115638b2": ["Körs på ", ["machine"]],
   "1ef3233c9876d899": "Upptäckt på denna Mac",
   "c1b00df2e8be727a": "Logga in med kontot du valde i den här hubben.",
-  "0cd9b4b2948de147": [
-    ["device"],
-    " connected. If this was not you, remove it in Settings → Access in mTalk on each computer."
-  ],
   "b60b78635bffafaa": ["Per ", ["time"], " · ", ["mac"], " kan inte nås sedan ", ["since"]],
   "c0bac6d4c016c655": "Ditt nästa meddelande flyttar bara konversationen och körs där. Filer i den här mappen stannar på den här datorn. Den här kopian blir skrivskyddad.",
   "936c9f9cdae5c3b3": "Add tier",
@@ -14603,11 +14621,6 @@
   "f49d6ba6c406a5f7": "Röd",
   "ad0bd1137897497a": ["Stänga av ", ["name"], " i ", ["hub"], "?"],
   "fcd608ad734737d9": "Kunde inte uppdatera projektikonen",
-  "ee9a8f572bb097a2": [
-    "mTalk på ",
-    ["host"],
-    " godtog inte den här enhetens inloggning. Försök igen, eller logga ut från T3 Connect och logga in igen."
-  ],
   "d4f151e4e21046b0": "Differs from fleet",
   "057cdd8d06fb33e1": [
     [
@@ -14621,11 +14634,9 @@
   ],
   "aac13e88a6b87131": "Fleet",
   "ccc3d1ee721610e0": "Per 1 M token",
-  "7185ebb9e32db090": ["Se till att mTalk körs på ", ["host"], "."],
   "98db1f0083009071": "Blixt",
   "d4c8d6035c7d244a": ["Ta bort ", ["name"], " från ", ["hub"], "?"],
   "7994d267536a0f7b": "Indigo",
-  "51224bf39be45c26": "Uppdatera mTalk för att transkribera i en miljö.",
   "1f2585e46c62f08e": "Status för granskningsgrind är inte tillgänglig",
   "612422654aeeb8a6": [["machine"], ": Saved locally; waiting to sync (", ["error"], ")."],
   "176ccb646e34d414": "Läs från fil på denna Mac",
@@ -14644,20 +14655,15 @@
   "5e2b9aa7731e10fc": "Saved on this Mac only",
   "7e9756c206a36d27": "Local only",
   "2871b7d1037431d6": "Nedladdad · Körs långsammare på den här enheten",
-  "bc2aa0247429f965": [
-    "När appen ansluter till en dator via ",
-    ["product"],
-    " skickar den hur lång tid varje steg tog, feltypen, ett ID för den här appsessionen och appversionen till mTalk-teamet. Spårningar innehåller aldrig dina trådar, prompter eller din kod."
-  ],
   "96cdfb81feedffda": ["Grind blockerad: ", ["reason"]],
   "e107903826a07521": "Aldrig synkad",
   "4e7bd9c54634315a": "Klart. Uppdatera om listan inte har uppdaterats än.",
   "2692cb4cd2e746cf": "Redigera Mac-datorer",
   "879a0292ebec226d": "När du ber om det visas en kort rapport för ditt godkännande. Rapporter stannar på värddatorn.",
+  "218b3310204e0d73": "Agenter registrerar även problem med Velo som de själva stöter på.",
   "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
   "3536211e16662d06": "Kräver en nyare enhet",
   "e36e6f5a7af9948d": ["Återansluter till ", ["machine"]],
-  "140d294a5acdf408": "Your mTalk App",
   "533066663574a1fd": "Kontrollera arbetsytan",
   "3a4f0d38a64957fc": [
     "Saknas på ",
@@ -14683,7 +14689,6 @@
     ]
   ],
   "9bad67e184936fd6": "Per dag",
-  "51db523389830c6b": "Uppdatera miljöns mTalk-server för att bläddra bland ärenden.",
   "c3634a39f8c033a6": "Återkalla",
   "fffe0c4762768026": "Återställ alla",
   "87fb3f6be3f8e816": ["Återkalla godkännandet för ", ["tool"]],

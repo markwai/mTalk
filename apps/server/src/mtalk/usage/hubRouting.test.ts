@@ -1101,7 +1101,7 @@ it.effect(
       const mark8319Path = NodePath.join(tmpDir, "mark-8319.json");
       const devPath = NodePath.join(tmpDir, "dev.json");
       const ownersPath = NodePath.join(tmpDir, "hub-routing-owners.json");
-      // Pre-existing legacy NOT_FABLE keep before mTalk ever opted in.
+      // Pre-existing legacy NOT_FABLE keep before Velo ever opted in.
       NodeFS.writeFileSync(
         markPath,
         JSON.stringify({ excluded_models: [...NOT_FABLE_EXCLUDED_MODELS] }),

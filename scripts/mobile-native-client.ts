@@ -129,7 +129,7 @@ export const hashBundle = Effect.fn("hashBundle")(function* (root: string) {
 });
 type FileSystemError = import("effect/PlatformError").PlatformError;
 
-/** The mTalk development client identity and build locations. */
+/** The Velo development client identity and build locations. */
 interface ClientApp {
   readonly name: "expo";
   readonly directory: string;
@@ -1199,7 +1199,7 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
   // A session behind a gateway (a device pool) is reachable only with the config that opened it.
   const target = ["--session", session, ...(config ? ["--config", config] : [])];
   // Daemon variables in the shell (a device-pool login) override the config and authenticate
-  // as someone who does not hold this lease; mTalk's own launcher drops them the same way.
+  // as someone who does not hold this lease; Velo's own launcher drops them the same way.
   const agentDeviceEnvironment = config
     ? ["AGENT_DEVICE_DAEMON_BASE_URL", "AGENT_DEVICE_DAEMON_AUTH_TOKEN", "AGENT_DEVICE_CONFIG"]
     : [];
@@ -1296,7 +1296,7 @@ const main = Command.make(
     ),
     config: Flag.String("config").pipe(
       Flag.withDescription(
-        "With --session, the agent-device config the session was opened with (mTalk's device_open returns it in targetArgs). Needed for a device pool behind a gateway.",
+        "With --session, the agent-device config the session was opened with (Velo's device_open returns it in targetArgs). Needed for a device pool behind a gateway.",
       ),
       Flag.optional,
     ),
@@ -1313,7 +1313,7 @@ const main = Command.make(
       Flag.optional,
     ),
     app: Flag.Literals("app", ["expo"]).pipe(
-      Flag.withDescription("The mTalk mobile client (expo)."),
+      Flag.withDescription("The Velo mobile client (expo)."),
       Flag.withDefault("expo" as const),
     ),
   },

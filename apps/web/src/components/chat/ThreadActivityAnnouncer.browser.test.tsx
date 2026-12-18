@@ -84,9 +84,9 @@ describe("ThreadActivityAnnouncer", () => {
 
     expect(heard).toEqual([
       ["Working", ""],
-      ["Working", "mTalk: Checking the repo"],
-      ["Needs approval", "mTalk: Checking the repo"],
-      ["Needs approval", "mTalk: Checking the repo"],
+      ["Working", "Velo: Checking the repo"],
+      ["Needs approval", "Velo: Checking the repo"],
+      ["Needs approval", "Velo: Checking the repo"],
       ["Needs approval", "Running rg"],
     ]);
   });

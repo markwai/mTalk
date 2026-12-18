@@ -164,7 +164,7 @@ let root: Root;
 const reserved = (environmentId: string) => ({
   id: MTALK_APP_PROJECT_ID,
   environmentId,
-  title: "Your mTalk App",
+  title: "Your Velo App",
 });
 const studio = { environmentId: mac, label: "Studio" };
 
@@ -256,7 +256,7 @@ const setData = (changes: MtalkConfigChange[], pendingChanges: MtalkPendingChang
 };
 
 describe("settingsChatTargets", () => {
-  it("finds Your mTalk App on each shown machine, with its name", () => {
+  it("finds Your Velo App on each shown machine, with its name", () => {
     const projects = [
       { id: ProjectId.make("code"), environmentId: mac },
       { id: MTALK_APP_PROJECT_ID, environmentId: laptop },
@@ -272,14 +272,14 @@ describe("settingsChatTargets", () => {
   });
 });
 
-describe("Settings: Your mTalk App", () => {
-  it("opens the new-task screen on Your mTalk App, naming the machine", () => {
+describe("Settings: Your Velo App", () => {
+  it("opens the new-task screen on Your Velo App, naming the machine", () => {
     act(() => root.render(<SectionsProbe />));
     expect(buttons().map((entry) => entry.textContent)).toEqual([
-      "Ask mTalk · Studio",
+      "Ask Velo · Studio",
       "Recent changes · Studio",
     ]);
-    act(() => button("Ask mTalk · Studio")!.click());
+    act(() => button("Ask Velo · Studio")!.click());
     expect(mocks.selectDetail).toHaveBeenCalledWith({
       name: "Thread",
       params: {
@@ -297,8 +297,8 @@ describe("Settings: Your mTalk App", () => {
     mocks.machines = [studio, { environmentId: laptop, label: "Laptop" }];
     act(() => root.render(<SectionsProbe />));
     expect(buttons().map((entry) => entry.textContent)).toEqual([
-      "Ask mTalk · Studio",
-      "Ask mTalk · Laptop",
+      "Ask Velo · Studio",
+      "Ask Velo · Laptop",
       "Recent changes · Studio",
       "Recent changes · Laptop",
     ]);
@@ -314,7 +314,7 @@ describe("Settings: Your mTalk App", () => {
     expect(buttons().map((entry) => entry.textContent)).toEqual(["Recent changes · Studio"]);
   });
 
-  it("is left out where no machine has Your mTalk App", () => {
+  it("is left out where no machine has Your Velo App", () => {
     mocks.projects = [{ id: "code", environmentId: mac, title: "code" }];
     act(() => root.render(<SectionsProbe />));
     expect(container.querySelectorAll("button")).toHaveLength(0);
@@ -464,7 +464,7 @@ describe("useRememberThreadProject", () => {
     });
   });
 
-  it("never remembers Your mTalk App", () => {
+  it("never remembers Your Velo App", () => {
     act(() => root.render(<RememberProbe project={reserved(mac)} />));
     expect(mocks.savePreferences).not.toHaveBeenCalled();
   });

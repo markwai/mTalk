@@ -3,7 +3,7 @@ import { isConnectedWithConfig } from "../../components/settings/scopedSettings"
 import { useEnvironments } from "../../state/environments";
 import { MtalkRecentChanges } from "./RecentChanges";
 
-/** Your mTalk App's sections in Settings → General, for the machine these settings belong to. */
+/** Your Velo App's sections in Settings → General, for the machine these settings belong to. */
 export function MtalkAppGeneralSections() {
   const { environment } = useSettingsScope();
   const connected = useEnvironments().environments.filter(isConnectedWithConfig).length;

@@ -405,7 +405,7 @@ export const make = Effect.gen(function* () {
         .exists(execPath)
         .pipe(Effect.orElseSucceed(() => false));
       yield* Effect.logWarning(
-        "Desktop secure storage is unavailable; cannot access the encrypted connection catalog. If mTalk was updated on disk while running, quit and reopen mTalk.",
+        "Desktop secure storage is unavailable; cannot access the encrypted connection catalog. If Velo was updated on disk while running, quit and reopen Velo.",
         {
           operation,
           catalogPath,

@@ -1,5 +1,5 @@
 export const crashReportingAvailable = false;
 
 export async function setCrashReportsEnabled(_enabled: boolean) {
-  // Crash report telemetry is permanently disabled in mTalk.
+  // Crash report telemetry is permanently disabled in Velo.
 }

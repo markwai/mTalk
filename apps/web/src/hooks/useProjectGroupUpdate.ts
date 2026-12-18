@@ -93,7 +93,7 @@ export function useProjectGroupUpdate() {
     return AsyncResult.success(undefined);
   };
 
-  /** Older servers drop pin and archive, and Your mTalk App is reserved, so neither offers them. */
+  /** Older servers drop pin and archive, and Your Velo App is reserved, so neither offers them. */
   const canOrganizeProjectGroup = (
     members: ReadonlyArray<ProjectGroupMember>,
     options?: { readonly allowReserved?: boolean },

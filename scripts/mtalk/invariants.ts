@@ -8,6 +8,12 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeChildProcess from "node:child_process";
+import {
+  applyBrandToText,
+  BRAND_MAP,
+  countUnbrandedUpstreamSpellings,
+  isBrandPath,
+} from "./brand.ts";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../..");
 
@@ -80,8 +86,10 @@ const IDENTITY_CHECKS: ReadonlyArray<{
   },
   {
     file: "scripts/mtalk/mobile-identity.ts",
-    mustContain: /production: identity\("mTalk", "mtalk", "com\.markwai\.mtalk"\)/,
-    label: "Mobile production app must be mTalk, scheme mtalk, bundle ID com.markwai.mtalk",
+    mustContain: new RegExp(
+      `production: identity\\("${BRAND_MAP.productName}", "mtalk", "com\\.markwai\\.mtalk"`,
+    ),
+    label: `Mobile production app must be ${BRAND_MAP.productName}, scheme mtalk, bundle ID com.markwai.mtalk`,
   },
   {
     file: "apps/mobile/app.config.ts",
@@ -90,8 +98,14 @@ const IDENTITY_CHECKS: ReadonlyArray<{
   },
   {
     file: "apps/desktop/package.json",
-    mustContain: /"productName":\s*"mTalk"/,
-    label: "Desktop productName must be mTalk",
+    mustContain: new RegExp(`"productName":\\s*"${BRAND_MAP.productName}"`),
+    label: `Desktop productName must be ${BRAND_MAP.productName}`,
+  },
+  {
+    file: "scripts/build-desktop-artifact.ts",
+    mustContain: /const stagePackageJson:\s*StagePackageJson\s*=\s*\{[\s\S]*?\n\s*name:\s*"mtalk",/,
+    label:
+      'Packaged desktop package name must stay "mtalk" because it anchors the safe-storage Keychain item',
   },
   {
     file: "apps/server/src/telemetry/AnalyticsService.ts",
@@ -300,20 +314,24 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
   }
 
   // A merge that takes upstream's copy of a file whole brings its product name back.
-  const brandFiles = [
-    ...sourceFiles.filter((f) => !f.startsWith("apps/docs/")),
-    ...tracked.filter((f) => /^apps\/[^/]+\/src\/i18n\/translations\/[^/]+\.json$/.test(f)),
-  ];
+  const brandFiles = tracked.filter(isBrandPath);
   for (const rel of brandFiles) {
     const full = NodePath.join(rootDir, rel);
     if (!NodeFS.existsSync(full)) continue;
-    // Translations hyphenate the name too (German "T3-Code-Version").
-    const count = NodeFS.readFileSync(full, "utf8").match(/T3[ -]Code/g)?.length ?? 0;
+    const count = countUnbrandedUpstreamSpellings(NodeFS.readFileSync(full, "utf8"));
     if (count > 0) {
       violations.push({
         rule: "upstream-brand",
         file: rel,
-        detail: `Says "T3 Code" ${count} time(s); it should say mTalk`,
+        detail: `Says an upstream product name ${count} time(s); it should say ${BRAND_MAP.productName}`,
+      });
+    }
+    const text = NodeFS.readFileSync(full, "utf8");
+    if (applyBrandToText(text) !== text) {
+      violations.push({
+        rule: "brand-map-not-idempotent",
+        file: rel,
+        detail: "brand:apply would still change this brand-surface file",
       });
     }
   }
@@ -360,6 +378,48 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
         file: check.file,
         detail: check.label,
       });
+    }
+  }
+
+  // The packaged executable name follows desktop productName. Keep updater identity checks in sync.
+  const desktopPackagePath = NodePath.join(rootDir, "apps/desktop/package.json");
+  if (NodeFS.existsSync(desktopPackagePath)) {
+    try {
+      const desktopPackage = JSON.parse(NodeFS.readFileSync(desktopPackagePath, "utf8")) as {
+        productName?: unknown;
+      };
+      if (typeof desktopPackage.productName === "string") {
+        const updaterFiles = [
+          "apps/server/src/mtalk/remote/MtalkUpdateService.ts",
+          "scripts/update-mtalk-mac.sh",
+          "scripts/mtalk/install-mac-release.sh",
+        ] as const;
+        for (const rel of updaterFiles) {
+          const full = NodePath.join(rootDir, rel);
+          if (!NodeFS.existsSync(full)) continue;
+          const text = NodeFS.readFileSync(full, "utf8");
+          if (!text.includes(`Contents/MacOS/${desktopPackage.productName}`)) {
+            violations.push({
+              rule: "desktop-executable-name",
+              file: rel,
+              detail: `Updater expected executable must be Contents/MacOS/${desktopPackage.productName}`,
+            });
+          }
+          if (
+            /Contents\/MacOS\/mTalk\b|["']MacOS["']\s*,\s*["']mTalk["']|path\.join\([^)]*["']MacOS["']\s*,\s*["']mTalk["']/.test(
+              text,
+            )
+          ) {
+            violations.push({
+              rule: "legacy-desktop-executable-name",
+              file: rel,
+              detail: "Updater must not refer to the legacy Contents/MacOS/mTalk executable",
+            });
+          }
+        }
+      }
+    } catch {
+      // The package identity check above reports malformed or missing source through other guards.
     }
   }
 

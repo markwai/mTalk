@@ -75,7 +75,7 @@ export function buildCreateConfigRepoUrl(
   const params = new URLSearchParams({
     name: repoName,
     visibility: "private",
-    description: "mTalk personal fleet & environment configuration",
+    description: "Velo personal fleet & environment configuration",
   });
   return `https://github.com/new?${params.toString()}`;
 }
@@ -1045,7 +1045,7 @@ export async function probeEnvironmentIdentity(
     }
     if (!response.ok) {
       throw new FleetExchangeError({
-        message: `${new URL(baseUrl).origin} did not answer as an mTalk environment (HTTP ${response.status}).`,
+        message: `${new URL(baseUrl).origin} did not answer as a Velo environment (HTTP ${response.status}).`,
         status: response.status,
         code: "not_an_environment",
       });
@@ -1053,7 +1053,7 @@ export async function probeEnvironmentIdentity(
     const body = (await response.json().catch(() => null)) as { environmentId?: unknown } | null;
     if (typeof body?.environmentId !== "string" || body.environmentId.length === 0) {
       throw new FleetExchangeError({
-        message: `${new URL(baseUrl).origin} did not answer as an mTalk environment.`,
+        message: `${new URL(baseUrl).origin} did not answer as a Velo environment.`,
         status: response.status,
         code: "not_an_environment",
       });

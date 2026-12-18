@@ -108,7 +108,7 @@ describe("machine pick rows", () => {
     });
     expect(rows.slice(1).map((row) => [row.label, row.reason])).toEqual([
       ["Studio", "Not answering right now."],
-      ["VPS", "Update mTalk on VPS"],
+      ["VPS", "Update Velo on VPS"],
       ["Box", "Laptop has no address for Box."],
       ["Mini", "This device cannot link these machines."],
     ]);
@@ -167,8 +167,8 @@ describe("machine pick rows", () => {
         unlinked: [{ environmentId: box, label: "Box", machine: "server", blocked }],
         connected: new Map([[box, { movesWithMessage: true, providers: null }]]),
       }).at(-1)?.reason;
-    expect(reasonFor("update")).toBe("Update mTalk on Box");
-    expect(reasonFor("update-source")).toBe("Update mTalk on Laptop");
+    expect(reasonFor("update")).toBe("Update Velo on Box");
+    expect(reasonFor("update-source")).toBe("Update Velo on Laptop");
   });
 
   it("greys out a machine that already links back with limited access, pointing to Settings", () => {
@@ -221,7 +221,7 @@ describe("machine pick rows", () => {
         movesWithMessage: false,
       },
     });
-    expect(rows[1]?.reason).toBe("Update mTalk on Laptop");
+    expect(rows[1]?.reason).toBe("Update Velo on Laptop");
   });
 
   it("keeps a machine whose project is still to choose pickable", () => {
@@ -721,7 +721,7 @@ describe("a held pick as the machines answer it", () => {
     const autoCloneOption = {
       repository: "acme/app",
       remoteUrl: "https://github.com/acme/app.git",
-      destinationPath: "/Users/me/mTalk/app",
+      destinationPath: "/Users/me/Velo/app",
       displayPath: "~/mTalk/app",
       title: "app",
     };
@@ -1426,7 +1426,7 @@ describe("No project, non-Git, and blocked transfer gating in machinePickRows", 
       transferKind: "scratch",
       provider,
     });
-    expect(oldTargetScratch[1]?.reason).toBe("Update mTalk on Studio");
+    expect(oldTargetScratch[1]?.reason).toBe("Update Velo on Studio");
 
     const oldTargetNonGit = machinePickRows({
       source: {
@@ -1443,7 +1443,7 @@ describe("No project, non-Git, and blocked transfer gating in machinePickRows", 
       transferKind: "non_git",
       provider,
     });
-    expect(oldTargetNonGit[1]?.reason).toBe("Update mTalk on Studio");
+    expect(oldTargetNonGit[1]?.reason).toBe("Update Velo on Studio");
 
     const readyScratch = machinePickRows({
       source: {
@@ -1505,9 +1505,9 @@ describe("No project, non-Git, and blocked transfer gating in machinePickRows", 
       machines: new Map(),
       connected: baseConnected(true),
       transferKind: "reserved_app",
-      transferReason: "Your mTalk App stays on this machine, so it cannot move.",
+      transferReason: "Your Velo App stays on this machine, so it cannot move.",
       provider: { instanceId: ProviderInstanceId.make("codex"), label: "Codex" },
     });
-    expect(rows[1]?.reason).toBe("Your mTalk App stays on this machine, so it cannot move.");
+    expect(rows[1]?.reason).toBe("Your Velo App stays on this machine, so it cannot move.");
   });
 });

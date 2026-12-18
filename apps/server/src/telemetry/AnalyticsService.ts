@@ -7,7 +7,7 @@ import type { TelemetryOwner } from "./Identify.ts";
 export class AnalyticsService extends Context.Service<
   AnalyticsService,
   {
-    /** Always false: external product analytics are permanently disabled in mTalk. */
+    /** Always false: external product analytics are permanently disabled in Velo. */
     readonly record: (
       event: string,
       properties?: Readonly<Record<string, unknown>>,

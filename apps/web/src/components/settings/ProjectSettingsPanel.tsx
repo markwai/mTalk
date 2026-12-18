@@ -294,7 +294,7 @@ function ProjectDetail({
   const canEditGroup = group.memberProjects.every((member) =>
     editableIds.has(member.environmentId),
   );
-  // Your mTalk App is reserved: no rename, archive or removal (A12).
+  // Your Velo App is reserved: no rename, archive or removal (A12).
   const reserved = group.memberProjects.some(isMtalkAppProject);
   const filePickerProject =
     group.memberProjects.find(

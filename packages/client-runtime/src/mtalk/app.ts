@@ -145,7 +145,7 @@ const idleProjectsCache = new WeakMap<
 >();
 
 /**
- * Your mTalk App joins project lists only while it has an open thread on that machine (D7). The
+ * Your Velo App joins project lists only while it has an open thread on that machine (D7). The
  * result keeps its identity until the projects or the hidden machines change, so thread updates
  * do not rebuild project groups.
  */

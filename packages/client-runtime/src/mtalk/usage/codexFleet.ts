@@ -130,7 +130,7 @@ export function codexStatusLabel(state: ReturnType<typeof targetStatus>["state"]
     case "unavailable":
       return m(msg("Unavailable"));
     case "unsupported":
-      return m(msg("Update mTalk"));
+      return m(msg("Update Velo"));
     case "offline":
       return m(msg("Offline"));
     case "unconfigured":

@@ -16,7 +16,7 @@ export class NpmRelease extends Context.Service<
   }
 >()("t3/cloud/npmRelease") {}
 
-/** Auto-update npm release lookups are permanently disabled in mTalk. */
+/** Auto-update npm release lookups are permanently disabled in Velo. */
 export const make = Effect.succeed(
   NpmRelease.of({
     get: Effect.fn("NpmRelease.get")(function () {

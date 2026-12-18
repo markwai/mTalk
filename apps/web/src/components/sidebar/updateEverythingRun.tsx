@@ -452,7 +452,7 @@ export function startDesktopUpdateLaunchNotice(m: M = mSource): () => void {
           type: "error",
           title: m(msg("Update did not apply")),
           description: m(
-            msg`mTalk is still on ${{ current: APP_VERSION }}. Install ${{ version: notAppliedVersion }} again from the update button.`,
+            msg`Velo is still on ${{ current: APP_VERSION }}. Install ${{ version: notAppliedVersion }} again from the update button.`,
           ),
         }),
       );

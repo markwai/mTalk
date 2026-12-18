@@ -895,7 +895,7 @@ describe("idle simulator cleanup", () => {
       f.host.level = 4;
       const entry = "/node_modules/expo-device-hub/dist/server/cli.mjs --port ";
       const local = "/Users/test/.mtalk/tools/expo-device-hub/0.26.1" + entry;
-      const dev = "/tmp/mTalk dev/tools/expo-device-hub/0.27.0" + entry;
+      const dev = "/tmp/Velo dev/tools/expo-device-hub/0.27.0" + entry;
       const ssh = "/Users/test/.mtalk/device/tools/expo-device-hub@0.26.1" + entry;
       f.host.hubs.push(
         "410 node " + local + "5000",
@@ -2596,7 +2596,7 @@ it.effect.each(["exit"] as const)("a failed tool update reports a safe %s failur
     expect(error.message).toBe(
       failure === "exit"
         ? "Device update device tool failed: The device command failed (exit code 243)."
-        : "Device update device tool failed: Device support needs npm, which is not on the T3 server's PATH. Install npm (it comes with Node.js from nodejs.org), restart mTalk, then retry.",
+        : "Device update device tool failed: Device support needs npm, which is not on the T3 server's PATH. Install npm (it comes with Node.js from nodejs.org), restart Velo, then retry.",
     );
   }).pipe(
     Effect.provide(

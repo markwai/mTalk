@@ -14,7 +14,7 @@ import { useProjects } from "../../state/entities";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentsWithScope } from "../../state/session";
 
-/** "Your mTalk App": a new Settings chat on each machine that has the reserved project. */
+/** "Your Velo App": a new Settings chat on each machine that has the reserved project. */
 export function useMtalkAppPaletteGroups(query: string): readonly CommandPaletteGroup[] {
   const gt = useGT();
   const create = useNewThreadHandler();
@@ -36,8 +36,8 @@ export function useMtalkAppPaletteGroups(query: string): readonly CommandPalette
       identities.find((identity) => identity.environmentId === project.environmentId)?.label ??
       project.environmentId;
     const title =
-      targets.length > 1 ? gt`Ask mTalk on ${{ machine }}` : gt`Ask mTalk: new Settings chat`;
-    const searchTerms = ["Your mTalk App", "Ask mTalk", "Settings chat", machine];
+      targets.length > 1 ? gt`Ask Velo on ${{ machine }}` : gt`Ask Velo: new Settings chat`;
+    const searchTerms = ["Your Velo App", "Ask Velo", "Settings chat", machine];
     const haystack = [title, ...searchTerms].join(" ").toLowerCase();
     if (!tokens.every((token) => haystack.includes(token))) continue;
     items.push({
@@ -52,5 +52,5 @@ export function useMtalkAppPaletteGroups(query: string): readonly CommandPalette
       },
     });
   }
-  return items.length > 0 ? [{ value: "mtalk-app", label: gt`Your mTalk App`, items }] : [];
+  return items.length > 0 ? [{ value: "mtalk-app", label: gt`Your Velo App`, items }] : [];
 }

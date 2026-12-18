@@ -167,6 +167,7 @@
       }
     ]
   ],
+  "187ea7ee35ac62d2": "A atividade dos agentes não está disponível no Velo",
   "46031a631d8ffd36": "Carregando agentes…",
   "715f10c75e69c6df": "Conta",
   "018f9e5edf0f7b0a": ["Abra o ", ["app"], " para atualizar"],
@@ -253,8 +254,13 @@
   "82bcca755b3375da": "O túnel de pré-visualização está desativado lá, então seus servidores locais só abrem no navegador transmitido.",
   "02149a5e94cf92b9": "Este dispositivo não consegue abrir páginas de localhost",
   "01e9eeba94f16e47": [["reason"], " Você ainda pode usar o navegador transmitido para esta aba."],
+  "d78984630bc4c36c": ["Atualize o Velo em ", ["environment"]],
   "75468727bc97f171": ["Sem conexão com ", ["environment"]],
   "ef0966762e0bc8a2": ["Não é possível acessar ", ["host"]],
+  "0e9e5c4f0486466c": [
+    ["environment"],
+    " executa uma versão do Velo que não consegue abrir as páginas de localhost dele neste dispositivo. Atualize-o lá e tente novamente."
+  ],
   "e0024a2eaf9b5531": [
     "As páginas do localhost de ",
     ["environment"],
@@ -308,6 +314,36 @@
         "other": [["count"], " ambientes"]
       }
     ]
+  ],
+  "4392f6d10e5a9e1c": [
+    ["device"],
+    " conectado. Se não foi você, remova-o em Ajustes → Acesso no Velo nesse computador."
+  ],
+  "8baa6fd6271d9ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dispositivo"],
+        "other": [["count"], " dispositivos"]
+      }
+    ],
+    " conectados. Se não foi você, remova-os em Ajustes → Acesso no Velo nesse computador."
+  ],
+  "4295d36bbf14f145": [
+    ["device"],
+    " conectado. Se não foi você, remova-o em Ajustes → Acesso no Velo em cada computador."
+  ],
+  "7a876cb71248311a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dispositivo"],
+        "other": [["count"], " dispositivos"]
+      }
+    ],
+    " conectados. Se não foi você, remova-os em Ajustes → Acesso no Velo em cada computador."
   ],
   "1b724aa461039271": "Negar",
   "24cb27df6ff1c9fc": "Aprovar",
@@ -364,6 +400,7 @@
   "537ec701af9e7cd6": "Copiar conteúdo",
   "434e56cd74e98446": "Pausar",
   "da538f16f19de0d3": "Carregando…",
+  "b998addf21dc3711": "Atualizar Velo",
   "c8f628c10dd40f1c": "Reproduzir",
   "8d035762fcba998e": "Tabela limitada às primeiras 100 linhas e 30 colunas. Código-fonte mostra o restante.",
   "a7723be8b02333ac": "Sem pré-visualização para este arquivo",
@@ -557,6 +594,11 @@
   "20de429f218cecde": [["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
+  "671a2323ec6d7894": [
+    "Restam ",
+    ["free"],
+    " onde o Velo guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
+  ],
   "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
   "a6932d527b6e3772": "O trabalho espera por leituras e gravações no disco a maior parte do tempo, então os agentes ficam lentos.",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
@@ -793,6 +835,7 @@
   "ae0851d12d2bdf5d": "As issues dos projetos dos seus ambientes aparecem aqui.",
   "06f372b474ad4cc7": "Ambiente offline",
   "d499607681259951": "Reconecte para carregar as issues.",
+  "393d11e64eb1f4f3": "Atualize o servidor do Velo do ambiente para navegar pelas issues.",
   "9d4dd7d1d3c2c1bf": "Issues indisponíveis",
   "a20baba0c6f9c47f": "Conectar um ambiente",
   "6302509a41c43566": "Adicione um ambiente em Configurações para navegar pelas issues dele.",
@@ -1979,6 +2022,11 @@
   "f1717c61ed32a017": "Não foi possível carregar a página.",
   "0b069aa27d11360d": "Tentar novamente",
   "ca49803f0ea85df9": "Diagnóstico de conexão",
+  "5ab3528e1755be6b": [
+    "Quando o app se conecta a um computador pelo ",
+    ["product"],
+    ", ele envia à equipe do Velo quanto tempo cada etapa levou, o tipo de erro, um ID desta sessão do app e a versão do app. Os traces nunca incluem suas conversas, prompts ou código."
+  ],
   "ae81653f020635c8": "Enviar traces de conexão",
   "16f7045d6e848fd9": "Falhas na inicialização",
   "02a6498aa557646c": "Nenhuma falha na inicialização",
@@ -2182,6 +2230,7 @@
   "4679260d9418bfce": ["Aba ", ["position"]],
   "f60ebe9531017bac": "Em Configurações",
   "efc1c9bd6297535c": "Redefinir abas",
+  "f9153aa1dcb99278": "As notificações não estão disponíveis no Velo.",
   "5489739014bd2a51": [
     "As atualizações de Live Activity exigem ",
     ["product"],
@@ -2706,6 +2755,7 @@
   "7ad97e99a67c320a": "restaurar",
   "dbe4d4294fc7cffa": "desarquivar",
   "776b57ff6b80a04d": "Buscar configurações",
+  "6245e0aec5514264": "Your Velo App",
   "a2e7c3bdcb180f43": ["Nenhuma configuração encontrada para “", ["query"], "”."],
   "92d06a062c5b5236": "Adicionar ambiente",
   "fe315230bfb476ef": "Modelos de transcrição",
@@ -3193,7 +3243,7 @@
   "08ace06c89b1257e": "Concluir login",
   "702686f194689cec": "Não perguntar novamente",
   "688280f8a1e75025": "Desativar",
-  "724206d8b81b0055": ["Turn off ", ["server"], " for agents in mTalk"],
+  "75bf7eb1b388d5cc": ["Desativar ", ["server"], " para agentes no Velo"],
   "2f534072153fe558": "Desativado",
   "a10f79215faceff5": [["preview"], ", desativado"],
   "9fe86c1eda93d28b": ["Imagem indisponível. ", ["detail"]],
@@ -3986,6 +4036,11 @@
   "ece7c59acc26a52f": "Resolvendo deltas",
   "72ff7998c0bc5796": "Fazendo checkout dos arquivos",
   "f999afca00c8768e": "Travado",
+  "dde9414d2ebd6433": [["organization"], " gerencia as atualizações do Velo."],
+  "5e272ac1a2b80b14": [
+    ["organization"],
+    " gerencia as atualizações do Velo. Só é possível instalar versões estáveis."
+  ],
   "78f24f0bffc911e5": [["organization"], " limita as threads a Supervisionado."],
   "3d01047596ba4f86": [["organization"], " limita as threads a Aceitar edições automaticamente."],
   "82c17aed007413e9": [["organization"], " limita as threads a Auto."],
@@ -4016,12 +4071,12 @@
     ["organization"],
     " não permite comandos de layout de worktree de projetos."
   ],
-  "51ba3a8e380cc2f8": [
-    "Prepare context while the agent works with ",
+  "681c4f1967bec0a6": [
+    "Prepare o contexto enquanto o agente trabalha com ",
     ["providers"],
-    ". For ",
+    ". Para ",
     ["openCode"],
-    ", changes apply the next time mTalk starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+    ", as alterações serão aplicadas na próxima vez que o Velo iniciar o servidor. Nos testes do Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex exige compactação remota v2 e aplica as alterações no próximo turno."
   ],
   "5d32a2f2dc3fa825": "Usar padrão",
   "9166fb07e13f1ba7": "Quando você voltar",
@@ -4030,6 +4085,7 @@
   "173fdc5b4643db9d": "Não instalado nesta máquina.",
   "844111bf06abda7b": "Precisa de acesso ao Keychain para ler os cookies.",
   "5200d1e06ba2b6af": "Não há chave de criptografia no seu Keychain. Entre nesse navegador uma vez e tente novamente.",
+  "02fa59b7c6863a2e": "Dê ao Velo Acesso Total ao Disco em Ajustes do Sistema → Privacidade e Segurança e tente novamente.",
   "0014fd338f658c7e": "Feche o navegador primeiro para que o banco de dados de cookies possa ser lido.",
   "a9c9b92f663fa340": "Não é possível importar deste navegador nesta plataforma.",
   "d8429a8868b599d8": "Não foi possível acessar o keyring do sistema. Verifique se o keyring da área de trabalho está em execução e desbloqueado e tente novamente.",
@@ -4175,11 +4231,11 @@
   "883d489d2c10e9c0": ["Aceito para ", ["machine"]],
   "9438f05ee269d191": "Recusado",
   "d507ee6caf81d7fd": "Fechado",
-  "f317d79210683c5e": "macOS can include local agents and their tools in mTalk’s memory total.",
-  "cfe9b8793bc3e450": [
-    "Local agents and their tools use about ",
+  "1c8ff62cdb27038b": "O macOS pode incluir agentes locais e suas ferramentas no total de memória do Velo.",
+  "b89a8d2c9e3ce37b": [
+    "Os agentes locais e suas ferramentas usam cerca de ",
     ["usage"],
-    ". macOS can include this in mTalk’s memory total."
+    ". O macOS pode incluir esse valor no total de memória do Velo."
   ],
   "cd1f04ec5213bc69": ["fechou esta issue como ", ["reason"]],
   "37e7b53aa3d58048": "fechou esta issue",
@@ -6653,15 +6709,23 @@
     ["host"],
     "."
   ],
+  "d02119f5a74caa55": [
+    "Este cliente exige um servidor mais recente. Atualize o Velo em ",
+    ["host"],
+    " para se conectar."
+  ],
   "061db4286660c980": "Este dispositivo está offline",
   "7ada273df5553bca": "Este dispositivo ainda está carregando o login do T3 Connect",
   "bc1e9f13486ec3a5": [["host"], " está aguardando alguém aprovar este dispositivo"],
+  "b50e00fe5e52bed5": [["host"], " usa uma versão antiga do Velo"],
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
   "7f1fbbeca06af652": [["host"], " não está vinculado à sua conta do T3 Connect"],
   "a74cb03733de05dd": "O T3 Connect retornou um erro",
   "9cb566bb725d2984": ["O túnel de ", ["host"], " ainda está sendo configurado"],
   "57dea97fc7fb406f": ["O T3 Connect não está ativado em ", ["host"]],
   "ec84381209552a7a": ["O túnel de ", ["host"], " está offline"],
+  "f3ab1b39a3cd8d16": ["O túnel funciona, mas o Velo em ", ["host"], " não respondeu"],
+  "1411e55cbff4c123": ["O Velo em ", ["host"], " enviou uma resposta inesperada"],
   "1eaee247ae41504e": ["O endereço do túnel de ", ["host"], " não foi resolvido"],
   "e10f24b8aaffb6cc": ["A conexão segura com o túnel de ", ["host"], " falhou"],
   "89afd6fd3f7e1da0": ["O túnel de ", ["host"], " recusou a conexão"],
@@ -6676,6 +6740,9 @@
     ["host"],
     ", verifique Configurações > Compartilhamento e acesso ou execute `t3 connect status`."
   ],
+  "923d1510d92f8493": "Conecte este dispositivo à internet. O Velo se reconecta sozinho.",
+  "d87f9f4dd7cb2a47": "Aguarde um momento. O Velo tenta novamente sozinho.",
+  "d07e9f82c3830fa3": "Se continuar aguardando, recarregue ou reinicie o Velo neste dispositivo.",
   "d8acbd125d2486c5": [
     "Em um dispositivo já conectado a ",
     ["host"],
@@ -6695,6 +6762,7 @@
     ["host"],
     "."
   ],
+  "3b34cc5b3c689c8c": ["Atualize o Velo em ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Ative data e hora automáticas neste dispositivo e em ",
     ["host"],
@@ -6706,13 +6774,18 @@
     ["host"],
     ", abra Configurações > Compartilhamento e acesso e ative o T3 Connect."
   ],
+  "0439b244255f6d7c": "Aguarde um minuto. O Velo tenta novamente sozinho.",
+  "415328111cb258cf": "Aguarde alguns minutos. O Velo tenta novamente sozinho.",
   "e3f82d69d5f4af68": "Se continuar falhando, copie o diagnóstico e relate o problema.",
+  "3436e088bc21758e": ["Verifique se ", ["host"], " está ativo e com o Velo em execução."],
   "39eb7a38b5f05efa": [
     "Uma VPN ou um exit node do Tailscale em ",
     ["host"],
     " pode bloquear o túnel (porta 7844). Desative-o ou libere o túnel."
   ],
+  "57385e09f267ef96": ["Abra ou reinicie o Velo em ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Verifique se ", ["host"], " está ativo e online."],
+  "aa1016a92434f6d9": "Reinicie o Velo neste dispositivo.",
   "a06bdd94d9a766d7": [
     "Se continuar falhando, remova ",
     ["host"],
@@ -6730,8 +6803,10 @@
     ["host"],
     "."
   ],
+  "c2849213e8033647": ["Verifique se o Velo está em execução em ", ["host"], "."],
   "908211dc25baaa25": "Tente novamente. Se continuar falhando, copie o diagnóstico.",
   "febd60fc49e52e52": ["Túnel de ", ["host"]],
+  "25dc540a2b6d32dc": ["Velo em ", ["host"]],
   "19525502f7f9d83d": "Causa",
   "142615b813f083e3": "Status HTTP",
   "5097e97ca9105f0b": "Tentativas",
@@ -6745,6 +6820,13 @@
   "1a0b465bc6ae14a6": [["host"], " não respondeu em nenhuma rota salva."],
   "f5ab5f07f6647836": ["O perfil de conexão ", ["connectionId"], " não está disponível."],
   "1b71a62f4551088c": ["A credencial de conexão ", ["connectionId"], " não está disponível."],
+  "9ab550cc2b95c856": [
+    "Este endereço agora executa outra instalação do Velo (",
+    ["actual"],
+    ", não ",
+    ["expected"],
+    "). Remova esta conexão e adicione-a novamente."
+  ],
   "6a7eefcdebd51956": "A credencial do ambiente é inválida.",
   "0a923bdf389555ac": "A credencial do ambiente não concede o acesso necessário.",
   "b554ce38015db36b": "O ambiente rejeitou a solicitação de autenticação.",
@@ -6766,6 +6848,7 @@
     ],
     ")."
   ],
+  "49cb290eaacdf0b0": ["O Velo em ", ["host"], " estava ocupado demais para responder."],
   "8abbb805af80b2a5": "Os detalhes de pareamento são inválidos.",
   "f0d1a3ad1f6a872f": [
     "Esse endereço leva a ",
@@ -6775,6 +6858,12 @@
   "9e0bfb0117e752dd": "A URL do ambiente é inválida.",
   "78b74c9039fcde9a": "Só é possível editar ambientes bearer salvos.",
   "3aebd53b885b54da": "A credencial bearer salva não está disponível.",
+  "275e14abd24aa382": [
+    "Atualize o Velo em ",
+    ["host"],
+    " manualmente; ele não consegue se atualizar sozinho."
+  ],
+  "8593fcd861133dee": [["host"], " não voltou em uma versão compatível do Velo."],
   "967e098b5f1cd486": "Disponível",
   "e5178e2feb17b236": "Conectando...",
   "fc6c336587b4276a": "Aguardando aprovação no host",
@@ -6916,6 +7005,7 @@
   "95690dfe04bff138": ["O relay encontrou um erro interno (", ["reason"], ")."],
   "451052f59781a678": "O relay atingiu o tempo limite antes de concluir a solicitação (HTTP 504). Tente novamente em alguns minutos. Se continuar falhando, copie o ID de rastreamento ao relatar o problema.",
   "cd1b7f7fe4209f60": ["O relay retornou um HTTP ", ["status"], " inesperado."],
+  "eeb8c22b6d264abd": "Ficou offline por um tempo, então o túnel do T3 Connect foi removido. Inicie o Velo naquele computador e atualize-o para a versão mais recente para reconectar.",
   "2047a3b7ca77f365": "Não foi possível carregar a chave de prova DPoP do relay.",
   "9516251633488486": "A troca do token de acesso DPoP do relay atingiu o tempo limite.",
   "1860144bdea16f13": "A listagem de ambientes do relay atingiu o tempo limite.",
@@ -7313,6 +7403,8 @@
   "94e485621988ab44": ["Caminho: ", ["path"]],
   "ff56417bdb195448": ["Ambiente: ", ["environment"]],
   "d4c2ae84e841347e": ["Isto remove ", ["count"], " entradas de projeto agrupadas."],
+  "394ecadc66d53b8d": "Essas threads e as threads arquivadas são excluídas do Velo. As sessões do provedor são mantidas.",
+  "20ecc8925b827990": "As threads arquivadas são excluídas do Velo. As sessões do provedor são mantidas.",
   "bebcd316dae945d9": "Isto remove apenas as entradas do projeto, não os arquivos no disco.",
   "35dbd4fa0d95b57e": "As outras entradas deste projeto agrupado não são afetadas.",
   "0e54bead1984a4c7": "Esta ação não pode ser desfeita.",
@@ -7377,7 +7469,7 @@
     "."
   ],
   "bea831d808c58a30": "Falha ao atualizar o servidor:",
-  "c04d872b2e17c218": "Ferramentas do mTalk",
+  "d0c73e6d5847fe6b": "Ferramentas do Velo",
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "1f18ce565b54190e": [
     [
@@ -7556,6 +7648,7 @@
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
+  "9431b5532a72376d": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O Velo não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
   "1c7d050a23500052": [
     [
       "count",
@@ -9590,7 +9683,15 @@
   "b6696b946a92478c": [["name"], " (setup, ao concluir)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (ao concluir)"],
+  "7885313b2d2b8a81": [
+    "Este prompt tem mais de ",
+    ["maxLength"],
+    " caracteres, então o Velo não o abriu."
+  ],
+  "e3655a1a2535ec0d": "Este prompt tinha apenas caracteres ocultos e pode ser malicioso. O Velo não o abriu.",
+  "5d28a90fd4f7bb3b": "Este link aponta para um pull request que o Velo não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
+  "99fe557dad01a701": "Este link aponta para um repositório que o Velo não consegue ler.",
   "f6dd82054d2c8b75": [
     "Depois que você parar, ",
     ["environment"],
@@ -9843,7 +9944,9 @@
   "cf063d4a1ffd5c6e": "Este comentário deixa a mensagem longa demais para enviar. Encurte-o para salvar e fechar.",
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Pré-visualização",
+  "c6e5f7b0a78953bd": "Velo",
   "72204cfcf2944f48": "Controle móvel dos seus ambientes de programação ativos",
+  "510b68c02e51acbc": "Velo, Threads",
   "fef8fba3d31d6e90": ["Tentar enviar ", ["name"], " novamente"],
   "c487d01b5d9e8bf4": ["Enviando ", ["name"], ", ", ["percent"], "%"],
   "b7fc3c8b11777d62": ["Abrir ", ["name"]],
@@ -9945,6 +10048,7 @@
   "7cbaaa60f257a398": "Tente novamente. Se continuar acontecendo, copie os detalhes para um relatório de bug.",
   "aa068f21963581f9": ["Não foi possível excluir o catálogo local de conexões: ", ["cause"]],
   "8bac05ba4a2e72e0": ["Não foi possível migrar o catálogo local de conexões: ", ["cause"]],
+  "8edf811e5e6e6049": "As conexões na nuvem não estão disponíveis no Velo. Em vez disso, pareie este ambiente diretamente.",
   "fae7a198c6fa085d": ["Não foi possível carregar a identidade do dispositivo móvel: ", ["cause"]],
   "4a7775ae5fe46d1b": ["Ambientes ", ["feature"], " só estão disponíveis no app desktop."],
   "8d312dd412580772": "Reconecte-se a este ambiente e tente novamente.",
@@ -10684,6 +10788,7 @@
   "dc7bb245682702c3": "Enviar relatórios de falhas",
   "93eb8ae0bf209025": "Lendo log de falhas…",
   "4429ccae147b2b2f": "Cole o relatório em uma issue do GitHub. Ele contém a versão do app, a mensagem de erro do JavaScript e a pilha de componentes. As mensagens de erro podem citar valores do app, então revise antes de compartilhar.",
+  "c7303fa559767c5c": "Quando o app falha ou encontra um erro, ele envia a mensagem de erro, o stack trace, a versão do app e o modelo e a versão do sistema do dispositivo à equipe do Velo. Cada inicialização também envia os tempos de inicialização. Os relatórios levam um ID aleatório desta instalação.",
   "1dd993097b000338": "Não foi possível exibir o diff",
   "9f5803fbf9c4c9f2": "Tente carregar a visualização do diff novamente.",
   "6303d25312581389": "Tentar o diff novamente",
@@ -12155,6 +12260,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
   "a2195e7a986c1341": "Pendente",
   "c2cd1abeed1da46d": "Compactação do contexto",
+  "de093eb32a30036a": "Enviado pelo Velo",
   "c37f986818531665": "Editar mensagem pendente",
   "de5331276861cb54": "Copiar mensagem",
   "afe99176d9110617": "Criar fork a partir desta resposta",
@@ -12548,6 +12654,7 @@
   ],
   "1f8486f9b5a75976": "Não foi possível salvar o acesso ao uso",
   "411d9136c9e0dae3": "Mostrar o uso dos agentes?",
+  "8d69ef865d5d595b": "O Velo lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
   "16d1331d666983ae": "Você pode mudar isso para cada agente em Configurações → Provedores, na web ou no desktop.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Permitir",
@@ -12707,6 +12814,7 @@
   "7b24d6356be51736": "Iniciar ditado",
   "6cd19936ba9f9f89": "Tentar o ditado novamente",
   "136e886dfbe5951a": "O gravador de voz não está pronto. Tente novamente.",
+  "46645d285a81c51b": "Atualize o Velo para transcrever em um ambiente.",
   "60fbd9ca94b40a70": ["Motivo para ", ["title"]],
   "5609160185fd6322": [
     "perguntou",
@@ -12967,6 +13075,7 @@
   "9d4f6d521e23b390": "Não foi possível rejeitar a máquina:",
   "92ec6fee3f2afee1": "Entre no T3 Connect antes de adicionar ou rejeitar uma máquina.",
   "305873990baf4738": "Agrupa as threads da barra lateral em pastas de projeto. As threads fixadas ficam no topo, e Adiadas e Concluídas ficam abaixo das pastas.",
+  "f5d42b5cebebb4a5": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta Velo home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "36cb362e5532a52c": "Desativar a barra lateral sem graça",
   "2538540e3b2f58ed": "Ativar a barra lateral sem graça",
   "ccc1e5c173b087a2": "Barra lateral sem graça (agrupar por projeto)",
@@ -13030,8 +13139,12 @@
   "d026e4c5624bd14c": ["Fixar ", ["title"]],
   "4b3c32488aeb6888": ["A sessão deste dispositivo em ", ["host"], " expirou"],
   "4f999b756625e3c9": ["O acesso deste dispositivo a ", ["host"], " foi revogado"],
+  "436c0eefea714b72": ["O Velo em ", ["host"], " não recebeu o login deste dispositivo"],
   "96b19540d3b0d48b": "O T3 Connect rejeitou a prova de login deste dispositivo",
+  "315db2ac48b38484": ["O Velo em ", ["host"], " rejeitou a prova de login deste dispositivo"],
   "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
+  "efc321b4f3344488": ["O Velo em ", ["host"], " não aceitou este dispositivo"],
+  "a2eb4983cd1a40e2": ["O Velo em ", ["host"], " não respondeu"],
   "f121312ffb55e385": [
     "A sessão deste dispositivo em ",
     ["host"],
@@ -13083,11 +13196,17 @@
     ["host"],
     " que conceda as permissões necessárias."
   ],
+  "071af87843fa11a3": [
+    "O Velo em ",
+    ["host"],
+    " não aceitou o login deste dispositivo. Tente novamente ou saia do T3 Connect e faça login novamente."
+  ],
   "57b997ea239b01eb": "O ambiente não recebeu credenciais para esta solicitação.",
   "4e35f20768655e8d": "A sessão do ambiente expirou.",
   "3db2fe8775c0c11c": "A sessão do ambiente foi revogada.",
   "dfed99393c514126": "Esta sessão do ambiente expirou. Atualize a página ou pareie este dispositivo novamente.",
   "e86e515f1ecc08b7": "Esta sessão do ambiente foi revogada. Pareie este dispositivo novamente para restaurar o acesso.",
+  "63db6d3e1aa00cd8": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o Velo.",
   "efe351f7ec99eea8": "Não foi possível ler esta resposta.",
   "15dd6ee655517763": "Não foi possível retomar a leitura.",
   "a64fc1719e73c34e": "Ler a partir daqui",
@@ -13156,6 +13275,7 @@
   "06159fe223ae0433": "Pular blocos de código",
   "95be9183d2878d55": "Parar prévia",
   "92d17671e6a4dff8": "Reproduzir prévia",
+  "08d56f61c406e186": "Este é o Velo. A resposta do seu agente está pronta para ser lida em voz alta.",
   "8ed56457c94b3078": "É executado no ambiente selecionado, então as respostas são lidas sem sair dele.",
   "635dac88b4f0e978": ["Cancelar o download de ", ["name"]],
   "f3df412f1662e110": [["percent"], "% baixado"],
@@ -13400,6 +13520,7 @@
   "ef47854ab3206640": "Pareando…",
   "38d7dab5d4d934bd": "Parear diretamente",
   "4d46008614db6682": "Conecte-se a este ambiente pelo T3 Connect antes de parear diretamente.",
+  "1e0d281ed33547d8": "Atualize o Velo neste ambiente para parear diretamente.",
   "392aee0f679754d8": "Você saiu do T3 Connect durante o pareamento.",
   "e5b172ccc7d67441": "Pareado diretamente",
   "58e50732a57c3e94": "Removido quando você sai do T3 Connect ou troca de conta.",
@@ -13522,8 +13643,8 @@
   "36f90da0385c22bf": ["Conectando a ", ["target"], "…"],
   "a225a064cdcfc41a": [["target"], " ainda não aprovou este dispositivo."],
   "9a0dec0467a9d35e": ["Não foi possível conectar a ", ["target"], "."],
-  "830609da99ee67f4": [["target"], " is not online in mTalk."],
-  "9c8293b1148f029a": "Start mTalk there, then reconnect to link without a pairing code.",
+  "5761d17571e2cbfc": [["target"], " não está online no Velo."],
+  "aae9391148f45543": "Inicie o Velo lá e reconecte-o para vinculá-lo sem um código de pareamento.",
   "652e3e4292197762": "Só quando uma thread precisar de você",
   "c484a6192b725afd": "Aprovações, perguntas e falhas. Turnos concluídos ficam em silêncio.",
   "733b1f24386eec96": "Não foi possível atualizar as notificações",
@@ -13655,7 +13776,6 @@
     " stops mirroring the other Macs and drops what it mirrored."
   ],
   "f92be5a9eea7202d": "Não foi possível carregar o Parakeet. Tente novamente.",
-  "5e0ad8c1c9657813": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o mTalk.",
   "1a2aab4a118d4507": "Abrir README no navegador",
   "d3e8faff7944933a": "Início da janela de novas tentativas",
   "573fc9808abed4c2": [
@@ -13675,7 +13795,6 @@
   "bdc1033113124070": "Verificações indisponíveis",
   "99dc2bc33b72657d": "Contas",
   "4072ca2a4e08d4f7": ["Nenhuma conta ", ["provider"], " neste hub."],
-  "453e15772afee11d": ["O mTalk em ", ["host"], " enviou uma resposta inesperada"],
   "c61b2a37cfab50ee": "Primeiro responda ao pedido do agente para mover esta conversa.",
   "59dee2df826e345a": "Reservar apenas enquanto outra conta Claude puder atender aos demais modelos.",
   "8c80d344438840fa": "Amarelo",
@@ -13707,23 +13826,15 @@
   ],
   "d876e63eacd00598": "Restaura o projeto arquivado",
   "d2ab31a194e6bdba": "Acerto de cache",
-  "e5fc11c531026e43": [["host"], " usa uma versão antiga do mTalk"],
   "dcbd71ce769c33c2": "Run routing now",
   "db63e2b90bb2849f": "Pouco espaço em disco",
-  "60a70dd16905e5f0": [
-    "Este cliente exige um servidor mais recente. Atualize o mTalk em ",
-    ["host"],
-    " para se conectar."
-  ],
   "1d1ff1445a04f5c0": ["Gerenciar em ", ["hub"], " no ", ["mac"]],
   "4495541457033308": "Usar o login do agy deste Mac",
   "2b54c039e43778f1": "Ideia",
-  "4e20401674931304": "Tentar novamente automaticamente as sobrecargas do provedor nos horários abaixo. A nova tentativa continua neste servidor enquanto o mTalk está fechado.",
   "876845af7eedf2a0": "Remover conta?",
   "6526628c1a28d2a6": "O rascunho mudou enquanto esta mensagem era preparada. Revise e envie novamente.",
   "dd0d13afb0d894f2": [["label"], " redefinido às ", ["time"], ", sem leitura desde então"],
   "2753a3e4baa36a2a": "Método neste dispositivo",
-  "99076abc746af596": "Este link aponta para um repositório que o mTalk não consegue ler.",
   "0005094d3280c657": "Não foi possível saber se a thread foi movida. Verifique antes de enviar de novo.",
   "1fd36ece520b22eb": "Robô",
   "6c2661df66310cd0": "PRs abertos criados por você aparecem aqui quando estão prontos para um gate de revisão ou bloqueados por um pré-requisito.",
@@ -13763,11 +13874,9 @@
   "0124224f61475edb": ["Em ", ["time"], " · ", ["mac"], " não está conectado"],
   "6858fc2ff8774167": "Desfazer alteração",
   "a4a0d41b7b8aefed": "Adicione um projeto nessa máquina e escolha a subpasta.",
-  "ad28303ff0058ce5": ["O mTalk em ", ["host"], " rejeitou a prova de login deste dispositivo"],
   "8e73b883d41d4102": "Desativado",
   "d3dea87e98115bb3": "Follow fleet",
   "2b53541f3703cb39": "Saved locally and applied.",
-  "74def92d148bd26e": "Atualize o mTalk neste ambiente para parear diretamente.",
   "a00020804c977c5b": "Gerenciar contas",
   "6e7978865df6e703": "Azul",
   "108b2864fff59596": "configuração",
@@ -13782,10 +13891,6 @@
   "58a43b8df06010db": "Overridden on this Mac. Tap to follow fleet again.",
   "06af9bedf6addac8": [["machine"], " · não conectado (", ["syncedAgo"], ")"],
   "cff5a7f7d13ccb4d": "Adicione um hub do CLIProxyAPI para gerenciar contas neste Mac.",
-  "5bf1a96faf0228df": [
-    ["organization"],
-    " gerencia as atualizações do mTalk. Só é possível instalar versões estáveis."
-  ],
   "2404b13e5cbcdedf": "reverter",
   "927744668789ab1a": "Agrupe as conversas em andamento e em monitoramento até que precisem da sua atenção. As conversas ativas ficam em ordem cronológica e não podem ser movidas.",
   "30830abd37c0a167": "e.g. work*, *@example.com, or /^team\\+[12]/",
@@ -13821,29 +13926,21 @@
   ],
   "d46302eae0e76514": "Estável",
   "a49c674cb3929708": "Teclado",
-  "aa7acd79d6f60a93": ["O mTalk em ", ["host"], " estava ocupado demais para responder."],
   "c08c18635fb77cf6": [["machine"], " · em repouso (", ["syncedAgo"], ")"],
   "069652bc1fe584b3": ["Last run ", ["time"]],
   "9df230d51daed0c1": "A pesquisa da frota, incluindo Macs dormindo, passa por este Mac.",
-  "d23004d3c6ce7752": "Os agentes também registram por conta própria os problemas que encontram no mTalk.",
   "7baf3eda5d3a25cb": ["Recursos verificados em ", ["checked"], " conta(s)."],
-  "a44cec27c80bb929": "Se continuar aguardando, recarregue ou reinicie o mTalk neste dispositivo.",
-  "1f94e4162ed24e34": "As threads arquivadas são excluídas do mTalk. As sessões do provedor são mantidas.",
   "fa91f4009b52b50d": "Sua mensagem não foi enviada. Tente mover novamente aqui ou edite-a no editor no desktop ou na web.",
   "f214744b8172554a": "Outro login pendente",
   "8a9aeb4e2966083e": "Fechar README",
   "d0ce484f794ecea0": ["Todos ", ["count"]],
-  "27a7a3673418f3a2": ["Atualize o mTalk em ", ["machine"]],
-  "7f81b06a9c613aa7": ["O mTalk em ", ["host"], " não aceitou este dispositivo"],
   "783bc75769839629": "Adicionar conta",
   "6a59578d19c67cc9": "Sem progresso há algum tempo",
   "0b1ccb46083434d3": "CLI do mtalk",
   "35e426290622feb7": "Conexão remota gerenciada. Os detalhes da conexão são atualizados automaticamente.",
   "cdbc2b213394df54": [["requests"], " solicitações · ", ["failures"], " falhas"],
-  "4a35b53ac244b6f8": "Não gerenciado pelo mTalk",
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "024e8e74fe3b6cd9": "Mover conversa",
-  "ae8257f5b9e04adb": "Aguarde alguns minutos. O mTalk tenta novamente sozinho.",
   "5864eb588a942030": "Feche padrões /regex/ com uma barra final.",
   "e0252ce3f9d8228e": "Waiting for first pass",
   "6ee7e8115ea3c968": "Trocar o host de pesquisa?",
@@ -13904,8 +14001,6 @@
     " repo to discover all of your Macs and sync routes automatically across Wi-Fi and cellular."
   ],
   "07002b88ac8fb6b8": "Esmeralda",
-  "459ec6d0ae541511": "Enviado pelo mTalk",
-  "b5c98c89d1c5de5e": ["Abra ou reinicie o mTalk em ", ["host"], "."],
   "e9d174ffaee753e6": "ios simulador limpeza ocioso pressão memória",
   "6aaca7fc1d00da69": "Não foi possível desfazer a alteração",
   "3cbbd60df20d4944": "Escolher ícone do projeto",
@@ -13913,7 +14008,6 @@
   "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% restante, ", ["resetsIn"]],
   "a5278f023c9e64c6": "E/S de disco elevada",
   "76f3a5f8c66572c5": ["Gerenciar ", ["hub"]],
-  "3c881815f1bd801a": "As notificações não estão disponíveis no mTalk.",
   "8f3ec02a7e9b8153": "Não conectado deste dispositivo. A pesquisa da frota mostra apenas o que o Mac conectado tem.",
   "9cfb277a32dbc4ec": "Restaurar e mover",
   "2d5d9e64f883589c": ["Limpar mesmo assim: voltará a aguardar até ", ["reset"]],
@@ -13942,7 +14036,6 @@
   "e4d5f2d31d5cf162": "Usa a cota do plano",
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "4f4d3d7ca4669e03": "Copiar prepara uma mensagem do Slack. Não solicita um gate de revisão nem altera o estado do PR. A coleta e os resultados do gate não são acompanhados aqui.",
-  "a5f36b2a5670caa2": "O mTalk não envia telemetria. Leia sobre privacidade no README do projeto.",
   "eb2762ced90b31fa": "Desfeito",
   "576fc5842c874e67": "Copiar links prontos",
   "dbac604f9339f484": "Os relatórios ficam na máquina host. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
@@ -13956,7 +14049,6 @@
     },
     "."
   ],
-  "9d25e949b29cc42b": [["organization"], " gerencia as atualizações do mTalk."],
   "a7d0d6a53a6771ad": [
     [
       "count",
@@ -13969,13 +14061,12 @@
   ],
   "55f0ea2207e185b2": "Polvo",
   "d5a57aa645485471": "Manter em execução",
-  "2097298e3f5eb740": "Reinicie o mTalk neste dispositivo.",
   "9f84e9e4766dd3b5": "Definido na configuração do hub",
+  "6219ed65376b8f68": "Não gerenciado pelo Velo",
   "fde1a9b6da43775d": "Não foi possível alterar a nova tentativa por sobrecarga.",
   "9678dbe1bc0d4cb1": ["Clonando… · ", ["machine"]],
   "6e772cfdc9b0ec3e": "Nenhum pull request criado por você",
   "f715ad55960db17d": "Depois de desfazer",
-  "26cc6ef0742afa22": "O mTalk lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
   "de1ac003fcf0c7ca": ["Other accounts (last): ", ["accounts"]],
   "478d50438e548ee1": "Reduzir a prioridade das contas Claude em (% usado)",
   "6e8cd32cebbde641": "Claude tiers",
@@ -13997,6 +14088,7 @@
   "ff188f4315664b4a": "CPU –",
   "6979c1e59fade2f9": "Fontes de uso",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "70ee85c63235df77": "Mac perdido ou roubado? Remova-o aqui, revogue o app do Velo no GitHub e entre novamente nos Macs restantes e no telefone.",
   "5398e1b39df634a7": ["Cyber: ", ["programs"]],
   "8089bdd4c3b2fbd5": "No config repo installed",
   "c41fb93eabebcdac": "não definido",
@@ -14010,6 +14102,7 @@
   "3d799f1cb8173d21": [["minutes"], " min"],
   "d33ab425ff18035f": ["Em espera até ", ["time"]],
   "d0b056c21b4ea659": "Alterações feitas por um chat de configurações ou pela CLI do mtalk aparecem aqui por 30 dias, com Desfazer.",
+  "8266e8ebdbeaf7fe": "Conecte uma máquina com um Velo que inclua o Your Velo App.",
   "107ff5d9c23c6c12": "Fixar",
   "485f3c4ea11dc75a": "Ocioso",
   "91bcd101c29a5ce7": "Keep local",
@@ -14035,6 +14128,7 @@
     ["machine"],
     "."
   ],
+  "7091af9ef873bb03": ["Atualize o Velo em ", ["machine"]],
   "45d7da3c3cd7b7bd": "Host de pesquisa",
   "85003b82bafd73a6": ["Verificado há ", ["age"]],
   "fe0de592a034f8ce": "Requer iOS 26",
@@ -14048,7 +14142,6 @@
   "f9a19c64479d4bfe": "Open in New Window",
   "ae6f351d081f2eb1": "Engrenagem",
   "921e608e5fef7ef6": "Erro",
-  "354704e793e6f54c": ["O mTalk em ", ["host"], " não recebeu o login deste dispositivo"],
   "ce06666d9510bde4": "Somente conversa",
   "a8d6ec42504ecc21": "Ainda não há limites. Entre em um provedor compatível no Mac selecionado, permita o acesso aos dados de uso quando solicitado e atualize. Alguns planos só mostram os limites no site do provedor.",
   "5d462a08a1760132": "Use automatic search host?",
@@ -14081,6 +14174,7 @@
     "\". Remova-o para enviar."
   ],
   "c85c68e8c84c1572": "Revisar este relatório de feedback?",
+  "dbdc54b1f2cfae62": "Os relatórios de feedback ficam na máquina host. O Velo não os envia.",
   "419309f8a00fca56": ["Sincronizado ", ["synced"]],
   "6e1e547426706487": "Cartões das conversas",
   "d5841ca951e154b3": [
@@ -14120,7 +14214,6 @@
     ["snippet"]
   ],
   "346c97dc569be883": "Save routing policy",
-  "d1d28fd5d1249473": "Perguntar ao mTalk",
   "6e7873c9631c9b20": [
     "Host de pesquisa: ",
     {
@@ -14128,7 +14221,6 @@
       "v": "v"
     }
   ],
-  "e747dd80b0dd4898": "Atualizar mTalk",
   "4bd6d5c945dae995": "Testar",
   "f399a7259d97d27a": "Gate pronto",
   "ac2fb2d63b5f3d84": [
@@ -14168,7 +14260,6 @@
     ["machine"],
     ". Troque de modelo primeiro."
   ],
-  "64513325f49330c6": "Conecte este dispositivo à internet. O mTalk se reconecta sozinho.",
   "47037ee1b60a2eaa": "Mem –",
   "dcccbcef03a19423": [
     "First time? Create ",
@@ -14185,10 +14276,6 @@
   "d57eef71f53204b9": "Custo",
   "19f4e16502adb991": "Manter chave salva",
   "ccc8bcafa5a08c36": "Parar após",
-  "312d0f810054de55": [
-    ["environment"],
-    " executa uma versão do mTalk que não consegue abrir as páginas de localhost dele neste dispositivo. Atualize-o lá e tente novamente."
-  ],
   "3ed9b5909615b2eb": "Insira um único emoji.",
   "37c44c4a7d92c39f": "Funciona onde o endereço deste ambiente for acessível, por exemplo pelo Tailscale ou pelo seu próprio proxy.",
   "2437518b6c870cbf": [
@@ -14202,17 +14289,6 @@
     " aprovados"
   ],
   "2ef84085e7a5f114": "chat de configurações",
-  "60851d933b0fd081": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
-      }
-    ],
-    " connected. If this was not you, remove them in Settings → Access in mTalk on each computer."
-  ],
   "85c39a6b8c168241": "Cancelar instalação",
   "aaf39180d27ad66d": "histórico",
   "92e1506dea6be915": "Adicionar hub",
@@ -14223,7 +14299,6 @@
   "196f10d90dcf0729": "Ferramentas",
   "f922ff76358c424b": "Este dispositivo não pode vincular estas máquinas.",
   "713e62905a105d79": "Rápido",
-  "0a4bd5d6426358b3": [["host"], " não voltou em uma versão compatível do mTalk."],
   "f10249027e25d81c": ["Contas em ", ["hub"]],
   "226f216d4807b637": "Emoji personalizado",
   "83de9b2ccc8fe5dd": "Esta thread não pode ser movida para outra máquina agora.",
@@ -14231,20 +14306,13 @@
   "6f38954318655a14": "Provedor ocupado",
   "d3ff5da1e09bfa2d": "Reconecte ou escolha outro modelo",
   "0093abe7e68f686e": "Auto uses small first-party plan models. Choosing a specific model may use quota or incur charges for background Pod grouping.",
-  "187460c783c51607": "Aguarde um minuto. O mTalk tenta novamente sozinho.",
   "d82bf8f661432ebd": "Not routed here (remote hub)",
   "5739aaca3ebea32a": "Integrado ao iOS, em vários idiomas.",
-  "a65fe20b8f616c70": [
-    "Atualize o mTalk em ",
-    ["host"],
-    " manualmente; ele não consegue se atualizar sozinho."
-  ],
   "438699a7e0ef251b": "Sign in with GitHub",
   "e07f9354e39abd91": ["Um login do ", ["provider"], " está aguardando em ", ["hub"], "."],
   "cf6a9d19804b5af2": "Up",
   "45fbb45a285eaaf5": "Alterar fontes de uso exige permissão para gerenciar provedores e gravar configurações.",
   "f5c507ea234ef6c0": "Acesse este ambiente pelo Tailscale ou pelo seu próprio proxy para obter uma URL que possa ser chamada.",
-  "8afbd8b38fa4ef96": "Este é o mTalk. A resposta do seu agente está pronta para ser lida em voz alta.",
   "0a2c958ecacb3e66": ["Daybreak: ", ["status"]],
   "3bb403727623f546": ["Usar ", ["machine"]],
   "b7b146396f41e9b9": "Hub source disabled",
@@ -14258,7 +14326,6 @@
       }
     ]
   ],
-  "b236dc6eb0bb7c44": "Ficou offline por um tempo, então o túnel do T3 Connect foi removido. Inicie o mTalk naquele computador e atualize-o para a versão mais recente para reconectar.",
   "2ec9d29bb9e01c96": [
     "Estimativa por milhão de tokens: $",
     ["input"],
@@ -14329,6 +14396,10 @@
   "e3fadbd0703dfb6f": "No connected organizer machine.",
   "a88b305242f5c6a6": "Enable Pods",
   "ce230032b3af5098": "Show the Threads / Pods toggle at the top of Chats with automatic topic grouping and a top-level orchestrator chat per Pod.",
+  "a1dc684db5605ea2": "Pod sort order",
+  "469e4687cd8d25ac": "Sort strictly by recent finished work, or pin unread and needs-you Pods above read ones.",
+  "9bef99671bbd8384": "Recent done",
+  "4ec1a00b2a5b2282": "Unread first",
   "38b80465b91262be": "Auto-group now",
   "40e5803218e2e948": "Run PR/branch rules and topic clustering across ungrouped threads.",
   "ed5e720f5652d369": "Automatic grouping",
@@ -14342,17 +14413,6 @@
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "5a2706142f66dcab": [["machine"], " não pode mais receber esta conversa."],
   "cb54450eca2eafaa": "Web",
-  "e69925ef0242a75e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
-      }
-    ],
-    " connected. If this was not you, remove them in Settings → Access in mTalk on that computer."
-  ],
   "39a5185690f1f6ea": "Use de 1 a 100%, uma reserva abaixo do limite do Claude e pelo menos um padrão de modelo.",
   "ed6ccada01458be7": "Esta thread guarda uma mensagem que não foi enviada. Recupere-a primeiro no desktop ou na web.",
   "d4ea04bcfed735c4": [
@@ -14401,23 +14461,16 @@
   "903dd0af9be69c75": ["Nenhum endereço alcança ", ["machine"], "."],
   "b1b54a6ff4cd5d41": "GitHub App Client ID (Iv23...)",
   "946bbc4ea3a0fc28": "Routing pass completed.",
-  "312ce633c66753e1": [
-    "Este prompt tem mais de ",
-    ["maxLength"],
-    " caracteres, então o mTalk não o abriu."
-  ],
   "dbf30432626b9014": ["Vai para ", ["machine"], " no próximo envio"],
   "9c0488abbe136f07": "Reservar contas Claude para o Fable",
   "53bad3b15b9ab2d6": "Synced with your fleet (saving changes…). Tap to override on this Mac.",
   "dbcec9874945a3ca": "Checking GitHub…",
-  "10865955ab4f6075": ["Atualize o mTalk em ", ["environment"]],
   "deac3ea8d60804a3": "Desativar",
   "ab7c875c1e7bc9ee": "Contas do Codex no CLIProxy",
   "8dc5f9bc5221fb28": "Isso só o remove deste dispositivo.",
   "c5dcf7a5f83a2671": "Escolher máquinas",
   "bc5f2e666a5f8efd": "Nenhum ícone encontrado.",
   "631c511784f0e632": "Download incompleto · Toque para retomar",
-  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "04df83d8760cb4e0": "Desfazer",
   "de9996aeadba7dec": "O Parakeet precisa de um dispositivo mais novo.",
   "f8d861b1a30a9c26": "Celular",
@@ -14432,7 +14485,6 @@
   "80dc9f43cb069120": ["Conta em ", ["macs"]],
   "40a5dc7485c8277f": "Ciano",
   "b95f8cd60503ad77": ["Entrar novamente como ", ["name"]],
-  "20b695870f427555": "Este link aponta para um pull request que o mTalk não consegue ler.",
   "36bf294d4a25daf2": "Manter chave salva",
   "806e2b5eac3166ab": "Nenhuma conta Codex ou Claude ativa para verificar.",
   "825983e2bd68b425": "O Apple Speech requer iOS 26. Escolha o Parakeet em Configurações → Voz.",
@@ -14454,13 +14506,11 @@
   "49cacf3a3f47b251": ["Alterados ", ["changed"]],
   "e48d7205e27641ee": "Precisa de rebase",
   "bc689f2d231cc7f8": "Ver README",
+  "268f8af9b73d5abf": "O Velo não envia telemetria. Leia sobre privacidade no README do projeto.",
   "5b58fa3c0a4a729c": ["Ausentes em uma máquina ", ["count"]],
   "d9804a767d3ca658": "Não conectado deste dispositivo",
-  "0683947dbe3ca2b7": "Conecte uma máquina com um mTalk que inclua o Your mTalk App.",
   "ebc24f494f76d897": "Ausente nas máquinas selecionadas",
-  "3798cb2ae5695656": "A atividade dos agentes não está disponível no mTalk",
   "6935c2db23e386b8": "Cole o endereço final do navegador",
-  "e82c449af76d44ab": "Os relatórios de feedback ficam na máquina host. O mTalk não os envia.",
   "66e4509e30eefa4a": "Conexão remota",
   "d84506957044dd87": "Escolha um host de uso nas Configurações para salvar a ordem das contas.",
   "57e9fd618c72e663": "Céu",
@@ -14489,13 +14539,11 @@
   "77dbdb1f4b8a0e94": ["Remover ", ["model"]],
   "5c6885854008746e": "Tentar mover novamente",
   "ea77fd146f9935f5": "Esta máquina está desconectada. Reconecte-a para desfazer ou aprovar alterações.",
-  "e9f7663c742b0b80": "Aguarde um momento. O mTalk tenta novamente sozinho.",
+  "b85a3df39397fc42": "Perguntar ao Velo",
   "cffef76e7b23740b": "For machines on your local network, tailnet, or personal Cloudflare Tunnel. The machine keeps its own provider credentials.",
   "77466fb3e83edd26": ["Matches: ", ["accounts"]],
   "b5041d59905ba988": "Escolher hub",
   "3e8dee447ebf69c9": "Reservar em (% usado)",
-  "dae9d3d648b1a9a3": ["O mTalk em ", ["host"], " não respondeu"],
-  "d0da19cb9c0a5623": "Dê ao mTalk Acesso Total ao Disco em Ajustes do Sistema → Privacidade e Segurança e tente novamente.",
   "2c85087e081fedbe": "Porta de loopback",
   "c23bff417172c50d": [
     "O agente desta máquina não consegue ler \"",
@@ -14533,7 +14581,6 @@
   "4650289399883fd1": "Rosa",
   "4a28b56ab348075e": "Ativar",
   "3090dd8224411d70": "O padrão regex não pode estar vazio.",
-  "1a9fa8863a5cbee2": "As conexões na nuvem não estão disponíveis no mTalk. Em vez disso, pareie este ambiente diretamente.",
   "143cfe80090c5c1f": "Compras",
   "a6ef9390819c1e70": "Limpar tempo de espera",
   "380320b1296dc6f1": "A vinculação foi interrompida.",
@@ -14543,20 +14590,12 @@
   "3a269e8718ab037e": "Uso restante",
   "e3149348ae6d1a75": "Cancelar login",
   "262b629fedc268a3": "Verde-azulado",
-  "03380082d38a3585": ["Atualize o mTalk em ", ["host"], "."],
   "0c944a8bfc0a3f71": "desfazer",
   "193f3869a9bd6057": ["Sincronizado ", ["synced"], " · espelhado desde ", ["since"]],
   "7ec0b13f9ec978d0": "Os agentes não enviam feedback.",
-  "93bb7568484c19c9": [
-    "Este endereço agora executa outra instalação do mTalk (",
-    ["actual"],
-    ", não ",
-    ["expected"],
-    "). Remova esta conexão e adicione-a novamente."
-  ],
   "28192f6efe135731": "Tentar novamente sobrecargas do provedor",
+  "fbf4be49525f669e": "Tentar novamente automaticamente as sobrecargas do provedor nos horários abaixo. A nova tentativa continua neste servidor enquanto o Velo está fechado.",
   "c35dbba3b342ab3b": ["Não está em ", ["machine"]],
-  "8936cf6f5374578d": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O mTalk não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
   "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
   "26ae99e654c28a70": "Esta máquina",
   "9e6a8bbcdda1e063": ["Uma mudança para ", ["machine"], " já está aguardando."],
@@ -14565,7 +14604,6 @@
   "2b08b246866e2591": ["Sem verificação ", ["failed"]],
   "adb2fcd66efeadc6": "Expandir",
   "26cc7c4b65595117": "Desative a Barra lateral sem graça em Labs para ver a seção Trabalhando.",
-  "e40aa4387071155f": "Essas threads e as threads arquivadas são excluídas do mTalk. As sessões do provedor são mantidas.",
   "03b14f64e7e3c42c": "Fim da janela de novas tentativas",
   "c8736e3e59638471": "Tubo de ensaio",
   "8a69b50605f341b7": "Coletor preferido; outros Macs conectados assumem quando ele está indisponível.",
@@ -14599,14 +14637,12 @@
   "175948416284284c": "CLI · Não conectado",
   "fe4d7cc5e6043c9d": "Apenas a conversa é movida. Os arquivos desta pasta permanecem nesta máquina. Esta cópia fica somente leitura.",
   "05216c3e89162c2b": "O repositório está lá",
-  "26dc4a4d768a051a": ["mTalk em ", ["host"]],
   "46030495f4878aad": "Manual or QR pairing",
   "146520b52fc8d0d7": "Sem leitura",
   "c5eeb70175e6c20a": "Redefinir para automático",
   "c4c8b5aab3fd01ec": "Included",
   "65627697e643097f": "Hub routing priority",
   "3a13323fd1a83450": "A fila mudou. Nenhum link foi copiado.",
-  "e324792618bcb052": "Este prompt tinha apenas caracteres ocultos e pode ser malicioso. O mTalk não o abriu.",
   "21d5bc7c0f5169c7": ["Clonando ", ["percent"], "% · ", ["machine"]],
   "3c4875cc1b78c41b": "Connecting fleet…",
   "0dc9300f04d93351": "Auto · apenas modelos pequenos do plano",
@@ -14620,9 +14656,6 @@
     ["timeLeft"],
     "% da janela restante"
   ],
-  "761b55058582ae46": ["Verifique se ", ["host"], " está ativo e com o mTalk em execução."],
-  "aa8fa41e016fd213": ["O túnel funciona, mas o mTalk em ", ["host"], " não respondeu"],
-  "2647dcfe9ba03e6e": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta mTalk home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "05ca049054aeb614": "Roteamento",
   "57d74bc31fa71210": [
     [
@@ -14633,10 +14666,6 @@
         "other": ["Também aberto em ", ["count"], " outras conversas"]
       }
     ]
-  ],
-  "2ded69de47213dc4": [
-    ["device"],
-    " connected. If this was not you, remove it in Settings → Access in mTalk on that computer."
   ],
   "4514acf730547a8e": "Rótulo (opcional)",
   "bba2028df2049381": "Nenhuma fonte de uso configurada",
@@ -14659,17 +14688,11 @@
   "bcec195b968831a6": "mTalk Mobile",
   "b60b1077581bbc65": "Custom GitHub App",
   "86e4610e4992f0fb": "Sem host de uso",
-  "3db4ee7c63081e7e": "Quando o app falha ou encontra um erro, ele envia a mensagem de erro, o stack trace, a versão do app e o modelo e a versão do sistema do dispositivo à equipe do mTalk. Cada inicialização também envia os tempos de inicialização. Os relatórios levam um ID aleatório desta instalação.",
   "b35f3e01cce70c76": "Redefinir",
   "7736542f212e609d": ["Clona em ", ["path"]],
   "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "cef3a9cf24a5aa9a": "Cérebro",
   "6978ab80f6061671": "Tente novamente manualmente ou programe uma nova tentativa durante a noite.",
-  "8c7d2b4fb89f62eb": [
-    "Restam ",
-    ["free"],
-    " onde o mTalk guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
-  ],
   "d303b914d0d35758": "Tentar novamente manualmente.",
   "b3b87fb870e58948": "Desafixar",
   "1b81b5020415a27d": [
@@ -14684,15 +14707,10 @@
     ["failed"],
     " falharam."
   ],
-  "7e1a02407ad13f41": "mTalk, Threads",
   "8a135e63b19b5636": "Configurações",
   "9d8661ea115638b2": ["Roda em ", ["machine"]],
   "1ef3233c9876d899": "Detectado neste Mac",
   "c1b00df2e8be727a": "Entre com a conta que você selecionou neste hub.",
-  "0cd9b4b2948de147": [
-    ["device"],
-    " connected. If this was not you, remove it in Settings → Access in mTalk on each computer."
-  ],
   "b60b78635bffafaa": ["Em ", ["time"], " · ", ["mac"], " inacessível desde ", ["since"]],
   "c0bac6d4c016c655": "Sua próxima mensagem move apenas a conversa e executa lá. Os arquivos desta pasta permanecem nesta máquina. Esta cópia fica somente leitura.",
   "936c9f9cdae5c3b3": "Add tier",
@@ -14738,11 +14756,6 @@
   "f49d6ba6c406a5f7": "Vermelho",
   "ad0bd1137897497a": ["Desativar ", ["name"], " em ", ["hub"], "?"],
   "fcd608ad734737d9": "Falha ao atualizar o ícone do projeto",
-  "ee9a8f572bb097a2": [
-    "O mTalk em ",
-    ["host"],
-    " não aceitou o login deste dispositivo. Tente novamente ou saia do T3 Connect e faça login novamente."
-  ],
   "d4f151e4e21046b0": "Differs from fleet",
   "057cdd8d06fb33e1": [
     [
@@ -14756,11 +14769,9 @@
   ],
   "aac13e88a6b87131": "Fleet",
   "ccc3d1ee721610e0": "Por 1M de tokens",
-  "7185ebb9e32db090": ["Verifique se o mTalk está em execução em ", ["host"], "."],
   "98db1f0083009071": "Raio",
   "d4c8d6035c7d244a": ["Remover ", ["name"], " de ", ["hub"], "?"],
   "7994d267536a0f7b": "Índigo",
-  "51224bf39be45c26": "Atualize o mTalk para transcrever em um ambiente.",
   "1f2585e46c62f08e": "Status do gate de revisão indisponível",
   "612422654aeeb8a6": [["machine"], ": Saved locally; waiting to sync (", ["error"], ")."],
   "176ccb646e34d414": "Ler de um arquivo neste Mac",
@@ -14785,20 +14796,15 @@
   "5e2b9aa7731e10fc": "Saved on this Mac only",
   "7e9756c206a36d27": "Local only",
   "2871b7d1037431d6": "Baixado · Funciona mais devagar neste dispositivo",
-  "bc2aa0247429f965": [
-    "Quando o app se conecta a um computador pelo ",
-    ["product"],
-    ", ele envia à equipe do mTalk quanto tempo cada etapa levou, o tipo de erro, um ID desta sessão do app e a versão do app. Os traces nunca incluem suas conversas, prompts ou código."
-  ],
   "96cdfb81feedffda": ["Gate bloqueado: ", ["reason"]],
   "e107903826a07521": "Nunca sincronizado",
   "4e7bd9c54634315a": "Pronto. Atualize se a lista ainda não foi atualizada.",
   "2692cb4cd2e746cf": "Editar Macs",
   "879a0292ebec226d": "Quando você pede, vê um breve relatório para sua aprovação. Os relatórios ficam na máquina host.",
+  "218b3310204e0d73": "Os agentes também registram por conta própria os problemas que encontram no Velo.",
   "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
   "3536211e16662d06": "Requer um dispositivo mais novo",
   "e36e6f5a7af9948d": ["Reconectando a ", ["machine"]],
-  "140d294a5acdf408": "Your mTalk App",
   "533066663574a1fd": "Verificar espaço de trabalho",
   "3a4f0d38a64957fc": [
     "Ausente em ",
@@ -14824,7 +14830,6 @@
     ]
   ],
   "9bad67e184936fd6": "Por dia",
-  "51db523389830c6b": "Atualize o servidor do mTalk do ambiente para navegar pelas issues.",
   "c3634a39f8c033a6": "Revogar",
   "fffe0c4762768026": "Redefinir tudo",
   "87fb3f6be3f8e816": ["Revogar a aprovação de ", ["tool"]],

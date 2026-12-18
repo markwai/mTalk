@@ -840,7 +840,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           if (input.projectId === MTALK_APP_PROJECT_ID) {
             return yield* new OrchestratorMcpFailure({
               code: "invalid_request",
-              message: "Your mTalk App cannot receive moved threads.",
+              message: "Your Velo App cannot receive moved threads.",
             });
           }
           project = yield* projects

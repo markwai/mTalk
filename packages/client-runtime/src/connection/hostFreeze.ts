@@ -33,6 +33,6 @@ export function hostFreezeNotice(
               },
             )}).`,
           )
-        : resolve(msg`mTalk on ${{ host: hostLabel }} was too busy to answer.`),
+        : resolve(msg`Velo on ${{ host: hostLabel }} was too busy to answer.`),
   };
 }

@@ -398,7 +398,7 @@ function RecentChangesList(props: {
   );
 }
 
-/** Settings → Your mTalk App → Recent changes on one machine, with Undo (A9). */
+/** Settings → Your Velo App → Recent changes on one machine, with Undo (A9). */
 export function MtalkRecentChangesRouteScreen({
   route,
 }: StaticScreenProps<{ readonly environmentId?: EnvironmentId } | undefined>) {
@@ -423,7 +423,7 @@ export function MtalkRecentChangesRouteScreen({
       >
         {environmentId === null ? (
           <Text className="px-1 text-sm text-foreground-muted">
-            <T>Connect a machine running an mTalk that includes Your mTalk App.</T>
+            <T>Connect a machine running a Velo that includes Your Velo App.</T>
           </Text>
         ) : (
           <>

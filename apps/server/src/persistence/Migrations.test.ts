@@ -150,7 +150,7 @@ describe("runMigrations", () => {
   );
 
   it.effect.each([134, 148])(
-    "upgrades an mTalk database that recorded the overload index as migration %s",
+    "upgrades a Velo database that recorded the overload index as migration %s",
     (movedId) =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;

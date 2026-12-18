@@ -38,7 +38,12 @@ const FTS_BYTES = `192 + length(CAST(json_array(f.title, f.text, f.project_title
 
 export const DEFAULT_MAX_MIRROR_BYTES = 2 * 1024 * 1024 * 1024;
 export const DEFAULT_SYNC_INTERVAL_SECONDS = 60;
-export const DEFAULT_CLONE_ROOT = "~/mTalk";
+export const DEFAULT_CLONE_ROOT = "~/Velo";
+export const LEGACY_CLONE_ROOT = "~/mTalk";
+export const resolveDefaultCloneRoot = (legacyRootExists: boolean) =>
+  legacyRootExists ? LEGACY_CLONE_ROOT : DEFAULT_CLONE_ROOT;
+export const defaultCloneRoot = (homeDir = NodeOS.homedir()) =>
+  resolveDefaultCloneRoot(NodeFS.existsSync(NodePath.join(homeDir, "mTalk")));
 
 export const DEFAULT_FLEET_CONFIG: FleetConfig = {
   maxMirrorBytes: DEFAULT_MAX_MIRROR_BYTES,
@@ -109,9 +114,11 @@ function legacyFeedCursor(
 export class FleetIndexDb {
   readonly dbPath: string;
   readonly #db: NodeSqlite.DatabaseSync;
+  readonly #defaultCloneRoot: string;
 
-  constructor(dbPath: string) {
+  constructor(dbPath: string, options?: { readonly defaultCloneRoot?: string }) {
     this.dbPath = dbPath;
+    this.#defaultCloneRoot = options?.defaultCloneRoot ?? DEFAULT_CLONE_ROOT;
     if (dbPath !== ":memory:") {
       NodeFS.mkdirSync(NodePath.dirname(dbPath), { recursive: true });
     }
@@ -370,7 +377,8 @@ export class FleetIndexDb {
     const row = this.#db
       .prepare("SELECT value_json FROM fleet_config WHERE key = 'config'")
       .get() as { value_json?: string } | undefined;
-    if (!row?.value_json) return { ...DEFAULT_FLEET_CONFIG };
+    if (!row?.value_json)
+      return { ...DEFAULT_FLEET_CONFIG, defaultCloneRoot: this.#defaultCloneRoot };
     try {
       // Older rows also carry `mirrorRole`; the search host replaced it, so it is ignored.
       const parsed = JSON.parse(row.value_json) as Partial<FleetConfig>;
@@ -382,7 +390,7 @@ export class FleetIndexDb {
         defaultCloneRoot:
           typeof parsed.defaultCloneRoot === "string" && parsed.defaultCloneRoot.trim().length > 0
             ? parsed.defaultCloneRoot.trim()
-            : DEFAULT_CLONE_ROOT,
+            : this.#defaultCloneRoot,
         syncIntervalSeconds:
           typeof parsed.syncIntervalSeconds === "number" && parsed.syncIntervalSeconds >= 0
             ? parsed.syncIntervalSeconds
@@ -390,7 +398,7 @@ export class FleetIndexDb {
         repoOverrides: Array.isArray(parsed.repoOverrides) ? parsed.repoOverrides : [],
       };
     } catch {
-      return { ...DEFAULT_FLEET_CONFIG };
+      return { ...DEFAULT_FLEET_CONFIG, defaultCloneRoot: this.#defaultCloneRoot };
     }
   }
 

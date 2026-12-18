@@ -193,7 +193,7 @@ export function ConnectionsSettings({
   children,
 }: {
   readonly view: "environments" | "access";
-  /** mTalk: fleet panels shown at the end of the Environments page, inside its scroll area. */
+  /** Velo: fleet panels shown at the end of the Environments page, inside its scroll area. */
   readonly children?: ReactNode;
 }) {
   return view === "access" ? (
@@ -1163,7 +1163,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
         {desktopWslState.enabled ? (
           <SettingsRow
             title={gt`WSL only`}
-            description={gt`Run only the WSL backend. mTalk restarts when this changes.`}
+            description={gt`Run only the WSL backend. Velo restarts when this changes.`}
             className="bg-muted/20 pl-7 sm:pl-8"
             control={
               <Switch
@@ -1278,7 +1278,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       title={searchableSetting("network-access").title}
       description={
         serviceAttached
-          ? gt`Connected to the mTalk background service. Manage sharing with mtalk up --lan.`
+          ? gt`Connected to the Velo background service. Manage sharing with mtalk up --lan.`
           : desktopBridge
             ? gt`This connection cannot view or change network exposure.`
             : isLocalBackendNetworkAccessible
@@ -1598,8 +1598,8 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {pendingDesktopServerExposureMode === "network-accessible"
-                    ? gt`Let your other devices connect to mTalk over the network. Pair devices to give them access. mTalk will restart.`
-                    : gt`Devices connected over your local network will disconnect. Existing Tailscale HTTPS tunnels keep working. mTalk will restart.`}
+                    ? gt`Let your other devices connect to Velo over the network. Pair devices to give them access. Velo will restart.`
+                    : gt`Devices connected over your local network will disconnect. Existing Tailscale HTTPS tunnels keep working. Velo will restart.`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -1657,15 +1657,15 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 <AlertDialogDescription>
                   {pendingWslChange?.kind === "disable"
                     ? pendingWslChange.wasWslOnly
-                      ? gt`mTalk will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.`
-                      : gt`The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in mTalk until you re-enable WSL.`
+                      ? gt`Velo will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.`
+                      : gt`The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in Velo until you re-enable WSL.`
                     : pendingWslChange?.kind === "distro"
-                      ? gt`mTalk will restart the WSL backend on the new distro. Sessions still running on the current distro will be interrupted.`
+                      ? gt`Velo will restart the WSL backend on the new distro. Sessions still running on the current distro will be interrupted.`
                       : pendingWslChange?.kind === "enable"
                         ? gt`Run the WSL backend alongside the Windows one, or stop the Windows backend and use only WSL? You can change this later from Settings.`
                         : pendingWslChange?.nextValue
-                          ? gt`mTalk will restart and start only the WSL backend. Your Windows-side projects won't be accessible until you turn this off again.`
-                          : gt`mTalk will restart and bring the Windows backend back up alongside WSL.`}
+                          ? gt`Velo will restart and start only the WSL backend. Your Windows-side projects won't be accessible until you turn this off again.`
+                          : gt`Velo will restart and bring the Windows backend back up alongside WSL.`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -1753,7 +1753,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   <T>Disable Tailscale HTTPS?</T>
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  <T>mTalk will restart the local backend without Tailscale Serve.</T>
+                  <T>Velo will restart the local backend without Tailscale Serve.</T>
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -1794,7 +1794,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 </DialogTitle>
                 <DialogDescription>
                   <T>
-                    mTalk will restart the local backend with Tailscale Serve enabled and ask
+                    Velo will restart the local backend with Tailscale Serve enabled and ask
                     Tailscale to proxy HTTPS traffic to this backend.
                   </T>
                 </DialogDescription>

@@ -413,7 +413,7 @@ export const buildInitialPiProviderSnapshot = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Pi is disabled in mTalk settings.",
+        message: "Pi is disabled in Velo settings.",
       },
     });
   }
@@ -452,7 +452,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Pi is disabled in mTalk settings.",
+        message: "Pi is disabled in Velo settings.",
       },
     });
   }
@@ -530,7 +530,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         version: null,
         status: "error",
         auth: { status: "unknown" },
-        message: "mTalk could not determine the Pi version. Update Pi, then refresh its status.",
+        message: "Velo could not determine the Pi version. Update Pi, then refresh its status.",
       },
     });
   }
@@ -605,7 +605,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         status: "ready",
         auth: { status: "unknown" },
         message:
-          "Pi is available, but mTalk could not refresh its models and commands. The live session will retry startup.",
+          "Pi is available, but Velo could not refresh its models and commands. The live session will retry startup.",
       },
     });
   }

@@ -62,7 +62,7 @@ export class DesktopAppUnreachableError extends Schema.TaggedError<DesktopAppUnr
   },
 ) {
   override get message(): string {
-    return "Could not reach the mTalk desktop app. Start or update the desktop app on this machine, then run `t3 app` again. A running mTalk server is not enough.";
+    return "Could not reach the Velo desktop app. Start or update the desktop app on this machine, then run `t3 app` again. A running Velo server is not enough.";
   }
 }
 
@@ -76,7 +76,7 @@ export class DesktopAppRequestFailedError extends Schema.TaggedError<DesktopAppR
   },
 ) {
   override get message(): string {
-    return `mTalk could not open ${this.workspaceRoot} (${this.code}).`;
+    return `Velo could not open ${this.workspaceRoot} (${this.code}).`;
   }
 }
 
@@ -278,7 +278,7 @@ const runAppCommand = Effect.fn("cli.app")(function* (flags: {
     });
   }
 
-  yield* Console.log(`Opened ${workspaceRoot} in mTalk.`);
+  yield* Console.log(`Opened ${workspaceRoot} in Velo.`);
 });
 
 export const appCommand = Command.make("app", {
@@ -288,6 +288,6 @@ export const appCommand = Command.make("app", {
     Argument.optional,
   ),
 }).pipe(
-  Command.withDescription("Open a project in the running mTalk desktop app."),
+  Command.withDescription("Open a project in the running Velo desktop app."),
   Command.withHandler(runAppCommand),
 );

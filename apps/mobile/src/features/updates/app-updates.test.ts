@@ -32,7 +32,7 @@ function makeUpdateClient(overrides: Partial<AppUpdateClient> = {}): AppUpdateCl
   };
 }
 
-describe("mTalk app updates", () => {
+describe("Velo app updates", () => {
   it("ignores enabled update clients and pending installs", async () => {
     const client = makeUpdateClient();
     const deferral = createAppUpdateDeferral();

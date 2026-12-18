@@ -26,7 +26,7 @@ export function useMtalkAppSettingsRows() {
         id: `MtalkAppAsk:${environmentId}`,
         searchId: "MtalkAppAsk",
         icon: "bubble.left",
-        label: gt`Ask mTalk`,
+        label: gt`Ask Velo`,
         value: label,
         onPress: () => start(project),
       });

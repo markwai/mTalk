@@ -443,8 +443,8 @@ export function linkPairingNotice(
       };
     case "offline":
       return {
-        title: resolve(msg`${{ target }} is not online in mTalk.`),
-        detail: resolve(msg("Start mTalk there, then reconnect to link without a pairing code.")),
+        title: resolve(msg`${{ target }} is not online in Velo.`),
+        detail: resolve(msg("Start Velo there, then reconnect to link without a pairing code.")),
         reconnect: true,
       };
   }

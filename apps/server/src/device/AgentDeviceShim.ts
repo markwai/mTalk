@@ -8,7 +8,7 @@ import * as Path from "effect/Path";
 const SHIM_DIR = "device/bin";
 const TARGETS_DIR = "device/targets";
 const STALE_RUNTIME =
-  "This agent-device command is out of date because mTalk moved or updated its runtime. Call device_open again for a fresh one.";
+  "This agent-device command is out of date because Velo moved or updated its runtime. Call device_open again for a fresh one.";
 
 const quoteShell = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
 
@@ -191,7 +191,7 @@ for (let index = 0; index < args.length; index++) {
 }
 const informational = args.length === 0 || ["help", "--help", "-h", "--version", "version"].includes(args[0]) || options.includes("--help") || options.includes("-h");
 if (!informational && managed.includes(name)) {
-  console.error("mTalk manages this command's connection to the device, so \`" + name + "\` is not available through it.");
+  console.error("Velo manages this command's connection to the device, so \`" + name + "\` is not available through it.");
   process.exit(1);
 }
 if (!informational && name === "device") {
@@ -221,7 +221,7 @@ if (local) {
     socket.once("error", error => resolve(error.code ?? "ERROR"));
   });
   if (failure === "EPERM" || failure === "EACCES") {
-    console.error("This shell cannot reach mTalk's device connection at " + local.host + " (connect " + failure + "): a network sandbox is blocking localhost. Run this command again with network access, outside the sandbox.");
+    console.error("This shell cannot reach Velo's device connection at " + local.host + " (connect " + failure + "): a network sandbox is blocking localhost. Run this command again with network access, outside the sandbox.");
     process.exit(1);
   }
   if (failure) {

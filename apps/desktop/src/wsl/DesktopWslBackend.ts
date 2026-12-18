@@ -128,7 +128,7 @@ export const layer = Layer.effect(
             failure.kind === "incompatible-database" ? recordRefusal(failure.reason) : Effect.void,
           onStateDirOwned: () =>
             recordRefusal(
-              "Another mTalk server is using this distro's mTalk data folder, or an older background service is set up for it. Stop that server or pair with it, or try `mtalk update` in the distro. If the older launcher cannot update, run `mtalk service uninstall` and optionally reinstall with `mtalk service install` from a current CLI in the distro. If `mtalk` is missing or outdated, install or update it from the markwai/mTalk releases, then pass `--base-dir` with the service's mTalk data folder to each command.",
+              "Another Velo server is using this distro's Velo data folder, or an older background service is set up for it. Stop that server or pair with it, or try `mtalk update` in the distro. If the older launcher cannot update, run `mtalk service uninstall` and optionally reinstall with `mtalk service install` from a current CLI in the distro. If `mtalk` is missing or outdated, install or update it from the markwai/mTalk releases, then pass `--base-dir` with the service's Velo data folder to each command.",
             ),
           onReady: () =>
             Ref.set(refusedInstanceRef, Option.none()).pipe(

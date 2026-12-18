@@ -25,7 +25,7 @@ export function AskMtalkButton() {
       <Button size="xs" variant="ghost" disabled title={title} aria-description={title}>
         <MessageSquareIcon className="size-3.5" />
         <span className="max-sm:sr-only">
-          <T>Ask mTalk</T>
+          <T>Ask Velo</T>
         </span>
       </Button>
     );
@@ -35,7 +35,7 @@ export function AskMtalkButton() {
     <Button size="xs" variant="ghost" onClick={() => void start()}>
       <MessageSquareIcon className="size-3.5" />
       <span className="max-sm:sr-only">
-        <T>Ask mTalk</T>
+        <T>Ask Velo</T>
       </span>
     </Button>
   );

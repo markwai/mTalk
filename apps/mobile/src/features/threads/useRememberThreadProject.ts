@@ -14,7 +14,7 @@ export function useRememberThreadProject(project: EnvironmentProject | null) {
   const serverConfig = useEnvironmentServerConfig(project?.environmentId ?? null);
   const environmentId = project?.environmentId;
   const projectId = project?.id;
-  // Like scratch, Your mTalk App never becomes the default project for the next task.
+  // Like scratch, Your Velo App never becomes the default project for the next task.
   const remember =
     project !== null &&
     serverConfig !== null &&

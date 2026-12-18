@@ -190,7 +190,7 @@ it.effect("probes an installed Codex without the server's AppImage runtime", () 
     const h = yield* makeHarness({
       local: { version: "0.156.1" },
       spawner,
-      environment: { APPIMAGE: "/home/ada/T3-Code.AppImage", APPDIR: appDir },
+      environment: { APPIMAGE: "/home/ada/Velo.AppImage", APPDIR: appDir },
     });
     expect((yield* h.installation.resolve()).source).toBe("local");
     expect(probeEnvs).toHaveLength(2);

@@ -23,6 +23,11 @@
   "ece7c59acc26a52f": "Deltas werden aufgelöst",
   "72ff7998c0bc5796": "Dateien werden ausgecheckt",
   "f999afca00c8768e": "Stockt",
+  "dde9414d2ebd6433": [["organization"], " verwaltet die Updates von Velo."],
+  "5e272ac1a2b80b14": [
+    ["organization"],
+    " verwaltet die Updates von Velo. Nur stabile Versionen können installiert werden."
+  ],
   "78f24f0bffc911e5": [["organization"], " beschränkt Threads auf „Beaufsichtigt“."],
   "3d01047596ba4f86": [
     ["organization"],
@@ -56,12 +61,12 @@
     ["organization"],
     " erlaubt keine Worktree-Layout-Befehle von Projekten."
   ],
-  "51ba3a8e380cc2f8": [
-    "Prepare context while the agent works with ",
+  "681c4f1967bec0a6": [
+    "Kontext vorbereiten, während der Agent mit ",
     ["providers"],
-    ". For ",
+    " arbeitet. Für ",
     ["openCode"],
-    ", changes apply the next time mTalk starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+    " werden Änderungen beim nächsten Start des Velo-Servers übernommen. In Codex-Tests sanken die Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
   ],
   "5d32a2f2dc3fa825": "Standard verwenden",
   "9166fb07e13f1ba7": "Wenn du zurückkommst",
@@ -70,6 +75,7 @@
   "173fdc5b4643db9d": "Auf diesem Rechner nicht installiert.",
   "844111bf06abda7b": "Benötigt Zugriff auf den Schlüsselbund, um die Cookies zu lesen.",
   "5200d1e06ba2b6af": "Kein Verschlüsselungsschlüssel in deinem Schlüsselbund. Melde dich einmal in diesem Browser an und versuche es dann erneut.",
+  "02fa59b7c6863a2e": "Gib Velo in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
   "0014fd338f658c7e": "Beende zuerst den Browser, damit seine Cookie-Datenbank gelesen werden kann.",
   "a9c9b92f663fa340": "Der Import aus diesem Browser ist auf dieser Plattform nicht möglich.",
   "d8429a8868b599d8": "Auf den System-Schlüsselbund konnte nicht zugegriffen werden. Stelle sicher, dass der Schlüsselbund deines Desktops läuft und entsperrt ist, und versuche es dann erneut.",
@@ -223,11 +229,11 @@
   "883d489d2c10e9c0": ["Für ", ["machine"], " angenommen"],
   "9438f05ee269d191": "Abgelehnt",
   "d507ee6caf81d7fd": "Geschlossen",
-  "f317d79210683c5e": "macOS can include local agents and their tools in mTalk’s memory total.",
-  "cfe9b8793bc3e450": [
-    "Local agents and their tools use about ",
+  "1c8ff62cdb27038b": "macOS kann lokale Agenten und ihre Tools in Velos Gesamtspeicher einbeziehen.",
+  "b89a8d2c9e3ce37b": [
+    "Lokale Agenten und ihre Tools verwenden etwa ",
     ["usage"],
-    ". macOS can include this in mTalk’s memory total."
+    ". macOS kann dies in Velos Gesamtspeicher einbeziehen."
   ],
   "cd1f04ec5213bc69": ["hat dies als ", ["reason"], " geschlossen"],
   "37e7b53aa3d58048": "hat dies geschlossen",
@@ -2729,15 +2735,27 @@
     ["host"],
     " zu verbinden."
   ],
+  "d02119f5a74caa55": [
+    "Dieser Client benötigt einen neueren Server. Aktualisiere Velo auf ",
+    ["host"],
+    ", um dich zu verbinden."
+  ],
   "061db4286660c980": "Dieses Gerät ist offline",
   "7ada273df5553bca": "Dieses Gerät lädt noch seine T3-Connect-Anmeldung",
   "bc1e9f13486ec3a5": [["host"], " wartet darauf, dass jemand dieses Gerät genehmigt"],
+  "b50e00fe5e52bed5": [["host"], " verwendet eine ältere Velo-Version"],
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
   "7f1fbbeca06af652": [["host"], " ist nicht mit deinem T3-Connect-Konto verknüpft"],
   "a74cb03733de05dd": "T3 Connect hat einen Fehler zurückgegeben",
   "9cb566bb725d2984": ["Der Tunnel von ", ["host"], " wird noch eingerichtet"],
   "57dea97fc7fb406f": ["T3 Connect ist für ", ["host"], " nicht aktiviert"],
   "ec84381209552a7a": ["Der Tunnel von ", ["host"], " ist offline"],
+  "f3ab1b39a3cd8d16": [
+    "Der Tunnel funktioniert, aber Velo auf ",
+    ["host"],
+    " hat nicht geantwortet"
+  ],
+  "1411e55cbff4c123": ["Velo auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
   "1eaee247ae41504e": ["Die Tunneladresse von ", ["host"], " konnte nicht aufgelöst werden"],
   "e10f24b8aaffb6cc": ["Sichere Verbindung zum Tunnel von ", ["host"], " fehlgeschlagen"],
   "89afd6fd3f7e1da0": ["Der Tunnel von ", ["host"], " hat die Verbindung abgelehnt"],
@@ -2752,6 +2770,9 @@
     ["host"],
     " Einstellungen > Freigabe & Zugriff oder führe `t3 connect status` aus."
   ],
+  "923d1510d92f8493": "Verbinde dieses Gerät mit dem Internet. Velo verbindet sich von selbst neu.",
+  "d87f9f4dd7cb2a47": "Warte einen Moment. Velo versucht es von selbst erneut.",
+  "d07e9f82c3830fa3": "Wenn es weiter wartet, lade Velo auf diesem Gerät neu oder starte es neu.",
   "d8acbd125d2486c5": [
     "Öffne auf einem Gerät, das bereits mit ",
     ["host"],
@@ -2771,6 +2792,7 @@
     ["host"],
     " aus."
   ],
+  "3b34cc5b3c689c8c": ["Aktualisiere Velo auf ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Aktiviere automatisches Datum und Uhrzeit auf diesem Gerät und auf ",
     ["host"],
@@ -2782,13 +2804,18 @@
     ["host"],
     " Einstellungen > Freigabe & Zugriff und aktiviere T3 Connect."
   ],
+  "0439b244255f6d7c": "Warte eine Minute. Velo versucht es von selbst erneut.",
+  "415328111cb258cf": "Warte ein paar Minuten. Velo versucht es von selbst erneut.",
   "e3f82d69d5f4af68": "Wenn es weiter fehlschlägt, kopiere die Diagnosedaten und melde den Fehler.",
+  "3436e088bc21758e": ["Stelle sicher, dass ", ["host"], " wach ist und Velo darauf läuft."],
   "39eb7a38b5f05efa": [
     "Ein VPN oder Tailscale-Exit-Node auf ",
     ["host"],
     " kann den Tunnel blockieren (Port 7844). Deaktiviere ihn oder lass den Tunnel zu."
   ],
+  "57385e09f267ef96": ["Öffne Velo auf ", ["host"], " oder starte es neu."],
   "9bf7e48e6694d2cf": ["Stelle sicher, dass ", ["host"], " wach und online ist."],
+  "aa1016a92434f6d9": "Starte Velo auf diesem Gerät neu.",
   "a06bdd94d9a766d7": [
     "Wenn es weiter fehlschlägt, entferne ",
     ["host"],
@@ -2806,9 +2833,11 @@
     ["host"],
     "."
   ],
+  "c2849213e8033647": ["Stelle sicher, dass Velo auf ", ["host"], " läuft."],
   "908211dc25baaa25": "Versuche es erneut. Wenn es weiter fehlschlägt, kopiere die Diagnosedaten.",
   "d794ec1b0592d85a": "Dieses Gerät",
   "febd60fc49e52e52": ["Tunnel von ", ["host"]],
+  "25dc540a2b6d32dc": ["Velo auf ", ["host"]],
   "19525502f7f9d83d": "Ursache",
   "142615b813f083e3": "HTTP-Status",
   "5097e97ca9105f0b": "Versuche",
@@ -2822,6 +2851,13 @@
   "1a0b465bc6ae14a6": [["host"], " hat auf keiner gespeicherten Route geantwortet."],
   "f5ab5f07f6647836": ["Verbindungsprofil ", ["connectionId"], " ist nicht verfügbar."],
   "1b71a62f4551088c": ["Zugangsdaten der Verbindung ", ["connectionId"], " sind nicht verfügbar."],
+  "9ab550cc2b95c856": [
+    "Unter dieser Adresse läuft jetzt eine andere Velo-Installation (",
+    ["actual"],
+    ", nicht ",
+    ["expected"],
+    "). Entferne diese Verbindung und füge sie erneut hinzu."
+  ],
   "6a7eefcdebd51956": "Die Zugangsdaten der Umgebung sind ungültig.",
   "0a923bdf389555ac": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
   "b554ce38015db36b": "Die Umgebung hat die Authentifizierungsanfrage abgelehnt.",
@@ -2843,6 +2879,7 @@
     ],
     ")."
   ],
+  "49cb290eaacdf0b0": ["Velo auf ", ["host"], " war zu beschäftigt, um zu antworten."],
   "8abbb805af80b2a5": "Die Kopplungsdaten sind ungültig.",
   "f0d1a3ad1f6a872f": [
     "Diese Adresse führt zu ",
@@ -2852,6 +2889,12 @@
   "9e0bfb0117e752dd": "Die URL der Umgebung ist ungültig.",
   "78b74c9039fcde9a": "Nur gespeicherte Bearer-Umgebungen können bearbeitet werden.",
   "3aebd53b885b54da": "Die gespeicherten Bearer-Zugangsdaten sind nicht verfügbar.",
+  "275e14abd24aa382": [
+    "Aktualisiere Velo auf ",
+    ["host"],
+    " manuell; es kann sich nicht selbst aktualisieren."
+  ],
+  "8593fcd861133dee": [["host"], " ist nicht mit einer kompatiblen Velo-Version zurückgekommen."],
   "967e098b5f1cd486": "Verfügbar",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Verbinde...",
@@ -3009,6 +3052,7 @@
   "95690dfe04bff138": ["Im Relay ist ein interner Fehler aufgetreten (", ["reason"], ")."],
   "451052f59781a678": "Zeitüberschreitung des Relays vor Abschluss der Anfrage (HTTP 504). Versuche es in ein paar Minuten erneut. Wenn es weiter fehlschlägt, kopiere beim Melden die Trace-ID.",
   "cd1b7f7fe4209f60": ["Das Relay hat unerwartet HTTP ", ["status"], " zurückgegeben."],
+  "eeb8c22b6d264abd": "Eine Weile offline, daher wurde der T3-Connect-Tunnel entfernt. Starte Velo auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
   "2047a3b7ca77f365": "Der DPoP-Nachweisschlüssel des Relays konnte nicht geladen werden.",
   "9516251633488486": "Zeitüberschreitung beim Austausch des DPoP-Zugriffstokens des Relays.",
   "1860144bdea16f13": "Zeitüberschreitung beim Auflisten der Relay-Umgebungen.",
@@ -3403,6 +3447,8 @@
   "94e485621988ab44": ["Pfad: ", ["path"]],
   "ff56417bdb195448": ["Umgebung: ", ["environment"]],
   "d4c2ae84e841347e": ["Dadurch werden ", ["count"], " gruppierte Projekteinträge entfernt."],
+  "394ecadc66d53b8d": "Diese Threads und alle archivierten Threads werden aus Velo gelöscht. Anbietersitzungen bleiben erhalten.",
+  "20ecc8925b827990": "Alle archivierten Threads werden aus Velo gelöscht. Anbietersitzungen bleiben erhalten.",
   "bebcd316dae945d9": "Dadurch werden nur die Projekteinträge entfernt, nicht die Dateien auf der Festplatte.",
   "35dbd4fa0d95b57e": "Andere Einträge in diesem gruppierten Projekt sind nicht betroffen.",
   "0e54bead1984a4c7": "Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -3467,7 +3513,7 @@
     " erneut zu versuchen."
   ],
   "bea831d808c58a30": "Server-Update fehlgeschlagen:",
-  "c04d872b2e17c218": "mTalk-Tools",
+  "d0c73e6d5847fe6b": "Velo-Tools",
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
   "1f18ce565b54190e": [
     [
@@ -3661,6 +3707,7 @@
   "86fd5e56fce46f08": "Konfigurierter Hook",
   "983f531acc51c3c2": "Warum werde ich das gefragt?",
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
+  "9431b5532a72376d": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. Velo kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
   "1c7d050a23500052": [
     [
       "count",
@@ -5742,7 +5789,15 @@
   "b6696b946a92478c": [["name"], " (Setup, beim Erledigen)"],
   "28876a1af0f91aaf": [["name"], " (Setup)"],
   "88cabe9d3d76aa3c": [["name"], " (beim Erledigen)"],
+  "7885313b2d2b8a81": [
+    "Dieser Prompt ist länger als ",
+    ["maxLength"],
+    " Zeichen, daher hat Velo ihn nicht geöffnet."
+  ],
+  "e3655a1a2535ec0d": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. Velo hat ihn nicht geöffnet.",
+  "5d28a90fd4f7bb3b": "Dieser Link verweist auf einen Pull Request, den Velo nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
+  "99fe557dad01a701": "Dieser Link verweist auf ein Repository, das Velo nicht lesen kann.",
   "f6dd82054d2c8b75": [
     "Wenn du stoppst, sendet ",
     ["environment"],
@@ -6225,6 +6280,7 @@
   "6d29eb163aa86dc7": ["Läuft in ", ["duration"], " ab"],
   "33097b99f6ffff3b": "Die Datei ist auf diesem Computer nicht verfügbar.",
   "5e082ee6394012c0": "Datei kann nicht gezogen werden",
+  "d45a8d6a1467f000": "Versionskonflikt. Bringe Client und Server auf dieselbe Velo-Version.",
   "5a9071da109c45cb": "Diese Design-Datei ist kein gültiges JSON.",
   "891e0ec4c7b45484": "VS-Code-Design",
   "a7bcc4ed3e4e3383": "Dieses VS-Code-Design hat keine Farbe „editor.background“, daher lässt sich keine Palette daraus erstellen.",
@@ -6299,6 +6355,13 @@
   "71ef516a6e88d519": "Der DPoP-Nachweisschlüssel konnte nicht geladen werden.",
   "3f9563182b529c14": "Der DPoP-Nachweis konnte nicht signiert werden.",
   "ff1dd4ea3170126c": "Die Verfügbarkeit des Relay-Clients konnte nicht geprüft werden.",
+  "366b5674ede55e49": [
+    "Velo kann den Relay-Client unter ",
+    ["platform"],
+    "-",
+    ["arch"],
+    " nicht automatisch installieren."
+  ],
   "d65253205c9f4a93": "Die Installation des Relay-Clients konnte nicht bestätigt werden.",
   "4a5bb477d80642f2": "Die Installation des Relay-Clients wurde abgebrochen.",
   "a5f4d16e788288fe": "Der Relay-Client konnte nicht installiert werden.",
@@ -6616,6 +6679,7 @@
   "a3bf0c85c10be78d": "Nebenchats können keine Nebenchats starten.",
   "809d0e3585ae77f9": "Subagenten-Threads können keine Nebenchats starten.",
   "2bf8fbd744403f7e": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
+  "d1e1a9c67360cce7": "Aktualisiere den Velo-Server dieser Umgebung, um Nebenchats zu nutzen.",
   "7ce4baaec52762dd": "Kehre zum Hauptfenster zurück, um einen Nebenchat zu starten.",
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
   "48b6684ebd5e0190": "Verfügbar, sobald der Worktree des Threads eingerichtet ist.",
@@ -6682,6 +6746,7 @@
   "7ad1ff3a368cfe88": "Neuer Thread in...",
   "571ffaa4bc0b1432": "Neuer Thread ohne Projekt",
   "9a9813c9ac981d18": "Ein Issue einordnen",
+  "6ee6d8331e90198a": "Ein Agent untersucht ein Problem mit Velo und hilft beim Erstellen eines Issues",
   "f6386ab1adfc0f0a": "Im aktuellen Thread suchen",
   "0a11016604287688": "Auf der Seite im Browser suchen",
   "1e4799a24780496c": "Prompt-Link kopieren",
@@ -6698,6 +6763,7 @@
   "5e80a98bcdfca4b7": "WSL-Ordner öffnen",
   "62b66356b58cb841": "Pull Requests öffnen",
   "6e63446be265174c": "Issues öffnen",
+  "9a96d1c32ad9c3bd": "Velo in einer anderen App verwenden (MCP)",
   "c4a57796810f295b": "Workflows öffnen",
   "cb786d50180baabf": "Nutzung öffnen",
   "43bf8f748f083289": "Nächsten Arbeitsbereich fokussieren",
@@ -7011,6 +7077,7 @@
   "bc426d9d8f686f71": "Noch keine abgeschlossenen Runden.",
   "2c7dd1701c1e4878": "Der Anbieter hat Dateiinhalt ohne Diff aufgezeichnet.",
   "7af7238975f15a8f": "Code wird geladen...",
+  "952b61052625e048": "Velo-Umgebung",
   "0b9f7b7a24d4faf3": ["Rechner, ", ["label"]],
   "6f06b922ea9c03e7": "Rechner nicht in dieser App",
   "ad68fc61081a248e": "Cloud-VM",
@@ -7339,13 +7406,16 @@
   "809d74fd98dd8b0f": "Feature-Branch auschecken & fortfahren",
   "cfb1a85746fe42a4": "Stern wird vergeben…",
   "567b7f461cf778d0": "Danke für den Stern!",
+  "375ab1b9bc57d1ae": "Das hilft Velo wirklich beim Wachsen.",
   "3c5be802ccc64b05": "GitHub öffnen",
+  "1af5633d0884434b": "Gefällt dir Velo?",
   "99020a2649fd8ba8": "Gib uns einen Stern auf GitHub und lass es uns wissen!",
   "0bd1b8f50cb4b363": "Stern auf GitHub",
   "a9c009ddc444e832": "Verwerfen",
   "6df5a5badc04a75a": "Dieser Computer ist aus",
   "ae659281075cedc6": "Kein Computer verbunden",
   "3ad17519c118edf8": "Schalte ihn wieder ein oder verbinde einen anderen Computer.",
+  "7dd4fa0bafc8111e": "Deine Agenten laufen auf deinem Computer. Starte dort zuerst Velo.",
   "0e2f68b7c6915c72": "Umgebungen öffnen",
   "83be7aade7ff6360": "Angemeldet",
   "ec21b232e0eacd4a": "Anmelden",
@@ -7667,6 +7737,7 @@
   "d71dae2d1974f886": ["Drücke ", ["shortcut"], " erneut zum Beenden"],
   "95edd468c7119d8f": "Ansicht konnte nicht wieder geöffnet werden",
   "158a785cabe10dda": "Arbeitsbereichspanel",
+  "2fe889ee4a93087a": "Browservorschauen sind nur in der Velo-Desktop-App verfügbar.",
   "0391227db64b87f9": "Terminals sind nur aus einem Projekt-Thread verfügbar.",
   "102c7f0fb471514a": "Dateien sind nur verfügbar, wenn ein Projekt geöffnet ist.",
   "f50dec606ae09c8d": "Diffs sind nur für Server-Threads in Git-Repositorys verfügbar.",
@@ -7783,6 +7854,11 @@
   "a44c52a5872e5f6a": "Der Update-Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "d301890d58e8e79d": "Die Zwischenablage-API ist beim Kopieren des Neustart-Befehls nicht verfügbar.",
   "2bf4d5fc40e2f0fa": "Der Neustart-Befehl konnte nicht in die Zwischenablage kopiert werden.",
+  "61bbcf0c49ae62b0": [
+    "Die Velo-Desktop-Apps auf ",
+    ["servers"],
+    " aktualisieren? Sie werden auf diesen Rechnern geschlossen und neu gestartet."
+  ],
   "4b615738deb70c94": "Alle aktualisieren",
   "fcd997c4fbc229c5": "Update-Befehl kopiert",
   "8b21f11b7c0996f8": "Neustart-Befehl kopiert",
@@ -7801,6 +7877,11 @@
     "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter t3-Befehl wird dadurch nicht aktualisiert."
   ],
   "bb3c0629dd10fa7b": "Update-Befehl konnte nicht kopiert werden",
+  "58babc5401607298": [
+    "Die Velo-Desktop-App aktualisieren, auf der ",
+    ["serverLabel"],
+    " läuft? Sie wird auf diesem Rechner geschlossen und neu gestartet."
+  ],
   "791034d8f578b489": "Update-Befehl kopieren",
   "e57d9acafee56822": "Neustart-Befehl kopieren",
   "bbcecf4812943489": "Aktualisieren",
@@ -8463,6 +8544,9 @@
   "d8b012879dd4aea8": ["Bildanhang, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Nicht verfügbarer Kontext, ", ["label"]],
   "37f1cbba3275d771": "Diese Installation verwendet die richtige Architektur.",
+  "a50cab89868485ea": "Dieser Mac hat Apple Silicon, aber Velo läuft noch als Intel-Build unter Rosetta. Lade das verfügbare Update herunter, um zum nativen Apple-Silicon-Build zu wechseln.",
+  "d239a3e3446abd7c": "Dieser Mac hat Apple Silicon, aber Velo läuft noch als Intel-Build unter Rosetta. Starte neu, um den heruntergeladenen Apple-Silicon-Build zu installieren.",
+  "84afee476bc6eef2": "Dieser Mac hat Apple Silicon, aber Velo läuft noch als Intel-Build unter Rosetta. Das nächste App-Update ersetzt ihn durch den nativen Apple-Silicon-Build.",
   "58403ab5a809153d": [
     "Update ",
     ["version"],
@@ -8499,6 +8583,12 @@
   "da7dbb06eb0521bc": "Auf dem neuesten Stand",
   "1d45e88138b4a837": "Update bereit zum Herunterladen",
   "f44a122983fb1952": "Update bereit zum Installieren",
+  "245e24dc90aa8650": [
+    "Update ",
+    ["version"],
+    " installieren und Velo neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst."
+  ],
+  "401fd0fcedb41ef6": "Update installieren und Velo neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst.",
   "592fa6b64e637926": "Automatische Updates sind in diesem Build nicht verfügbar.",
   "21f3082feec7a4a3": "Updates nicht verfügbar",
   "785d723afe13e35d": "Nach Updates suchen",
@@ -8630,6 +8720,19 @@
     ["label"],
     ", einen anderen Rechner. Füge ihn stattdessen als eigene Umgebung hinzu."
   ],
+  "757e5433eeb6b512": [
+    ["label"],
+    " verwendet Velo ",
+    ["serverVersion"],
+    ", dieser Desktop aber ",
+    ["appVersion"],
+    ", und der Server konnte die Kopplung nicht annehmen. Starte den T3-Server auf ",
+    ["label"],
+    " neu, damit er ",
+    ["appVersion"],
+    " verwendet, und versuche es dann erneut."
+  ],
+  "8edf811e5e6e6049": "Cloud-Verbindungen sind in Velo nicht verfügbar. Kopple diese Umgebung stattdessen direkt.",
   "1ffd2114f5398807": "Die T3-Connect-Sitzung ist nicht verfügbar.",
   "584160a2f4e6cbc8": [
     "Die primären Anmeldedaten des Desktops konnten nicht geladen werden: ",
@@ -8823,6 +8926,7 @@
     ["error"],
     " Es erscheint in der Seitenleiste, sobald dieser Client aufgeholt hat."
   ],
+  "f0bf8a1dc85f5dc4": "Velo konnte das Projekt nicht hinzufügen.",
   "fb68ae7ea4686b5e": "Verbinde die ausgewählte Umgebung und versuche es erneut.",
   "12c17fc60b42a941": ["Verbinde ", ["environment"], " und versuche es erneut."],
   "03a98c96b3759e56": [["title"], " in der aktuellen Umgebung"],
@@ -8860,6 +8964,7 @@
     ["command"],
     " in einem Terminal auf diesem Rechner aus."
   ],
+  "286a4124ca7dc031": "Velo konnte keinen neuen Thread öffnen.",
   "2154e532c4f5d9e7": "Einordnung wird gestartet…",
   "73a5d7d37a9886ae": "Thread-Aktionen nicht verfügbar",
   "26510fdbb3f18bcb": "Dieser Thread wurde noch nicht geladen.",
@@ -9088,6 +9193,7 @@
     " neu, um die Einstellungen zu ändern."
   ],
   "886648d451e3a22e": "Vorschau nur auf dem Desktop",
+  "3c1797b306e988b6": "Öffne Velo in der Desktop-App, um die App-Vorschau zu nutzen.",
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -9246,6 +9352,16 @@
   ],
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
   "e9f4b93c4ec30453": "Anmeldecode",
+  "cc60e377786c8073": [
+    "Hol dir einen über „Velo in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "t3 auth pairing create"
+    },
+    " auf diesem Rechner."
+  ],
   "49e3cf16b3ac3e5f": "Zugriff",
   "9699d255b374e215": "Was es tun darf",
   "86f5769278f5fa4d": "Über das reine Lesen hinaus kann es Threads starten, Nachrichten senden und Threads stoppen, und keiner davon kann mit mehr als dem gewählten Modus laufen.",
@@ -9993,14 +10109,16 @@
     },
     " kann nicht geladen werden"
   ],
-  "724206d8b81b0055": ["Turn off ", ["server"], " for agents in mTalk"],
+  "75bf7eb1b388d5cc": ["Deaktiviere ", ["server"], " für Agenten in Velo"],
   "247271111f0b1553": ["Bei ", ["server"], " anmelden"],
   "44217ed844aab32e": ["Nicht mehr nach der Anmeldung bei ", ["server"], " fragen"],
   "7833bb766b06f6d4": "Nicht mehr fragen",
   "34866ffe6c166212": "Deaktivieren",
   "f43fa890850a3e27": "Deaktiviert",
   "6e033e6754f40bdd": "Aktivieren",
+  "35e2dab791e7a7a8": "Server aus den eigenen Konfigurationen deiner Agenten. Beim Hinzufügen wird ein Eintrag nach Velo kopiert, ohne ihre Dateien zu ändern.",
   "03266c0790a8be16": ["Bei ", ["server"], " angemeldet"],
+  "462782df64aefedc": [["server"], " braucht eine Anmeldung in Velo"],
   "40444c5493b45927": "Der Agent braucht diese Anmeldung, um den Server zu nutzen. Du schließt sie in deinem Browser ab.",
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
   "2281dc87b05d4a4c": "Anmeldung wird gestartet…",
@@ -10309,10 +10427,13 @@
   "0a390286be34ef82": "Wird gespeichert",
   "aa48b4d278b7fae5": "Wird im Eingabefeld bearbeitet",
   "49414ffb9aed57ab": "Aus der Warteschlange entfernen",
+  "0f7c9322a22bbc07": "Von Velo gesendet",
   "ded43a280aed9f20": "Thread öffnen",
   "7635dd64bbbe10ec": "Automatisierung öffnen",
   "6f0e108a57a89d78": "Pull Requests nicht verfügbar",
+  "7d6814cc15745c77": "Aktualisiere den Velo-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
   "9d4dd7d1d3c2c1bf": "Issues nicht verfügbar",
+  "13435c2c0d0cb8b1": "Aktualisiere den Velo-Server dieser Umgebung, um Issues zu durchsuchen.",
   "d11234c744676a1e": [["label"], " anzeigen"],
   "993dcd04611f9571": "Sicher speichern",
   "c4e024a0269050de": ["Nebenchat „", ["title"], "“ löschen?"],
@@ -10872,6 +10993,7 @@
   "7ac4455553fe632a": "Weiter",
   "dbdefddd97dbdbac": "Thread verschieben",
   "2eb5dc55455e0d27": "(leere Antwort)",
+  "c09742e248d62e8e": "Velo",
   "afe99176d9110617": "Ab dieser Antwort forken",
   "11fc20f20336b19a": "Auf diese Antwort antworten",
   "f6958f38dc87c712": "Ab dieser Antwort forken",
@@ -11074,6 +11196,7 @@
   "75cdbffdefbbae3a": "Ultrafast-Modus an",
   "79c3a186139f8c86": "Fast-Modus an",
   "a772b49a38a3db40": "Was ist schiefgelaufen?",
+  "a0d39e2d6ec0864a": "Der Agent liest hier die Logs und den Quellcode von Velo und fragt nach, bevor er eine Korrektur anwendet oder etwas veröffentlicht.",
   "b29e1856c4aab31f": "Dieser Rechner",
   "275a97b4af3c6482": "Befehl für ein Terminal kopieren",
   "e7588632064e0364": "Kopiert",
@@ -11629,6 +11752,7 @@
   "491887c4084c9d9a": "Server konnte nicht getrennt werden",
   "edf6969e56e3b571": "Trennen fehlgeschlagen.",
   "bc57fdef2cf44507": ["Server ", ["environment"]],
+  "017f664310f66525": "Server",
   "d64269d2c1506700": "Threads dieses Servers ausblenden. Schalte ihn unter Umgebungen wieder ein.",
   "b06850d51cab5711": [["environment"], " wartet darauf, dieses Gerät zu genehmigen"],
   "a6528cf818473317": [["environment"], " verbindet sich neu"],
@@ -11737,6 +11861,19 @@
   "be40f211fbbc30c2": "SSH-Verifizierungsabfrage fehlgeschlagen.",
   "525b4957642458df": "Diese SSH-Verifizierungsabfrage ist abgelaufen. Versuche erneut, dich zu verbinden.",
   "f76ea65218a25f9f": "SSH-Verifizierung erforderlich",
+  "d2b68208fb1f2133": [
+    "Gib das Passwort oder den Verifizierungscode ein, den",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " verlangt. Velo gibt deine Antwort an den lokalen SSH-Prozess weiter und hält sie im Arbeitsspeicher, um sie für diesen Host wiederzuverwenden. Velo schreibt sie nicht auf die Festplatte."
+  ],
   "1c26f62937f27d39": "SSH-Schlüssel können ein Passwort ersetzen, aber dein Server kann trotzdem einen Verifizierungscode verlangen.",
   "542ef10ed251b050": "Zeitüberschreitung beim Faltbefehl.",
   "f3e4e502366e1243": "Faltzustand konnte nicht geändert werden.",
@@ -12146,6 +12283,7 @@
   "b0e67819483ba238": "Erwähnung konnte nicht kopiert werden",
   "95acc5776c80a51d": "Öffne einen Chat für dieses Projekt und versuche es erneut.",
   "da538f16f19de0d3": "Wird geladen…",
+  "b998addf21dc3711": "Velo aktualisieren",
   "4a60f865b23293c1": ["Dateien von ", ["projectName"], " durchsuchen"],
   "2a318dcf1e4415f9": [["error"], " Klicke zum Wiederholen."],
   "2610f6db57c5e312": ["Dateien von ", ["projectName"]],
@@ -12653,6 +12791,7 @@
   "e97ae06dbdd1bb66": "Zugriff",
   "11940688ec3a7047": "Verbinden",
   "f5ccb1b5c018dcf4": "Verbinde dich zuerst mit einer Umgebung.",
+  "d7a47268aadbe90e": "Die Einrichtung von Remote-MCP ist in Velo nicht verfügbar.",
   "3086b6040d9dca6a": "Was kann die App?",
   "b3ef59c48894e675": ["Was darf ", ["app"], " tun?"],
   "d3be0244005cb3ff": "Führt Befehle aus und bearbeitet Dateien, ohne zu fragen",
@@ -12676,6 +12815,7 @@
     " diese Adresse. Jede App braucht trotzdem deine Genehmigung."
   ],
   "0433d09e488ada99": ["Verbinde dich zuerst mit ", ["environment"], "."],
+  "d78984630bc4c36c": ["Velo auf ", ["environment"], " aktualisieren"],
   "77270e69fabec88c": [
     "Dieses Gerät braucht die Berechtigung „Relay anzeigen“ auf ",
     ["environment"],
@@ -12721,6 +12861,14 @@
   "9ec433045537acfc": "Erneut prüfen",
   "88f60e3d23ebcdd8": "T3 Connect wird geprüft…",
   "5492129175e04f8d": "Dein T3-Connect-Konto hat keine Tunnel mehr.",
+  "0886bb8e40f49b9c": [
+    "Starte Velo auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " neu."
+  ],
   "82b53d699f86a160": "Welche App?",
   "9df5ffc1581d2291": "Etwas anderes…",
   "075d29f5f2849178": "Apps, die eine eigene Client-ID verlangen, können sich nicht verbinden.",
@@ -12808,6 +12956,7 @@
   "4c55f95d7bf70897": "Einstellungen konnten nicht gelesen werden",
   "a88b5d1676f9a308": "Verbindung wird noch hergestellt",
   "a57764994115b134": "Deine gespeicherten Einstellungen konnten nicht geladen werden.",
+  "3a630cb59b4ca997": "Velo konnte diesen Arbeitsbereich nicht bestätigen.",
   "cc423ba542c74378": "Neu laden",
   "148cf2b3cf1dc68a": "Die Zwischenablage-API ist beim Kopieren des Anmeldecodes nicht verfügbar.",
   "462408c0af7ee994": "Der Anmeldecode konnte nicht in die Zwischenablage kopiert werden.",
@@ -13027,6 +13176,14 @@
   "41c978af6006ea19": "Weitere Agenten in der ACP Registry",
   "2e2db5059c528f47": "Durchsuchen",
   "53d6f3510e1d2505": "Bring deine Projekte mit",
+  "b66e94eca907b4e2": [
+    "Velo kann deinen ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " Sitzungsverlauf lesen, um die Ordner zu finden, in denen du gearbeitet hast, und ihre Git-Remotes."
+  ],
   "f38cfff76578bff1": "Meine Projekte finden",
   "1c90379ba4454864": "Auch meine Nutzungsstatistiken dieser Agents anzeigen, wofür ihre Anmeldung gelesen werden kann, um Limits abzufragen",
   "2b05cda909713662": [
@@ -13143,6 +13300,7 @@
   ],
   "ea8745cfdf25286d": "Cookies löschen",
   "2f7b5572591cd41e": "Cache leeren",
+  "4846be29c121217a": "Die Vorschau ist nur in der Velo-Desktop-App verfügbar.",
   "4c3c081c81a78125": "Kopple diesen Client erneut mit Vorschauzugriff, um Browservorschauen zu steuern.",
   "62b5ae473fdf126c": [["url"], " aus dem Verlauf entfernen"],
   "88520f583bd9918c": "Details ausblenden",
@@ -13211,6 +13369,7 @@
   "b0a1af4e89b4e8f3": "Das ausgewählte Element konnte nicht erfasst werden",
   "41ac21fdaa637d6d": "Die Anmerkung wurde ohne Screenshot behalten.",
   "9549a160004549ab": "Die Seite wurde nicht geladen. Auswählen ist erst möglich, wenn die Seite gerendert ist",
+  "76da2c9da9ea93ac": "Dieser Tab ist in der Velo-Desktop-App geöffnet.",
   "f106196e1bc1a00a": "Vorschau kann nicht ausgelagert werden",
   "0e3e43dd1a4b9723": "Schwebende Browservorschau",
   "8e68e7854bab1b9f": "Ausgelagerte Vorschau schließen",
@@ -13241,14 +13400,34 @@
   "38227f5b6b4c543f": "Diesen Prompt öffnen",
   "167cf684e9d85641": "Er öffnet sich als Entwurf. Nichts läuft, bevor du auf Senden drückst.",
   "7c0f0bd5e505a698": "Diesen Thread öffnen",
+  "e66c88ee4df5ac3f": "Er öffnet sich in Velo, wenn du mit dem Rechner verbunden bist, auf dem er läuft.",
   "cbc73ea0c2e9b6cb": "Öffnet einen deiner Threads.",
   "368639f5fb5b6e49": ["Pull Request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Repository ", ["repository"]],
   "cd186c9e57ca07aa": ["Modell ", ["model"]],
+  "de3ca0e18400dd30": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Velo hat ",
+          ["count"],
+          " verstecktes Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
+        ],
+        "other": [
+          "Velo hat ",
+          ["count"],
+          " versteckte Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
+        ]
+      }
+    ]
+  ],
   "0dbc4480080a386e": "In der App öffnen",
   "60abb7032bfcfda5": "In der Desktop-App öffnen",
   "74da45ffb53c3ab1": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
   "2053d7c11214c657": "Hier fortfahren",
+  "a93258ce6e66827c": "Velo holen",
   "d2e48075c05360e5": "Meine Auswahl merken",
   "f3498c9e655a4498": [
     "Der Link verlangte ",
@@ -13263,6 +13442,7 @@
     " hier nicht anbietet, daher wird dessen Standardmodell verwendet."
   ],
   "4b20f4873b1cf837": "Keiner deiner Rechner kann gerade einen Thread ohne Projekt starten.",
+  "190d9079e2830211": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere Velo darauf oder klone das Repository über die Befehlspalette.",
   "d15324f768b3e25e": "Das Klonen wurde gestartet, aber das Projekt ist nicht erschienen.",
   "59be9c259fa76f57": [["repository"], " wird geklont"],
   "1fe57bd1a1dcff23": "Öffne diesen Link erneut, wenn das Klonen abgeschlossen ist.",
@@ -14865,6 +15045,7 @@
   "a29603c0eaad2794": "Pull Requests durchsuchen oder label:bug",
   "15ee8bc75c1646fe": "Wähle zuerst einen Pull Request",
   "73b5306b70c02abc": "Pull Requests werden geladen…",
+  "bdb325494c603211": "Aktualisiere deine Velo-Server, um Pull Requests zu durchsuchen.",
   "afacf4f25b6a2a2a": [["error"], " Die zuletzt geladenen Pull Requests werden angezeigt."],
   "0dbb6316a2cd3f42": "Pull Requests werden aktualisiert",
   "46980a32845968e2": "Weitere werden geladen",
@@ -15670,6 +15851,8 @@
   "cd5e05a529847cb4": "Systemeinstellungen konnten nicht geöffnet werden. Versuche „Erlauben“ erneut.",
   "47fc369e9a4a7dd4": "Festplattenvollzugriff",
   "a7d90441942c4c42": ["Cookies von ", ["browser"], " für diesen Import lesen."],
+  "5e29573c234c13f8": "Der Zugriff ist weiterhin erforderlich. Beende Velo und öffne es erneut, falls du ihn gerade erlaubt hast, und wiederhole dann den Import.",
+  "efd7fb805ee92d65": "Falls der Zugriff nach dem Erlauben nicht übernommen wird, beende Velo, öffne es erneut und wiederhole dann den Import.",
   "e4955b221bd7c8ed": "Du hast das Profillimit erreicht. Wähle ein vorhandenes Profil für den Import.",
   "85ad4f28189b521f": "Von",
   "d61bde17529b8cf1": "Nach",
@@ -15745,6 +15928,22 @@
     " ist geöffnet, daher können seine Cookies noch nicht gelesen werden. Beende es und fahre dann fort."
   ],
   "33e46d95a6e43975": "Ich habe es beendet",
+  "d1605ea13a02a8b0": [
+    "Velo die Cookies von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " lesen lassen"
+  ],
+  "c99f21ec880693df": [
+    "Um Cookies aus ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " zu importieren, braucht Velo Festplattenvollzugriff. Aktiviere ihn in den Systemeinstellungen und kehre dann zurück, um den Import abzuschließen. Nach dem Import kannst du ihn wieder entziehen."
+  ],
   "defcbc970d66a405": [
     "Aus ",
     {
@@ -15800,6 +15999,7 @@
   "23c1cb8450787fa4": "Änderungen werden vorbereitet…",
   "e5303c69b96c06dc": "Änderungen prüfen",
   "c2ab637b0bf64772": "Verbindung mit deinem Desktop…",
+  "22c2bb668a5844b4": "Starte Velo neu, um die Einrichtung des Tastenkürzels abzuschließen.",
   "85474a0da7454f91": "Verwende die Tastenkürzel-Einstellungsdatei deines Desktops. Ein eigenes --config oder NIRI_CONFIG kann ihren Ort ändern.",
   "b62fb1454a000d47": "Verwende die Tastenkürzel-Einstellungsdatei deines Desktops. Unter Omarchy verwende deine eigene Bindings-Datei, nicht die Standarddatei.",
   "1fea9b88e86bfcea": ["Sicherung: ", ["path"]],
@@ -15813,8 +16013,10 @@
   "256a718904049152": "Tastenkürzel",
   "8e69f303e7e62311": "Drücke dein Tastenkürzel. Esc bricht ab.",
   "8ab8ef3dc5c9ccbe": "Nur diese Änderungen werden gespeichert. Wir behalten eine Sicherung.",
+  "80bb5cdcffdd172f": "Erlaube Velo, deine Desktop-Einstellungen zu lesen. Du prüfst alle Änderungen hier, bevor sie gespeichert werden.",
   "0f3ce8b38a3b806f": "Fehlerbehebung",
   "b472a7b2482b54bf": "Einstellungsdatei",
+  "1d63152f8c875f28": "Velo liest auch alle Dateien, die diese Datei einbindet.",
   "527020f2ae8b43af": [
     "Verknüpft mit ",
     {
@@ -15827,6 +16029,14 @@
   "e1fcc4b74faaae02": "Tastenkürzel entfernen…",
   "efa55bbb1d3aa45e": "Änderungen prüfen",
   "3e02b74615e20d82": "Manuelle Einrichtung",
+  "5afaeee77ea01a07": [
+    "Deaktiviere die Erfassung in Velo, um sie zu beenden. Entferne die Tastenkombination aus ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", um die Tasten freizugeben."
+  ],
   "4bf700ad94c0c486": "Ich habe das Tastenkürzel hinzugefügt",
   "cfbbe439fd61d6dd": "Zu verbindendes ChatGPT-Konto",
   "b0f535667fb1e651": "ChatGPT neu verbinden",
@@ -15835,6 +16045,7 @@
   "647aa17e2ff223b1": "Verbindung entfernen",
   "182883a609f139c2": "Mit ChatGPT fortfahren",
   "6b9b6ebc5d641bc1": "Dein ChatGPT-Abo ist verbunden",
+  "d9330ccfb712dd19": "Berechtigte Nutzung in Velo läuft über dein ChatGPT-Abo. Verwalte deine geteilte Nutzung und Guthabeneinstellungen in ChatGPT.",
   "9fab133b45263f32": [
     {
       "i": 1,
@@ -15849,6 +16060,12 @@
   "e2965944edd98775": "t3 konnte nicht installiert werden",
   "53d25c6a8148e181": "t3 konnte nicht entfernt werden",
   "c5e4d388ae5d901d": "t3 konnte nicht zu PATH hinzugefügt werden",
+  "a91dfbe71275acce": [
+    "Ein anderes t3 unter ",
+    ["path"],
+    " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von Velo zu verwenden."
+  ],
+  "4d6b1db8c007491d": "Die CLI von Velo als `t3` in jedem Terminal ausführen.",
   "497204e7b2dfae2d": [
     "Installiert unter ",
     ["path"],
@@ -15962,6 +16179,8 @@
   "2d911c334e9f2a0d": "Codex wird geprüft.",
   "cbbe7293960a5d6f": ["Verwendet dein installiertes Codex · v", ["version"], "."],
   "ce84e0c74d921247": "Verwendet dein installiertes Codex.",
+  "8b0aab3b1d05ca48": "Verwaltet von Velo.",
+  "67fd93350e332262": "Velo lädt Codex für dich herunter und verwaltet es.",
   "66f98835467ce801": "Anmeldung wird abgeschlossen...",
   "222f13f4adfb81ed": ["Fahre bei OpenAI als ", ["email"], " fort."],
   "ba40572040ee5f0f": "Schließe die Anmeldung in deinem Browser ab.",
@@ -15982,6 +16201,7 @@
   "06356117a40f80ea": "Konto neu verbinden",
   "564d9e9e3de4ea8d": "Der Einrichtungsstatus von Codex konnte nicht gelesen werden. Verbinde dich neu und versuche es erneut.",
   "9a12ec418f919ea5": "Programmpfad",
+  "192d9643f5c77e58": "Von Velo ausgewählt.",
   "5154ad8f04662671": "Codex-Programmpfad",
   "3dade534f028d632": "Laufzeitpfad konnte nicht gelesen werden",
   "9fe8ab688d5a67b8": "CODEX_HOME-Pfad",
@@ -16003,6 +16223,7 @@
     },
     "."
   ],
+  "78ae5bec8c62b981": "Wenn die Anmeldung nicht zu Velo zurückkehrt, füge die URL der letzten localhost-Seite ein.",
   "90f46dbf8782cfde": "Verbinden",
   "2c2103f711ffceb5": "Anmeldung im Browser versuchen",
   "f2400365e53495c3": "Andere Verbindungswege",
@@ -16146,6 +16367,7 @@
   "4b3ae2362abf9fda": "WSL-Backend",
   "40054beb65cb31c5": "(Standard)",
   "d239ed7c6e542da6": "Nur WSL",
+  "539234fb4688c8d6": "Nur das WSL-Backend ausführen. Velo startet neu, wenn sich dies ändert.",
   "ba3bf51fa2a6ae22": "Nur WSL ausführen",
   "6a8d63ab52d247dd": "Tailscale Serve verwenden, um dieses Backend über eine MagicDNS-HTTPS-URL freizugeben.",
   "98d6a6eacdf5ff2b": "Tailscale HTTPS aktivieren",
@@ -16157,6 +16379,7 @@
   ],
   "366db3049be070cc": "Auf allen Schnittstellen freigegeben.",
   "e296d3b314d1ec4c": "Auf diesen Rechner beschränkt.",
+  "f29de0527cb41d7d": "Mit dem Velo-Hintergrunddienst verbunden. Verwalte die Freigabe mit mtalk up --lan.",
   "792ac45bbfe850bd": "Diese Verbindung kann die Netzwerkfreigabe weder anzeigen noch ändern.",
   "95fdc73f6ac30759": "Der Remote-Zugriff ist bereits konfiguriert. Ändere die Netzwerkfreigabe dort, wo der Server gestartet wird.",
   "a85d67300d52c648": "Nur dieser Rechner kann sich verbinden. Starte mit einem Nicht-Loopback-Host neu, um Remote-Kopplung zu ermöglichen.",
@@ -16172,6 +16395,8 @@
   "a353886ba6693ab7": "Autorisierte Clients",
   "320abbac2c297ca3": "Netzwerkzugriff aktivieren?",
   "e3f8e8aa11137a18": "Netzwerkzugriff deaktivieren?",
+  "ea1dd322d98b0c15": "Lass deine anderen Geräte sich über das Netzwerk mit Velo verbinden. Kopple Geräte, um ihnen Zugriff zu geben. Velo wird neu gestartet.",
+  "a6dcba4bc4beeb2e": "Über dein lokales Netzwerk verbundene Geräte werden getrennt. Bestehende Tailscale HTTPS-Tunnel funktionieren weiter. Velo wird neu gestartet.",
   "cbe80eca0e698d0a": "Neu starten und aktivieren",
   "2628614d596fcd69": "Neu starten und deaktivieren",
   "a2d5eb6f5a1d67ea": "WSL deaktivieren und zu Windows zurückwechseln?",
@@ -16180,7 +16405,12 @@
   "25514bc3306419ab": "WSL-Backend starten",
   "05274816cd0b8669": "Nur das WSL-Backend ausführen?",
   "c3e67c8230a47a12": "Windows-Backend wieder aktivieren?",
+  "0fd36cdb81d10e11": "Velo startet mit dem Windows-Backend neu. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution und sind wieder verfügbar, wenn du WSL erneut aktivierst.",
+  "7fea416e2e27e21f": "Das WSL-Backend wird gestoppt. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution, sind in Velo aber nicht verfügbar, bis du WSL erneut aktivierst.",
+  "d505e8dcca35d002": "Velo startet das WSL-Backend mit der neuen Distribution neu. Sitzungen, die noch in der aktuellen Distribution laufen, werden unterbrochen.",
   "bf5ef5a44a36a059": "Das WSL-Backend neben dem Windows-Backend ausführen oder das Windows-Backend stoppen und nur WSL verwenden? Du kannst das später in den Einstellungen ändern.",
+  "01cfbcc32c856fd7": "Velo startet neu und startet nur das WSL-Backend. Deine Projekte auf der Windows-Seite sind nicht zugänglich, bis du dies wieder ausschaltest.",
+  "76f1e23115415f90": "Velo startet neu und bringt das Windows-Backend neben WSL wieder hoch.",
   "033c5775e5fb5b00": "Nur WSL verwenden",
   "c920939b5c6dd8af": "Beide Backends ausführen",
   "81c78109f4ae0e38": "Zu Windows wechseln",
@@ -16210,8 +16440,10 @@
   "5efa21c55ba2ac54": "Diese Verbindung kann Zugriffslinks erstellen, aber keine autorisierten Clients anzeigen.",
   "40335d08877bc746": "Wird angewendet…",
   "84fc63fcbcce915e": "Tailscale HTTPS deaktivieren?",
+  "9b628c43e5720424": "Velo startet das lokale Backend ohne Tailscale Serve neu.",
   "336b538d6e55ed78": "Wird neu gestartet…",
   "cd7ad8d91a063d09": "Tailscale HTTPS einrichten?",
+  "45dea1404c39c8e4": "Velo startet das lokale Backend mit aktiviertem Tailscale Serve neu und bittet Tailscale, HTTPS-Verkehr an dieses Backend weiterzuleiten.",
   "2a0148ea9068a814": "HTTPS-Port",
   "7f4f2ba57d3d1c76": "Gib einen Port von 1 bis 65535 ein.",
   "82af9c66caf2f40c": "HTTPS-Endpunkt",
@@ -16243,7 +16475,13 @@
   "60edca873aeab5aa": "Diese Datenbanken belegen noch Speicher, der durch die Verlaufsbereinigung frei wurde. Führe den Befehl auf jedem Rechner aus, um ihn zurückzugewinnen. Dabei wird der Hintergrunddienst neu gestartet. Beende zuerst die Desktop-App, falls sie die Umgebung hostet.",
   "63e94f9165c2d8be": [["amount"], " auf ", ["environment"]],
   "5e566004b35a229c": [["amount"], " auf ", ["environment"], " wird zurückgewonnen"],
+  "9b03cc3138c6c923": [
+    "Velo wird dort neu gestartet und ist in etwa ",
+    ["minutes"],
+    " Min. wieder da."
+  ],
   "891e6a0042a5823d": ["Speicher auf ", ["environment"], " konnte nicht zurückgewonnen werden"],
+  "a0f898a8168c8a3b": ["Startet Velo dort neu. Es ist etwa ", ["minutes"], " Min. offline."],
   "127d03b4d22e1c7e": ["Der letzte Versuch ist fehlgeschlagen: ", ["reason"]],
   "2b083cdcf213ce2f": "Zurückgewinnen",
   "32441d85d8403ba4": "Befehl kopieren",
@@ -16258,6 +16496,19 @@
       "v": "v"
     },
     " zurückgewinnen?"
+  ],
+  "52bcac159c48f036": [
+    "Velo auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wird beendet, baut seine Datenbank neu auf und startet erneut. Es ist etwa ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " Min. offline. Laufende Agenten werden beim Neustart beendet."
   ],
   "c56b618d212bf018": "Neu starten und zurückgewinnen",
   "2f712bd044f73b7d": "Umgebungen werden geprüft…",
@@ -16856,6 +17107,9 @@
   "82af8a0e0d14fc69": "Benutzerdefinierte Such-URL",
   "31d7676b713825e4": "Setze %s an die Stelle der Suchbegriffe.",
   "a34a786b38317a5a": "Gib eine http- oder https-URL mit %s ein. Bis dahin wird DuckDuckGo verwendet.",
+  "884aa2d8958a6e2c": "Ein Klick auf einen Pull-Request-Link öffnet ihn in Velo. Schalte das aus, um Pull-Request-Links wie andere Links bei deinem Git-Host zu öffnen.",
+  "fbe0a9de30c6b643": "Pull Requests in Velo öffnen auf Standard zurücksetzen",
+  "18ef45bd58e3fce8": "Pull Requests in Velo öffnen",
   "62017ef7b25bf4cd": "Geräteeinstellungen nicht in allen Umgebungen gespeichert",
   "1fa14cc049b3d8bc": [["environments"], " konnte nicht aktualisiert werden."],
   "b54d5742ca89d371": "Aktualisieren",
@@ -17079,6 +17333,7 @@
   "0d1271defa812dae": "keybindings.json öffnen",
   "ba861fd9cbf4595e": "Verbinde eine Umgebung, um Tastenkürzel zu ändern.",
   "d2579ef5c9a5da83": "Diese Verbindung kann Tastenkürzel anzeigen, aber nicht ändern.",
+  "7a9ecab35eb6c06d": "Velo erkennt diese Bedingung noch nicht. Sie kann trotzdem gespeichert werden, greift aber möglicherweise nicht, sofern die Laufzeit sie nicht bereitstellt.",
   "be1f3ea0fa490562": "Wenn beide Bedingungen zutreffen können, gewinnt die zuletzt passende Zuweisung.",
   "bc73d7a0c9ccc021": "Korrigiere den Ausdruck oben, um visuell weiterzubearbeiten.",
   "7189314b73d9fe61": "Nicht zugewiesen",
@@ -17101,6 +17356,7 @@
   "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
   "0fe6e693462795bc": "beta thread gruppe tönung farbe hintergrund hervorhebung seitenleiste tint colour background",
   "8d64869059ad6f90": "Gastlinks",
+  "026b5d679538f9a5": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des Velo-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
   "1c1929d5704758d3": "Verknüpfte Umgebungen",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "Wie viele übersprungene Läufe jeder Workflow in seinem Verlauf behält. Ältere übersprungene Läufe werden gelöscht; Läufe, die etwas getan haben, bleiben immer erhalten.",
@@ -17110,8 +17366,10 @@
   "8c876bf61f962449": "Nach einer Runde eine vorhergesagte nächste Nachricht im leeren Eingabefeld anzeigen, sofern der Anbieter das unterstützt. Im Web und auf dem Desktop übernimmt Tab sie, auf Mobilgeräten die Leertaste. Jede ist eine zusätzliche gecachte Anfrage in deinem Tarif. Offene Threads übernehmen eine Änderung eventuell erst nach einem Neustart.",
   "ab8c13ed56c1c28b": "Nächsten Prompt vorschlagen",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
+  "1ca312df9e72c47f": "Agenten erreichen HTTP-MCP-Server über Velo, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
   "889c35cc22f62748": "MCP-Gateway",
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
+  "f5d42b5cebebb4a5": "Auf einem Mac neue Worktrees aus einem im Velo-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
   "c883c4e2a030429c": "Die ausgewählten Rechner verwenden unterschiedliche Modi für Agenten-Feedback.",
   "81db114dcfa23e26": "Agenten-Feedback",
@@ -17124,6 +17382,24 @@
       "c": "Freigabe & Zugriff"
     },
     ". Beim Ausschalten werden alle Gastlinks beendet."
+  ],
+  "2fe7076c7094e4f2": [
+    "Lass den Gerätebereich Simulatoren und Emulatoren aus deinem eigenen",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Simlock"
+    },
+    "-",
+    "Pool leihen, hinzugefügt unter",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Geräte"
+    },
+    ". Eine Alpha-Version, die sich ändern oder kaputtgehen kann. Velo installiert Simlock nie."
   ],
   "3836976622328d61": "Was Agenten von hier dort tun dürfen",
   "b20c269e7ad96f42": "Ein Agent bekommt dort nie mehr Zugriff als sein eigener Modus hier. Unterhalb von Vollzugriff kann er nur Threads ändern, die diese Verknüpfung gestartet hat, nicht die eigenen Threads, Projekte oder Einstellungen dieses Rechners.",
@@ -17210,6 +17486,7 @@
   "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
   "6ae265d3fb660da8": "Verknüpfte Umgebungen konnten nicht geladen werden",
   "0b6c86f601844b68": "Keine verknüpften Umgebungen",
+  "468785ab96e58f98": "Verknüpfe einen anderen Rechner mit Velo, etwa einen VPS, damit Agenten hier dort Threads starten und steuern können.",
   "193ef0f7d070bed2": [["via"], " konnte keinen Kopplungscode von ", ["target"], " abrufen"],
   "bd3cdefd7c725f7f": "Gib stattdessen die Adresse und einen Kopplungscode von dort ein.",
   "0e731b3862330fb5": "Umgebung konnte nicht verknüpft werden",
@@ -17255,19 +17532,25 @@
   "0437f14dc850d81d": ["Lastpräferenz für ", ["environment"]],
   "a49a651079f9664d": "Neue Threads in gemeinsamen Projekten starten auf dem Rechner mit der meisten freien CPU und dem meisten freien Speicher, gewichtet nach der Präferenz jedes Rechners.",
   "eee9cceb562f819c": "Diese Einstellung konnte nicht geändert werden.",
+  "a4add0e8a79af58f": "Agenten auf diesem Computer ausführen. Ausschalten, um Velo nur mit Remote-Umgebungen zu nutzen.",
   "6dae9abc78e31699": "Ausgeschaltet. Agenten laufen nur in Remote-Umgebungen.",
   "c876a52d35e9bda6": "Lokale Umgebung",
   "98f22d2462790e6b": "Lokale Umgebung ausschalten?",
   "b0923967c1b81c03": "Lokale Umgebung einschalten?",
+  "fe123c5147a1da5f": "Velo startet neu, ohne einen Server auf diesem Computer auszuführen. Hier laufende Agenten und Terminals werden beendet, und andere Geräte können sich nicht mehr mit diesem Computer verbinden. Deine Projekte, dein Verlauf und deine Remote-Umgebungen sind nicht betroffen.",
+  "12a11f411bf092fd": "Velo startet neu und führt wieder einen Server auf diesem Computer aus.",
   "ad4c0dc7cb149010": "Neu starten und ausschalten",
   "6cf55bab5d92fa90": "Neu starten und einschalten",
   "46d479d1b152442f": [["server"], " gespeichert"],
   "d4a54e392cc7b9aa": [["server"], " hinzugefügt"],
   "f59c4eab59b5c8dd": "MCP-Server hinzufügen",
   "d3262164682ff1f5": [["server"], " bearbeiten"],
+  "02fed6b51c8ce387": [["server"], " zu Velo hinzufügen"],
+  "a7cea177a0b6c034": "Wie Velo ihn erreicht",
   "b9c4c7d3dfe7987e": "Client-Registrierung",
   "e97d4e7821636f8b": "Gespeichert. Tippe, um ihn zu ersetzen.",
   "29dd981bf838aad1": "Nur falls der Client eines hat",
+  "79427d87948ec2ed": ["Diese Einstellungen übernimmt Velo nicht: ", ["settings"], "."],
   "be21b2f58d2e4c60": "Header-Name",
   "1894118c5ac15892": "Variablenname",
   "3bcdb4aa83c99ebf": "Wert",
@@ -17275,6 +17558,7 @@
   "9d81377ebcc1ad8c": ["Wert von ", ["name"]],
   "305dbd9eab931373": "Header entfernen",
   "a8f1086a51ee475d": "Variable entfernen",
+  "a1b11b294081ea39": "Jeder Agent erhält ihn über Velo. Die eigene Konfiguration des Agenten bleibt unverändert.",
   "c6441dec648218e1": "Jeder Agent in dieser Umgebung erhält ihn.",
   "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Argumente, eines pro Zeile",
@@ -17294,12 +17578,15 @@
   "8bc4b2121710b2ea": "Client-Registrierung",
   "5f35cdb6701a255d": "Automatisch",
   "503855211a14e0ae": "Manuell",
+  "4f14a8f36bcfefe8": "Nutze einen Client, den du beim Server registriert hast, für Server wie die von Google, bei denen Velo keinen registrieren kann.",
+  "60dc2e6d0c0fb2fe": "Velo registriert selbst einen Client, wenn sich der Server per OAuth anmeldet und das erlaubt.",
   "43c1f0f9ff920a00": "Client-ID",
   "c684ff9c409fc8c0": "Client-Secret",
   "2645be659a9140fb": "Aussteller, falls nicht der des Servers",
   "7cdd2d273988c65d": "Token-Endpunkt, falls nicht unter der Adresse des Ausstellers",
   "ef9d2fa913e924e7": "Dieser MCP-Server existiert nicht mehr.",
   "27b44316eab62b46": "Server hinzufügen",
+  "78c00bb76da4baa4": "Velo hat bereits einen Server mit diesem Namen.",
   "d5ae1220fef464ca": "Verwende Kleinbuchstaben, Ziffern, - und _, beginnend mit einem Buchstaben.",
   "b8f689eb90bde889": "Gib den Befehl ein, der den Server startet.",
   "5997d8db800cf069": "Gib die URL des Servers ein.",
@@ -17481,6 +17768,8 @@
   "6d08f0285e2bbf34": "Ordner hinzufügen",
   "b7820a37d8ff1918": "Repositorys in diesem Ordner gehören zum Projekt, sobald sie dort liegen. Füge einen Ordner hinzu, um eines von woanders einzubinden.",
   "111a44209dc6e701": "Entfernen",
+  "d562dd8090326e4a": "Auf dem iPhone: Öffnen Sie Velo → Umgebung hinzufügen → tippen Sie auf Mit GitHub anmelden → Alle Macs verbinden.",
+  "9ae86a85b6cd2d23": "Verlorenen oder gestohlenen Mac? Entfernen Sie ihn hier oder von Ihrem Telefon, widerrufen Sie dann die Velo-GitHub-App auf GitHub und melden Sie sich auf Ihren verbleibenden Macs und Ihrem Telefon erneut an.",
   "daafb41c2b3c066f": "In Arbeitsbereichsdatei",
   "2c5c798252f91fdc": "Hinzufügen",
   "7e4d1ce9725c2327": "Verfolge ein Repository oder einen Ordner an beliebiger Stelle auf dem Rechner dieses Projekts.",
@@ -17631,6 +17920,20 @@
   "50c877d9fa8db3ec": "Anmeldelink kopieren",
   "663df6ba60de573b": "Dokumentation öffnen",
   "78a1a02732fc74e8": "Abmelden",
+  "f0d16134f0775896": [
+    "Verwendet Ihr privates",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "Repository als persönliches Flottenverzeichnis, ganz ohne Velo-Server oder -Konten."
+  ],
   "cc3ba9e67fbfaf2b": [
     "Gib den Code",
     " ",
@@ -17800,6 +18103,7 @@
   "49c842ce00271970": "Pfad zur Kiro-CLI-Binärdatei.",
   "8c50f508a32ef536": "Pfad zur Muse-Code-Binärdatei in dieser Umgebung. Melde dich auf diesem Host mit muse login an.",
   "55c5e772a15a272b": "Pfad zur OpenCode-Binärdatei.",
+  "638c55de398eb4da": "Leer lassen, damit Velo den Server bei Bedarf startet.",
   "85ed7d87f9d82e97": "Wird separat auf dem Host gespeichert.",
   "05100e67460b0231": "Pfad zur Binärdatei des Pi-Coding-Agenten.",
   "0cd1d572e8d4d0de": "Zusätzliche CLI-Argumente, die beim Sitzungsstart an pi --mode rpc übergeben werden.",
@@ -17848,6 +18152,7 @@
   "e466d65f3252de93": [["provider"], " konnte nicht aktualisiert werden"],
   "f3d22b20bb1626fd": "Der Update-Befehl des Anbieters konnte nicht gestartet werden.",
   "bf8dc75bfb03ff52": "Anbieterinstanz konnte nicht aktualisiert werden",
+  "81966a384369b3dd": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere Velo dort.",
   "169deb753849aaea": ["Die Anbieterinstanz ", ["provider"], " entfernen?"],
   "c7cbf68c5346e288": "Anbieterinstanz konnte nicht gelöscht werden",
   "e2b388715f77b641": "Anbieter gelöscht, aber verwaltete Dateien sind noch vorhanden",
@@ -17922,6 +18227,7 @@
   "e91d7f236678f00d": ["Pull-Request-Routing für ", ["environment"]],
   "ae4761ddc038b102": "Rechner, denen du hier vertraust, können PR-Daten über den Versionskontrollzugriff des jeweils anderen lesen. Aktiviere es auf beiden Rechnern. „Lesen und handeln“ kann weitergehende Berechtigungen nutzen als der Rechner, dem sie gehören. Gilt nur für dieses Gerät.",
   "add9fe899cdbb545": "Verbinde dich mit dieser Umgebung, um sie umzubenennen.",
+  "0a8fb68896190f3b": "Aktualisiere Velo in dieser Umgebung, um sie umzubenennen.",
   "d9b307729a2ddeaf": "Rechnername",
   "7a5b4572ef7aeae7": "Umgebung umbenennen",
   "5316e9d9a5da0eb9": [["value"], " s"],
@@ -18151,6 +18457,7 @@
   "62af7bbbac72b205": "T3 Connect ist aktiv. Die Erreichbarkeit wurde noch nicht geprüft.",
   "fecead165d17a845": "T3 Connect ist nicht synchron. Diese Umgebung ist nur zum Veröffentlichen der Agentenaktivität verknüpft, daher können sich andere Geräte nicht verbinden. Schalte T3 Connect ein, um das zu reparieren.",
   "96c9afd98d0a44c0": "Diese Umgebung wurde aus T3 Connect entfernt. Führe `t3 connect link` auf dem Host aus, um sie erneut zu verknüpfen.",
+  "6e9c24c5fa50d3c1": "Führe `t3 connect link` auf dem Host aus und starte Velo dort neu.",
   "6e2e0ba1e1976ebf": "Melde dich an, um Aktivität an mobile Benachrichtigungen und Live-Aktivitäten zu senden.",
   "ca17332d83eb1bd3": "Aktivität ohne T3 Connect an mobile Benachrichtigungen und Live-Aktivitäten senden.",
   "d7034d415686736e": "Agentenaktivität an mobile Clients veröffentlichen",
@@ -18278,6 +18585,7 @@
   "4f24fa4f183c947d": "Ungültiges Intervall",
   "20ff7cde5d7004c3": "Gib ein Intervall von mindestens einer Minute ein.",
   "5e234c337a1af33b": "„Einmal“ ist hier nicht verfügbar",
+  "daf410c36aa1f8a1": "Diese Umgebung verwendet eine ältere Version von Velo. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
   "99799e968e7056d2": "Checkout-Pfad ist erforderlich",
   "cab08d42617e77cc": "Gib den Pfad des Checkouts ein, in dem die Aufgabe laufen soll.",
   "e9cb2528597b7ea5": "Geplante Aufgabe konnte nicht gespeichert werden",
@@ -18424,6 +18732,14 @@
   "64f4418aeb64d5dc": "Füge ein 1Password-Konto hinzu und wähle es dann als Quelle einer Anbietervariable.",
   "89f807b5e63060fe": "Kontosichtbarkeit umschalten",
   "c65abbd37077ac5b": ["Nicht unterstützter Anbieter (", ["kind"], ")"],
+  "44adafa8f51b0bb6": [
+    "Aktualisiere Velo auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", um seine Geheimnisanbieter zu verwalten."
+  ],
   "13d4f258e93f1dc1": "Verbinde eine Umgebung, um die Geheimnisanbieter zu verwalten, aus denen ihre Anbietervariablen lesen.",
   "88466f5a03be2419": "Umgebungsweite Einstellung. Wähle eine Umgebung, um sie zu ändern.",
   "086f5a6d6476d383": [
@@ -18735,6 +19051,7 @@
   "537b13fd9a0e132a": "Threads automatisch fortsetzen, wenn ihre Nutzungslimits zurückgesetzt werden. Du kannst das automatische Fortsetzen in jedem Thread abbrechen.",
   "a2311e0445c5d648": "Threads zurückstellen, bis ihre Nutzungslimits zurückgesetzt werden. Aktiviere automatisches Fortsetzen, damit der Agent nach dem Zurücksetzen weiterarbeitet.",
   "5a5e2c44e425ed1e": "Automatically switch top-level threads to the next available model from another provider when a provider is overloaded or hits a usage limit.",
+  "3170826a75329ec5": "Anbieterüberlastungen in den folgenden Zeiten automatisch wiederholen. Die Wiederholung läuft auf diesem Server weiter, während Velo geschlossen ist.",
   "c3f360650bc87130": "Automatisch erledigen",
   "228fbe1ed8abbc08": "Einen Thread erledigen, wenn sein Pull Request gemergt wird. Geschlossene Pull Requests werden weiterhin automatisch erledigt.",
   "044afcb0ca6a65e0": "Automatisch erledigen beim Mergen auf Standard zurücksetzen",
@@ -18768,11 +19085,14 @@
   ],
   "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
   "4caaafb5bd6e5556": "Rechtliches",
+  "268f8af9b73d5abf": "Velo sendet keine Telemetriedaten. Hinweise zum Datenschutz findest du in der README des Projekts.",
   "839480a750be0623": ["Wie wir mit deinen Daten umgehen. ", ["telemetryOff"]],
+  "37c45c83c1f934f3": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die Velo verwendet.",
   "e39a57514be028e9": "Prüfen",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Neueste",
+  "6325ee5dab04b3c8": "Zeige in Velo eine Benachrichtigung, wenn ein anderer Thread fertig ist, fehlschlägt oder eine Eingabe oder Genehmigung braucht.",
   "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
   "609da998ca13521e": "Reihenfolge der Projekte in der Projektauswahl der Seitenleiste und in der Befehlspalette.",
   "b4c541137a76b351": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken im Posteingang wieder nach oben, sobald sie dich brauchen. Die schlichte Seitenleiste unter Labs hat keinen Bereich „In Arbeit“.",
@@ -19133,6 +19453,7 @@
   "7c4ba57761477cff": "Textaufnahme aus Apps konnte nicht erlaubt werden",
   "f39eb68f8fe1edc6": "Dieses Tastenkürzel konnte nicht geprüft werden.",
   "33de3826e1268c6a": "Drücke dein Tastenkürzel. Esc bricht ab.",
+  "419ad501213efb66": ["Velo verwendet das bereits für „", ["command"], "“."],
   "eb34ce091b425e55": "Tastenkürzel wird geprüft…",
   "8babdbdd84de9c84": "Bereit zum Speichern.",
   "3f6cbae9912730a2": "Versuch ein Tastenkürzel wie Ctrl+Shift+2.",
@@ -19171,6 +19492,7 @@
   "2d192f49e02b8859": "Zugriff",
   "17c269657b2c23a1": "Tastenkürzel",
   "1815b62081d354ef": "Erweiterung installieren",
+  "b882fe56f9d17dcc": "Mit der GNOME-Erweiterung von Velo kannst du andere Fenster aufnehmen und in deinen Entwurf übernehmen. Melde dich nach der Installation einmal ab.",
   "08a52827eb121ee5": "Erweiterung installiert",
   "82803d4b15897dd5": "Speichere deine Arbeit und melde dich dann ab und wieder an. Deine Einrichtung wartet hier auf dich.",
   "7fa9827113b721e0": "Erweiterung aktualisieren",
@@ -19178,11 +19500,13 @@
   "c0b46f14d6e28750": "GNOME-Erweiterungen erlauben",
   "18d968335ebca0e2": "Öffne GNOME-Erweiterungen, schalte Erweiterungen ein und prüfe dann erneut.",
   "9f3f07294dea7d56": "Erweiterung aktivieren",
+  "d8cdd42acefe36ca": "Aktiviere Velo SnapShots, um Fenster aufzunehmen.",
   "a89203266254bb69": "Aufnahme ist bereit",
   "f9e09253d998c3a3": "Wähle als Nächstes dein Tastenkürzel.",
   "76a265aaea458a65": "Automatische Aufnahme ist nicht verfügbar",
   "a34017c7bb90d72b": "Verwende „Snapshot aufnehmen“ in der Befehlspalette, um ein Fenster zu wählen.",
   "9368ba432b822921": "Erweiterung konnte nicht eingerichtet werden",
+  "865d4f9ee695a908": "Prüfe Velo SnapShots in GNOME-Erweiterungen und versuch es dann erneut.",
   "b330a212b79494e3": "Versuchen wir es noch einmal",
   "b2ade4e31e35e148": "Snapshots konnten nicht geprüft werden. Versuch es erneut, um fortzufahren.",
   "40ad1b4baf743921": "Aufnahmezugriff prüfen",
@@ -19191,6 +19515,7 @@
   "0cc7fef8947a1735": "Installiere das Aufnahme-Hilfsprogramm neu und prüfe dann erneut.",
   "09b4a36d585552d2": "Aufnahme-Hilfsprogramm aktualisieren",
   "b360e6afc4560223": "Snapshots erlauben",
+  "2f6c82df947c751b": "Mit dem Velo-Aufnahmehelfer kannst du andere Apps aufnehmen und zu deinem Entwurf zurückkehren. Er ist in Velo enthalten.",
   "1c17416799e52ded": "Jedes Mal ein Fenster wählen",
   "83c414f0c86928ae": "Dein Desktop unterstützt keine automatische Aufnahme. Du wählst stattdessen das aufzunehmende Fenster.",
   "f23678ed61f02362": "Dein Desktop fragt bei der ersten Aufnahme möglicherweise nach einer Berechtigung.",
@@ -19221,6 +19546,7 @@
   "065d4e8c98bf7fd1": "Hilfsprogramm neu installieren",
   "96f626130ea0ccc5": "Aufnahme erfordert Aufmerksamkeit. Geh zurück, um den Zugriff zu prüfen.",
   "435b1ca4e061c17d": "Dieser Schritt konnte nicht abgeschlossen werden. Versuch es erneut oder sieh unter „Erweitert“ nach Hilfe.",
+  "2df998e06d57b17d": "In Velo enthalten. Kein Download nötig.",
   "e67452f247cc5272": "Erweiterung deaktivieren",
   "199401965e68b97b": "Aufnahme-Hilfsprogramm entfernen",
   "1da20f6040c60f86": [
@@ -19660,6 +19986,7 @@
   "768b9a26068535b1": "Bearbeitete versionierte Dateien",
   "f21adafe634a68ee": "Merge commit",
   "80efb3b748eec039": [["counts"], " auf jedem Rechner"],
+  "3ec84e02e096bd16": "Ordner, in dem neue Worktrees erstellt werden, auf einem beliebigen Laufwerk, etwa D:\\worktrees oder ~/worktrees. Bestehende Worktrees bleiben, wo sie sind. Leer lassen, um den Velo-Home-Ordner zu verwenden.",
   "d8db23c37e3b4683": "Worktree-Speicherort auf Standard zurücksetzen",
   "06488e13efb35ebc": "Worktree-Speicherort",
   "95e2dbc011342486": [["label"], " verringern"],
@@ -20064,6 +20391,7 @@
   "2d5c2ae988aab0e2": "Diese Design-Datei ist ungültig.",
   "e0dba26c06830eb7": "Dateien auswählen",
   "7a0519cb192a9918": "Wird gelesen…",
+  "54c77c078ccbaa51": "Velo- oder VS-Code-.json-Dateien hier ablegen",
   "d9b33fc9ec6e71e5": "Design hinzufügen",
   "bd980445dcea2bc1": "oder eine Datei importieren",
   "00980f2deaad3a4c": "Design-JSON",
@@ -20201,10 +20529,10 @@
   "7f29049c25857579": ["Abgemeldet von ", ["server"]],
   "50c4ca8304c74866": [["server"], " konnte nicht entfernt werden"],
   "e63d54d19bfab6c5": [["server"], " entfernt"],
-  "08eea412097c2f43": ["Remove ", ["server"], " from mTalk"],
+  "ca5369cecbc789f3": ["Entferne ", ["server"], " aus Velo"],
   "3945df5ce3096fc9": ["Abmelden von ", ["server"]],
   "ca1bdac0c5379462": [["server"], " erneut prüfen"],
-  "be405894106c35d9": ["Turn ", ["server"], " back on for agents in mTalk"],
+  "95e62683cf800ad9": ["Aktiviere ", ["server"], " wieder für Agenten in Velo"],
   "68175de4e6df4d1d": [["server"], " entfernen?"],
   "88159ef0732ea254": [
     [
@@ -20220,9 +20548,14 @@
   "30a9a76e5bc07697": ["Start in ", ["provider"], " fehlgeschlagen"],
   "ed16b7112186fcee": "In deinen Agenten gefunden",
   "ac0e43322ffe0fa7": "Server anzeigen von",
+  "557a8c99123a5090": "Bereits in Velo.",
+  "ff7a4d643eac7205": "Verwendet SSE, das Velo nicht unterstützt.",
   "62f675cebd956a18": "Deaktiviert",
+  "ef172bd528f330cc": "In den Einstellungen deaktiviert. Velo ist weiterhin angemeldet.",
   "0462bb0803bc46c8": "Lokal",
+  "a7fbad6e91ed6c54": "Läuft auf diesem Rechner. Velo ist weiterhin angemeldet.",
   "4fb23f60717d69d3": "Nur HTTP",
+  "f93d1e87ad2509d7": "Unverschlüsseltes HTTP zu einem anderen Rechner; Velo sendet keine Anmeldung dorthin. Velo ist weiterhin angemeldet.",
   "eb18941d08cbd941": "Nicht erreichbar",
   "56f2dbd498ad43c7": "Konnte ihn nicht erreichen, um eine Anmeldung zu prüfen.",
   "6e26e63dc5feafca": "Nutzt Header",
@@ -20230,6 +20563,7 @@
   "599789f783e8fee1": "Keine Anmeldung",
   "9eac33b5dfe37339": "Braucht keine Anmeldung. Jeder Agent erhält ihn.",
   "df44fd2648fe2216": "Läuft auf diesem Rechner; Agenten starten ihn selbst.",
+  "3ec436785649361d": "Unverschlüsseltes HTTP zu einem anderen Rechner; Velo sendet keine Anmeldung dorthin.",
   "87f474254f5564fe": "In den Einstellungen deaktiviert.",
   "d7bf7c4fdd617190": "MCP-Server werden geprüft …",
   "0b5843cf39b250c2": "MCP-Server konnten nicht geprüft werden",
@@ -20245,8 +20579,9 @@
   "1513719fec2eab1c": "Angemeldet",
   "09699211838572a5": "Anmeldung erforderlich",
   "4cfc9c05b5b568d7": "Weitere Server",
-  "ef5810a183613235": "Agents in mTalk will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.",
-  "3dcb58d484334b26": "mTalk signs out unless another configuration uses this sign-in.",
+  "0f165a875d82d735": "Agenten in Velo laden diesen Server nicht mehr. Die ursprüngliche Konfiguration bleibt erhalten. Du kannst ihn unter In deinen Agenten gefunden wieder aktivieren.",
+  "84001fd3fa289497": "Velo meldet sich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
+  "d68956d7889fd200": "Agenten erhalten ihn nicht mehr über Velo.",
   "ce3e67b64d87bb9c": "Wird abgemeldet …",
   "7d15dc75ec276b91": "Konfigurationen deiner Agenten werden gelesen …",
   "14f96c8b70800339": "Konfigurationen deiner Agenten konnten nicht gelesen werden",
@@ -20255,7 +20590,9 @@
   "3a47c1420ef44a91": "Alle Agenten",
   "e9f4c03a60bb16e0": "Von",
   "1c5d25b5c3efcf91": "SSE-Transport",
+  "2bdfd1a4b59e0a41": "Hinzugefügt",
   "3b7f35692d960ae2": "Nicht unterstützt",
+  "a49d13b784c21bb5": "Hinzufügen",
   "885c3f0f158e54e3": "System-Monospace",
   "fcb3d30a4941a9ff": "Schrift der Oberfläche auf Standard zurücksetzen",
   "cd06083d34011f56": "Alles außerhalb von Codeblöcken und dem Terminal.",
@@ -20298,6 +20635,7 @@
   ],
   "203b0c7de6b8a59b": ["Zu ", ["label"], " wechseln?"],
   "b12bea69716ccd10": "Updates dieser App sind hier deaktiviert, daher musst du sie selbst neu installieren, um zu wechseln.",
+  "3b7e598cacc68c43": "Falls sich Velo nach dem Neustart nicht wieder öffnet, öffne es erneut.",
   "af1ffbe630449b72": ["Zu ", ["label"], " wechseln"],
   "3f2a49a89d19f97d": [
     "Zu ",
@@ -20569,6 +20907,7 @@
   "d0e96f3fe761fab8": "Eigener API-Endpunkt",
   "8666717172688da8": "Anbieterstatus wird geprüft",
   "e855a298a345f695": "Warte darauf, dass der Server Installations- und Authentifizierungsdetails meldet.",
+  "85b0a2e209c04172": "Dieser Anbieter ist installiert, aber in Velo für neue Sitzungen deaktiviert.",
   "0e32cc7d63961210": "Nicht gefunden",
   "f07b905ec4f8c3cb": "CLI nicht im PATH gefunden.",
   "08edaeb8f59af541": ["Nicht authentifiziert · ", ["method"]],
@@ -20621,7 +20960,7 @@
   "12036a935185b94f": "Verbinde eine Umgebung, um diese Einstellung zu speichern.",
   "a13bf104e9658b64": "Verbinde die ausgewählten Checkouts oder aktualisiere ihre Umgebungen, um diese Überschreibung zurückzusetzen.",
   "ccbf9b85953438d9": "Verbinde die Umgebungen, um diese Überschreibungen zurückzusetzen.",
-  "c9135c906073fd34": "This setting no longer exists in the mTalk version this environment runs.",
+  "9dfa227aee842cc8": "Diese Einstellung gibt es in der Velo-Version dieser Umgebung nicht mehr.",
   "bb07d11abf370eed": "Details zur Hintergrundrichtlinie",
   "0a8e9faa011e7f80": [["title"], " auf Standard zurücksetzen"],
   "c0b6755ebd063022": "Überschreibung auf Standard zurücksetzen",
@@ -20943,6 +21282,7 @@
   "5d79960ab601b701": "Tastenkürzel wählen",
   "2fbd421139ce3c29": "Zurück",
   "c4828c33d09ed09c": "Vorwärts",
+  "49843041da720807": "Velo-Startseite",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -20960,6 +21300,7 @@
   "559c03ba240f117f": "Der Server dieses Computers ist noch nicht verbunden",
   "4f9941ad8ed5c541": "Versuch es erneut, wenn er verbunden ist.",
   "9a31dcf7a4717ebd": ["„", ["name"], "“ konnte nicht hinzugefügt werden"],
+  "11cb6b5207d6c10c": "Velo konnte den Pfad des Ordners nicht lesen.",
   "975137f883225ea8": "Nur Ordner können als Projekte hinzugefügt werden",
   "b1334089f58d4000": "Lege Dateien auf einem Thread ab, um sie anzuhängen.",
   "ba96aa0a018ba351": "Ordner ablegen, um Projekte hinzuzufügen",
@@ -20976,6 +21317,11 @@
   "20de429f218cecde": [["name"], " ist überlastet"],
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "86bfd4007360f1b2": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
+  "671a2323ec6d7894": [
+    "Noch ",
+    ["free"],
+    " frei, wo Velo seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
+  ],
   "79c1175191d93fb9": "Die Arbeit wartet die meiste Zeit auf eine freie CPU, daher laufen Agents und Builds langsam.",
   "a6932d527b6e3772": "Die Arbeit wartet die meiste Zeit auf Lese- und Schreibzugriffe der Festplatte, daher laufen Agents langsam.",
   "3bcac46e6636e88c": [
@@ -21156,7 +21502,7 @@
   "f2b9f0ec0a0cdd88": "Download des Updates konnte nicht gestartet werden",
   "090e7070ddac5217": "Suche nach Updates…",
   "8c7ca771b5379228": "Nicht alles konnte aktualisiert werden",
-  "6781d832d0617ed8": ["Update mTalk to ", ["version"], " manually on this machine."],
+  "2538484ba3083ec3": ["Aktualisieren Sie Velo auf ", ["version"], " manuell auf diesem Computer."],
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "27800417c1db21cd": "Versionshinweise zum Update",
   "9dd53d8800e2c835": "Intel-Build auf Apple Silicon",
@@ -21273,9 +21619,11 @@
       }
     }
   ],
+  "c6e5f7b0a78953bd": "Velo",
   "3d9a2f6b9c114039": "Anbieter",
   "f4baf8deafbb227d": "Übersprungen",
   "f938bb483eb3d189": "startet zuletzt neu",
+  "05f5bcc3b7a677c1": "Velo auf diesem Rechner aktualisieren",
   "4a537961b4c9ed6d": "nicht verbunden",
   "b65827a0bb2842d9": "erfordert manuelles Update",
   "034c3b83bc55849a": ["im Kanal ", ["channel"]],
@@ -21551,6 +21899,13 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Nach ", ["minutes"], " Minuten nicht zurück"],
   "2d7f09fb99b5c4a9": "Update wurde nicht angewendet",
+  "c7ce2c85eeea2336": [
+    "Velo ist noch auf ",
+    ["current"],
+    ". Installiere ",
+    ["version"],
+    " erneut über die Update-Schaltfläche."
+  ],
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
   "aed147971ae54e39": "Kopieren fehlgeschlagen",
   "6f1987ad33d55517": ["Sättigung und Helligkeit von ", ["label"]],
@@ -21577,11 +21932,13 @@
   "e7bc1ae8c3cc7ad1": [["step"], ", Schritt ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", Schritt ", ["number"]],
   "8d802467f2a7f93b": "Agenten-Nutzung anzeigen?",
+  "9f6505740bc10893": "Velo liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "d0eb90f0a42166b7": "Nicht erlauben",
   "c23c1f8ee3808edb": "Erlauben",
   "bdce0ad68690fdc1": "Liest den Sitzungsverlauf und die Anmeldung, um Limits deinem Konto zuzuordnen und bei Anthropic deine Reset-Guthaben abzufragen.",
   "693a46777fff9c2c": "Liest die Nutzungsdatenbank und den Go-Schlüssel, um bei OpenCode deine Go-Limits abzufragen.",
   "642b2fc0473884a4": "Liest den Gesprächsverlauf und die Anmeldung, um bei Google deine Limits abzufragen.",
+  "221e0466db1a36dd": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du Velo gegeben hast.",
   "dd05e52097323d6a": "Liest den Sitzungsverlauf.",
   "7c9ec5cf59c9dbda": "Über dem Tempo: Verbrauch schneller als das Zeitfenster vergeht",
   "5c8b7faca2aff2b3": "Im Tempo des Zeitfensters",
@@ -21652,7 +22009,7 @@
       "v": "v"
     }
   ],
-  "7feab3b8d832372b": "mTalk cannot show limits for ChatGPT connections. View your usage in ChatGPT, or use a Codex CLI subscription login to see limits here.",
+  "a1173bc1fcf0eed9": "Velo kann die Limits für ChatGPT-Verbindungen nicht anzeigen. Sehen Sie Ihre Nutzung in ChatGPT nach oder verwenden Sie hier eine Codex-CLI-Abonnementanmeldung, um die Limits zu sehen.",
   "d57eef71f53204b9": "Kosten",
   "794c799ae95f95cd": "Ohne Preis",
   "f22f04439026c7a9": "Tokens",
@@ -22295,6 +22652,7 @@
   "16f1a3f1b6ae2035": "Diesen Thread gibt es nicht mehr.",
   "4963c6955bddfb92": "Thread wird geladen…",
   "11dd359b78813cb2": "Workflows-Breadcrumb",
+  "be9f71d814d174be": "Umgebung",
   "1cc2901cea59419c": "Anzeige der Workflows",
   "5a91caa9e89d9378": "Definitionen",
   "97c2f81dfd3f97c7": "Workflows sind aus",
@@ -22327,6 +22685,7 @@
   "eeb1387135b7fac1": "Zeitüberschreitung beim Warten auf eine authentifizierte Sitzung nach dem Bootstrap.",
   "aee0d3fc14ca731a": "Gib ein Kopplungstoken ein, um fortzufahren.",
   "819c3ca502415a0b": "Die lokale Umgebung ist deaktiviert.",
+  "1586f6716e6808f4": "Velo fragen",
   "79183ccad52902e4": "Terminal-Eingabe",
   "44d5235a44eca3e1": "Terminal-Verlauf",
   "b10c32722fb81062": ["Folie ", ["number"]],
@@ -22508,8 +22867,12 @@
   "b71568956ab7ff02": [["label"], " anheften"],
   "4b3c32488aeb6888": ["Die Sitzung dieses Geräts auf ", ["host"], " ist abgelaufen"],
   "4f999b756625e3c9": ["Der Zugriff dieses Geräts auf ", ["host"], " wurde widerrufen"],
+  "436c0eefea714b72": ["Velo auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
   "96b19540d3b0d48b": "T3 Connect hat den Anmeldenachweis dieses Geräts abgelehnt",
+  "315db2ac48b38484": ["Velo auf ", ["host"], " hat den Anmeldenachweis dieses Geräts abgelehnt"],
   "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
+  "efc321b4f3344488": ["Velo auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
+  "a2eb4983cd1a40e2": ["Velo auf ", ["host"], " hat nicht geantwortet"],
   "f121312ffb55e385": [
     "Die Sitzung dieses Geräts auf ",
     ["host"],
@@ -22561,11 +22924,17 @@
     ["host"],
     ", der die benötigten Berechtigungen enthält."
   ],
+  "071af87843fa11a3": [
+    "Velo auf ",
+    ["host"],
+    " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei T3 Connect ab und wieder an."
+  ],
   "57b997ea239b01eb": "Die Umgebung hat keine Zugangsdaten für diese Anfrage erhalten.",
   "4e35f20768655e8d": "Die Umgebungssitzung ist abgelaufen.",
   "3db2fe8775c0c11c": "Die Umgebungssitzung wurde widerrufen.",
   "dfed99393c514126": "Diese Umgebungssitzung ist abgelaufen. Lade die Seite neu oder kopple dieses Gerät erneut.",
   "e86e515f1ecc08b7": "Diese Umgebungssitzung wurde widerrufen. Kopple dieses Gerät erneut, um den Zugriff wiederherzustellen.",
+  "63db6d3e1aa00cd8": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende Velo und öffne es erneut.",
   "34bb5bc6948a02bf": [
     "Aktivität für ",
     [
@@ -22713,6 +23082,7 @@
   "a7ed9f047a895afc": "Codeblöcke beim Vorlesen überspringen",
   "c4bc14284dfb850e": "Vorschau",
   "327315889483ee44": "Spielt ein kurzes Beispiel mit dem ausgewählten Sprachanbieter ab.",
+  "08d56f61c406e186": "Das ist Velo. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
   "95be9183d2878d55": "Vorschau beenden",
   "92d17671e6a4dff8": "Vorschau abspielen",
   "3b7e02db063aee0c": [
@@ -22750,6 +23120,7 @@
   "1ed563e1ec14a8ef": "Kopple diese Adresse, damit sie ohne T3 Connect weiter funktioniert. Der Host listet dieses Gerät unter „Freigabe & Zugriff“.",
   "621b9cb6cfa5b290": "Direkt koppeln",
   "4d46008614db6682": "Verbinde dich über T3 Connect mit dieser Umgebung, bevor du direkt koppelst.",
+  "1e0d281ed33547d8": "Aktualisiere Velo in dieser Umgebung, um direkt zu koppeln.",
   "392aee0f679754d8": "Du hast dich während der Kopplung von T3 Connect abgemeldet.",
   "7277ba8fdbec9bf4": "direkt gekoppelt",
   "cae9a2562d292fb2": "Wird entfernt, wenn du dich von T3 Connect abmeldest oder das Konto wechselst.",
@@ -22876,8 +23247,8 @@
   "36f90da0385c22bf": ["Verbindung zu ", ["target"], " wird hergestellt…"],
   "a225a064cdcfc41a": [["target"], " hat dieses Gerät noch nicht genehmigt."],
   "9a0dec0467a9d35e": ["Verbindung zu ", ["target"], " konnte nicht hergestellt werden."],
-  "830609da99ee67f4": [["target"], " is not online in mTalk."],
-  "9c8293b1148f029a": "Start mTalk there, then reconnect to link without a pairing code.",
+  "5761d17571e2cbfc": [["target"], " ist in Velo nicht online."],
+  "aae9391148f45543": "Starten Sie Velo dort und verbinden Sie es dann erneut, um es ohne Kopplungscode zu verknüpfen.",
   "fa895ba7c209a3e5": [
     "Deine Sitzung auf ",
     {
@@ -22902,6 +23273,7 @@
   "aefb74928bd5de6a": "Erledigen",
   "4412f47232ce48f8": "Übergeben",
   "5ca008b1629ffacb": ["Pull Requests: ", ["count"]],
+  "13540218591f694b": [["count"], " unread"],
   "41c31c6ea26aba37": "Organisieren",
   "cdba86ce40c29852": "Übergeben",
   "1957ad8996a70911": [
@@ -23032,24 +23404,8 @@
       }
     ]
   ],
-  "cc17a2a2649a715e": ["mTalk auf ", ["machine"], " fragen"],
   "5a8acf252639e375": "Inaktiven Simulator stoppen",
-  "fa244f73a10bc521": "Der Zugriff ist weiterhin erforderlich. Beende mTalk und öffne es erneut, falls du ihn gerade erlaubt hast, und wiederhole dann den Import.",
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
-  "31b9919ca71f3b3b": [
-    "Gib das Passwort oder den Verifizierungscode ein, den",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " verlangt. mTalk gibt deine Antwort an den lokalen SSH-Prozess weiter und hält sie im Arbeitsspeicher, um sie für diesen Host wiederzuverwenden. mTalk schreibt sie nicht auf die Festplatte."
-  ],
-  "5e0ad8c1c9657813": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende mTalk und öffne es erneut.",
   "8541ee7487bb5c9c": ["angefragt ", ["age"]],
   "3a16e63273d7d383": "Projekte",
   "55734b64a986c11e": "Synced via fleet config repo",
@@ -23059,7 +23415,6 @@
   "dc397d668cd2af42": "Nächster Reset",
   "7b00a33b128fa34d": [["label"], ": ", ["used"], " % genutzt, ", ["left"], " % übrig"],
   "1642687e3e11a1b4": "Hubs werden gesucht…",
-  "6ec08fc41d6bc29d": "Deine Agenten laufen auf deinem Computer. Starte dort zuerst mTalk.",
   "1ba1efcf8735fb92": [
     "Eine Verknüpfung von ",
     ["source"],
@@ -23072,7 +23427,6 @@
   "70403e6595fa2855": "Claude-Konto hinzufügen",
   "d876e63eacd00598": "Stellt archiviertes Projekt wieder her",
   "7346c1481c1a5bfb": "Vollständige Werte anzeigen",
-  "3c2ffee80c8faae7": "mTalk liest auch alle Dateien, die diese Datei einbindet.",
   "db63e2b90bb2849f": "Wenig Speicherplatz",
   "e78a4ea2cff413f5": [
     "Update to ",
@@ -23083,30 +23437,9 @@
   ],
   "ce9c5dad1600714e": "Quelle konnte nicht gespeichert werden. Prüfe Adresse, Schlüssel und Berechtigungen.",
   "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
-  "52ba8023f9efbf20": "Verknüpfe einen anderen Rechner mit mTalk, etwa einen VPS, damit Agenten hier dort Threads starten und steuern können.",
-  "b68937536e9a123b": [
-    "Uses your private",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "repository as your personal fleet directory, with zero mTalk servers or accounts."
-  ],
   "4495541457033308": "Eigene agy-Anmeldung dieses Macs verwenden",
   "59b9abb6d469c1a4": "Unter Einstellungen → Umgebungen koppeln",
-  "d67f55d30bf3aca1": "Die Einrichtung von Remote-MCP ist in mTalk nicht verfügbar.",
   "c9993ad5531a0129": "Sync local Git projects or add a repository above.",
-  "71dd44c8299978ed": [
-    "Wenig Speicherplatz · ",
-    ["free"],
-    " frei, wo mTalk seine Daten und Worktrees speichert."
-  ],
   "aee41b01f98f5640": "Frei",
   "dd0d13afb0d894f2": [["label"], " zurückgesetzt um ", ["time"], ", seitdem nicht gelesen"],
   "7a61816c50d6bddc": "Download und Vorbereitung wurden nicht innerhalb von 30 Minuten abgeschlossen; das Update läuft möglicherweise noch.",
@@ -23118,18 +23451,14 @@
     " lokale Threads aktualisiert. Andere Macs werden synchronisiert, sobald der Suchhost verbunden ist."
   ],
   "8cc3033d38703de5": "Bei /regex/-Mustern wird nur das optionale Flag „i“ unterstützt.",
-  "68a0d13bbdf3abd6": "Gefällt dir mTalk?",
   "b17deb8eb1c52783": "Andere Macs, Tools & Archiv",
-  "19403f21a5fe0c78": "Diese Umgebung verwendet eine ältere Version von mTalk. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
   "797f0b2de6252df8": "Festplatten-E/A blockiert",
   "c9fb0f938044ac99": ["Could not remove ", ["label"]],
   "a212b0c45a2dee7a": "Speichern fehlgeschlagen. Brich ab, aktualisiere die Ansicht und versuche es erneut.",
   "7b7f5494eba68934": "Use fleet",
   "0fe550aeda8063da": "Aus Flotte entfernen",
   "e659e8b5452e8b40": "Anderen Ordner wählen…",
-  "e5c2b6235b302ff8": "mTalk in einer anderen App verwenden (MCP)",
   "24ff6e2760fd26d8": "Sync",
-  "f8d22aefa7627018": "Aktualisiere den mTalk-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
   "e03440a26752d7a1": "Konto ausschalten?",
   "5158186d9a45bf8c": ["Erneut versuchen nach ", ["time"]],
   "066217798e6896ad": "Agent",
@@ -23162,11 +23491,6 @@
   "a00020804c977c5b": "Konten verwalten",
   "1fe8a39b16df20f8": "Priorität & Funktionen",
   "cff5a7f7d13ccb4d": "Füge einen CLIProxyAPI-Hub hinzu, um Konten auf diesem Mac zu verwalten.",
-  "5bf1a96faf0228df": [
-    ["organization"],
-    " verwaltet die Updates von mTalk. Nur stabile Versionen können installiert werden."
-  ],
-  "2e1ecd142fba2473": "Mit dem mTalk-Hintergrunddienst verbunden. Verwalte die Freigabe mit mtalk up --lan.",
   "db188581fe1e48eb": [
     "Ruhende Macs sind zurück bis ",
     ["since"],
@@ -23196,9 +23520,7 @@
     ["machine"],
     " verschiebt"
   ],
-  "aa7acd79d6f60a93": ["mTalk auf ", ["host"], " war zu beschäftigt, um zu antworten."],
   "dbf0faeddd3e689b": "Noch keine Limits. Melde dich auf dem ausgewählten Mac bei einem unterstützten Anbieter an, erlaube bei Aufforderung den Zugriff auf Nutzungsdaten und aktualisiere die Ansicht. Einige Tarife zeigen Limits nur auf der Website des Anbieters an.",
-  "95f89e4aa8d2986b": "Hinzugefügt",
   "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
   "712c3bfc26feaee1": [
     "Gespiegelt auf ",
@@ -23221,30 +23543,10 @@
   "6f2c1a9b83a45c41": "Flotteneinstellungen konnten nicht geladen werden.",
   "ecea0195303bda42": "Test läuft…",
   "b6d9696d5f155d10": "Anbieter-Endpunkt",
-  "7a6d8583ef46648e": [
-    "Lass den Gerätebereich Simulatoren und Emulatoren aus deinem eigenen",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Simlock"
-    },
-    "-",
-    "Pool leihen, hinzugefügt unter",
-    " ",
-    {
-      "t": "Link",
-      "i": 2,
-      "c": "Geräte"
-    },
-    ". Eine Alpha-Version, die sich ändern oder kaputtgehen kann. mTalk installiert Simlock nie."
-  ],
   "e0252ce3f9d8228e": "Waiting for first pass",
-  "723a5d1775e4f13d": "mTalk startet das lokale Backend ohne Tailscale Serve neu.",
   "730a15668681ebb5": "Stellt archiviertes Projekt beim Senden wieder her",
   "b447d6cc43e835b5": "Ein",
   "cd4e99bc6799e17b": ["Konten · ", ["hub"]],
-  "1f5fa175bcdd9128": "Agenten halten auch selbstständig Probleme mit mTalk fest, auf die sie stoßen, etwa ein fehlgeschlagenes Tool.",
   "fcd56eda29ef3caa": "Not available on this Mac",
   "3d2db4ea760e5e8f": ["Differs from fleet (", ["diff"], "). Resolve in the banner above."],
   "b85c33dfd34782d4": "Differs from fleet. Resolve in the banner above.",
@@ -23259,18 +23561,10 @@
   "935f9af15ac9f79d": "Funktionen & Status",
   "8d5708ef07a132ab": "Fernzugriff mit Cloudflare Tunnel",
   "51356117c7ecc633": "Macs bearbeiten",
-  "2b8c433d84bc2d84": [
-    "Speicherplatz fast voll · ",
-    ["free"],
-    " frei, wo mTalk seine Daten und Worktrees speichert."
-  ],
   "b456b4545e1f2e10": "Revert this thread to the app default",
-  "b5c98c89d1c5de5e": ["Öffne mTalk auf ", ["host"], " oder starte es neu."],
   "6aaca7fc1d00da69": "Die Änderung konnte nicht rückgängig gemacht werden",
-  "d4c62f243ca184b8": "Führe `t3 connect link` auf dem Host aus und starte mTalk dort neu.",
   "c363e2b0d865dea1": "Updates abgeschlossen",
   "a5278f023c9e64c6": "Festplatten-E/A erhöht",
-  "e5291e69df854174": "Das WSL-Backend wird gestoppt. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution, sind in mTalk aber nicht verfügbar, bis du WSL erneut aktivierst.",
   "76f3a5f8c66572c5": [["hub"], " verwalten"],
   "0989fa8a7306545b": "Add tier",
   "88d23ed0f02e0ea1": "Macs in deiner Flotte",
@@ -23297,7 +23591,6 @@
     ["environment"],
     ", in its Settings → Sharing & access or with `mtalk auth pairing create`, and enter it here."
   ],
-  "3fd7bfe21c3a7668": "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange mTalk geöffnet ist.",
   "eccf9338a7d7c1cb": "provider busy overload retry overnight hours",
   "5b7851c25acdca4e": "This Mac",
   "d26e745366030e58": "Active agent turns are running.",
@@ -23316,14 +23609,8 @@
   "b9ddd1c3d4b99b7a": ["Registered ", ["repository"]],
   "8911a19e1aae434d": "Re-check",
   "0b660b4c9402a2cf": "Keine Reviewer angefragt",
-  "9d25e949b29cc42b": [["organization"], " verwaltet die Updates von mTalk."],
   "6cd96f5df77bdddd": "unter dem Tempo",
   "a7bd3fd9cd31f9eb": [["provider"], " terminal"],
-  "3b0aa8afab0087be": [
-    "mTalk wird dort neu gestartet und ist in etwa ",
-    ["minutes"],
-    " Min. wieder da."
-  ],
   "3adbd99b57008446": [["who"], " hat Änderungen angefordert"],
   "145da0d85dadaf68": [
     {
@@ -23356,7 +23643,6 @@
       }
     }
   ],
-  "4a907e18515facc7": "Dieser Mac hat Apple Silicon, aber mTalk läuft noch als Intel-Build unter Rosetta. Lade das verfügbare Update herunter, um zum nativen Apple-Silicon-Build zu wechseln.",
   "b0f38030dd99aa29": [
     [
       "count",
@@ -23369,7 +23655,6 @@
   ],
   "f715ad55960db17d": "Nach dem Rückgängigmachen",
   "478d50438e548ee1": "Claude-Konten zurückstufen ab (% verbraucht)",
-  "799ec0bab0fb2700": "Versionskonflikt. Bringe Client und Server auf dieselbe mTalk-Version.",
   "6b72592b70158770": "Funktionen prüfen",
   "cf9990d66f9f32b4": [
     "Nutzungshost ",
@@ -23398,26 +23683,22 @@
   "c41fb93eabebcdac": "nicht gesetzt",
   "0e9f5b9020066b13": "Connect with Cloudflare",
   "1f11836b94dee327": "Repository hinzufügen",
-  "d16a902dd40555d4": "Pull Requests in mTalk öffnen auf Standard zurücksetzen",
-  "1e571a98deeb2c50": "Über dein lokales Netzwerk verbundene Geräte werden getrennt. Bestehende Tailscale HTTPS-Tunnel funktionieren weiter. mTalk wird neu gestartet.",
   "0b96bf612968d405": "verknüpft beide Rechner mit vollem Zugriff",
   "9de56438b790ea40": "Anbietereinstellungen",
-  "f4161f1a7b2e9e60": "Unverschlüsseltes HTTP zu einem anderen Rechner; mTalk sendet keine Anmeldung dorthin. mTalk ist weiterhin angemeldet.",
   "d0b056c21b4ea659": "Änderungen durch einen Einstellungs-Chat oder die mtalk-CLI erscheinen hier 30 Tage lang, mit Rückgängig.",
-  "228adcc9f9e0bf5c": "mTalk startet das WSL-Backend mit der neuen Distribution neu. Sitzungen, die noch in der aktuellen Distribution laufen, werden unterbrochen.",
+  "30ebb3319d6d9c05": ["Velo auf ", ["machine"], " fragen"],
+  "10c136b255a17ba7": "Velo fragen: neuer Einstellungs-Chat",
+  "6245e0aec5514264": "Your Velo App",
   "485f3c4ea11dc75a": "Leerlauf",
   "4ab1a127afeba0f9": "Die Konten verwalten, die dieser Hub für Anfragen verwendet.",
   "9e116fcf78caf6e2": [["who"], " hat ", ["age"], " Änderungen angefordert"],
-  "06294c14cccfe010": "Ordner, in dem neue Worktrees erstellt werden, auf einem beliebigen Laufwerk, etwa D:\\worktrees oder ~/worktrees. Bestehende Worktrees bleiben, wo sie sind. Leer lassen, um den mTalk-Home-Ordner zu verwenden.",
   "76849f77dcd74b79": "Vorher",
-  "09d0f306c55489a7": "mTalk liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "bceae7e76740f60e": "Leer lassen, um \"~/mTalk/\" beim Hinzufügen oder automatischen Klonen von Projekten zu verwenden.",
   "86a99c2fdac34df7": "Verwalten",
   "2ee95e7151103ce5": "Die Ortszeit des Servers verwenden. Manuelles „Jetzt wiederholen“ bleibt außerhalb dieses Zeitfensters verfügbar.",
   "521592ea8af7f6c9": "Flotte einrichten",
   "98fb0d473ffd2e97": "Aktualisierung fehlgeschlagen",
   "3ce7d56cd4d83618": "Updates konnten nicht geprüft werden",
-  "600ecc3bd68e45e5": "mTalk startet neu, ohne einen Server auf diesem Computer auszuführen. Hier laufende Agenten und Terminals werden beendet, und andere Geräte können sich nicht mehr mit diesem Computer verbinden. Deine Projekte, dein Verlauf und deine Remote-Umgebungen sind nicht betroffen.",
   "a469283885449906": "Warten auf neues Kontingent",
   "7745d7534083823d": "Akt.",
   "141127b15fdec915": "Lokale Hubs",
@@ -23427,7 +23708,6 @@
     "."
   ],
   "182f7913fb8c951c": ["Ausführen auf: ", ["machine"]],
-  "354704e793e6f54c": ["mTalk auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
   "0fa25e574de9eca6": "Ports 8318 und 8317 mit den Standardschlüsseldateien prüfen, auf die nur der Eigentümer dieses Macs zugreifen kann.",
   "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
   "8f241a04b4d76b4d": "Vorhanden · offline, zuletzt bekannt",
@@ -23444,9 +23724,7 @@
       }
     ]
   ],
-  "56cf6879010fdbbf": "Nur das WSL-Backend ausführen. mTalk startet neu, wenn sich dies ändert.",
   "3bccd13defab6f9a": "Keine Hubs auf diesem Mac gefunden",
-  "b1202a3bdf1d67ea": "mTalk fragen: neuer Einstellungs-Chat",
   "2a49fbde54ffd103": ["Klone ", ["repo"], " auf ", ["machine"], "…"],
   "51136777c0ac6fb1": ["Hinzugefügt ", ["time"]],
   "18daec31dd02f689": [
@@ -23464,7 +23742,6 @@
     " hat die Prüfung pausiert (gesperrt, im Akkubetrieb oder inaktiv)"
   ],
   "1f2b932725379ad1": ["Erneutes Review: ", ["who"]],
-  "e01e3e0aca14c468": "mTalk-Startseite",
   "b4c59b031d777d27": "Nutzungsquellen",
   "73b73a6abc31a288": "Aus Datei auf diesem Mac lesen",
   "57392b44a3f3b0ae": "Ungültiger regulärer Ausdruck.",
@@ -23481,7 +23758,6 @@
   "0f956bf7194daa2f": "Open in right panel (Cmd-click for main view)",
   "f89f73566c048dff": "Pod",
   "0924fa6199f56100": "No member threads yet",
-  "00308b8067e5c76e": "mTalk startet neu und startet nur das WSL-Backend. Deine Projekte auf der Windows-Seite sind nicht zugänglich, bis du dies wieder ausschaltest.",
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
   "f58914e2f6530ec9": [
     "Signed in as @",
@@ -23503,7 +23779,6 @@
     "repo yet."
   ],
   "c08a4ca87eefacd1": "This Mac's short name",
-  "e747dd80b0dd4898": "mTalk aktualisieren",
   "8f6fd04403e245a3": "Indexlimit (MB)",
   "e7c3bac31e4dd263": "Waiting for approval… this advances automatically.",
   "7366c4a07c3db8dd": "Follow fleet for all",
@@ -23522,41 +23797,18 @@
   "ea0fce4126ac6931": ["Verwaltet von mTalk · v", ["version"], "."],
   "2afdea08d28e3291": "Flotte nicht verfügbar. Aktualisiere die Ansicht, um es erneut zu versuchen.",
   "a9d0cb0155a0e008": "Wähle einen Mac, um die Simulatorbereinigung zu verwalten.",
-  "686a08e1f640c131": "Öffne mTalk in der Desktop-App, um die App-Vorschau zu nutzen.",
-  "129d51996d16d3a1": "Die CLI von mTalk als `t3` in jedem Terminal ausführen.",
   "fef001af6be403b4": ["Diese App darf auf ", ["machine"], " keine Threads verschieben."],
   "ccc8bcafa5a08c36": "Stoppen nach",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "b1aab0016113493f": "hinzufügen koppeln backend host code ssh konfiguration agent tunnel gespeichert mtalk",
-  "9467424631462ad2": "Läuft auf diesem Rechner. mTalk ist weiterhin angemeldet.",
-  "41822f3eb6f84021": [
-    "Um Cookies aus ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " zu importieren, braucht mTalk Festplattenvollzugriff. Aktiviere ihn in den Systemeinstellungen und kehre dann zurück, um den Import abzuschließen. Nach dem Import kannst du ihn wieder entziehen."
-  ],
   "d3b7b076ae79fe4a": "Width",
   "78b137c473a7fd36": "Diese Änderung kann Code auf diesem Rechner ausführen. Lies die vollständigen Werte, bevor du fortfährst.",
-  "9e5f133c90a22763": "mTalk konnte das Projekt nicht hinzufügen.",
   "0917c826a5fdee5a": "im Tempo",
   "d3ff5da1e09bfa2d": "Erneut verbinden oder anderes Modell wählen",
   "0093abe7e68f686e": "Auto uses small first-party plan models. Choosing a specific model may use quota or incur charges for background Pod grouping.",
-  "187460c783c51607": "Warte eine Minute. mTalk versucht es von selbst erneut.",
-  "e909caa4ccfe896d": "Agenten erreichen HTTP-MCP-Server über mTalk, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
-  "a280360b58365037": "Speicherplatz fast voll, wo mTalk seine Daten und Worktrees speichert.",
   "0216072b5fbfe1d7": "Opens Cloudflare in your browser once so you can pick your domain, then creates a free tunnel and DNS record automatically. No API tokens needed.",
-  "a65fe20b8f616c70": [
-    "Aktualisiere mTalk auf ",
-    ["host"],
-    " manuell; es kann sich nicht selbst aktualisieren."
-  ],
-  "930e210fdb81693b": ["Diese Einstellungen übernimmt mTalk nicht: ", ["settings"], "."],
   "e07f9354e39abd91": ["Eine ", ["provider"], "-Anmeldung wartet in ", ["hub"], "."],
   "f12b1228f909e389": "CPU nicht verfügbar",
-  "5b47db01ce37f3cb": "Wenn die Anmeldung nicht zu mTalk zurückkehrt, füge die URL der letzten localhost-Seite ein.",
-  "10ade1b7e1f2813c": "mTalk konnte keinen neuen Thread öffnen.",
   "85b15d9defcf31cc": [
     "Suchhost ",
     {
@@ -23585,7 +23837,6 @@
   "2dc2023f684ecebb": "Festplatte nicht verfügbar",
   "a4c2952c1f53953f": "Tunnel token",
   "ccc619982e48d0ef": "Hub routing is turned off",
-  "9c9d49418a82585d": "Der Agent liest hier die Logs und den Quellcode von mTalk und fragt nach, bevor er eine Korrektur anwendet oder etwas veröffentlicht.",
   "ffa4192a74b509a6": "Arbeitsspeicher erhöht",
   "9a321543e09c21b8": "Diese Vorlage erfordert eine Genehmigung, bevor Befehle ausgeführt werden. Ein täglicher Lauf kann daher auf dich warten.",
   "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
@@ -23598,8 +23849,6 @@
   "1c6a6c3e03e2b56f": "Aufsteigend sortieren",
   "632f695f1c043792": ["Funktionen für ", ["count"], " Konto(en) konnten nicht geprüft werden."],
   "82c52733fc5f40dc": "Nur Lesen. Die Kontoverwaltung erfordert Rechte zum Verwalten von Anbietern und Ändern von Einstellungen.",
-  "4c4631aa2c6af198": "On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all Macs.",
-  "1f8e8bde2297dcda": "mTalk startet neu und bringt das Windows-Backend neben WSL wieder hoch.",
   "d454bb81da5b4a7a": "Create & Connect Tunnel",
   "5be85d9aff5b96cc": ["Letzte Änderungen auf ", ["machineLabel"]],
   "39a5185690f1f6ea": "Verwende 1–100 %, einen Reservierungswert unter dem Claude-Limit und mindestens ein Modellmuster.",
@@ -23616,8 +23865,6 @@
       }
     ]
   ],
-  "1615223ee101d35c": "Verwendet SSE, das mTalk nicht unterstützt.",
-  "14284b8963a71384": "Aktiviere mTalk SnapShots, um Fenster aufzunehmen.",
   "041adec84f59bc32": "Synchronisierungsintervall (s)",
   "d7e7855f6e0e9506": "Hänge die Dateien erneut an",
   "3b6fcba6437fa03e": [
@@ -23632,11 +23879,9 @@
   ],
   "6250ca4b1a5f8466": "Nur reservieren, solange ein anderes Claude-Konto die übrigen Modelle bedienen kann.",
   "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
-  "f20828ce56f32176": "Browservorschauen sind nur in der mTalk-Desktop-App verfügbar.",
   "fde79da281179ed6": "Running local build",
   "9b1681b19080b539": "Arbeitsspeicher nicht verfügbar",
   "216236e12f4a23e6": "Suche nach Hubs…",
-  "8545ee44bd121c60": [["server"], " braucht eine Anmeldung in mTalk"],
   "1b5741af986bd405": "bericht fehler problem lokal feedback agenten tools automatisch wenn ich darum bitte",
   "3e81992f93b953ac": "Install in terminal",
   "4540a47da5b1ff41": "Konto entfernen?",
@@ -23647,39 +23892,10 @@
   "c1721cdac3a360db": "Use API token",
   "51d776d9bfa7e8cd": "Kontooptionen",
   "903dd0af9be69c75": ["Keine Adresse erreicht ", ["machine"], "."],
-  "312ce633c66753e1": [
-    "Dieser Prompt ist länger als ",
-    ["maxLength"],
-    " Zeichen, daher hat mTalk ihn nicht geöffnet."
-  ],
   "dbf30432626b9014": ["Wechselt beim nächsten Senden zu ", ["machine"]],
   "64579675536418bf": "Protokoll ausblenden",
   "0af96ef268de5b56": ["Move ", ["pattern"], " up"],
-  "aeb66fa380aaf86e": [
-    ["label"],
-    " verwendet mTalk ",
-    ["serverVersion"],
-    ", dieser Desktop aber ",
-    ["appVersion"],
-    ", und der Server konnte die Kopplung nicht annehmen. Starte den T3-Server auf ",
-    ["label"],
-    " neu, damit er ",
-    ["appVersion"],
-    " verwendet, und versuche es dann erneut."
-  ],
-  "10865955ab4f6075": ["mTalk auf ", ["environment"], " aktualisieren"],
-  "b610dd08413fc1e1": [
-    "Hol dir einen über „mTalk in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3 auth pairing create"
-    },
-    " auf diesem Rechner."
-  ],
   "32111e0efc4c768e": "Erneut anmelden",
-  "75591cfd4e6eb543": "Berechtigte Nutzung in mTalk läuft über dein ChatGPT-Abo. Verwalte deine geteilte Nutzung und Guthabeneinstellungen in ChatGPT.",
   "b7658bb3d4d0a807": [
     "Die Spiegelgrenze und das Sync-Intervall werden auf dem Suchhost festgelegt: ",
     {
@@ -23691,32 +23907,7 @@
   "04a93bc395f0984e": "Organisatormodell",
   "d9f3f5bc1f065d58": "Topic grouping",
   "1fca045d478f6a6d": "Zeiten für Wiederholungen bei Anbieterüberlastung",
-  "fb49a0cc91a1046c": [
-    "mTalk ist noch auf ",
-    ["current"],
-    ". Installiere ",
-    ["version"],
-    " erneut über die Update-Schaltfläche."
-  ],
   "7d4e474da0494749": "Nutzung & Priorität",
-  "dcbd9544dba71d67": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "mTalk hat ",
-          ["count"],
-          " verstecktes Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
-        ],
-        "other": [
-          "mTalk hat ",
-          ["count"],
-          " versteckte Zeichen entfernt. Lies den Prompt, bevor du ihn sendest."
-        ]
-      }
-    ]
-  ],
   "80dc9f43cb069120": ["Konto auf ", ["macs"]],
   "5585bb00ac93ceac": "Der Thread wurde nicht verschoben, deshalb ist deine Nachricht ohne Anhänge wieder im Eingabefeld.",
   "fe219642547fa0bf": "Im Terminal ausführen",
@@ -23725,14 +23916,12 @@
   "7954103554fd7fb1": "Repositorys konnten nicht geladen werden.",
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
   "923b96c6fecbd16e": "README öffnen",
-  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "8619349a112de4e3": "mTalk Desktop",
   "d9804a767d3ca658": "Von diesem Gerät nicht verbunden",
   "3cb534349e485086": "seitenleiste kopfzeile design theme nightly hell dunkel hintergrund artwork umgebungskennung",
   "688065810e3ac0e7": "Nutzungsquelle bearbeiten",
   "6935c2db23e386b8": "Die zuletzt im Browser angezeigte Adresse einfügen",
   "871145a56d744670": "Anmeldelink",
-  "e82c449af76d44ab": "Feedback-Berichte bleiben auf dem Host-Rechner. mTalk sendet sie nicht.",
   "66e4509e30eefa4a": "Remote-Verbindung",
   "a6f3759ff204de7a": "Tunnel hostname",
   "a565bb14fc659479": "Removed this Mac from the fleet",
@@ -23741,39 +23930,29 @@
   "59b2126cc3651bcb": "Letzte Änderungen",
   "da6a2e390176601b": "Verbinde ein privates Flotten-Repository, um Macs auszuwählen.",
   "6556a9510af2abd8": ["Stopp um ", ["time"]],
-  "7e4b45c28e04b099": "Falls der Zugriff nach dem Erlauben nicht übernommen wird, beende mTalk, öffne es erneut und wiederhole dann den Import.",
   "7545d3b2e504c7ff": "Dieser Hub hat noch keine Konten.",
   "7947813cb701607b": ["Failed to clone ", ["repository"]],
-  "e9f7663c742b0b80": "Warte einen Moment. mTalk versucht es von selbst erneut.",
-  "d0da19cb9c0a5623": "Gib mTalk in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
   "1a53c1391b2ee2ed": "Workstreams",
   "dde97865aab5de8a": "Pod color background",
   "424141d98ff17253": "Tint",
   "42c550438a206e01": "Color",
+  "a1dc684db5605ea2": "Pod sort order",
+  "cff39bc1fb609322": "Sort",
+  "9bef99671bbd8384": "Recent done",
+  "4ec1a00b2a5b2282": "Unread first",
   "38b80465b91262be": "Auto-group now",
   "314c051e2e5bc95d": "Keine Treffer auf anderen Macs",
   "8acd611f43bb4c55": "Das gewünschte Konto fehlt weiterhin.",
-  "df4fcc16aeb90d23": "In mTalk enthalten. Kein Download nötig.",
   "124c3231405a3d68": "Fleet synced with GitHub",
-  "1a9fa8863a5cbee2": "Cloud-Verbindungen sind in mTalk nicht verfügbar. Kopple diese Umgebung stattdessen direkt.",
   "a6ef9390819c1e70": "Abklingzeit aufheben",
   "380320b1296dc6f1": "Die Verknüpfung wurde unterbrochen.",
   "6b5e64af269accac": "Aufgaben warten auf Festplatten-Lese- und Schreibvorgänge, sodass Agenten langsam laufen.",
-  "03380082d38a3585": ["Aktualisiere mTalk auf ", ["host"], "."],
   "c404674ac931b4cd": "Verbinde…",
   "3a374723d809ce08": "Protokoll anzeigen",
   "7ec0b13f9ec978d0": "Agenten senden kein Feedback.",
-  "93bb7568484c19c9": [
-    "Unter dieser Adresse läuft jetzt eine andere mTalk-Installation (",
-    ["actual"],
-    ", nicht ",
-    ["expected"],
-    "). Entferne diese Verbindung und füge sie erneut hinzu."
-  ],
-  "80494f0f5d0c3c5c": "mTalk hat bereits einen Server mit diesem Namen.",
+  "4efa65eff7bdeea2": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über Velo zur Genehmigung. Berichte bleiben auf dem Host-Rechner.",
+  "edf208c75cccc3ec": "Agenten halten auch selbstständig Probleme mit Velo fest, auf die sie stoßen, etwa ein fehlgeschlagenes Tool.",
   "28192f6efe135731": "Wiederholungen bei Anbieterüberlastung",
-  "8936cf6f5374578d": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. mTalk kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
-  "e40aa4387071155f": "Diese Threads und alle archivierten Threads werden aus mTalk gelöscht. Anbietersitzungen bleiben erhalten.",
   "a7c73e2d7141807e": [
     "Suchhost wechseln? ",
     ["host"],
@@ -23791,9 +23970,7 @@
   "3d3b1aa26f222114": "Über Nacht wiederholen",
   "ceb0a08c84eecda3": ["Verknüpft und klont beim Senden nach ", ["path"]],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
-  "66f41bf8ecaadc2f": "Lass deine anderen Geräte sich über das Netzwerk mit mTalk verbinden. Kopple Geräte, um ihnen Zugriff zu geben. mTalk wird neu gestartet.",
   "1cfb1c09a5b1898a": "Repository veröffentlichen oder den Ordner auf der anderen Maschine manuell hinzufügen.",
-  "23b752d6464ddb91": "No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or open mTalk on iPhone and tap Sign in with GitHub.",
   "462982e2d4a3ab5d": "RAM",
   "97d43e24fdd51945": "Could not start GitHub sign-in",
   "92309ecfbb540479": ["Connected ", ["count"], " of ", ["total"], " Macs"],
@@ -23809,18 +23986,15 @@
     },
     ")"
   ],
+  "dbfd63593bc2d487": "Noch keine weiteren Macs veröffentlicht. Öffnen Sie Velo auf einem anderen Mac und führen Sie die Schritte 1–2 aus, oder öffnen Sie Velo auf dem iPhone und tippen Sie auf Mit GitHub anmelden.",
   "0dc9300f04d93351": "Auto · nur kleine Modelle im Abo",
   "46c54b8ebaa61357": "Manual · no automatic topic grouping",
-  "761b55058582ae46": ["Stelle sicher, dass ", ["host"], " wach ist und mTalk darauf läuft."],
-  "2647dcfe9ba03e6e": "Auf einem Mac neue Worktrees aus einem im mTalk-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
-  "c0f3b7744b8c261b": "Umgebung",
   "88d02e52a3df70b1": [
     "Verbinde ihn unter Einstellungen → Umgebungen, um diesen Thread zu öffnen. ",
     ["title"],
     ": ",
     ["snippet"]
   ],
-  "53b145325f3598ae": "mTalk auf diesem Rechner aktualisieren",
   "3621e29e5308e393": ["Online (", ["count"], " edge connections)"],
   "1be91bf8fec4baf0": "CPU erhöht",
   "b34690262b697323": "Could not connect to any Mac in your fleet",
@@ -23835,13 +24009,8 @@
   "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "a638ea15c994de6e": "Auf dem neuesten Stand",
   "4c0fe26a3113568e": "Restart now",
-  "3713e5a2373720ce": "Fast app-code update: restarts the local server without replacing mTalk.app. Refuses to restart while agent turns or background commands are active unless overridden; open terminals will be interrupted.",
+  "493b18f50aa8b2ec": "Schnelles App-Code-Update: Startet den lokalen Server neu, ohne Velo.app zu ersetzen. Der Neustart wird verweigert, solange Agentenaktionen oder Hintergrundbefehle aktiv sind, sofern du ihn nicht erzwingst. Offene Terminals werden unterbrochen.",
   "6978ab80f6061671": "Manuell wiederholen oder nächtliche Wiederholung aktivieren.",
-  "8c7d2b4fb89f62eb": [
-    "Noch ",
-    ["free"],
-    " frei, wo mTalk seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
-  ],
   "d303b914d0d35758": "Manuell wiederholen.",
   "5b652117b7e13d51": [["name"], ": ", ["summary"]],
   "9d8661ea115638b2": ["Läuft auf ", ["machine"]],
@@ -23862,7 +24031,6 @@
   "874bd524abaa85ed": "Zur Flotte hinzufügen",
   "8d833728048acd45": "Codex-Konto hinzufügen",
   "2d5829a7008b8312": ["Ruht · synchronisiert ", ["syncedAgo"]],
-  "1437f1b0f4595214": "Agenten auf diesem Computer ausführen. Ausschalten, um mTalk nur mit Remote-Umgebungen zu nutzen.",
   "8f34004b1bd34932": "Nachher",
   "1a768f5d913fa207": [
     "Indexiert auf ",
@@ -23877,21 +24045,14 @@
   "376623eb0aa062f3": "Auf diesem Mac erkannt",
   "bb7a0958be9b43a3": [["source"], " hat keine Adresse für ", ["machine"], "."],
   "7b5105ec7d871876": "Klon-Ordner auf Standard zurückgesetzt",
-  "3bf830386552f0d4": "Jeder Agent erhält ihn über mTalk. Die eigene Konfiguration des Agenten bleibt unverändert.",
   "c57cd18dd191ee6f": [
     "Die Verbindung ging verloren, während ",
     ["machine"],
     " aktualisiert wurde. Das Update wird möglicherweise noch abgeschlossen; prüfe diesen Mac."
   ],
   "c7ad30e3811803a3": "Der Thread zieht mit seiner Unterhaltung und seinen Scratch-Dateien um. Diese Kopie wird schreibgeschützt.",
-  "1e98092f83b79f78": "Dieser Anbieter ist installiert, aber in mTalk für neue Sitzungen deaktiviert.",
   "84bd5d4f0f431476": "Anmeldung fortsetzen",
   "e8306ba8d79eacf0": "Cloudflare API Token (used once, never stored)",
-  "ee9a8f572bb097a2": [
-    "mTalk auf ",
-    ["host"],
-    " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei T3 Connect ab und wieder an."
-  ],
   "d4f151e4e21046b0": "Differs from fleet",
   "a269aaadfbdcbf96": [
     "Local override on ",
@@ -23909,7 +24070,6 @@
     ]
   ],
   "810afd77f35ef611": "Synced across your fleet. Select a single machine to override.",
-  "7185ebb9e32db090": ["Stelle sicher, dass mTalk auf ", ["host"], " läuft."],
   "3ce8255d2d9623f2": "Downloading & restarting…",
   "d4c8d6035c7d244a": [["name"], " aus ", ["hub"], " entfernen?"],
   "f540ef6cde78e52a": [["machine"], " (Local override)"],
@@ -23922,12 +24082,10 @@
   "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
   "7310e6f79cf32a19": [["environment"], " terminal"],
   "e36e6f5a7af9948d": ["Verbinde neu mit ", ["machine"]],
-  "140d294a5acdf408": "Your mTalk App",
   "281424e5873ceb73": "Back to 1-click Cloudflare",
   "533066663574a1fd": "Arbeitsbereich prüfen",
   "52157f25f5f28f68": "Als Nutzungshost festlegen",
   "2161280a7f12b7d0": ["Details für ", ["account"], " ausblenden"],
-  "1c3ce879b22e7817": "Prüfe mTalk SnapShots in GNOME-Erweiterungen und versuch es dann erneut.",
   "b836651426b69cb7": "Custom chat width",
   "a359b6a11370e82b": ["Vorhanden auf ", ["machine"]],
   "236ce07462b60377": "Den Zugriff dieses Geräts unter Einstellungen → Freigabe und Zugriff auf dieser Maschine ändern.",
@@ -23939,32 +24097,12 @@
   "6af67a8df6c5e3e2": "Routing",
   "aa66d16f1d063c16": ["Klonen und nach ", ["machine"], " verschieben"],
   "99dc2bc33b72657d": "Konten",
-  "453e15772afee11d": ["mTalk auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
   "c61b2a37cfab50ee": "Beantworte zuerst die Anfrage des Agenten, diesen Thread zu verschieben.",
   "a552ac8a219e430e": "Preis unbekannt · Kosten möglich",
   "32cc83ddca58ceb7": "Diese Änderung rückgängig machen?",
-  "2ac54f22ad72c8eb": [
-    "mTalk die Cookies von ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " lesen lassen"
-  ],
-  "fda2b811c5bef2d3": "Erlaube mTalk, deine Desktop-Einstellungen zu lesen. Du prüfst alle Änderungen hier, bevor sie gespeichert werden.",
-  "e5fc11c531026e43": [["host"], " verwendet eine ältere mTalk-Version"],
-  "fb84b7bbf385b51d": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die mTalk verwendet.",
   "6ab60cf4035ec710": "Grant app access",
   "3fb9fd19e6c72d3d": "Ruht · zwischengespeichert",
   "cfab4492c4e1d9a2": "Sync failed",
-  "60a70dd16905e5f0": [
-    "Dieser Client benötigt einen neueren Server. Aktualisiere mTalk auf ",
-    ["host"],
-    ", um dich zu verbinden."
-  ],
-  "3dd8680b717c1202": "mTalk startet neu und führt wieder einen Server auf diesem Computer aus.",
-  "99076abc746af596": "Dieser Link verweist auf ein Repository, das mTalk nicht lesen kann.",
-  "bebc0710ddc9c720": "Aktualisiere mTalk in dieser Umgebung, um sie umzubenennen.",
   "74a7389c92685c9d": "nie",
   "01fc9f76f59fca54": "Konten",
   "87730a4651f34645": "Run update command in terminal",
@@ -23972,34 +24110,15 @@
   "6aebf59f533e2194": "Fleet sync failed",
   "494386ba4a7a1ff4": "agy ist auf diesem Mac nicht installiert.",
   "f217a0897b2fb765": "Inaktive Simulatoren automatisch stoppen",
-  "fbf4f3af25b77655": "Das hilft mTalk wirklich beim Wachsen.",
   "fbc74cf210629550": "Paste Cloudflare API token",
   "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
   "1f784ee8c8a66854": "Overridden on this Mac. Click to follow fleet again.",
-  "3eac7647085de62a": [
-    "Die mTalk-Desktop-App aktualisieren, auf der ",
-    ["serverLabel"],
-    " läuft? Sie wird auf diesem Rechner geschlossen und neu gestartet."
-  ],
   "6b477501ca329f35": "e.g. work* or *@example.com",
   "72e9442d66796a9a": "Wird beim Senden verknüpft",
   "dddd89e803153226": "Anbieter ausgelastet; Wiederholung läuft",
   "2a7dee8e5c0b7d03": "archiviert",
   "57160f1de7b63347": ["P", ["priority"]],
   "2103c3b9542df592": ["wartet auf ", ["count"]],
-  "a8b05e1a06424b1b": [
-    "mTalk auf ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " wird beendet, baut seine Datenbank neu auf und startet erneut. Es ist etwa ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " Min. offline. Laufende Agenten werden beim Neustart beendet."
-  ],
   "8fd76fb760f07d7b": "Aktionen",
   "f1824d093fb46598": [
     "Unter Einstellungen → Quellcodeverwaltung auf ",
@@ -24020,9 +24139,9 @@
       "c": "Weitere Infos"
     }
   ],
+  "89f5115b002cb20f": "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange Velo geöffnet ist.",
   "ce5be1dde602b583": "Linked via fleet",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "ad9aba10a0837534": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des mTalk-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
   "cdc5a116c13f0f42": "Umgebung:",
   "0124224f61475edb": ["Stand ", ["time"], " · ", ["mac"], " ist nicht verbunden"],
   "6858fc2ff8774167": "Änderung rückgängig machen",
@@ -24030,13 +24149,10 @@
   "97993c1f5ee4f580": "Liest Kontingente direkt aus der lokalen agy-CLI-Anmeldung auf diesem Mac.",
   "14b5f5391dc555a1": "Synced with your fleet. Click to override on this Mac only.",
   "1e5e104afcadf8eb": "Synced with your fleet.",
-  "ad28303ff0058ce5": ["mTalk auf ", ["host"], " hat den Anmeldenachweis dieses Geräts abgelehnt"],
-  "3780ed70ada77648": ["mTalk verwendet das bereits für „", ["command"], "“."],
   "9e490c422f09536f": "Unterhaltung verschieben",
   "6fe98493d2697fb2": "Vollständiger Fehler",
   "0ca42c0836aa5bd9": ["letzte Antwort ", ["age"]],
   "2b53541f3703cb39": "Saved locally and applied.",
-  "74def92d148bd26e": "Aktualisiere mTalk in dieser Umgebung, um direkt zu koppeln.",
   "37b73eb80e25a63e": "Tägliche Upstream-Synchronisierung",
   "f7ab993ecac6e2c8": [
     [
@@ -24048,7 +24164,6 @@
       }
     ]
   ],
-  "7019e696d2553d38": "Server",
   "30830abd37c0a167": "e.g. work*, *@example.com, or /^team\\+[12]/",
   "e05c51931a5460d0": [["provider"], " Konten in ", ["hub"]],
   "f8dc068fd3b5508a": [
@@ -24060,19 +24175,14 @@
   "db14a08b474a3692": ["Unterhaltung nach ", ["machine"], " verschieben"],
   "a860c4345ebe7222": "Dieser Hub ist bereits hinzugefügt",
   "9d5e1d0c4b4b9289": ["Arbeitsspeicher ", ["percent"], " %"],
-  "38c7149d0eca8bcf": "mTalk holen",
   "6dea47dfc4931e64": "App slug (optional)",
   "f0bf23ae5b327044": "Zu dieser Maschine hinzufügen…",
   "65b6f949099a9c6e": "Sie war eine Antwort auf eine Nachricht; der Editor behält die Antwort, die er schon hatte.",
   "b7ab751b843ff425": "Reihenfolge zurücksetzen",
   "e5c19108b5fbb34b": "Flottenverbindungen auf diesem Mac",
   "069652bc1fe584b3": ["Last run ", ["time"]],
-  "8e9a6f77a4c7a507": "Die Vorschau ist nur in der mTalk-Desktop-App verfügbar.",
   "3e533c31233cd121": "phone tablet iPhone iPad iOS Android TestFlight QR",
-  "2ee3dc1257b6edd6": "mTalk startet mit dem Windows-Backend neu. Threads und Projekte, die in WSL geöffnet wurden, bleiben sicher in der Distribution und sind wieder verfügbar, wenn du WSL erneut aktivierst.",
   "7baf3eda5d3a25cb": ["Funktionen für ", ["checked"], " Konto(en) geprüft."],
-  "a44cec27c80bb929": "Wenn es weiter wartet, lade mTalk auf diesem Gerät neu oder starte es neu.",
-  "1f94e4162ed24e34": "Alle archivierten Threads werden aus mTalk gelöscht. Anbietersitzungen bleiben erhalten.",
   "83c6252963eeaae2": [
     "Cloudflare is already authorized for",
     " ",
@@ -24088,25 +24198,24 @@
   ],
   "f214744b8172554a": "Weitere Anmeldung ausstehend",
   "e4069c27c3532b77": "Prüfungen laufen",
-  "27a7a3673418f3a2": ["mTalk auf ", ["machine"], " aktualisieren"],
-  "7f81b06a9c613aa7": ["mTalk auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
   "2d4cbcfc669f3fc1": "Could not open the terminal.",
   "0b1ccb46083434d3": "mtalk-CLI",
   "b2fa95657153aa6a": [["count"], " Modelle"],
   "7de6cc7b1fe0d9e6": "Threads",
   "c0164e9a23e8cdf4": "Pods",
   "d2e68dd87f8c2bd6": "Tint each Pod and its member rows with the Pod's icon color.",
+  "af1c56a6202b5a16": "Choose whether Pods sort strictly by most recent finished work or pin unread and needs-you Pods above read ones.",
   "439e14834c5fab7c": "Run deterministic PR/branch rules and topic clustering across ungrouped threads right now.",
   "49a3108d60b17635": "Grouping…",
   "ed5e720f5652d369": "Automatic grouping",
   "42a71f45d66a6545": ["Topic grouping · ", ["machine"], " (Active)"],
   "2be59c864f69381b": ["Topic grouping · ", ["machine"]],
   "0462f655f1027a66": "Pause routing on this Mac",
+  "78eaa8c31e1b72e6": "Verhindert, dass Velo hier Prioritäten aktualisiert, und gibt alle Fable-Reservierungen auf lokalen Hubs frei.",
   "84b3ce0c4b15fd18": "Not enabled",
-  "ae8257f5b9e04adb": "Warte ein paar Minuten. mTalk versucht es von selbst erneut.",
+  "5f3e8226fef20900": "Deine Velo-Flotte",
   "5864eb588a942030": "Schließe /regex/-Muster mit einem abschließenden Schrägstrich.",
   "075224867510eac0": "Die Änderung konnte nicht übernommen werden",
-  "b02ba220554392b2": "Wie mTalk ihn erreicht",
   "582c4c89a7d439c4": "Zuletzt hinzugefügt",
   "73be143d5107a033": "Auf diesem Port wurde kein Hub mit einem standardmäßig gespeicherten Verwaltungsschlüssel gefunden.",
   "6ad6f7dd3e14c9ce": "Vermeide verschachtelte Quantoren, Lookarounds und Rückverweise.",
@@ -24121,19 +24230,25 @@
   "ec070b9a60527df5": "Tägliche Upstream-Synchronisierung",
   "f7d2b442af8877ab": "Melde dich mit dem neuen Konto an. Ist dein Browser bereits mit einem Konto dieses Hubs angemeldet, nutze ein privates Fenster.",
   "f5bd437b03b566dd": "Aufgaben warten auf eine freie CPU, sodass Agenten langsam laufen.",
+  "74491cef462a2ba9": [
+    "Speicherplatz fast voll · ",
+    ["free"],
+    " frei, wo Velo seine Daten und Worktrees speichert."
+  ],
+  "521334c427a9ace4": "Speicherplatz fast voll, wo Velo seine Daten und Worktrees speichert.",
+  "fe0ea819406b6c95": [
+    "Wenig Speicherplatz · ",
+    ["free"],
+    " frei, wo Velo seine Daten und Worktrees speichert."
+  ],
+  "a70c69009433037c": "Wenig Speicherplatz, wo Velo seine Daten und Worktrees speichert.",
   "e9d174ffaee753e6": "ios simulator bereinigung inaktiv speicherdruck",
   "7682ac78ecd597bc": "Aktualisierungsprotokoll wird geladen…",
-  "79ec2d49e8333dd7": "Leer lassen, damit mTalk den Server bei Bedarf startet.",
   "209fb5669836cdbb": "Auf welchen Rechnern ist welches Projekt verfügbar?",
-  "f236d91ee7bb2190": "Pull Requests in mTalk öffnen",
   "7454166abdfd4558": "Remote access enabled",
   "de7d61eac62ac0f4": "offline",
-  "2b9ce6ec75393d5c": ["Startet mTalk dort neu. Es ist etwa ", ["minutes"], " Min. offline."],
   "95595aaab8b40aad": "Verwende eine eindeutige URL ohne Anmeldedaten oder Abfrageparameter. Schlüssel erfordern HTTPS oder Loopback. Ersetze den Schlüssel, wenn du die URL änderst.",
   "aa254ab8271c161b": "Er zieht mit seiner Unterhaltung und seinen Scratch-Dateien um. Diese Kopie wird schreibgeschützt.",
-  "45edc0bdc94f2bdb": "Ein Agent untersucht ein Problem mit mTalk und hilft beim Erstellen eines Issues",
-  "7bccf8cf759b9df4": "Aktualisiere den mTalk-Server dieser Umgebung, um Issues zu durchsuchen.",
-  "63641c88a04cc90e": "mTalk konnte diesen Arbeitsbereich nicht bestätigen.",
   "1129bc2b27f0a75a": "Repository-Katalog",
   "3d1aa7cb13dfa072": [
     "Last synced: ",
@@ -24144,8 +24259,6 @@
   ],
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "c40de9e24353c290": ["Remove ", ["pattern"]],
-  "d4afb49b24c8fd5c": "Stops mTalk from updating priorities here and releases any Fable reservations on local hubs.",
-  "a5f36b2a5670caa2": "mTalk sendet keine Telemetriedaten. Hinweise zum Datenschutz findest du in der README des Projekts.",
   "eb2762ced90b31fa": "Rückgängig gemacht",
   "9c3a1614eb20c7b5": "Bei Speicherdruck früher aufräumen",
   "9766cbd1f2a73d25": [
@@ -24156,8 +24269,6 @@
   ],
   "d5a57aa645485471": "Weiterlaufen lassen",
   "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
-  "2097298e3f5eb740": "Starte mTalk auf diesem Gerät neu.",
-  "5102971acb257fe8": "Von mTalk ausgewählt.",
   "6e8cd32cebbde641": "Claude tiers",
   "19db23eb23c397fd": "Manuelle Reihenfolge",
   "c499319d40d90101": "Verbinde dich zum Bearbeiten der Karten mit einem aktualisierten Mac mit Zugriff auf die Einstellungen.",
@@ -24172,20 +24283,12 @@
   "3d799f1cb8173d21": [["minutes"], " Min."],
   "d33ab425ff18035f": ["Abkühlphase bis ", ["time"]],
   "12fe2e1e946de12f": "Nachricht konnte nicht gesendet werden.",
-  "ecfc3ffb56f66cd6": "Ein Klick auf einen Pull-Request-Link öffnet ihn in mTalk. Schalte das aus, um Pull-Request-Links wie andere Links bei deinem Git-Host zu öffnen.",
   "2e143877e60f4f41": "Wiederholung aktivieren",
   "2397bb67f038befd": "owner/repo",
   "c18895a15ac8a37f": "Sonstige",
   "b0fa7077d63b1b71": "Terminal öffnen",
-  "5388d53d5ea572fe": [
-    "Ein anderes t3 unter ",
-    ["path"],
-    " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von mTalk zu verwenden."
-  ],
   "81a272f676d2482d": "Not configured yet",
   "61ed2e9b4fafb5e5": "Fehlt · offline, zuletzt bekannt",
-  "cf3577f3ad5c7deb": "Zeige in mTalk eine Benachrichtigung, wenn ein anderer Thread fertig ist, fehlschlägt oder eine Eingabe oder Genehmigung braucht.",
-  "c829b9353f7915f1": "mTalk-Umgebung",
   "cd1eb92d29c07d63": "Deine Nachricht ist wieder im Editor",
   "26da66da93d4efce": [
     ["machine"],
@@ -24195,6 +24298,7 @@
     ["machine"],
     " vollen Zugriff."
   ],
+  "7091af9ef873bb03": ["Velo auf ", ["machine"], " aktualisieren"],
   "698943f7f0244c20": ["Cloning ", ["repository"], "…"],
   "45d7da3c3cd7b7bd": "Suchhost",
   "ab7863a179641f86": ["Auch geöffnet in ", ["thread"], "."],
@@ -24202,18 +24306,8 @@
   "0c8fa8ff336ddbcf": "Claude-Anmeldungen für Fable reservieren",
   "9688e05bb0bb7906": ["Prüfungen bestanden ", ["age"]],
   "688a3cf33db119af": "Diese Änderung genehmigen?",
-  "65bca7f5711f7eed": "mTalk fragen",
   "ca0801059c6c9172": "Joining…",
   "a780192787ba0339": "Ausschalten",
-  "951b81676e3fceba": [
-    "mTalk kann deinen ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " Sitzungsverlauf lesen, um die Ordner zu finden, in denen du gearbeitet hast, und ihre Git-Remotes."
-  ],
-  "a6f9248e6ac2529a": "mTalk erkennt diese Bedingung noch nicht. Sie kann trotzdem gespeichert werden, greift aber möglicherweise nicht, sofern die Laufzeit sie nicht bereitstellt.",
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "ce06666d9510bde4": "Nur Unterhaltung",
   "1b2146f6e61d72ec": "Close terminal",
@@ -24257,18 +24351,13 @@
   "95ffed6a289d0928": "Konfig",
   "01fc9b053ea83a67": "Nutzungshost",
   "c85c68e8c84c1572": "Diesen Feedback-Bericht prüfen?",
+  "dbdc54b1f2cfae62": "Feedback-Berichte bleiben auf dem Host-Rechner. Velo sendet sie nicht.",
   "94029ca38f69e196": "Sign in in terminal",
-  "c7510ed33425de2d": "Anbieterüberlastungen in den folgenden Zeiten automatisch wiederholen. Die Wiederholung läuft auf diesem Server weiter, während mTalk geschlossen ist.",
-  "e2ea8c01b1fc20b7": "Mit dem Aufnahme-Hilfsprogramm von mTalk kannst du andere Apps aufnehmen und zu deinem Entwurf zurückkehren. Es ist in mTalk enthalten.",
-  "c5d358e886522b51": "Aktualisiere den mTalk-Server dieser Umgebung, um Nebenchats zu nutzen.",
   "0a81a5575e7d097c": "Bei knappem Speicher nach 5 Minuten Inaktivität stoppen, bei kritischem Speicherdruck sofort nach Ende der Nutzung.",
   "fb5ee977586e11e4": ["Festplatte ", ["free"], " frei von ", ["total"]],
-  "394551be5adad32d": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über mTalk zur Genehmigung. Berichte bleiben auf dem Host-Rechner.",
   "69edf46f7754d190": ["Aktionen für ", ["account"]],
-  "f23293d01355608c": "Von mTalk gesendet",
   "745e372f93a4c823": "Create token (Tunnel:Edit + DNS:Edit)",
   "7e51a54378e7433b": "Speichern fehlgeschlagen. Prüfe Verbindung und Berechtigungen.",
-  "1266d18b5c0a8392": "mTalk konnte den Pfad des Ordners nicht lesen.",
   "e30dad470993226d": [["machine"], " ruht (synchronisiert ", ["syncedAgo"], ")"],
   "0e36da0aa64af528": [["balance"], " Credits"],
   "c73f68315a2aab5b": "Während der Reservierung auszuschließende Modelle (kommagetrennt)",
@@ -24295,13 +24384,10 @@
     }
   ],
   "9033baaf8b679754": ["Kein Projekt auf ", ["machine"], " hat dieses Repository."],
-  "1ade54df890f19f0": "Starte mTalk neu, um die Einrichtung des Tastenkürzels abzuschließen.",
   "897bd183292fee75": "Clone here",
   "fd3efa53e1612a1a": ["Kein ", ["provider"], " auf ", ["machine"], ". Wechsle zuerst das Modell."],
-  "64513325f49330c6": "Verbinde dieses Gerät mit dem Internet. mTalk verbindet sich von selbst neu.",
   "d319d23e67468719": "Diese Rechner konnten nicht verknüpft werden. Versuche es erneut.",
   "e8f579df424e4e63": "Join fleet",
-  "1db4a52828c32f44": "Wenig Speicherplatz, wo mTalk seine Daten und Worktrees speichert.",
   "19f4e16502adb991": "Gespeicherten Schlüssel behalten",
   "6a2fc01e2da20953": [
     "Remove ",
@@ -24315,34 +24401,19 @@
   "27fc97477b4bfe07": "Noch keine Codex-Konten.",
   "20a8b2334440245d": [["machine"], " ersetzen"],
   "361101d3e17e336c": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht genehmigen oder ablehnen.",
-  "bb6b4b4e5bc39a69": [["server"], " zu mTalk hinzufügen"],
   "db9e8fb24ef23c0c": "Ordner (optional)",
   "f922ff76358c424b": "Dieses Gerät kann diese Rechner nicht verknüpfen.",
   "13f8011a2d5c0d0c": "Verwalte CLIProxyAPI-Hubs, Kontoprioritäten, Funktionsprüfungen und Nutzungslimits unter Nutzung.",
   "f8ed63026feaa650": "Clone from Fleet Repo Catalog",
-  "0a4bd5d6426358b3": [["host"], " ist nicht mit einer kompatiblen mTalk-Version zurückgekommen."],
   "f10249027e25d81c": ["Konten in ", ["hub"]],
-  "e80782aea095d131": "mTalk lädt Codex für dich herunter und verwaltet es.",
   "83de9b2ccc8fe5dd": "Dieser Thread kann gerade auf keinen anderen Rechner verschoben werden.",
-  "7ec7430b6a26e316": [
-    "Turn capture off in mTalk to stop it. Remove the shortcut from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to free up the keys."
-  ],
   "d82bf8f661432ebd": "Not routed here (remote hub)",
   "438699a7e0ef251b": "Mit GitHub anmelden",
   "f5c507ea234ef6c0": "Erreiche diese Umgebung über Tailscale oder deinen eigenen Proxy, um eine aufrufbare URL zu erhalten.",
   "b294dea06bacbabe": "Fleet settings saved",
-  "8afbd8b38fa4ef96": "Das ist mTalk. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
   "35deec95da214069": "Opening terminal…",
-  "1b7881bf85259d38": "Mit der GNOME-Erweiterung von mTalk kannst du andere Fenster aufnehmen und in deinen Entwurf übernehmen. Melde dich nach der Installation einmal ab.",
   "3bb403727623f546": [["machine"], " verwenden"],
   "ec6962c7e9684625": "Could not add repository",
-  "b236dc6eb0bb7c44": "Eine Weile offline, daher wurde der T3-Connect-Tunnel entfernt. Starte mTalk auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
-  "6acf43c2dba644cb": "Verwaltet von mTalk.",
   "2ec9d29bb9e01c96": [
     "Geschätzt: $",
     ["input"],
@@ -24359,9 +24430,7 @@
   "ee3d9784f6643e1d": "Kein Git-Remote",
   "0b39b09508cdb4a0": "Änderungsdetails",
   "8f761dd2e82d6d3d": "Syncing…",
-  "fa43cf15cd65b074": "mTalk- oder VS-Code-.json-Dateien hier ablegen",
   "5d59e82a712dd572": "Codex-Konten zurückstufen ab (% verbraucht)",
-  "f50c2857c37a04b0": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere mTalk darauf oder klone das Repository über die Befehlspalette.",
   "792c8682c9b615f9": ["Suchhost ", ["host"], " ist nicht verbunden"],
   "7a5f9cc176777aef": "Wenig Arbeitsspeicher",
   "7a67f52543f8a7df": [["machine"], " · verbindet neu"],
@@ -24369,14 +24438,6 @@
   "3162b2b29cd0da1b": "Your Cloudflare domain",
   "5308d3cf4c5374ac": "Advanced: paste tunnel or API token",
   "89c133b9421d4e2d": "Use automatic",
-  "bc089b268210e6ca": [
-    "Starte mTalk auf ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " neu."
-  ],
   "9dc87ec3d47d9ad1": "Skipped in dev server",
   "ed3d33ec5b19a162": ["+", ["percent"], "% in ", ["duration"]],
   "724bb29fab3af2be": [["name"], ": ", ["status"]],
@@ -24415,11 +24476,9 @@
     ]
   ],
   "36b1875738e342d4": ["Nicht mit diesem Gerät gekoppelt: ", ["machines"], ". "],
-  "09d9361547e010b0": "Hinzufügen",
   "7a49448bd3c10713": "Der Hub hat sich geändert. Schließe diese Ansicht und aktualisiere die Kontoliste.",
   "ed9036bba5a2e75b": "Nutzung öffnen",
   "0e3704b7ee16275b": "Verbunden, noch keine Messwerte.",
-  "090111bba780f25c": "Dieser Tab ist in der mTalk-Desktop-App geöffnet.",
   "19d84d8cf067e007": [
     {
       "i": 1,
@@ -24436,20 +24495,11 @@
   "946bbc4ea3a0fc28": "Routing pass completed.",
   "36baa30e2cdee77f": "unbekannter Build",
   "a94421d64918cab0": "wide full custom slider width column layout messages composer monitor",
-  "ac3b8a02bca84fba": "Dieser Mac hat Apple Silicon, aber mTalk läuft noch als Intel-Build unter Rosetta. Starte neu, um den heruntergeladenen Apple-Silicon-Build zu installieren.",
   "d6613591bafa760a": ["Festplatte ", ["percent"], " %, ", ["free"], " frei"],
   "e2e2877158a7ac41": "Platte",
   "8d083ecc75082ac8": "Not cloned on any indexed Mac yet",
   "474d37bc805bc9b3": "Creating tunnel…",
-  "2255d706dda2e092": "Dieser Mac hat Apple Silicon, aber mTalk läuft noch als Intel-Build unter Rosetta. Das nächste App-Update ersetzt ihn durch den nativen Apple-Silicon-Build.",
   "f602cd741f434ff1": "Aktualisierungsprotokoll konnte nicht geladen werden.",
-  "59b08a2fac1962d2": [
-    "mTalk kann den Relay-Client unter ",
-    ["platform"],
-    "-",
-    ["arch"],
-    " nicht automatisch installieren."
-  ],
   "04df83d8760cb4e0": "Rückgängig",
   "1b576837e9e6a5fa": "Dateien werden kopiert…",
   "1555f434c773c5f8": "CPU überlastet",
@@ -24457,15 +24507,11 @@
   "1200991b25505a2a": "Die Nachricht in der Warteschlange konnte nicht gesendet werden",
   "ea9332c4741b2afe": "Jetzt synchronisieren",
   "b71aa143fc14a001": "Konto gefunden",
-  "20b695870f427555": "Dieser Link verweist auf einen Pull Request, den mTalk nicht lesen kann.",
   "806e2b5eac3166ab": "Keine aktiven Codex- oder Claude-Konten zum Prüfen.",
-  "d894186cad774f71": "Aktualisiere deine mTalk-Server, um Pull Requests zu durchsuchen.",
   "9f443f35ddf045f2": "Wiederholung wegen Anbieterüberlastung konnte nicht geändert werden.",
   "0cb531dca89fc4ab": ["Cloned ", ["repository"]],
   "8a073e167b58607e": ["Modelle: ", ["list"]],
-  "bcfa24bff9715599": "Fragt bei Grok Build die Nutzung deines Kontos ab, mit dem API-Schlüssel, den du mTalk gegeben hast.",
   "7b1523bb154e91b7": "Connect GitHub on this Mac to edit the fleet routing policy.",
-  "4c7640640881e563": "Agenten erhalten ihn nicht mehr über mTalk.",
   "b48aa8a68df0035e": "Design-Artwork in der Seitenleisten-Kopfzeile und auf der Senden-Schaltfläche anzeigen.",
   "95a5ffff149d2095": "Kein Suchhost. Die Fleet-Suche zeigt nur, was jeder Mac selbst indexiert hat.",
   "0595626ed7442664": [
@@ -24477,12 +24523,6 @@
   "4a60f0faf05b4ef1": "Rechner",
   "2be0af512170c8a8": "Flottensuche",
   "5b58fa3c0a4a729c": ["Fehlt auf einer Maschine ", ["count"]],
-  "e6dc4677cccee83a": "mTalk registriert selbst einen Client, wenn sich der Server per OAuth anmeldet und das erlaubt.",
-  "b2c527c76670bf8d": [
-    "Die mTalk-Desktop-Apps auf ",
-    ["servers"],
-    " aktualisieren? Sie werden auf diesen Rechnern geschlossen und neu gestartet."
-  ],
   "d84506957044dd87": "Wähle in den Einstellungen einen Nutzungshost, um eine Kontoreihenfolge zu speichern.",
   "4bb8a2f9b2196e8e": "Connect this Mac once and every other Mac and iPhone discovers it automatically.",
   "41c6d3ee349648fe": "Search host (automatic)",
@@ -24493,7 +24533,6 @@
   "77466fb3e83edd26": ["Matches: ", ["accounts"]],
   "b5041d59905ba988": "Hub wählen",
   "3e8dee447ebf69c9": "Reservieren ab (% verbraucht)",
-  "dae9d3d648b1a9a3": ["mTalk auf ", ["host"], " hat nicht geantwortet"],
   "ac59e601ac8ed113": "provider busy overload retry overnight backoff",
   "2c85087e081fedbe": "Loopback-Port",
   "4d9da1b6102b3ddf": [["host"], " (automatic)"],
@@ -24513,7 +24552,6 @@
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
   "ed8c75397c2faebb": "Keine Nutzungs-Hubs oder -Quellen konfiguriert.",
   "82a4150fcce91c7c": "Zum Suchhost machen",
-  "327e842222917233": "mTalk startet das lokale Backend mit aktiviertem Tailscale Serve neu und bittet Tailscale, HTTPS-Verkehr an dieses Backend weiterzuleiten.",
   "3090dd8224411d70": "Das Regex-Muster darf nicht leer sein.",
   "b6108ef0525def17": [["machine"], ": Fleet settings sync issue (", ["error"], ")."],
   "2c8cee1ea2e04fdf": "Iv23...",
@@ -24561,8 +24599,6 @@
   "72c26bdca02da5c8": "Angehalten. Fortsetzen, um ihn zu verschieben.",
   "a10ef529146e1acf": "Not routed (hub process ownership unverified)",
   "a49b4013066ddbec": [["who"], " hat kommentiert"],
-  "d8055870a3e8b1cd": "Nutze einen Client, den du beim Server registriert hast, für Server wie die von Google, bei denen mTalk keinen registrieren kann.",
-  "96f35b9d2b244873": "Falls sich mTalk nach dem Neustart nicht wieder öffnet, öffne es erneut.",
   "5fbca0b0fec9bdc8": [
     [
       "count",
@@ -24577,7 +24613,6 @@
   "c14ffd4164cc8070": "Cloned here",
   "b864aa7d6f1c8f49": "Updates starten die App und einen gegebenenfalls installierten Hintergrunddienst neu und unterbrechen laufende Aufgaben und Terminals.",
   "42ae98f8767504b9": [["machine"], ": Saved locally; waiting to sync to fleet (", ["error"], ")."],
-  "26dc4a4d768a051a": ["mTalk auf ", ["host"]],
   "858dcecbe8550cec": "Anmeldung wird gestartet…",
   "146520b52fc8d0d7": "Keine Messung",
   "6a335babf7baff90": "Keep this Mac's as overrides",
@@ -24598,23 +24633,10 @@
     ["label"],
     ", turn on Fleet links on this Mac in Settings → Environments."
   ],
-  "591e07fbb5283867": "Update installieren und mTalk neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst.",
   "ba669606ba62f471": "nicht gestartet, weil frühere Updates fehlgeschlagen sind",
   "542ee93c34590ecc": "Nicht auf dieser Maschine",
-  "e324792618bcb052": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. mTalk hat ihn nicht geöffnet.",
-  "aa8fa41e016fd213": [
-    "Der Tunnel funktioniert, aber mTalk auf ",
-    ["host"],
-    " hat nicht geantwortet"
-  ],
   "5c6552ed91f683b8": "Auf den angezeigten Maschinen fehlen keine Projekte.",
-  "f2554912c6be654e": [
-    "Update ",
-    ["version"],
-    " installieren und mTalk neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst."
-  ],
   "bba2028df2049381": "Keine Nutzungsquellen eingerichtet",
-  "4108f88417597529": "Deine mTalk-Flotte",
   "5fbd933792864a50": "Aus der Warteschlange entfernen und den Thread hier behalten",
   "a4865eb9cdfdeced": [
     "Bevorzugter Nutzungshost: ",
@@ -24623,7 +24645,6 @@
       "v": "v"
     }
   ],
-  "e696074e88cd5318": "In den Einstellungen deaktiviert. mTalk ist weiterhin angemeldet.",
   "a5a194329ff11ad4": [["requests"], " Anfragen"],
   "37666f923f5c0a7b": ["Stand ", ["time"]],
   "6451b3b90800ff98": "Use custom GitHub App",
@@ -24655,8 +24676,6 @@
   "e778dff4aa4239fa": ["ist mit ", ["tag"], " statt ", ["expected"], " zurückgekehrt"],
   "f451c4907478e562": "Klonen und verschieben",
   "9b18eb341dd0ce83": "Updates starten die App und einen gegebenenfalls installierten Hintergrunddienst neu und unterbrechen laufende Aufgaben und Terminals.",
-  "f671354e858a2aef": "Unverschlüsseltes HTTP zu einem anderen Rechner; mTalk sendet keine Anmeldung dorthin.",
-  "b4919816fb5cebe5": "Er öffnet sich in mTalk, wenn du mit dem Rechner verbunden bist, auf dem er läuft.",
   "8a2bea1df682031d": "Nutzungslimit",
   "9faa38068bd4ee58": "Absteigend sortieren",
   "809d555061380068": "Remove this Mac from fleet",
@@ -24666,14 +24685,12 @@
   "5e11ff0d5ef8c6e4": "Balken zeigen das verbleibende Kontingent.",
   "4acc76422fb61660": ["Auch geöffnet in ", ["thread"], " (läuft)."],
   "3556b6d56b30ffe7": "Cloudflare Tunnel setup failed",
-  "5e51fc3cc658f597": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere mTalk dort.",
   "9d70fca19b71e7c2": [
     "Turn on \"Fleet links on this Mac\" in ",
     ["via"],
     "'s Settings → Environments to read threads on the machines it links to."
   ],
   "326b6374b14171ef": "Rejoined the fleet",
-  "69c838fb7526e721": "Server aus den eigenen Konfigurationen deiner Agenten. Beim Hinzufügen wird ein Eintrag nach mTalk kopiert, ohne ihre Dateien zu ändern.",
   "ad0bd1137897497a": [["name"], " in ", ["hub"], " ausschalten?"],
   "b0e84e35de44a0c3": "Terminal",
   "e9f37ac3272f33db": ["Beim nächsten Senden zu ", ["machine"], " wechseln"],
@@ -24693,15 +24710,6 @@
   "7e9756c206a36d27": "Local only",
   "4b50c3c02cf4ac78": "Check git credentials and destination path.",
   "2692cb4cd2e746cf": "Macs bearbeiten",
-  "5639044695f7539a": [
-    "Aktualisiere mTalk auf ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", um seine Geheimnisanbieter zu verwalten."
-  ],
-  "791521d90439c25b": "Bereits in mTalk.",
   "32aa0ba4dc0e8384": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window chat width",
   "12be78f00db1b0ab": "Auf diesem Mac wurde noch kein Aktualisierungsprotokoll aufgezeichnet.",
   "bee1dc08640d11db": "Signed in with GitHub",
@@ -24785,7 +24793,7 @@
     ]
   ],
   "c9dfe145a351c5d0": "Home-Bildschirm-Widget",
-  "2d74b45477f047a5": "Home-Bildschirm-Widgets werden auf dieser Plattform nicht unterstützt. Die nächste Version der mTalk-App für Handys kann dieses Widget hinzufügen.",
+  "45eeb4481a2eab8d": "Home-Bildschirm-Widgets werden auf dieser Plattform nicht unterstützt. Die nächste Version der Velo-App für Handys kann dieses Widget hinzufügen.",
   "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "6bfbb7478e35f0f6": "Wörterbuch",
   "08af79b31299d04c": [

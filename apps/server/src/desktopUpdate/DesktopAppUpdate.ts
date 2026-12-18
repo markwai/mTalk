@@ -27,7 +27,7 @@ export class DesktopAppUpdate extends Context.Service<
 >()("t3/desktopUpdate/DesktopAppUpdate") {}
 
 const disabledError = new ServerSelfUpdateError({
-  reason: "Auto-updates are disabled in mTalk.",
+  reason: "Auto-updates are disabled in Velo.",
 });
 
 export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function () {

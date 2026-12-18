@@ -517,7 +517,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         );
         yield* dialog
           .showErrorBox(
-            m(msg("Could not recover interrupted mTalk update")),
+            m(msg("Could not recover interrupted Velo update")),
             m(
               msg(
                 "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
@@ -607,10 +607,10 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
           });
           yield* dialog
             .showErrorBox(
-              m(msg("Could not restore mTalk database backup")),
+              m(msg("Could not restore Velo database backup")),
               m(
                 msg(
-                  "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.mtalk/overlays (see trial.json and db-backup). Free disk space or fix permissions, then relaunch mTalk to retry.",
+                  "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.mtalk/overlays (see trial.json and db-backup). Free disk space or fix permissions, then relaunch Velo to retry.",
                 ),
               ),
             )
@@ -656,7 +656,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
             });
             yield* dialog
               .showErrorBox(
-                m(msg("Could not restore previous mTalk version")),
+                m(msg("Could not restore previous Velo version")),
                 m(
                   msg(
                     "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
@@ -895,7 +895,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
             m(msg("Could not revert to bundled app code")),
             m(
               msg(
-                "Your database was migrated by the newer app-code update and mTalk could not restore the previous overlay symlink. Please reinstall the latest mTalk update.",
+                "Your database was migrated by the newer app-code update and Velo could not restore the previous overlay symlink. Please reinstall the latest Velo update.",
               ),
             ),
           )
@@ -920,7 +920,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
           m(msg("Could not revert to bundled app code")),
           m(
             msg(
-              "Your database was migrated by the newer app-code update, so the older bundled server cannot open it. mTalk restored the active update.",
+              "Your database was migrated by the newer app-code update, so the older bundled server cannot open it. Velo restored the active update.",
             ),
           ),
         )
@@ -1029,7 +1029,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         state: "failed",
         generationId,
         releaseTag: request.releaseTag ?? null,
-        message: "Staged app-code overlay is missing or incompatible with this mTalk shell.",
+        message: "Staged app-code overlay is missing or incompatible with this Velo shell.",
       });
       yield* removeRequest();
       return;
@@ -1233,7 +1233,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
         });
         yield* dialog
           .showErrorBox(
-            m(msg("Could not restore previous mTalk version")),
+            m(msg("Could not restore previous Velo version")),
             m(
               msg(
                 "The app-code update failed and restoring the previous version pointer did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
@@ -1273,7 +1273,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
           });
           yield* dialog
             .showErrorBox(
-              m(msg("Could not restore mTalk database backup")),
+              m(msg("Could not restore Velo database backup")),
               m(
                 msg(
                   "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
@@ -1520,7 +1520,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
             state: "succeeded",
             generationId,
             releaseTag: meta.releaseTag,
-            message: `Updated app code to ${meta.releaseTag} without restarting mTalk.app.`,
+            message: `Updated app code to ${meta.releaseTag} without restarting Velo.app.`,
           });
           yield* logInfo("overlay trial committed", {
             trialId,

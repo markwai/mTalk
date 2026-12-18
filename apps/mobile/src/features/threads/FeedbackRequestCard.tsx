@@ -121,7 +121,7 @@ function PendingFeedbackRequest(props: {
           <T>Review this feedback report?</T>
         </Text>
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>Feedback reports stay on the host machine. mTalk does not send them.</T>
+          <T>Feedback reports stay on the host machine. Velo does not send them.</T>
         </Text>
       </View>
       {props.item.conversationTrace !== undefined ? (

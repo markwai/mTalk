@@ -55,7 +55,7 @@ vi.mock("../state/entities", async (original) => ({
   useVisibleThreadShells: () => entities.threads,
 }));
 
-// Your mTalk App's palette entry needs permission to start a thread on its machine.
+// Your Velo App's palette entry needs permission to start a thread on its machine.
 vi.mock("../state/session", async (original) => {
   const actual = await original<typeof import("../state/session")>();
   return {
@@ -233,20 +233,20 @@ describe("CommandPalette open intents", () => {
   });
 });
 
-describe("Your mTalk App", () => {
-  const reserved = { ...makeProject("Your mTalk App"), id: MTALK_APP_PROJECT_ID };
+describe("Your Velo App", () => {
+  const reserved = { ...makeProject("Your Velo App"), id: MTALK_APP_PROJECT_ID };
 
-  it("keeps Ask mTalk in actions-only mode and matches every word", async () => {
+  it("keeps Ask Velo in actions-only mode and matches every word", async () => {
     setup({ projects: [makeProject("server"), reserved], canOperate: true });
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
 
     openCommandPalette({ query: ">chat settings" });
     await expect
-      .element(page.getByRole("option", { name: "Ask mTalk: new Settings chat" }))
+      .element(page.getByRole("option", { name: "Ask Velo: new Settings chat" }))
       .toBeVisible();
     await userEvent.fill(page.getByPlaceholder(/Search/), ">settings zebra");
     await expect
-      .element(page.getByRole("option", { name: "Ask mTalk: new Settings chat" }))
+      .element(page.getByRole("option", { name: "Ask Velo: new Settings chat" }))
       .not.toBeInTheDocument();
   });
 
@@ -257,7 +257,7 @@ describe("Your mTalk App", () => {
     openCommandPalette({ open: "new-thread-in" });
     await expect.element(page.getByRole("option", { name: /server/ })).toBeVisible();
     await expect
-      .element(page.getByRole("option", { name: /Your mTalk App/ }))
+      .element(page.getByRole("option", { name: /Your Velo App/ }))
       .not.toBeInTheDocument();
   });
 });

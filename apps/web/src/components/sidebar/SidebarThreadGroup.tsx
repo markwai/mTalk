@@ -1,4 +1,5 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { summarizePodHeading } from "@t3tools/client-runtime/mtalk/pods";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   threadGroupPullRequestCount,
@@ -18,6 +19,7 @@ import { useLayoutEffect, useState } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { observeResize } from "~/lib/observeResize";
 import { useUiStateStore } from "../../uiStateStore";
+import { PodNotificationCountBadge } from "../../mtalk/pods/PodNotificationBadge";
 import {
   pickSnoozePreset,
   resolveSnoozePresets,
@@ -267,6 +269,10 @@ export function SidebarThreadGroup(props: {
   onOpenOrchestrator?: () => void;
   /** True when the user is currently viewing this Pod's orchestrator chat or draft. */
   isOrchestratorActive?: boolean;
+  /** Enables Pods-tab red unread/needs-you count badges and muted working-only Pod styling. */
+  podsMode?: boolean;
+  /** Hidden Pod orchestrator thread so its unread/needs-you state counts toward the Pod badge. */
+  orchestrator?: Thread | null;
 }) {
   const gt = useGT();
   const { group, active, collapsed, members, id, section } = props.outline;
@@ -290,11 +296,39 @@ export function SidebarThreadGroup(props: {
     ? snoozeWakeLabel(props.outline.sharedWakeAt, { now: props.snoozeNow }, m)
     : null;
   const localLastVisitedAtById = useUiStateStore((state) =>
-    collapsed ? state.threadLastVisitedAtById : null,
+    collapsed || props.podsMode ? state.threadLastVisitedAtById : null,
   );
-  const headingStatus = localLastVisitedAtById
-    ? resolveHeadingStatus(members, localLastVisitedAtById)
-    : null;
+  const podSummary =
+    props.podsMode && localLastVisitedAtById
+      ? summarizePodHeading(
+          members.map((thread) => ({
+            ...thread,
+            lastVisitedAt: resolveThreadLastVisitedAt(
+              thread.lastVisitedAt,
+              localLastVisitedAtById[
+                scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))
+              ],
+            ),
+          })),
+          props.orchestrator
+            ? {
+                ...props.orchestrator,
+                lastVisitedAt: resolveThreadLastVisitedAt(
+                  props.orchestrator.lastVisitedAt,
+                  localLastVisitedAtById[
+                    scopedThreadKey(
+                      scopeThreadRef(props.orchestrator.environmentId, props.orchestrator.id),
+                    )
+                  ],
+                ),
+              }
+            : null,
+        )
+      : null;
+  const headingStatus =
+    !props.podsMode && localLastVisitedAtById
+      ? resolveHeadingStatus(members, localLastVisitedAtById)
+      : null;
   const status = headingStatus
     ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })
     : null;
@@ -328,6 +362,10 @@ export function SidebarThreadGroup(props: {
       // The gap above is padding: the drag preview sums row heights and ignores margins.
       className={cn(
         "group/thread-group relative flex h-9 shrink-0 list-none items-center pt-1",
+        podSummary?.allWorking &&
+          !active &&
+          !props.isOrchestratorActive &&
+          "opacity-55 transition-opacity hover:opacity-85 focus-within:opacity-90 motion-reduce:transition-none",
         props.tint &&
           cn(
             "isolate before:absolute before:inset-x-0 before:top-1 before:bottom-0 before:-z-10 before:rounded-t-md",
@@ -441,11 +479,31 @@ export function SidebarThreadGroup(props: {
           ) : null}
           <span
             className={cn(
-              "flex min-w-3 justify-center text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
+              "flex min-w-3 items-center justify-center gap-1 text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
               menuOpen && "not-any-pointer-coarse:opacity-0",
             )}
           >
-            {status ? (
+            {podSummary ? (
+              podSummary.attentionCount > 0 ? (
+                <PodNotificationCountBadge
+                  count={podSummary.attentionCount}
+                  label={gt`${{ count: podSummary.attentionCount }} unread`}
+                />
+              ) : podSummary.allWorking ? (
+                <>
+                  <TopStatusIcon icon="working" className="text-secondary-label" />
+                  <span>
+                    {members.length}
+                    {props.outline.partial ? "+" : null}
+                  </span>
+                </>
+              ) : (
+                <>
+                  {members.length}
+                  {props.outline.partial ? "+" : null}
+                </>
+              )
+            ) : status ? (
               <>
                 <TopStatusIcon
                   icon={status.icon}

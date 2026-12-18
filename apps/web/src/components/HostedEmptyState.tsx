@@ -34,7 +34,7 @@ export function HostedEmptyState() {
               {localEnvironmentOff ? (
                 <T>Turn it back on, or connect a different computer.</T>
               ) : (
-                <T>Your agents run on your computer. Start mTalk there first.</T>
+                <T>Your agents run on your computer. Start Velo there first.</T>
               )}
             </EmptyDescription>
           </EmptyHeader>

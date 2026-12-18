@@ -49,7 +49,7 @@ export function parityStateLabel(
         case "not-allowed":
           return gt`Can't add from this device`;
         case "too-old":
-          return gt`Update mTalk on ${{ machine }}`;
+          return gt`Update Velo on ${{ machine }}`;
         case "can-add":
           return gt`Not on ${{ machine }}`;
       }

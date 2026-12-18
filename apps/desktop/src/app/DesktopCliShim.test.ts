@@ -7,6 +7,7 @@ import * as NodePath from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { type CliShimTarget, renderCliShim } from "./DesktopCliShim.ts";
+import { renderPosixCliShim } from "@t3tools/shared/cliShim";
 
 const directories: Array<string> = [];
 afterEach(() => {
@@ -45,7 +46,7 @@ const fakeAppImage = (canMount = true, app = REPORTER) => {
   const root = tempRoot();
   const image = NodePath.join(root, "image");
   writeExecutable(NodePath.join(image, "t3code"), app);
-  const appImage = NodePath.join(root, "T3 Code.AppImage");
+  const appImage = NodePath.join(root, "Velo.AppImage");
   writeExecutable(
     appImage,
     [
@@ -108,7 +109,7 @@ describe("renderCliShim", () => {
         "",
       ].join("\n"),
     );
-    const appImage = NodePath.join(root, "T3 Code.AppImage");
+    const appImage = NodePath.join(root, "Velo.AppImage");
     writeExecutable(
       appImage,
       [
@@ -155,7 +156,7 @@ describe("renderCliShim", () => {
 
   it("runs an installed app's server directly", () => {
     const root = tempRoot();
-    const executable = NodePath.join(root, "opt", "T3 Code", "t3code");
+    const executable = NodePath.join(root, "opt", "Velo", "t3code");
     writeExecutable(executable, REPORTER);
     const shim = writeShim(root, {
       kind: "direct",
@@ -170,8 +171,36 @@ describe("renderCliShim", () => {
     ]);
   });
 
+  it("quotes a missing-app message so command substitution cannot run", () => {
+    const root = tempRoot();
+    const marker = NodePath.join(root, "marker");
+    const fakeMtalk = NodePath.join(root, "bin", "mtalk");
+    writeExecutable(fakeMtalk, `#!/bin/sh\necho called > '${marker}'\n`);
+    const missingApp = NodePath.join(root, "missing-app");
+    const shim = NodePath.join(root, "bin", "rendered");
+    writeExecutable(
+      shim,
+      renderPosixCliShim({
+        executable: missingApp,
+        entry: NodePath.join(root, "entry"),
+        shimPath: shim,
+        t3Home: NodePath.join(root, "home"),
+        movedMessage: "Run `mtalk service install` to repair this command.",
+      }),
+    );
+    for (const path of [root, marker, fakeMtalk, missingApp, shim]) {
+      expect(path.startsWith(root)).toBe(true);
+    }
+    const result = NodeChildProcess.spawnSync(shim, [], {
+      encoding: "utf8",
+      env: { PATH: NodePath.join(root, "bin") },
+    });
+    expect(result.status).toBe(127);
+    expect(NodeFS.existsSync(marker)).toBe(false);
+  });
+
   it("writes a Windows launcher that keeps cmd from reinterpreting paths", () => {
-    const executable = "C:\\Apps\\R&whoami&X 100%\\!CHANNEL!\\T3 Code.exe";
+    const executable = "C:\\Apps\\R&whoami&X 100%\\!CHANNEL!\\Velo.exe";
     const script = renderCliShim({
       target: { kind: "windows", executable, entry: "C:\\Apps\\server.asar\\bin.mjs" },
       shimPath: "C:\\Users\\José\\.t3\\bin\\t3.cmd",
@@ -180,9 +209,7 @@ describe("renderCliShim", () => {
     const lines = script.split("\r\n");
     expect(lines).toContain("setlocal EnableExtensions DisableDelayedExpansion");
     expect(lines).toContain("chcp 65001 >nul");
-    expect(lines).toContain(
-      'if exist "C:\\Apps\\R&whoami&X 100%%\\!CHANNEL!\\T3 Code.exe" goto run',
-    );
+    expect(lines).toContain('if exist "C:\\Apps\\R&whoami&X 100%%\\!CHANNEL!\\Velo.exe" goto run');
     const bare = lines.filter(
       (line) => line.includes("whoami") && !/"[^"]*whoami[^"]*"/.test(line),
     );

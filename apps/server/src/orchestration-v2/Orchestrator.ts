@@ -921,7 +921,7 @@ const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
 /** How long automatic settlement waits for a queued turn to start. */
 export const QUEUED_TURN_START_GRACE_MS = 2 * 60 * 1_000;
 const RUNTIME_REQUEST_DELIVERY_FAILED_MESSAGE =
-  "mTalk could not confirm that your answer reached the agent. If the run stays stuck, stop it and try again.";
+  "Velo could not confirm that your answer reached the agent. If the run stays stuck, stop it and try again.";
 
 function withoutPreparationResult(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "command_execution" }>,
@@ -5151,7 +5151,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: "Thread groups are unavailable on this machine. Update its mTalk server.",
+          cause: "Thread groups are unavailable on this machine. Update its Velo server.",
         });
       }
       if (command.expectedGroup !== undefined && !sameGroup(command.expectedGroup)) {

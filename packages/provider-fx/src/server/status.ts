@@ -159,7 +159,7 @@ export const buildInitialFxProviderSnapshot = (
       auth: { status: "unknown" },
       message: settings.enabled
         ? "Checking fx CLI availability..."
-        : "fx is disabled in mTalk settings.",
+        : "fx is disabled in Velo settings.",
     }),
   );
 
@@ -369,7 +369,7 @@ export const checkFxProviderStatus = Effect.fn("checkFxProviderStatus")(function
       version: null,
       status: "warning",
       auth: { status: "unknown" },
-      message: "fx is disabled in mTalk settings.",
+      message: "fx is disabled in Velo settings.",
     });
   }
 

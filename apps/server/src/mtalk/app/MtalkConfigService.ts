@@ -122,7 +122,7 @@ function access(caller: ConfigCaller) {
   if (caller.linked)
     throw new MtalkConfigError({
       code: "forbidden",
-      message: "Linked callers may read only. Open Your mTalk App on the Mac you want to change.",
+      message: "Linked callers may read only. Open Your Velo App on the Mac you want to change.",
     });
   if (
     caller.runtimeMode === "approval-required" ||
@@ -645,7 +645,7 @@ const make = Effect.gen(function* () {
   // A crash between the config write and journal completion is resolved against the actual config.
   const pendingIntents = yield* attempt(() => db.intents()).pipe(
     Effect.tapError((error) =>
-      Effect.logWarning("Failed to read pending mTalk config journal intents on startup", error),
+      Effect.logWarning("Failed to read pending Velo config journal intents on startup", error),
     ),
     Effect.orElseSucceed(() => [] as readonly MtalkConfigChange[]),
   );
@@ -702,7 +702,7 @@ const make = Effect.gen(function* () {
     }).pipe(
       Effect.catch((error) =>
         Effect.logWarning(
-          `Failed to recover mTalk config intent ${intent.changeId} on startup`,
+          `Failed to recover Velo config intent ${intent.changeId} on startup`,
           error,
         ),
       ),

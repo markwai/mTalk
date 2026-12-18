@@ -321,7 +321,7 @@ export async function provisionCloudflareTunnelApi(
       ));
   }
 
-  // Point remote ingress at loopback HTTP on this machine's mTalk port.
+  // Point remote ingress at loopback HTTP on this machine's Velo port.
   await cfRequest<unknown>(
     input.apiToken,
     `/accounts/${encodeURIComponent(accountId)}/cfd_tunnel/${encodeURIComponent(tunnelId)}/configurations`,
@@ -516,7 +516,7 @@ const make = Effect.fn("CloudflareTunnelService.make")(function* () {
       yield* startConfiguredTunnel(persisted, token).pipe(
         Effect.catch((err) =>
           Ref.set(lastErrorRef, err.message).pipe(
-            Effect.andThen(Effect.logWarning("mTalk Cloudflare tunnel auto-start failed", { err })),
+            Effect.andThen(Effect.logWarning("Velo Cloudflare tunnel auto-start failed", { err })),
           ),
         ),
       );

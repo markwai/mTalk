@@ -6,7 +6,7 @@ import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 
-/** Starts a Settings chat in Your mTalk App on one machine; `null` where that machine has none. */
+/** Starts a Settings chat in Your Velo App on one machine; `null` where that machine has none. */
 export function useStartSettingsChat(environmentId: EnvironmentId | null) {
   const project = findMtalkAppProject(useProjects(), environmentId);
   const canStart = useEnvironmentScope(

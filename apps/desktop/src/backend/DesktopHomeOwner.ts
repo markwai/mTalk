@@ -18,7 +18,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { m } from "../i18n/messages.ts";
 import { BACKEND_QUIT_STOP_TIMEOUT } from "./DesktopBackendManager.ts";
 
-// The fields of the server's `server-runtime.json` that identify the owner of a mTalk data folder.
+// The fields of the server's `server-runtime.json` that identify the owner of a Velo data folder.
 const HomeOwnerRuntimeState = Schema.Struct({
   pid: Schema.Int,
   port: Schema.Int,
@@ -44,7 +44,7 @@ const isProcessAlive = (pid: number): boolean => {
 };
 
 /**
- * Whether a server holds the mTalk data folder's ownership lock (an exclusive transaction on
+ * Whether a server holds the Velo data folder's ownership lock (an exclusive transaction on
  * `server-owner.sqlite`). A read-only read is refused with SQLITE_BUSY only while it is held.
  */
 export const isHomeOwnershipLocked = Effect.fn("DesktopHomeOwner.isHomeOwnershipLocked")(
@@ -118,7 +118,7 @@ const isSshLaunchedServe = (pid: number) =>
   );
 
 /**
- * A server that a mTalk app on another machine launched over SSH, recorded as `managed`
+ * A server that a Velo app on another machine launched over SSH, recorded as `managed`
  * under `<home>/ssh-launch/<key>/`. A newer one may have migrated the database past this app.
  */
 const isYieldingSshServer = Effect.fn("DesktopHomeOwner.isYieldingSshServer")(function* (
@@ -152,7 +152,7 @@ const isYieldingSshServer = Effect.fn("DesktopHomeOwner.isYieldingSshServer")(fu
 });
 
 /**
- * Stops a server that another machine's mTalk app launched over SSH on this home, so this app
+ * Stops a server that another machine's Velo app launched over SSH on this home, so this app
  * can own it. That app restarts its server through the launch script, which waits on the launch
  * lock held here until this app's backend owns the home, and then adopts that backend instead.
  */
@@ -188,7 +188,7 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
     }
 
     yield* Effect.logInfo(
-      "stopping a server launched over SSH to use this mTalk data folder",
+      "stopping a server launched over SSH to use this Velo data folder",
       owner.value,
     );
     yield* Effect.try({
@@ -231,7 +231,7 @@ export const decideHomeOwner = (
         : "start-backend";
 
 /**
- * Whether this app can own its mTalk data folder: the lock frees within the release grace, or its owner is
+ * Whether this app can own its Velo data folder: the lock frees within the release grace, or its owner is
  * reclaimable from SSH. Reclaim is retried because an SSH server may record itself while we wait.
  */
 export const awaitHomeAvailable = Effect.fn("DesktopHomeOwner.awaitHomeAvailable")(function* () {
@@ -246,22 +246,22 @@ export const awaitHomeAvailable = Effect.fn("DesktopHomeOwner.awaitHomeAvailable
 });
 
 /**
- * For a home whose owner is unknown, including a WSL distro whose home is not known here. mTalk's
+ * For a home whose owner is unknown, including a WSL distro whose home is not known here. Velo's
  * copy names no upstream `t3` commands, so it needs no `--base-dir` path.
  */
 export const unknownHomeOwnerMessage = (_baseDir: string | null): string =>
   m(
     msg(
-      "Another mTalk server is using this data folder. Stop that server and reopen mTalk, or set a separate T3CODE_HOME and pair with it.",
+      "Another Velo server is using this data folder. Stop that server and reopen Velo, or set a separate T3CODE_HOME and pair with it.",
     ),
   );
 
-/** `baseDir` is the mTalk data folder itself, not its `userdata` state directory. */
+/** `baseDir` is the Velo data folder itself, not its `userdata` state directory. */
 export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: string): string =>
   Option.match(owner, {
     onNone: () => unknownHomeOwnerMessage(baseDir),
     onSome: (owner) =>
       m(
-        msg`Another mTalk server (for example \`mtalk serve\`, or one started over SSH) is using this mTalk data folder (PID ${{ pid: String(owner.pid) }}, port ${{ port: String(owner.port) }}). If another mTalk app started it over SSH, disconnect that SSH environment there first. Then stop the server and reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server.`,
+        msg`Another Velo server (for example \`mtalk serve\`, or one started over SSH) is using this Velo data folder (PID ${{ pid: String(owner.pid) }}, port ${{ port: String(owner.port) }}). If another Velo app started it over SSH, disconnect that SSH environment there first. Then stop the server and reopen Velo. You can also set a separate T3CODE_HOME and pair with the running server.`,
       ),
   });

@@ -24,7 +24,7 @@ const hostFlag = Flag.String("host").pipe(
 );
 export const baseDirFlag = Flag.String("base-dir").pipe(
   Flag.withDescription(
-    "Explicit mTalk data directory; runtime state is stored under userdata (equivalent to MTALK_HOME).",
+    "Explicit Velo data directory; runtime state is stored under userdata (equivalent to MTALK_HOME).",
   ),
   Flag.optional,
 );

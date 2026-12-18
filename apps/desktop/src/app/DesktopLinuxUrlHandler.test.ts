@@ -26,7 +26,7 @@ interface RecordedRegistration {
 const ICON_BYTES = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 const HANDLER_PATH = "/home/alice/.local/share/com.mtalktools.T3Code/open-url";
 const CURRENT_HANDLER = DesktopLinuxUrlHandler.renderAppImageUrlHandler({
-  appImagePath: "/home/alice/Applications/mTalk.AppImage",
+  appImagePath: "/home/alice/Applications/Velo.AppImage",
   executablePath: process.execPath,
   pid: process.pid,
   t3Home: Option.none(),
@@ -41,7 +41,7 @@ const makeEnvironment = (path: Path.Path, overrides: Record<string, unknown> = {
     linuxDesktopEntryName: "com.mtalktools.T3Code.desktop",
     linuxApplicationsDir: "/home/alice/.local/share/applications",
     desktopLauncherPath: Option.none(),
-    appImagePath: Option.some("/home/alice/Applications/mTalk.AppImage"),
+    appImagePath: Option.some("/home/alice/Applications/Velo.AppImage"),
     configuredT3Home: Option.none(),
     path,
     ...overrides,
@@ -201,13 +201,13 @@ const emptyRecording = (): RecordedRegistration => ({
 
 describe("DesktopLinuxUrlHandler", () => {
   it.each([
-    { from: "mTalk-0.1.8-x86_64.AppImage", to: "mTalk-x86_64.AppImage", restored: true },
-    { from: "mTalk-x86_64.AppImage", to: "mTalk-x86_64.AppImage", restored: false },
+    { from: "Velo-0.1.8-x86_64.AppImage", to: "Velo-x86_64.AppImage", restored: true },
+    { from: "Velo-x86_64.AppImage", to: "Velo-x86_64.AppImage", restored: false },
   ])("finds the launch path an update from $from to $to removed", ({ from, to, restored }) => {
     for (const dir of ["/home/alice/Applications", '/home/al ice/My "100%" $Apps\\x']) {
       const previous = dir + "/" + from;
       const previousEntry = DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-        displayName: "mTalk (Beta)",
+        displayName: "Velo (Beta)",
         execTarget: previous,
         scheme: "mtalk",
       });

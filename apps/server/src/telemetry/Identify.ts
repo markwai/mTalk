@@ -33,11 +33,11 @@ export class TelemetryAnonymousIdPersistenceError extends Schema.TaggedError<Tel
   }
 }
 
-/** Telemetry identity is permanently disabled in mTalk. */
+/** Telemetry identity is permanently disabled in Velo. */
 export const getTelemetryIdentity = Effect.succeed({
   distinctId: null as string | null,
   installId: null as string | null,
 });
 
-/** Telemetry owner attribution is permanently disabled in mTalk. */
+/** Telemetry owner attribution is permanently disabled in Velo. */
 export const getServerOwners: Effect.Effect<ReadonlyArray<TelemetryOwner>> = Effect.succeed([]);

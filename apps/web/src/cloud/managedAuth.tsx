@@ -11,7 +11,7 @@ export function activateManagedRelayAuthentication(
   _accountId: string,
   _readClerkToken: () => Promise<string | null>,
 ): void {
-  // Cloud relay authentication is removed in mTalk.
+  // Cloud relay authentication is removed in Velo.
 }
 
 export function ManagedRelayAuthProvider({ children }: { readonly children: ReactNode }) {

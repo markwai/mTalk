@@ -153,6 +153,9 @@ export function parseAddProjectRemoteSource(
 
 const REPOSITORY_SHORTHAND = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]+(?:\.git)?$/;
 
+/** Fallback used when an older server does not report its filesystem-aware clone root. */
+export const DEFAULT_CLONE_ROOT = "~/mTalk";
+
 /**
  * The clone URL of `owner/name` on the public host of the host a repository reads as before it
  * reports one. Null when that host has no public host.
@@ -262,9 +265,14 @@ export function buildAddProjectRemoteSourceReadiness(
   };
 }
 
-export function getAddProjectInitialQuery(baseDirectory: string | null | undefined): string {
+export function getAddProjectInitialQuery(
+  baseDirectory: string | null | undefined,
+  defaultCloneRoot = DEFAULT_CLONE_ROOT,
+): string {
   const trimmed = baseDirectory?.trim() ?? "";
-  if (trimmed.length === 0) return "~/mTalk/";
+  // The server supplies the filesystem-aware default. Keep the legacy fallback for an older
+  // server so an existing ~/mTalk tree is reused during a mixed-version upgrade.
+  if (trimmed.length === 0) return ensureBrowseDirectoryPath(defaultCloneRoot);
   // A bare relative setting such as `Desktop/dev` means a folder under home. The browser
   // navigates `~/` but not `~\` home paths.
   const isAnchored =

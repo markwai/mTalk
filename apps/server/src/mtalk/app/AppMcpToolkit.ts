@@ -30,21 +30,21 @@ const shared = { failure: OrchestratorMcpFailure, failureMode: "return" as const
 const readTool = Tool.make("mtalk_config_read", {
   ...shared,
   description:
-    "Read this Mac's mTalk serverSettings, keybindings, mcpServers or fleetProfile. Secrets return {stored:true}. Device preferences live in that device's Settings.",
+    "Read this Mac's Velo serverSettings, keybindings, mcpServers or fleetProfile. Secrets return {stored:true}. Device preferences live in that device's Settings.",
   parameters: MtalkConfigReadInput,
   success: MtalkConfigReadResult,
 }).annotate(Tool.Readonly, true);
 const schemaTool = Tool.make("mtalk_config_schema", {
   ...shared,
   description:
-    "Get JSON Schemas generated from this running mTalk version's config contracts. Read before editing settings; never hand-edit settings.json or a database.",
+    "Get JSON Schemas generated from this running Velo version's config contracts. Read before editing settings; never hand-edit settings.json or a database.",
   parameters: MtalkConfigSchemaInput,
   success: MtalkConfigSchemaResult,
 }).annotate(Tool.Readonly, true);
 const updateTool = Tool.make("mtalk_config_update", {
   ...shared,
   description:
-    "Change mTalk config (action update) with 30-day undo; any schema-valid path applies immediately. For secrets, use { secretRef, prefix? } from request_secret, { stored: true }, or vault { provider, reference }; secrets stay in mTalk's 0600 secret store and are redacted in diffs. Requires a live full-access thread outside plan mode; linked callers cannot write. validateOnly checks without applying or consuming secretRefs.",
+    "Change Velo config (action update) with 30-day undo; any schema-valid path applies immediately. For secrets, use { secretRef, prefix? } from request_secret, { stored: true }, or vault { provider, reference }; secrets stay in Velo's 0600 secret store and are redacted in diffs. Requires a live full-access thread outside plan mode; linked callers cannot write. validateOnly checks without applying or consuming secretRefs.",
   parameters: Schema.Union([
     Schema.Struct({ action: Schema.Literal("update"), ...MtalkConfigUpdateInput.fields }),
     Schema.Struct({ action: Schema.Literal("confirm"), pendingId: Schema.String }),
@@ -54,7 +54,7 @@ const updateTool = Tool.make("mtalk_config_update", {
 const changesTool = Tool.make("mtalk_config_changes", {
   ...shared,
   description:
-    "List 30 days of mTalk config changes (action list), or undo a changeId (action revert). Undo refuses to overwrite newer config.",
+    "List 30 days of Velo config changes (action list), or undo a changeId (action revert). Undo refuses to overwrite newer config.",
   parameters: Schema.Union([
     Schema.Struct({ action: Schema.Literal("list") }),
     Schema.Struct({ action: Schema.Literal("revert"), ...MtalkConfigRevertInput.fields }),
@@ -64,7 +64,7 @@ const changesTool = Tool.make("mtalk_config_changes", {
 const docsTool = Tool.make("mtalk_docs_search", {
   ...shared,
   description:
-    "Search mTalk's bundled guides (Settings chat, remote access, keybindings, project settings, and secrets). No network calls or telemetry.",
+    "Search Velo's bundled guides (Settings chat, remote access, keybindings, project settings, and secrets). No network calls or telemetry.",
   parameters: MtalkDocsSearchInput,
   success: MtalkDocsSearchResult,
 }).annotate(Tool.Readonly, true);
@@ -78,7 +78,7 @@ const service = Effect.serviceOption(MtalkConfigService).pipe(
         Effect.fail(
           new OrchestratorMcpFailure({
             code: "orchestration_error",
-            message: "mTalk config service is unavailable.",
+            message: "Velo config service is unavailable.",
           }),
         ),
       onSome: Effect.succeed,
@@ -123,7 +123,7 @@ const buildCaller = Effect.fn("MtalkConfigService.mcpCaller")(function* (
                 new MtalkConfigError({
                   code: "forbidden",
                   message:
-                    "Linked callers may read only. Open Your mTalk App on the Mac you want to change.",
+                    "Linked callers may read only. Open Your Velo App on the Mac you want to change.",
                 }),
               );
             }

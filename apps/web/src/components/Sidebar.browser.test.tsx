@@ -1615,6 +1615,146 @@ describe("Pods sidebar tab", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Threads" }));
     await expect.element(screen.getByText("Beta Orchestrator")).toBeVisible();
   });
+
+  it("hides the Working shelf in Pods, shows red attention badges, and respects podSortOrder", async () => {
+    const previousSettings = getClientSettings();
+    const previousSidebarView = useUiStateStore.getState().sidebarView;
+    using _cleanup = {
+      [Symbol.dispose]: () => {
+        __setClientSettingsForTests(previousSettings);
+        useUiStateStore.setState({ sidebarView: previousSidebarView });
+      },
+    };
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      workstreamsEnabled: true,
+      sidebarWorkingShelfEnabled: true,
+      podSortOrder: "recent_done",
+    });
+    useUiStateStore.setState({ sidebarView: "pods" });
+
+    const p = project("pods-sort");
+    const newerRead = makeThreadFixture({
+      environmentId: p.environmentId,
+      id: ThreadId.make("pod-newer-read"),
+      projectId: p.id,
+      title: "Newer Read Thread",
+      group: { id: "pod-read", name: "Pod Newer Read" },
+      runtime: null,
+      lastVisitedAt: "2026-12-17T12:35:00.000Z",
+      latestRun: {
+        runId: "run-read" as never,
+        status: "completed",
+        requestedAt: "2026-12-17T12:28:00.000Z",
+        startedAt: "2026-12-17T12:28:00.000Z",
+        completedAt: "2026-12-17T12:30:00.000Z",
+        assistantMessageId: null,
+      },
+    });
+    const olderUnread = makeThreadFixture({
+      environmentId: p.environmentId,
+      id: ThreadId.make("pod-older-unread"),
+      projectId: p.id,
+      title: "Older Unread Thread",
+      group: { id: "pod-unread", name: "Pod Older Unread" },
+      runtime: null,
+      lastVisitedAt: "2026-12-17T11:00:00.000Z",
+      latestRun: {
+        runId: "run-unread" as never,
+        status: "completed",
+        requestedAt: "2026-12-17T12:00:00.000Z",
+        startedAt: "2026-12-17T12:00:00.000Z",
+        completedAt: "2026-12-17T12:05:00.000Z",
+        assistantMessageId: null,
+      },
+    });
+    const needsApproval = makeThreadFixture({
+      environmentId: p.environmentId,
+      id: ThreadId.make("pod-older-approval"),
+      projectId: p.id,
+      title: "Needs Approval Thread",
+      group: { id: "pod-unread", name: "Pod Older Unread" },
+      hasPendingApprovals: true,
+      updatedAt: "2026-12-17T12:04:00.000Z",
+    });
+    const workingStandalone = makeThreadFixture({
+      environmentId: p.environmentId,
+      id: ThreadId.make("pod-working-standalone"),
+      projectId: p.id,
+      title: "Standalone Working Thread",
+      createdAt: "2026-12-17T10:00:00.000Z",
+      runtime: {
+        status: "running",
+        activeRunId: "run-working" as never,
+        providerInstanceId: "codex" as never,
+        providerName: null,
+        lastError: null,
+        updatedAt: "2026-12-17T12:36:00.000Z",
+      },
+    });
+
+    vi.mocked(useProjects).mockReturnValue([p]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      workingStandalone,
+      olderUnread,
+      needsApproval,
+      newerRead,
+    ]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: scopeProjectRef(p.environmentId, p.id),
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>,
+    );
+
+    // No separate Working shelf in Pods even though sidebarWorkingShelfEnabled is true.
+    expect(screen.container.querySelector('[data-sidebar-section="working"]')).toBeNull();
+    await expect.element(screen.getByText("Standalone Working Thread")).toBeVisible();
+
+    // Red unread/needs-you count badge counts both unread Done and Approval (2).
+    const unreadHeading = screen.container.querySelector<HTMLButtonElement>(
+      'button[data-sidebar-row="group:active:pod-unread"]',
+    );
+    expect(unreadHeading).not.toBeNull();
+    expect(unreadHeading?.querySelector('[aria-label="2 unread"]')?.textContent).toBe("2");
+
+    // Default `recent_done` puts Pod Newer Read before Pod Older Unread.
+    const headingIds = () =>
+      [
+        ...screen.container.querySelectorAll<HTMLButtonElement>(
+          'button[data-sidebar-row^="group:active:"]',
+        ),
+      ].map((el) => el.dataset.sidebarRow);
+    expect(headingIds()).toEqual(["group:active:pod-read", "group:active:pod-unread"]);
+
+    // Switching to `unread_first` pins Pod Older Unread above Pod Newer Read.
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      workstreamsEnabled: true,
+      sidebarWorkingShelfEnabled: true,
+      podSortOrder: "unread_first",
+    });
+    await screen.rerender(
+      <SidebarProvider>
+        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>,
+    );
+    await expect.poll(headingIds).toEqual(["group:active:pod-unread", "group:active:pod-read"]);
+  });
 });
 
 describe("sidebar thread project name", () => {

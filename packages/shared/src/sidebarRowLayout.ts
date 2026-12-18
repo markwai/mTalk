@@ -45,7 +45,7 @@ export type DefaultStoredSidebarRowLayout = Readonly<
 
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
 // Upstream's card as it looked before rows could be arranged. Running subagents only shows while a
-// thread runs some. mTalk shows the environment as an icon, named on hover.
+// thread runs some. Velo shows the environment as an icon, named on hover.
 export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = {
   top: ["projectIcon", "projectName", "spacer", "time"],
   middle: ["title"],

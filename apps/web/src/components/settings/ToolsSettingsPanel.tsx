@@ -689,7 +689,7 @@ function RemoveMcpServer({
         variant={compact ? "ghost" : "outline"}
         size={compact ? "icon-sm" : "sm"}
         disabled={disabled}
-        aria-label={gt`Remove ${{ server: name }} from mTalk`}
+        aria-label={gt`Remove ${{ server: name }} from Velo`}
         onClick={() => setRemoving("confirm")}
       >
         <Trash2Icon aria-hidden />
@@ -710,13 +710,13 @@ function RemoveMcpServer({
               ) : null}
               {source === "agent" ? (
                 <T>
-                  Agents in mTalk will stop loading this server. The original config stays in place.
+                  Agents in Velo will stop loading this server. The original config stays in place.
                   You can turn it back on under Found in your agents.
                 </T>
               ) : source.transport.type === "http" ? (
-                <T>mTalk signs out unless another configuration uses this sign-in.</T>
+                <T>Velo signs out unless another configuration uses this sign-in.</T>
               ) : (
-                <T>Agents stop getting it from mTalk.</T>
+                <T>Agents stop getting it from Velo.</T>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1013,17 +1013,17 @@ function mcpServerNoteCopy(
     case "signed-in-turned-off":
       return {
         label: gt({ context: "MCP server status" })`Turned off`,
-        detail: gt`Turned off in settings. mTalk still holds its sign-in.`,
+        detail: gt`Turned off in settings. Velo still holds its sign-in.`,
       };
     case "signed-in-local":
       return {
         label: gt({ context: "MCP server runs locally as a command" })`Local`,
-        detail: gt`Runs on this machine. mTalk still holds its sign-in.`,
+        detail: gt`Runs on this machine. Velo still holds its sign-in.`,
       };
     case "signed-in-insecure":
       return {
         label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: gt`Plain HTTP to another machine; mTalk won't send it a sign-in. mTalk still holds its sign-in.`,
+        detail: gt`Plain HTTP to another machine; Velo won't send it a sign-in. Velo still holds its sign-in.`,
       };
     case "unreachable":
       return {
@@ -1052,7 +1052,7 @@ function mcpServerNoteCopy(
     case "insecure":
       return {
         label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: gt`Plain HTTP to another machine; mTalk won't send it a sign-in.`,
+        detail: gt`Plain HTTP to another machine; Velo won't send it a sign-in.`,
       };
     case "turned-off":
       return {
@@ -1157,7 +1157,7 @@ function AgentMcpServerRows({
       <Button
         size="sm"
         variant="outline"
-        aria-label={gt`Turn ${{ server: name }} back on for agents in mTalk`}
+        aria-label={gt`Turn ${{ server: name }} back on for agents in Velo`}
         disabled={!canSwitch}
         onClick={() => {
           if (perServerUpdates) {
@@ -1186,8 +1186,8 @@ function AgentMcpServerRows({
       title={gt`Found in your agents`}
       description={
         <T>
-          Servers from your agents' own configs. Adding one copies it to mTalk without changing
-          their files.
+          Servers from your agents' own configs. Adding one copies it to Velo without changing their
+          files.
         </T>
       }
       headerAction={filter}
@@ -1366,10 +1366,10 @@ function AgentMcpServerRows({
                     render={
                       <span className="inline-flex cursor-default items-center gap-1 text-xs leading-5 text-muted-foreground" />
                     }
-                    label={gt`Already in mTalk.`}
+                    label={gt`Already in Velo.`}
                   >
                     <CheckIcon aria-hidden className="size-3.5 shrink-0" />
-                    <T context="agent MCP server already added to mTalk">Added</T>
+                    <T context="agent MCP server already added to Velo">Added</T>
                   </SharedTooltipTrigger>
                 ) : unsupported ? (
                   <SharedTooltipTrigger
@@ -1379,7 +1379,7 @@ function AgentMcpServerRows({
                         className="inline-flex cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       />
                     }
-                    label={gt`Uses SSE, which mTalk doesn't support.`}
+                    label={gt`Uses SSE, which Velo doesn't support.`}
                   >
                     <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
                     <T context="agent MCP server uses unsupported transport">Unsupported</T>
@@ -1389,11 +1389,11 @@ function AgentMcpServerRows({
                     <Button
                       size="sm"
                       variant="outline"
-                      aria-label={gt`Add ${{ server: server.name }} to mTalk`}
+                      aria-label={gt`Add ${{ server: server.name }} to Velo`}
                       disabled={!canAdd}
                       onClick={() => onImport(server, suggestMcpServerName(server.name, names))}
                     >
-                      <T context="verb, adds an agent's MCP server to mTalk">Add</T>
+                      <T context="verb, adds an agent's MCP server to Velo">Add</T>
                     </Button>
                   </EditControl>
                 )}

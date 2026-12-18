@@ -304,20 +304,20 @@ const waitForProject = Effect.fn("ProjectServiceTest.waitForProject")(function* 
   );
 });
 
-it.layer(Layer.fresh(layerTest))("reserved mTalk project", (it) => {
-  it.effect("protects the reserved mTalk app project from rename, move, archive and delete", () =>
+it.layer(Layer.fresh(layerTest))("reserved Velo project", (it) => {
+  it.effect("protects the reserved Velo app project from rename, move, archive and delete", () =>
     Effect.gen(function* () {
       const service = yield* ProjectService.ProjectService;
       yield* service.create({
         projectId: MTALK_APP_PROJECT_ID,
         commandId: CommandId.make("reserved:create"),
-        title: "Your mTalk App",
+        title: "Your Velo App",
         workspaceRoot: "/work/reserved-app",
       });
       yield* service.update({
         projectId: MTALK_APP_PROJECT_ID,
         commandId: CommandId.make("reserved:unchanged"),
-        title: "Your mTalk App",
+        title: "Your Velo App",
         workspaceRoot: "/work/reserved-app",
         autoPull: false,
       });

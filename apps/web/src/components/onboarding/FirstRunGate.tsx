@@ -66,7 +66,7 @@ const SETTLED_ZERO_ATOM = Atom.make(0);
 const SETTLED_NULL_ATOM = Atom.make(null);
 const SETTLED_PROJECTS_ATOM = Atom.make<ReadonlyArray<EnvironmentProject>>(Object.freeze([]));
 
-// The server adds Your mTalk App on its own, so it never makes a fresh install look used.
+// The server adds Your Velo App on its own, so it never makes a fresh install look used.
 const firstRunProjectsAtom = Atom.make((get) =>
   get(environmentProjects.projectsAtom).filter((project) => !isMtalkAppProject(project)),
 ).pipe(Atom.withLabel("web-onboarding-projects"));
@@ -254,7 +254,7 @@ function FirstRunRecovery({
         <p className="mt-2 text-sm text-muted-foreground">
           {settingsReadFailed
             ? gt`Your saved settings could not be loaded.`
-            : gt`mTalk could not confirm this workspace.`}
+            : gt`Velo could not confirm this workspace.`}
         </p>
         <Button
           className="mt-5"

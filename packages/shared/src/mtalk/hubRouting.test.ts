@@ -248,7 +248,7 @@ describe("planHubRouting", () => {
     ]);
   });
 
-  it("releases mTalk keeps when fableReserve is turned off without touching custom lists", () => {
+  it("releases Velo keeps when fableReserve is turned off without touching custom lists", () => {
     const plan = planHubRouting({
       nowMs: NOW,
       policy: { tiers: { claude: [], codex: [] }, fableReserve: false },

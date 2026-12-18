@@ -2,7 +2,7 @@ import type { ManagedPolicySummary } from "@t3tools/contracts";
 import * as RelayTracing from "@t3tools/shared/relayTracing";
 import * as Layer from "effect/Layer";
 
-/** External relay tracing is permanently disabled in mTalk. */
+/** External relay tracing is permanently disabled in Velo. */
 export const allowedFor = (
   _env: Readonly<Record<string, string | undefined>>,
   _policy: ManagedPolicySummary | undefined,

@@ -36,7 +36,7 @@ const provider: ServerProvider = {
 };
 
 describe("provider compatibility", () => {
-  it("enforces shipped upstream withdrawal policies while mTalk has its own display version", () => {
+  it("enforces shipped upstream withdrawal policies while Velo has its own display version", () => {
     const antigravity = ProviderDriverKind.make("antigravity");
     const advisory = resolveProviderCompatibility(
       ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,

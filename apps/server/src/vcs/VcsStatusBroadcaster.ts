@@ -1279,7 +1279,7 @@ export const make = Effect.gen(function* () {
       ),
   );
 
-  // A checkout outside mTalk, such as `git switch` in the terminal, calls no refresh RPC.
+  // A checkout outside Velo, such as `git switch` in the terminal, calls no refresh RPC.
   // Rereading remote too, without a fetch, sends the new branch with its own PR and counts.
   const publishCheckedOutRef = Effect.fn("VcsStatusBroadcaster.publishCheckedOutRef")(function* (
     cwd: string,

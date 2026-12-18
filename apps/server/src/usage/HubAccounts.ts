@@ -307,7 +307,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
   const dropLocally = Effect.fn("HubAccounts.dropLocally")(function* (entry: Pending) {
     pending.delete(entry.signIn.provider);
     if (entry.target) droppedTargets.set(entry.signIn.id, entry);
-    const message = "Cancelled in mTalk; the hub's own sign-in will time out.";
+    const message = "Cancelled in Velo; the hub's own sign-in will time out.";
     finished.set(entry.signIn.id, { sourceId: entry.signIn.sourceId, message, at: yield* now });
     return message;
   });

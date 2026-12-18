@@ -262,7 +262,7 @@ export function McpConsent({
     pending === null &&
     access !== null &&
     resolveApprovalDecision({ code: pairingCode, access, details }) !== null;
-  // A code from "Use mTalk in another app" names its level, so the page does not ask again.
+  // A code from "Use Velo in another app" names its level, so the page does not ask again.
   const codeAccess = parseMcpApprovalCode(pairingCode)?.access;
   const approveLevel = codeAccess ?? access;
 
@@ -353,7 +353,7 @@ export function McpConsent({
             />
             <p className="text-xs text-muted-foreground">
               <T>
-                Get one from Use mTalk in another app (MCP), Settings → Sharing & access, or{" "}
+                Get one from Use Velo in another app (MCP), Settings → Sharing & access, or{" "}
                 <code>t3 auth pairing create</code> on this machine.
               </T>
             </p>

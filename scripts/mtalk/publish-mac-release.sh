@@ -42,11 +42,11 @@ fi
 cd "$REPO_ROOT"
 
 if [ "$SKIP_BUILD" != "1" ]; then
-  echo "==> Building mTalk.app (macOS $ARCH)..."
+  echo "==> Building Velo.app (macOS $ARCH)..."
   node scripts/build-desktop-artifact.ts --platform mac --target dir --arch "$ARCH"
 fi
 
-BUILT_APP="$REPO_ROOT/release/mac-${ARCH}/mTalk.app"
+BUILT_APP="$REPO_ROOT/release/mac-${ARCH}/Velo.app"
 if [ ! -d "$BUILT_APP" ]; then
   echo "Expected built app at $BUILT_APP" >&2
   exit 1
@@ -71,17 +71,17 @@ bash "$REPO_ROOT/scripts/mtalk/sign-mac-app.sh" "$BUILT_APP"
 STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
-ARCHIVE_NAME="mTalk-darwin-${ARCH}.tar.gz"
+ARCHIVE_NAME="Velo-darwin-${ARCH}.tar.gz"
 ARCHIVE_PATH="$STAGE_DIR/$ARCHIVE_NAME"
-APPCODE_NAME="mTalk-appcode-${ARCH}.tar.gz"
+APPCODE_NAME="Velo-appcode-${ARCH}.tar.gz"
 APPCODE_PATH="$STAGE_DIR/$APPCODE_NAME"
 MANIFEST_NAME="mtalk-release-manifest.json"
 MANIFEST_PATH="$STAGE_DIR/$MANIFEST_NAME"
 CHECKSUM_PATH="$STAGE_DIR/SHA256SUMS"
 
 echo "==> Packaging $ARCHIVE_NAME..."
-ditto -c -k --sequesterRsrc --keepParent "$BUILT_APP" "$STAGE_DIR/mTalk-darwin-${ARCH}.zip"
-tar -C "$(dirname "$BUILT_APP")" -czf "$ARCHIVE_PATH" "mTalk.app"
+ditto -c -k --sequesterRsrc --keepParent "$BUILT_APP" "$STAGE_DIR/Velo-darwin-${ARCH}.zip"
+tar -C "$(dirname "$BUILT_APP")" -czf "$ARCHIVE_PATH" "Velo.app"
 
 echo "==> Packaging $APPCODE_NAME and $MANIFEST_NAME..."
 node scripts/mtalk/build-appcode-overlay.ts \
@@ -94,20 +94,20 @@ node scripts/mtalk/build-appcode-overlay.ts \
   --arch "$ARCH" \
   --built-at "$BUILT_AT"
 
-(cd "$STAGE_DIR" && shasum -a 256 "$ARCHIVE_NAME" "mTalk-darwin-${ARCH}.zip" "$APPCODE_NAME" "$MANIFEST_NAME" > "$CHECKSUM_PATH")
+(cd "$STAGE_DIR" && shasum -a 256 "$ARCHIVE_NAME" "Velo-darwin-${ARCH}.zip" "$APPCODE_NAME" "$MANIFEST_NAME" > "$CHECKSUM_PATH")
 
 echo "==> Publishing GitHub Release '$TAG' on $RELEASE_REPO (commit $SHORT_SHA)..."
 if gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
-  gh release upload "$TAG" --repo "$RELEASE_REPO" "$ARCHIVE_PATH" "$STAGE_DIR/mTalk-darwin-${ARCH}.zip" "$APPCODE_PATH" "$MANIFEST_PATH" "$CHECKSUM_PATH" --clobber
+  gh release upload "$TAG" --repo "$RELEASE_REPO" "$ARCHIVE_PATH" "$STAGE_DIR/Velo-darwin-${ARCH}.zip" "$APPCODE_PATH" "$MANIFEST_PATH" "$CHECKSUM_PATH" --clobber
 else
   gh release create "$TAG" \
     --repo "$RELEASE_REPO" \
     "$ARCHIVE_PATH" \
-    "$STAGE_DIR/mTalk-darwin-${ARCH}.zip" \
+    "$STAGE_DIR/Velo-darwin-${ARCH}.zip" \
     "$APPCODE_PATH" \
     "$MANIFEST_PATH" \
     "$CHECKSUM_PATH" \
-    --title "mTalk $TAG ($SHORT_SHA)" \
+    --title "Velo $TAG ($SHORT_SHA)" \
     --notes "macOS ($ARCH) personal fleet build from commit \`$SHORT_SHA\`."
 fi
 

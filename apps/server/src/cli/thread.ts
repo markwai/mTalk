@@ -70,7 +70,7 @@ export class ThreadServerNotRunningError extends Schema.TaggedError<ThreadServer
 ) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
-    return `No running mTalk server uses ${this.baseDir}. Start mTalk, then retry.`;
+    return `No running Velo server uses ${this.baseDir}. Start Velo, then retry.`;
   }
 }
 
@@ -81,7 +81,7 @@ export class ThreadServerUnreachableError extends Schema.TaggedError<ThreadServe
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
     const reason = this.cause instanceof Error ? ` ${this.cause.message}` : "";
-    return `Could not reach the mTalk server at ${this.origin}.${reason}`;
+    return `Could not reach the Velo server at ${this.origin}.${reason}`;
   }
 }
 
@@ -102,7 +102,7 @@ class ThreadToolMissingError extends Schema.TaggedError<ThreadToolMissingError>(
 ) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
-    return `This mTalk server has no ${this.tool} tool. Update mTalk, then retry.`;
+    return `This Velo server has no ${this.tool} tool. Update Velo, then retry.`;
   }
 }
 
@@ -122,7 +122,7 @@ export class ThreadProjectNotFoundError extends Schema.TaggedError<ThreadProject
 ) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
-    return `No mTalk project matches '${this.identifier}'. Pass a project id or a path inside a project.`;
+    return `No Velo project matches '${this.identifier}'. Pass a project id or a path inside a project.`;
   }
 }
 
@@ -135,7 +135,7 @@ export class ThreadNeedsInputError extends Schema.TaggedError<ThreadNeedsInputEr
   override readonly [Runtime.errorExitCode] = 2;
 
   override get message(): string {
-    return `Thread ${this.threadId} is waiting for an answer. Open it in mTalk to respond.`;
+    return `Thread ${this.threadId} is waiting for an answer. Open it in Velo to respond.`;
   }
 }
 
@@ -1218,7 +1218,7 @@ const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(func
   if (requestId === undefined) return null;
   if (others.length > 0) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on ${requestIds.length} questions. Answer them in mTalk.`,
+      detail: `Thread ${threadId} is waiting on ${requestIds.length} questions. Answer them in Velo.`,
     });
   }
   const { questions } = yield* tools.call(
@@ -1228,13 +1228,13 @@ const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(func
   );
   if (questions.length > 1) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on ${questions.length} questions. Answer them in mTalk.`,
+      detail: `Thread ${threadId} is waiting on ${questions.length} questions. Answer them in Velo.`,
     });
   }
   const answers = questions.map((question) => [question.id, messageAnswer(question, message)]);
   if (answers.some(([, answer]) => answer === null)) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on a question this message does not answer. Answer it in mTalk.`,
+      detail: `Thread ${threadId} is waiting on a question this message does not answer. Answer it in Velo.`,
     });
   }
   yield* tools.call(

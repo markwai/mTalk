@@ -71,7 +71,7 @@ import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as FleetDiagnostics from "../FleetDiagnostics.ts";
 import * as FleetProfileService from "../remote/FleetProfileService.ts";
-import { FleetIndexDb, expandHomeDir } from "./FleetIndexDb.ts";
+import { defaultCloneRoot, FleetIndexDb, expandHomeDir } from "./FleetIndexDb.ts";
 import {
   defaultRemoteUrlForRepo,
   normalizeRepoIdentifier,
@@ -328,7 +328,7 @@ export function resolveCloneDestination(input: {
       ? cloneUrlRepositoryPath(input.remoteUrl ?? defaultRemoteUrlForRepo(input.repository))
       : null;
   const dirName = override?.dir ?? input.catalogDir ?? ghqSubpath ?? repoName;
-  const base = input.addProjectBaseDirectory?.trim() || "~/mTalk";
+  const base = input.addProjectBaseDirectory?.trim() || defaultCloneRoot();
   const anchored = NodePath.isAbsolute(base) || base.startsWith("~") || base.startsWith(".");
   const root = expandHomeDir(input.config.defaultCloneRoot || (anchored ? base : `~/${base}`));
   return NodePath.resolve(NodePath.join(root, dirName));
@@ -341,6 +341,8 @@ export interface FleetServiceOptions {
   readonly startBackgroundLoop?: boolean;
   /** Optional custom fetch implementation for peer feed pulls. */
   readonly fetchFn?: typeof fetch;
+  /** Override the inferred default clone root in tests or an embedding host. */
+  readonly defaultCloneRoot?: string;
 }
 
 export const make = Effect.fn("FleetService.make")(function* (options: FleetServiceOptions = {}) {
@@ -359,7 +361,9 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
 
   const dbPath =
     options.dbPath ?? NodePath.join(NodePath.dirname(serverConfig.dbPath), "fleet-index.sqlite");
-  const db = new FleetIndexDb(dbPath);
+  const db = new FleetIndexDb(dbPath, {
+    defaultCloneRoot: options.defaultCloneRoot ?? defaultCloneRoot(),
+  });
   yield* Effect.addFinalizer(() => Effect.sync(() => db.close()));
 
   const fetchImpl = options.fetchFn ?? globalThis.fetch;
@@ -1023,7 +1027,8 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         (cause) => new FleetError({ message: "Failed to read the Add project folder.", cause }),
       ),
     );
-    const base = current.addProjectBaseDirectory.trim() || "~/mTalk";
+    const base =
+      current.addProjectBaseDirectory.trim() || (options.defaultCloneRoot ?? defaultCloneRoot());
     return NodePath.isAbsolute(base) || base.startsWith("~") || base.startsWith(".")
       ? base
       : `~/${base}`;

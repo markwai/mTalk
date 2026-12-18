@@ -105,7 +105,7 @@ const fromStatus = (status: number, code: string | undefined, label: string) => 
     return new PeerLinkThreadReadError({
       reason: "incompatible",
       label,
-      message: `${label} runs a mTalk version that does not share its threads over a link. Update it to read its threads from here.`,
+      message: `${label} runs a Velo version that does not share its threads over a link. Update it to read its threads from here.`,
     });
   }
   if (status === 401 || status === 403) {

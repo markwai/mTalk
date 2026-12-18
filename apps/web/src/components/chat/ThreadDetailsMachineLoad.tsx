@@ -161,7 +161,7 @@ export function ThreadDetailsMachineLoad({
     environmentPresentations.presentationsAtom,
     (presentations) => presentations.get(environmentId)?.connection.phase === "connected",
   );
-  // mTalk: released while disconnected, so the Machines rows sharing this query never get a held
+  // Velo: released while disconnected, so the Machines rows sharing this query never get a held
   // pre-drop sample on reconnect.
   const pollingActive = !hiddenThread && documentVisible && connected;
   const result = useAtomValue(

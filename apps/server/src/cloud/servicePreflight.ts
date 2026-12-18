@@ -51,8 +51,8 @@ export function runServicePreflight(input: {
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
         `The installed service launcher speaks protocol ${launcherProtocol}, but mtalk@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On macOS, update /Applications/mTalk.app with \`mtalk update\` (or reinstall from https://github.com/markwai/mTalk/releases) and re-run \`mtalk service install\` using the app's launcher.`,
-        `For standalone or non-macOS service installs, set T3CODE_RELEASE_BASE_URL to an explicit mTalk CLI archive mirror with mtalk@${version}, check that \`mtalk --version\` prints ${version} and \`which -a mtalk\` lists no older mtalk first, then run \`mtalk service install\`.`,
+        `On macOS, update /Applications/Velo.app with \`mtalk update\` (or reinstall from https://github.com/markwai/mTalk/releases) and re-run \`mtalk service install\` using the app's launcher.`,
+        `For standalone or non-macOS service installs, set T3CODE_RELEASE_BASE_URL to an explicit Velo CLI archive mirror with mtalk@${version}, check that \`mtalk --version\` prints ${version} and \`which -a mtalk\` lists no older mtalk first, then run \`mtalk service install\`.`,
         "Updating the desktop app does not update a standalone CLI, and `mtalk service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),
     };

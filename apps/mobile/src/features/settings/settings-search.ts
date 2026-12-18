@@ -237,13 +237,13 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`restart`,
     msg({ context: "settings search keyword" })`manage environments`,
   ],
-  // mTalk: Your mTalk App rows (mtalk/app/settingsSection.ts).
+  // Velo: Your Velo App rows (mtalk/app/settingsSection.ts).
   MtalkAppAsk: [
     msg({ context: "settings search keyword" })`settings chat`,
     msg({ context: "settings search keyword" })`config`,
   ],
   SettingsMtalkAppChanges: [
-    msg("Your mTalk App"),
+    msg("Your Velo App"),
     msg({ context: "settings search keyword" })`undo`,
     msg({ context: "settings search keyword" })`history`,
     msg({ context: "settings search keyword" })`revert`,

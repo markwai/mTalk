@@ -30,7 +30,7 @@ describe("cliRelease", () => {
     expect(cliArchiveTarCommand("win32", {})).toBe("C:\\Windows\\System32\\tar.exe");
   });
 
-  it("opens the mTalk releases page for both desktop download channels", () => {
+  it("opens the Velo releases page for both desktop download channels", () => {
     expect(desktopDownloadPage("latest")).toBe("https://github.com/markwai/mTalk/releases");
     expect(desktopDownloadPage("nightly")).toBe("https://github.com/markwai/mTalk/releases");
   });

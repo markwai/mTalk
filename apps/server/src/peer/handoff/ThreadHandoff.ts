@@ -257,14 +257,14 @@ const carriedAttachment = (
   };
 };
 
-const updateThere = (label: string) => `Update mTalk on ${label} to move a thread with a message.`;
-const updateForNoProject = (label: string) => `Update mTalk on ${label} to move this thread.`;
+const updateThere = (label: string) => `Update Velo on ${label} to move a thread with a message.`;
+const updateForNoProject = (label: string) => `Update Velo on ${label} to move this thread.`;
 
 const fromRemote = (cause: OrchestratorMcpFailure) =>
   new ThreadHandoffError({
     reason: "failed",
     message: refusesArgument(cause, "subagentBranches")
-      ? "Update mTalk on the other machine before moving a thread with subagent branches."
+      ? "Update Velo on the other machine before moving a thread with subagent branches."
       : cause.message,
     cause,
   });
@@ -377,7 +377,7 @@ const make = Effect.gen(function* () {
     if (thread.projectId === MTALK_APP_PROJECT_ID) {
       return {
         kind: "reserved_app",
-        reason: "Your mTalk App stays on this machine, so it cannot move.",
+        reason: "Your Velo App stays on this machine, so it cannot move.",
       } satisfies WorkspaceClassification;
     }
     const project = yield* projects.getById(thread.projectId).pipe(
@@ -1075,7 +1075,7 @@ const make = Effect.gen(function* () {
         if (resolved.capabilities.threadHandoffAutoClone !== true) {
           return yield* new ThreadHandoffError({
             reason: "refused",
-            message: `Update mTalk on ${handoff.label} to auto-clone repositories during handoff.`,
+            message: `Update Velo on ${handoff.label} to auto-clone repositories during handoff.`,
           });
         }
         const cloneSpec = handoff.autoClone;
@@ -1673,13 +1673,13 @@ const make = Effect.gen(function* () {
       if (thread.projectId === MTALK_APP_PROJECT_ID) {
         return yield* new ThreadHandoffError({
           reason: "refused",
-          message: "Your mTalk App stays on this machine, so it cannot move.",
+          message: "Your Velo App stays on this machine, so it cannot move.",
         });
       }
       if (input.projectId === MTALK_APP_PROJECT_ID) {
         return yield* new ThreadHandoffError({
           reason: "refused",
-          message: "Your mTalk App cannot receive moved threads.",
+          message: "Your Velo App cannot receive moved threads.",
         });
       }
       if (thread.archivedAt !== null) {
@@ -1782,13 +1782,13 @@ const make = Effect.gen(function* () {
       if (thread.projectId === MTALK_APP_PROJECT_ID) {
         return yield* new ThreadHandoffError({
           reason: "refused",
-          message: "Your mTalk App stays on this machine, so it cannot move.",
+          message: "Your Velo App stays on this machine, so it cannot move.",
         });
       }
       if (input.projectId === MTALK_APP_PROJECT_ID) {
         return yield* new ThreadHandoffError({
           reason: "refused",
-          message: "Your mTalk App cannot receive moved threads.",
+          message: "Your Velo App cannot receive moved threads.",
         });
       }
       if (thread.archivedAt !== null) {
@@ -1885,7 +1885,7 @@ const make = Effect.gen(function* () {
       if (projectHint === MTALK_APP_PROJECT_ID) {
         return yield* new ThreadHandoffError({
           reason: "refused",
-          message: "Your mTalk App cannot receive moved threads.",
+          message: "Your Velo App cannot receive moved threads.",
         });
       }
       if (input.message !== undefined) {
@@ -1937,7 +1937,7 @@ const make = Effect.gen(function* () {
           if (resolved.capabilities.threadHandoffAutoClone !== true) {
             return yield* new ThreadHandoffError({
               reason: "refused",
-              message: `Update mTalk on ${link.label} to auto-clone repositories during handoff.`,
+              message: `Update Velo on ${link.label} to auto-clone repositories during handoff.`,
             });
           }
           const inspected = yield* inspectRemoteProject(
@@ -1997,7 +1997,7 @@ const make = Effect.gen(function* () {
           return yield* new ThreadHandoffError({
             reason: "refused",
             message:
-              "This thread's folder is not a Git repository with a commit. Update mTalk on this device or confirm moving only the conversation.",
+              "This thread's folder is not a Git repository with a commit. Update Velo on this device or confirm moving only the conversation.",
           });
         }
         yield* requireNoProjectHandoff(input.environmentId, link.label);

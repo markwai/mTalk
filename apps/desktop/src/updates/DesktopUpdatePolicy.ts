@@ -17,7 +17,7 @@ export const unmanagedUpdatePolicy: UpdatePolicy = {
   mode: "off",
   feedUrl: undefined,
   allowNightly: false,
-  message: "Auto-updates are disabled in mTalk.",
+  message: "Auto-updates are disabled in Velo.",
 };
 
 export const layer = Layer.succeed(DesktopUpdatePolicy, unmanagedUpdatePolicy);

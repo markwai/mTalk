@@ -760,7 +760,7 @@ it.effect(
           input: {},
         });
 
-        expect(headlessTab.profileWarning).toContain("no mTalk window");
+        expect(headlessTab.profileWarning).toContain("no Velo window");
         expect(desktopTab.profileWarning).toBeUndefined();
 
         const events = yield* (yield* Manager.PreviewManager).subscribeEvents;
@@ -773,7 +773,7 @@ it.effect(
           operation: "status",
           input: {},
         });
-        expect(popup.profileWarning).toContain("no mTalk window");
+        expect(popup.profileWarning).toContain("no Velo window");
       }),
     ).pipe(Effect.provide(layer)),
 );

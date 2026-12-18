@@ -136,7 +136,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
 
   const targetEnvironment = environments.find((env) => env.environmentId === target?.environmentId);
   const defaultPath = getCloneDestinationPath(
-    getAddProjectInitialQuery(targetEnvironment?.serverConfig?.settings.addProjectBaseDirectory),
+    getAddProjectInitialQuery(
+      targetEnvironment?.serverConfig?.settings.addProjectBaseDirectory,
+      targetEnvironment?.serverConfig?.defaultCloneRoot,
+    ),
     getCloneDirectoryPath(
       sourceUrl,
       targetEnvironment?.serverConfig?.settings.ghqCloneLayout === true,

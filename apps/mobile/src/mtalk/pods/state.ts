@@ -4,9 +4,11 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { visibleThreadPullRequests } from "@t3tools/client-runtime/thread-pull-requests";
 import {
   AuthOrchestrationOperateScope,
+  DEFAULT_POD_SORT_ORDER,
   type EnvironmentId,
   type PodCandidateThread,
   type PodOrganizerStatus,
+  type PodSortOrder,
   type PodThreadDigest,
   type PodThreadRef,
   type ThreadId,
@@ -32,6 +34,12 @@ export const podsEnabledAtom = Atom.make((get) => {
   const result = get(mobilePreferencesAtom);
   if (!AsyncResult.isSuccess(result)) return true;
   return result.value.workstreamsEnabled !== false;
+});
+
+export const podSortOrderAtom = Atom.make<PodSortOrder>((get) => {
+  const result = get(mobilePreferencesAtom);
+  if (!AsyncResult.isSuccess(result)) return DEFAULT_POD_SORT_ORDER;
+  return result.value.podSortOrder ?? DEFAULT_POD_SORT_ORDER;
 });
 
 export type MobileChatsView = "threads" | "pods";

@@ -153,7 +153,7 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
       notice.hosts.length === 1
         ? notice.devices.length === 1
           ? m(
-              msg`${{ device: firstDevice }} connected. If this was not you, remove it in Settings → Access in mTalk on that computer.`,
+              msg`${{ device: firstDevice }} connected. If this was not you, remove it in Settings → Access in Velo on that computer.`,
             )
           : m(
               msg`${plural(
@@ -162,11 +162,11 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
                   one: part`${{ count: notice.devices.length }} device`,
                   other: part`${{ count: notice.devices.length }} devices`,
                 },
-              )} connected. If this was not you, remove them in Settings → Access in mTalk on that computer.`,
+              )} connected. If this was not you, remove them in Settings → Access in Velo on that computer.`,
             )
         : notice.devices.length === 1
           ? m(
-              msg`${{ device: firstDevice }} connected. If this was not you, remove it in Settings → Access in mTalk on each computer.`,
+              msg`${{ device: firstDevice }} connected. If this was not you, remove it in Settings → Access in Velo on each computer.`,
             )
           : m(
               msg`${plural(
@@ -175,7 +175,7 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
                   one: part`${{ count: notice.devices.length }} device`,
                   other: part`${{ count: notice.devices.length }} devices`,
                 },
-              )} connected. If this was not you, remove them in Settings → Access in mTalk on each computer.`,
+              )} connected. If this was not you, remove them in Settings → Access in Velo on each computer.`,
             ),
       [
         {

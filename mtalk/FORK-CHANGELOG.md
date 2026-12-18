@@ -99,11 +99,12 @@ Last synced with upstream: `0e60a16384` (2026-12-16).
   behind upstream's default-off `home_widgets` flag in `packages/shared/src/FeatureFlags.ts`.
 - **Still works when:** `vp run check:mtalk` passes.
 
-### Mobile tooling uses mTalk's app identity
+### Mobile tooling uses Velo's app identity
 
 - **What it does:** `mobile:install`, the mobile test and scenario scripts, the showcase capture and
-  the `test-t3-mobile` pairing helper build, install, open and deep-link mTalk's app, not upstream's.
-  The name, scheme and bundle id are spelled once, in `scripts/mtalk/mobile-identity.ts`.
+  the `test-t3-mobile` pairing helper build, install, open and deep-link Velo's app, not upstream's.
+  The display name, stable Xcode name, scheme and bundle id are spelled once, in
+  `scripts/mtalk/mobile-identity.ts`.
 - **Upstream files touched:** `apps/mobile/app.config.ts`, `scripts/mobile-native-client.ts`,
   `scripts/mobile-showcase.ts`, `scripts/mobile-e2e.ts`, `scripts/mobile-e2e/`,
   `scripts/mobile-behavior/device.ts`, `scripts/e2e.config.ts`, `scripts/scenarios/`,
@@ -114,16 +115,17 @@ Last synced with upstream: `0e60a16384` (2026-12-16).
 
 ### Rebrand and isolated state
 
-- **What it does:** the app is `mTalk`, bundle ID `com.markwai.mtalk`, URL scheme `mtalk://`, CLI
-  `mtalk`, port `4773`, state in `~/.mtalk`. It runs beside a real T3 Code install without sharing
-  anything.
+- **What it does:** the app is Velo, while its bundle ID `com.markwai.mtalk`, URL scheme `mtalk://`,
+  CLI `mtalk`, port `4773`, and state in `~/.mtalk` stay stable. It runs beside a real T3 Code
+  install without sharing anything. Product copy is defined in `scripts/mtalk/brand.ts`.
 - **Upstream files touched:** about 540 files carry small name, path or icon edits. The ones that
   matter: `apps/mobile/app.config.ts`, `apps/desktop` app identity and build scripts
   (`scripts/build-desktop-artifact.ts`), `apps/server/src/config.ts`, every `package.json` version
   (reset to `0.0.1`), and user-facing copy including translation catalogs.
-- **On conflict:** take upstream's logic, keep mTalk's names, IDs, port and paths. Translation
-  catalogs: take upstream's copy, then re-apply the rename (`T3 Code` → `mTalk`). Taking upstream's
-  copy alone brings "T3 Code" back, as the 2026-12-04 sync did to both `zh.json` files.
+- **On conflict:** take upstream's logic, keep mTalk's IDs, port and paths, and let `sync-upstream`
+  auto-resolve conflicts whose only fork change is branding. For other files run
+  `vp run brand:apply -- <paths>` after taking upstream's copy. Protected wire IDs, `~/.t3`, the
+  `migrate:t3` command, and references to a separate T3 Code install stay unchanged.
   Reachable copy also never says "T3 home", "T3 team" or "T3 Connect"; Connect-only screens stay
   unmounted (cloud is disabled), and Labs hides Guest links, which need a Connect hostname. Remote
   device hosts keep their files in `$HOME/.mtalk/device`, never `$HOME/.t3/device` (a host set up
@@ -160,13 +162,14 @@ Last synced with upstream: `0e60a16384` (2026-12-16).
 - **Still works when:** `packages/ssh/src/tunnel.test.ts` passes (default fails without a download;
   an installed runtime still starts without a mirror; a mirror installs).
 
-### mTalk.app is the CLI, the updater and the background service
+### Velo.app is the CLI, the updater and the background service
 
 - **What it does:** `mtalk update [tag] [--yes] [--allow-downgrade]` replaces
-  `/Applications/mTalk.app` from `markwai/mTalk` releases (checksum-verified, the same updater as
-  Settings → General) and never contacts `pingdotgg/t3code`. It refuses off a Mac with mTalk in
-  /Applications, needs `--yes` without a terminal, refuses downgrades without the flag, waits for
-  the swap and reports its real result (durable log: `~/.mtalk/userdata/logs/mtalk-update.log`,
+  `/Applications/Velo.app` from `markwai/mTalk` releases (checksum-verified, the same updater as
+  Settings → General) and never contacts `pingdotgg/t3code`. A legacy `/Applications/mTalk.app`
+  is moved into the new location before the swap and removed after a successful update. It refuses
+  off a Mac with Velo in /Applications, needs `--yes` without a terminal, refuses downgrades without
+  the flag, waits for the swap and reports its real result (durable log: `~/.mtalk/userdata/logs/mtalk-update.log`,
   size-trimmed across runs and readable over `mtalk.update.log` with `diagnostics:read`). The app
   swap (one block, `APP_SWAP_SCRIPT`, shared word for word by the in-app updater, `vp run update:mac`
   and the `curl | sh` installer) quits only the app's own window process (waiting up to 20s and for

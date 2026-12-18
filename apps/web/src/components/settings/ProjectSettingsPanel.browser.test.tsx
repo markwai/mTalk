@@ -358,14 +358,14 @@ describe("project organization", () => {
   });
 });
 
-describe("Your mTalk App", () => {
+describe("Your Velo App", () => {
   it("withholds rename, pin, archive and removal for the reserved project", async () => {
     setup();
     state.projects = [
       {
         ...state.projects[0]!,
         id: MTALK_APP_PROJECT_ID,
-        title: "Your mTalk App",
+        title: "Your Velo App",
         workspaceRoot: "/home/.mtalk/app",
         repositoryIdentity: null,
       },

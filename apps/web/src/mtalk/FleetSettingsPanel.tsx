@@ -3,6 +3,7 @@ import {
   type AtomCommandResult,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { DEFAULT_CLONE_ROOT } from "@t3tools/client-runtime/operations/projects";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, FleetListReposResult, FleetStatusResult } from "@t3tools/contracts";
 import { T, Var, useGT } from "gt-react";
@@ -86,7 +87,7 @@ export function FleetSettingsPanel() {
   const [cloningRepo, setCloningRepo] = useState<string | null>(null);
 
   const [maxMirrorMb, setMaxMirrorMb] = useState("100");
-  const [defaultCloneRoot, setDefaultCloneRoot] = useState("~/mTalk");
+  const [defaultCloneRoot, setDefaultCloneRoot] = useState(DEFAULT_CLONE_ROOT);
   const [cloneRootEdited, setCloneRootEdited] = useState(false);
   const [syncIntervalSec, setSyncIntervalSec] = useState("60");
 
@@ -141,7 +142,7 @@ export function FleetSettingsPanel() {
   const rawBaseDir = activeEnvironment?.serverConfig?.settings.addProjectBaseDirectory.trim() ?? "";
   const inheritedCloneRoot =
     rawBaseDir.length === 0
-      ? "~/mTalk"
+      ? (activeEnvironment?.serverConfig?.defaultCloneRoot ?? DEFAULT_CLONE_ROOT)
       : rawBaseDir.startsWith("~") ||
           rawBaseDir.startsWith("/") ||
           rawBaseDir.startsWith(".") ||

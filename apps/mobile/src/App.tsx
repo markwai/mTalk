@@ -193,7 +193,7 @@ function getAppStateFromPath(
 // app remembers; Android's replacement activity still reads the link that started it.
 let launchLinkTaken = false;
 
-// mTalk: a window opened on a route starts there; one restored after relaunch starts on its own
+// Velo: a window opened on a route starts there; one restored after relaunch starts on its own
 // route unless a link launched the app.
 async function initialWindowURL(windowId: AppWindowId, launch: AppWindowLaunch) {
   const windowURL = launch.windowPath
@@ -378,7 +378,7 @@ function handleNavigationReady(): void {
 }
 
 /**
- * mTalk: a route a link can reopen. Drafts serialize their params as "[object Object]" and some
+ * Velo: a route a link can reopen. Drafts serialize their params as "[object Object]" and some
  * pages have no path, so those keep the window's last route that round-trips.
  */
 function restorablePath(state: NavigationState): string | undefined {
@@ -389,7 +389,7 @@ function restorablePath(state: NavigationState): string | undefined {
   return reopened?.routes.at(-1)?.name === routeName ? pathname : undefined;
 }
 
-/** mTalk: keeps the window's route on its scene (restore, Open in New Window) and its pages. */
+/** Velo: keeps the window's route on its scene (restore, Open in New Window) and its pages. */
 function recordWindowRoute(windowId: AppWindowId): void {
   const navigation = rootNavigationForWindow(windowId);
   const state = navigation?.isReady() ? navigation.getRootState() : undefined;

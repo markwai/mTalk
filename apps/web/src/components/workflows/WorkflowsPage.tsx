@@ -289,7 +289,7 @@ export function WorkflowsPage() {
                 <SelectTrigger
                   size="sm"
                   className="w-auto max-w-72"
-                  aria-label={gt({ context: "a mTalk server to pick" })`Environment`}
+                  aria-label={gt({ context: "a Velo server to pick" })`Environment`}
                 >
                   <SelectValue>
                     <EnvironmentName

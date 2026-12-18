@@ -167,7 +167,7 @@ export function sortLogicalProjectsByRanks<
 }
 
 export function useSidebarProjectGroups() {
-  // Your mTalk App's project is listed only while it has an open thread.
+  // Your Velo App's project is listed only while it has an open thread.
   const projects = withoutIdleMtalkAppProjects(useProjects(), useQuietThreadShells());
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const sortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);

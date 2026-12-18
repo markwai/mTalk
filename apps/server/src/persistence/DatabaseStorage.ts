@@ -219,7 +219,7 @@ const make = Effect.gen(function* () {
   const requestReclaim = Effect.gen(function* () {
     if (restart === null || pending === null || openedFile === null) {
       return yield* new DatabaseReclaimError({
-        reason: `Stop mTalk on this machine, then run: ${compactCommand}`,
+        reason: `Stop Velo on this machine, then run: ${compactCommand}`,
       });
     }
     // Only databases without automatic shrinking need it; a stale dialog can ask after another client's repair.
@@ -239,7 +239,7 @@ const make = Effect.gen(function* () {
     );
     if (!DatabaseMaintenance.sameDatabase(openedFile, yield* fs.stat(config.dbPath))) {
       return yield* new DatabaseReclaimError({
-        reason: "The database changed. Restart mTalk and try again.",
+        reason: "The database changed. Restart Velo and try again.",
       });
     }
     yield* fs.remove(failure, { force: true });

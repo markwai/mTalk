@@ -172,11 +172,11 @@ function McpServerForm({
             ? gt`Add an MCP server`
             : mode.kind === "edit"
               ? gt`Edit ${{ server: mode.name }}`
-              : gt`Add ${{ server: mode.name }} to mTalk`}
+              : gt`Add ${{ server: mode.name }} to Velo`}
         </DialogTitle>
         <DialogDescription>
           {mode.kind === "import" ? (
-            <T>Every agent gets it from mTalk. The agent's own config stays as it is.</T>
+            <T>Every agent gets it from Velo. The agent's own config stays as it is.</T>
           ) : (
             <T>Every agent in this environment gets it.</T>
           )}
@@ -204,7 +204,7 @@ function McpServerForm({
           </Field>
           {mode.kind === "add" ? (
             <ToggleGroup
-              aria-label={gt`How mTalk reaches it`}
+              aria-label={gt`How Velo reaches it`}
               value={[draft.kind]}
               onValueChange={(values) => {
                 const kind = values[0];
@@ -320,11 +320,11 @@ function McpServerForm({
                 {draft.oauth.manual ? (
                   <T>
                     Use a client you registered with the server, for servers such as Google's that
-                    don't let mTalk register one.
+                    don't let Velo register one.
                   </T>
                 ) : (
                   <T>
-                    mTalk registers a client itself when the server signs in with OAuth and allows
+                    Velo registers a client itself when the server signs in with OAuth and allows
                     it.
                   </T>
                 )}
@@ -399,7 +399,7 @@ function McpServerForm({
           ) : null}
           {mode.kind === "import" && mode.server.dropped.length > 0 ? (
             <p className="text-xs text-muted-foreground">
-              {gt`mTalk doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}
+              {gt`Velo doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}
             </p>
           ) : null}
           {removed ? (
@@ -449,7 +449,7 @@ function ProblemText({ problem }: { readonly problem: McpServerDraftProblem }) {
     switch (problem.field) {
       case "name":
         return problem.reason === "taken" ? (
-          <T>mTalk already has a server with this name.</T>
+          <T>Velo already has a server with this name.</T>
         ) : (
           <T>Use lowercase letters, digits, - and _, starting with a letter.</T>
         );

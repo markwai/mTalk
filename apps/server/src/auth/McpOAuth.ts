@@ -151,7 +151,7 @@ const ClientIdPayload = Schema.Struct({
   v: Schema.Literal(1),
   n: Schema.String,
   r: Schema.Array(Schema.String),
-  /** Registered as another mTalk environment's peer link. */
+  /** Registered as another Velo environment's peer link. */
   p: Schema.optionalKey(Schema.Literal(1)),
 });
 const decodeClientIdPayload = Schema.decodeUnknownOption(Schema.fromJsonString(ClientIdPayload));
@@ -362,7 +362,7 @@ const make = Effect.gen(function* () {
         return yield* new AuthMcpRegistrationError({
           error: "invalid_client_metadata",
           error_description:
-            'Linked environments is off on that machine. Turn on "Fleet links on this Mac" in its Settings → Environments, or without a desktop, set "linkedEnvironmentsEnabled": true in userdata/settings.json in its mTalk home (~/.mtalk by default).',
+            'Linked environments is off on that machine. Turn on "Fleet links on this Mac" in its Settings → Environments, or without a desktop, set "linkedEnvironmentsEnabled": true in userdata/settings.json in its Velo home (~/.mtalk by default).',
         });
       }
       const clientId = yield* signClientId(name, redirectUris, peerLink);

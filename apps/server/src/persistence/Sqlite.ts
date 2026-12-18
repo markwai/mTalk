@@ -33,7 +33,7 @@ export class ServerOwnsDatabaseError extends Schema.TaggedError<ServerOwnsDataba
   { stateDir: Schema.String },
 ) {
   override get message(): string {
-    return `Another mTalk process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`t3\` that matches the running server, or stop that server, then retry. The database was not changed.`;
+    return `Another Velo process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`t3\` that matches the running server, or stop that server, then retry. The database was not changed.`;
   }
 }
 
@@ -59,7 +59,7 @@ const damagedDatabaseError = (dbPath: string, cause: SqlError.SqlError) =>
     reason: new SqlError.UnknownError({
       cause,
       operation: "open",
-      message: `The mTalk database at ${dbPath} is damaged or is not a SQLite database, so mTalk cannot start. To recover, quit mTalk, then move that file and any -wal and -shm files next to it out of the folder, or replace them with a backup. mTalk creates a new database on the next start.`,
+      message: `The Velo database at ${dbPath} is damaged or is not a SQLite database, so Velo cannot start. To recover, quit Velo, then move that file and any -wal and -shm files next to it out of the folder, or replace them with a backup. Velo creates a new database on the next start.`,
     }),
   });
 

@@ -135,7 +135,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "SubscriptionUsage",
         displayName: "Subscription usage",
-        description: "Subscription quotas from your connected mTalk environments.",
+        description: "Subscription quotas from your connected Velo environments.",
         ios: {
           configuration: {
             title: "Subscription usage",
@@ -187,7 +187,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "AgentActivity",
         displayName: "Agent Activity",
-        description: "Shows the current state of active mTalk agents.",
+        description: "Shows the current state of active Velo agents.",
         android: null,
         ios: {
           supportedFamilies: ["systemSmall", "systemMedium", "accessoryRectangular"],
@@ -227,7 +227,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 // Match iOS PostScript names on Android so RN and the native composer share fonts before runtime loading.
 
 const microphonePermission =
-  "Allow mTalk to use your microphone for voice input and video recording.";
+  "Allow Velo to use your microphone for voice input and video recording.";
 
 const config: ExpoConfig = {
   name: variant.appName,
@@ -264,11 +264,11 @@ const config: ExpoConfig = {
         NSAllowsArbitraryLoads: true,
       },
       NSLocalNetworkUsageDescription:
-        "Allow mTalk to connect to mTalk servers on your local network or tailnet.",
+        "Allow Velo to connect to Velo servers on your local network or tailnet.",
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
       NSPhotoLibraryAddUsageDescription:
-        "Allow mTalk to save images and videos to your photo library.",
+        "Allow Velo to save images and videos to your photo library.",
       // System picture in picture needs background audio to start and survive outside the app.
       UIBackgroundModes: ["audio"],
       ITSAppUsesNonExemptEncryption: false,
@@ -393,7 +393,7 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow mTalk to use your camera to scan pairing QR codes and capture photos and videos to attach.",
+          "Allow Velo to use your camera to scan pairing QR codes and capture photos and videos to attach.",
         microphonePermission,
         barcodeScannerEnabled: true,
         recordAudioAndroid: true,
@@ -443,7 +443,7 @@ const config: ExpoConfig = {
     ],
     "./plugins/withIosCocoaPodsUuidCache.cjs",
     // Capture builds stay full screen with one window, so every shot is of the same scene.
-    // mTalk: the dev client's launcher window crashes a second scene
+    // Velo: the dev client's launcher window crashes a second scene
     // (UIViewControllerHierarchyInconsistency), so dev builds keep one window.
     ...(process.env.T3_SHOWCASE_CAPTURE_BUILD === "1" || APP_VARIANT === "development"
       ? []

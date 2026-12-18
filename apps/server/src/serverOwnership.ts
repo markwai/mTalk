@@ -50,7 +50,7 @@ export class ServerAlreadyRunningError extends Schema.TaggedError<ServerAlreadyR
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `A mTalk server already owns ${this.stateDir}. Stop that server, or use a separate mTalk data folder and pair with it, then retry. No server was stopped. server-owner.sqlite is the ownership lock; do not delete it while a server is running.`;
+    return `A Velo server already owns ${this.stateDir}. Stop that server, or use a separate Velo data folder and pair with it, then retry. No server was stopped. server-owner.sqlite is the ownership lock; do not delete it while a server is running.`;
   }
 }
 
@@ -61,7 +61,7 @@ export class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceEr
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `A mTalk background service set up for ${this.baseDir} may still run a release without the ownership lock. On that Mac, run \`mtalk update\` to update /Applications/mTalk.app and restart the installed service. If the old service still blocks startup, run \`mtalk service uninstall --base-dir ${this.baseDir}\` and reinstall with \`mtalk service install --base-dir ${this.baseDir}\` from the command mTalk.app installs. Then retry. No server was stopped.`;
+    return `A Velo background service set up for ${this.baseDir} may still run a release without the ownership lock. On that Mac, run \`mtalk update\` to update /Applications/Velo.app and restart the installed service. If the old service still blocks startup, run \`mtalk service uninstall --base-dir ${this.baseDir}\` and reinstall with \`mtalk service install --base-dir ${this.baseDir}\` from the command Velo.app installs. Then retry. No server was stopped.`;
   }
 }
 
@@ -72,7 +72,7 @@ export class BootServiceUpdatingError extends Schema.TaggedError<BootServiceUpda
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `The mTalk background service for ${this.baseDir} is updating. Wait for the update to finish or roll back, then retry.`;
+    return `The Velo background service for ${this.baseDir} is updating. Wait for the update to finish or roll back, then retry.`;
   }
 }
 
@@ -207,7 +207,7 @@ const checkBootService = Effect.fn("checkBootService")(
       return yield* new BootServiceUpdatingError({ baseDir });
     }
     // A deferred update names the staged runtime, so the loaded service may still predate
-    // the ownership lock. Only stable 0.1.0 and later are known to support it. Every mTalk build
+    // the ownership lock. Only stable 0.1.0 and later are known to support it. Every Velo build
     // reports the fork's own package version and ships the lock.
     if (
       (version !== packageJson.version && compareExactServiceVersions(version, "0.1.0") < 0) ||
@@ -351,7 +351,7 @@ export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(functi
         current.ino !== lock.identity.ino;
     }
     yield* Effect.logError(
-      `Server ownership lock at ${lockPath} was deleted or replaced. Another server may now share this mTalk data folder. Stop any other server using this home, then restart this server. Do not delete server-owner.sqlite while a server is running.`,
+      `Server ownership lock at ${lockPath} was deleted or replaced. Another server may now share this Velo data folder. Stop any other server using this home, then restart this server. Do not delete server-owner.sqlite while a server is running.`,
     );
   }).pipe(Effect.forkScoped);
 

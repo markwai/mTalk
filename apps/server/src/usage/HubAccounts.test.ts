@@ -603,7 +603,7 @@ it.effect.each(["unreachable", "moved", "removed"] as const)(
         action: "cancel",
         sessionId: started.snapshot.pending[0]!.id,
       });
-      expect(done.message).toBe("Cancelled in mTalk; the hub's own sign-in will time out.");
+      expect(done.message).toBe("Cancelled in Velo; the hub's own sign-in will time out.");
       expect(done.snapshot.pending).toEqual([]);
       expect(f.calls.some((call) => call.method === "DELETE")).toBe(false);
     }).pipe(Effect.provide(f.layers));
@@ -779,7 +779,7 @@ it.effect(
         action: "cancel",
         sessionId: started.snapshot.pending[0]!.id,
       });
-      expect(cancelled.message).toBe("Cancelled in mTalk; the hub's own sign-in will time out.");
+      expect(cancelled.message).toBe("Cancelled in Velo; the hub's own sign-in will time out.");
       expect(cancelled.snapshot.pending).toEqual([]);
       f.setHubDown(false);
       const account = alias.accounts[0]!;
@@ -825,7 +825,7 @@ it.effect(
       const failed = yield* hub
         .command({ ...source, action: "cancel", sessionId: started.snapshot.pending[0]!.id })
         .pipe(Effect.flip);
-      expect(failed.message).not.toContain("Cancelled in mTalk");
+      expect(failed.message).not.toContain("Cancelled in Velo");
       f.setFilesDown(false);
       expect((yield* hub.list({ sourceId })).pending).toHaveLength(1);
     }).pipe(Effect.provide(f.layers));

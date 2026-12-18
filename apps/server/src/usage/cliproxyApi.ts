@@ -539,7 +539,7 @@ export function safeHubAccountError(payload: unknown, status: number): string {
 }
 
 const REFUSED_KEY_MESSAGE =
-  "The hub refused the management key. Update this hub's management key in mTalk.";
+  "The hub refused the management key. Update this hub's management key in Velo.";
 const MANUAL_RETRY_MESSAGE =
   "The hub refused this key. Update it or wait one minute before testing again.";
 const refusedKey = (url: string, key: string) => JSON.stringify([url, key]);

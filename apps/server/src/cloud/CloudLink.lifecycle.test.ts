@@ -610,7 +610,7 @@ describe("releaseManagedTunnelOnShutdown", () => {
         if (startup) {
           expect(Option.getOrThrow(result)).toBeInstanceOf(CloudLink.CloudLinkInternalError);
           expect(String(Option.getOrThrow(result).cause)).toContain(
-            "Cloud relay is permanently disabled in mTalk.",
+            "Cloud relay is permanently disabled in Velo.",
           );
         } else {
           expect(Option.getOrThrow(result)).toBeInstanceOf(CloudLink.CloudLinkAccountMismatchError);

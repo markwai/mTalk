@@ -39,7 +39,7 @@ const scopePath = (path = "serverSettings") => {
 const commandError = (cause: unknown) =>
   new MtalkConfigError({
     code: "unavailable",
-    message: "Config command failed. Start this mTalk server and check the command arguments.",
+    message: "Config command failed. Start this Velo server and check the command arguments.",
     cause,
   });
 
@@ -125,7 +125,7 @@ const call = Effect.fn("cli.mtalk.settings")(function* (
     if (Option.isNone(state))
       return yield* new MtalkConfigError({
         code: "unavailable",
-        message: "Start this mTalk server before using settings or docs commands.",
+        message: "Start this Velo server before using settings or docs commands.",
       });
     const auth = yield* EnvironmentAuth.EnvironmentAuth;
     const session = yield* Effect.acquireRelease(
@@ -157,7 +157,7 @@ const call = Effect.fn("cli.mtalk.settings")(function* (
         return yield* new MtalkConfigError({
           code: "unavailable",
           message:
-            "The running mTalk server is an older version that does not support CLI secret injection. Restart or update mTalk and retry.",
+            "The running Velo server is an older version that does not support CLI secret injection. Restart or update Velo and retry.",
         });
       }
       return yield* new MtalkConfigError({
@@ -305,14 +305,14 @@ const revert = Command.make("revert", { baseDir: baseDirFlag, id: Argument.Strin
   Command.withHandler((f) => call(f.baseDir, "revert", { changeId: f.id })),
 );
 export const settingsCommand = Command.make("settings").pipe(
-  Command.withDescription("Read, validate and change mTalk config, with undo."),
+  Command.withDescription("Read, validate and change Velo config, with undo."),
   Command.withSubcommands([get, schema, set, validate, changes, revert]),
 );
 export const docsCommand = Command.make("docs", {
   baseDir: baseDirFlag,
   query: Argument.String("query").pipe(Argument.optional),
 }).pipe(
-  Command.withDescription("Search this running mTalk version's bundled guides."),
+  Command.withDescription("Search this running Velo version's bundled guides."),
   Command.withHandler((f) =>
     call(f.baseDir, "docsSearch", { query: Option.getOrUndefined(f.query) }),
   ),

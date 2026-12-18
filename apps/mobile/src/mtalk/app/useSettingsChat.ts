@@ -4,7 +4,7 @@ import { uuidv4 } from "../../lib/uuid";
 
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 
-/** Opens the new-task screen on one machine's Your mTalk App. */
+/** Opens the new-task screen on one machine's Your Velo App. */
 export function useStartSettingsChat() {
   const gt = useGT();
   const selectDetail = useSelectWorkspaceDetail();

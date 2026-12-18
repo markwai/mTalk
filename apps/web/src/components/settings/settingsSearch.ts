@@ -553,6 +553,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("Tint"), msg("Color"), msg("Groups"), msg("Sidebar")],
   },
   {
+    id: "pods-sort-order",
+    title: msg("Pod sort order"),
+    to: "/settings/pods",
+    searchTerms: [msg("Sort"), msg("Recent done"), msg("Unread first"), msg("Pods")],
+  },
+  {
     id: "pods-auto-group-now",
     title: msg("Auto-group now"),
     to: "/settings/pods",
@@ -1505,7 +1511,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in mTalk"),
+    title: msg("Open pull requests in Velo"),
     to: "/settings/diffs",
     searchTerms: [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,

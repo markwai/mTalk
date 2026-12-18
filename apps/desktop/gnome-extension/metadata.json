@@ -1,7 +1,7 @@
 {
   "uuid": "snap-shot@mtalk.local",
-  "name": "mTalk SnapShots",
-  "description": "Allows mTalk to capture the focused window, identify it for optional accessibility text, and animate it into mTalk. Disable this extension to revoke access.",
+  "name": "Velo SnapShots",
+  "description": "Allows Velo to capture the focused window, identify it for optional accessibility text, and animate it into Velo. Disable this extension to revoke access.",
   "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
   "version": 3,
   "url": "https://github.com/pingdotgg/t3code"

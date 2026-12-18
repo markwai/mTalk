@@ -28,7 +28,7 @@ export class RelayClientTracer extends Context.Reference(
   },
 ) {}
 
-/** External relay tracing is permanently disabled in mTalk. */
+/** External relay tracing is permanently disabled in Velo. */
 export const withRelayClientTracing = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R> => effect;

@@ -774,7 +774,7 @@ it("loads and renders a remote Mac's update log when diagnostics scope is grante
       logPath: "~/.mtalk/userdata/logs/mtalk-update.log",
       exists: true,
       truncated: false,
-      content: "[2026-12-10 12:00:00] ==> mTalk relaunched (pid 78372).",
+      content: "[2026-12-10 12:00:00] ==> Velo relaunched (pid 78372).",
       updatedAt: "2026-12-10T20:00:00.000Z",
     }),
   );
@@ -785,7 +785,7 @@ it("loads and renders a remote Mac's update log when diagnostics scope is grante
   );
   await userEvent.click(screen.getByRole("button", { name: "View log" }));
   await expect
-    .element(screen.getByText("[2026-12-10 12:00:00] ==> mTalk relaunched (pid 78372)."))
+    .element(screen.getByText("[2026-12-10 12:00:00] ==> Velo relaunched (pid 78372)."))
     .toBeVisible();
   expect(mocks.command).toHaveBeenCalledWith(
     appAtomRegistry,

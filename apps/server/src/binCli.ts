@@ -14,6 +14,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import packageJson from "../package.json" with { type: "json" };
 import type { acpMcpBridgeCommand, acpMcpCallCommand } from "./cli/acpMcpBridge.ts";
+import type { adoptAppCommand } from "./cli/adoptApp.ts";
 import type { appCommand } from "./cli/app.ts";
 import type { authCommand } from "./cli/auth.ts";
 import type { browserCommand } from "./cli/browser.ts";
@@ -65,7 +66,7 @@ class ConnectPublicConfigMissingError extends CliError.UserError {
 const connectUnavailableCommand = Command.make("connect", {
   command: Argument.String("command").pipe(Argument.variadic),
 }).pipe(
-  Command.withDescription("Cloud relay connect is disabled in mTalk."),
+  Command.withDescription("Cloud relay connect is disabled in Velo."),
   Command.unlisted,
   Command.withHandler(() =>
     Effect.fail(
@@ -115,6 +116,7 @@ function makeSubcommandStub(
 
 type LoadedCliSubcommand =
   | typeof helpCommand
+  | typeof adoptAppCommand
   | typeof acpMcpBridgeCommand
   | typeof acpMcpCallCommand
   | typeof startCommand
@@ -170,13 +172,13 @@ function makeSubcommandEntries(
     helpCommand,
     {
       name: "acp-mcp-bridge",
-      description: "Bridge mTalk's MCP endpoint to stdio for ACP agents.",
+      description: "Bridge Velo's MCP endpoint to stdio for ACP agents.",
       unlisted: true,
       load: () => import("./cli/acpMcpBridge.ts").then((m) => m.acpMcpBridgeCommand),
     },
     {
       name: "acp-mcp-call",
-      description: "Call one mTalk MCP tool from an ACP agent terminal.",
+      description: "Call one Velo MCP tool from an ACP agent terminal.",
       unlisted: true,
       load: () => import("./cli/acpMcpBridge.ts").then((m) => m.acpMcpCallCommand),
     },
@@ -188,19 +190,19 @@ function makeSubcommandEntries(
     },
     {
       name: "serve",
-      shortDescription: "Run mTalk in this terminal, with no browser.",
+      shortDescription: "Run Velo in this terminal, with no browser.",
       description:
-        "Run mTalk in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
+        "Run Velo in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
     },
     {
       name: "app",
-      description: "Open a project in the running mTalk desktop app.",
+      description: "Open a project in the running Velo desktop app.",
       load: () => import("./cli/app.ts").then((m) => m.appCommand),
     },
     {
       name: "pair",
-      description: "Mint a pairing token for a running mTalk server and print it as a QR code.",
+      description: "Mint a pairing token for a running Velo server and print it as a QR code.",
       load: () => import("./cli/pair.ts").then((m) => m.pairCommand),
     },
     {
@@ -211,7 +213,7 @@ function makeSubcommandEntries(
     {
       name: "environment",
       description:
-        "Name this environment, or link other mTalk environments so agents here can work there.",
+        "Name this environment, or link other Velo environments so agents here can work there.",
       load: () => import("./cli/environment.ts").then((m) => m.environmentCommand),
     },
     {
@@ -237,7 +239,7 @@ function makeSubcommandEntries(
     {
       name: "feedback",
       description:
-        "Send feedback about mTalk to the T3 team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
+        "Send feedback about Velo to the T3 team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {
@@ -247,9 +249,9 @@ function makeSubcommandEntries(
     },
     {
       name: "up",
-      shortDescription: "Set up remote access and the mTalk background service.",
+      shortDescription: "Set up remote access and the Velo background service.",
       description:
-        "Set up remote access and the mTalk background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
+        "Set up remote access and the Velo background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
       load: () => import("./cli/up.ts").then((m) => m.upCommand),
     },
     {
@@ -259,12 +261,12 @@ function makeSubcommandEntries(
     },
     {
       name: "service",
-      description: "Manage the mTalk background service.",
+      description: "Manage the Velo background service.",
       load: () => import("./cli/service.ts").then((m) => m.serviceCommand),
     },
     {
       name: "update",
-      description: "Update /Applications/mTalk.app from markwai/mTalk releases.",
+      description: "Update /Applications/Velo.app from markwai/mTalk releases.",
       load: () => import("./mtalk/remote/updateCommand.ts").then((m) => m.updateCommand),
     },
     {
@@ -279,6 +281,11 @@ function makeSubcommandEntries(
       load: () => import("./cli/uninstall.ts").then((m) => m.uninstallCommand),
     },
     serviceLauncherCommand,
+    {
+      name: "__adopt-app",
+      unlisted: true,
+      load: () => import("./cli/adoptApp.ts").then((m) => m.adoptAppCommand),
+    },
     {
       name: "__claude-history",
       unlisted: true,
@@ -311,12 +318,12 @@ function makeSubcommandEntries(
     },
     {
       name: "settings",
-      description: "Read, validate and change mTalk config, with undo.",
+      description: "Read, validate and change Velo config, with undo.",
       load: () => import("./mtalk/app/cli.ts").then((m) => m.settingsCommand),
     },
     {
       name: "docs",
-      description: "Search this running mTalk version's bundled guides.",
+      description: "Search this running Velo version's bundled guides.",
       load: () => import("./mtalk/app/cli.ts").then((m) => m.docsCommand),
     },
     {
@@ -327,7 +334,7 @@ function makeSubcommandEntries(
     {
       name: "doctor",
       description:
-        "Inspect this mTalk data directory and repair it. Pauses and restarts the background service as needed.",
+        "Inspect this Velo data directory and repair it. Pauses and restarts the background service as needed.",
       load: () => import("./cli/doctor.ts").then((m) => m.doctorCommand),
     },
     {
@@ -338,7 +345,7 @@ function makeSubcommandEntries(
     {
       name: "triage",
       description:
-        "Investigate a mTalk problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
+        "Investigate a Velo problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
       load: () => import("./cli/triage.ts").then((m) => m.triageCommand),
     },
     {
@@ -403,7 +410,7 @@ async function buildCli({
 
   return Command.make("mtalk", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run mTalk in this terminal and open it in your browser. To use it from your other devices, run `mtalk up`.",
+      "Run Velo in this terminal and open it in your browser. To use it from your other devices, run `mtalk up`.",
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(

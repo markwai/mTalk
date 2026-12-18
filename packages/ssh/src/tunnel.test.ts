@@ -238,7 +238,7 @@ describe("ssh tunnel scripts", () => {
   });
 
   it.each([ARCHIVE.archiveVersion, "9.9.9", null])(
-    "prefers installed mTalk and never uses a separate t3 runtime (installed %s)",
+    "prefers installed Velo and never uses a separate t3 runtime (installed %s)",
     (installed) => {
       const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
       try {

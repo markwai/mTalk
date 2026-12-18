@@ -879,7 +879,7 @@ export function EnvironmentProviderSettings({
       toastManager.add({
         type: "error",
         title: gt`Could not update provider instance`,
-        description: gt`This environment does not support this setting. Update mTalk on it.`,
+        description: gt`This environment does not support this setting. Update Velo on it.`,
       });
       return false;
     }

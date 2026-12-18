@@ -390,7 +390,7 @@ describe("t3 pair", () => {
         const rendered = String(
           typeof error === "object" && error !== null && "cause" in error ? error.cause : error,
         );
-        assert.include(rendered, "No running mTalk server found.");
+        assert.include(rendered, "No running Velo server found.");
         const { command } = yield* resolveHostCliCommand("serve", ["--base-dir", baseDir]);
         assert.include(rendered, `\`${command}\``);
         assert.include(rendered, "`mtalk tunnel setup`");
@@ -429,7 +429,7 @@ describe("t3 pair", () => {
           ),
         );
 
-        assert.include(String(error), "No running mTalk server found.");
+        assert.include(String(error), "No running Velo server found.");
         assert.notInclude(String(error), sharedHome);
         assert.deepEqual(NodeFS.readdirSync(NodePath.join(sharedHome, "userdata")), [
           "server-runtime.json",

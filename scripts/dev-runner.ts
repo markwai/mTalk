@@ -362,7 +362,7 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   };
 
   const path = yield* Path.Path;
-  // The server stores an explicit home's state in <home>/userdata, which for ~/.mtalk is mTalk's
+  // The server stores an explicit home's state in <home>/userdata, which for ~/.mtalk is Velo's
   // live install and for ~/.t3 the separate upstream install. Guard the folder the server writes,
   // not the name given: a home or its userdata can be another spelling of, or a link to, a live one.
   // Left implicit, dev state goes to ~/.mtalk/dev.
@@ -1072,7 +1072,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   t3Home: Flag.String("home-dir").pipe(
     Flag.withDescription(
-      "Explicit mTalk data directory; runtime state is stored under userdata (equivalent to T3CODE_HOME). Inside a git worktree this defaults to that worktree's own .mtalk so dev state stays off the shared home.",
+      "Explicit Velo data directory; runtime state is stored under userdata (equivalent to T3CODE_HOME). Inside a git worktree this defaults to that worktree's own .mtalk so dev state stays off the shared home.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),

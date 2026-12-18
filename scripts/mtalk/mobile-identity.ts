@@ -9,9 +9,9 @@ function identity(appName: string, scheme: string, bundleId: string) {
 }
 
 export const MOBILE_IDENTITY = {
-  development: identity("mTalk Dev", "mtalk-dev", "com.markwai.mtalk.dev"),
-  preview: identity("mTalk Preview", "mtalk-preview", "com.markwai.mtalk.preview"),
-  production: identity("mTalk", "mtalk", "com.markwai.mtalk"),
+  development: identity("Velo Dev", "mtalk-dev", "com.markwai.mtalk.dev"),
+  preview: identity("Velo Preview", "mtalk-preview", "com.markwai.mtalk.preview"),
+  production: identity("Velo", "mtalk", "com.markwai.mtalk"),
 };
 
 export const DEV_CLIENT = MOBILE_IDENTITY.development;

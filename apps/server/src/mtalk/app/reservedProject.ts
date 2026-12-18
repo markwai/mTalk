@@ -50,7 +50,7 @@ export const ensureReservedProject = Effect.fn("MtalkConfigService.ensureReserve
 export const layer = Layer.effectDiscard(
   ensureReservedProject().pipe(
     Effect.catchCause((cause) =>
-      Effect.logWarning("Failed to initialize Your mTalk App reserved project", cause),
+      Effect.logWarning("Failed to initialize Your Velo App reserved project", cause),
     ),
   ),
 );
