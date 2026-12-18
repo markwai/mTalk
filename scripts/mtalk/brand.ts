@@ -14,6 +14,22 @@ export const BRAND_MAP = {
   replacements: [
     { from: "T3-Code", to: "Velo" },
     { from: "T3 Code", to: "Velo" },
+    {
+      from: "Open pages in T3's browser and set it up on this host.",
+      to: "Open pages in Velo's browser and set it up on this host.",
+    },
+    {
+      from: "Send feedback about Velo to the T3 team.",
+      to: "Send feedback about Velo to the Velo team.",
+    },
+    {
+      from: "Install this version as the `t3` command.",
+      to: "Install this version as the `velo` command.",
+    },
+    {
+      from: "Remove t3 from this machine:",
+      to: "Remove velo from this machine:",
+    },
     { from: "mTalk", to: "Velo" },
   ],
   protectedPatterns: [

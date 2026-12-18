@@ -224,7 +224,7 @@ function makeSubcommandEntries(
     },
     {
       name: "browser",
-      description: "Open pages in T3's browser and set it up on this host.",
+      description: "Open pages in Velo's browser and set it up on this host.",
       load: () => import("./cli/browser.ts").then((m) => m.browserCommand),
     },
     {
@@ -240,7 +240,7 @@ function makeSubcommandEntries(
     {
       name: "feedback",
       description:
-        "Send feedback about Velo to the T3 team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
+        "Send feedback about Velo to the Velo team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {
@@ -272,13 +272,13 @@ function makeSubcommandEntries(
     },
     {
       name: "install",
-      description: "Install this version as the `t3` command.",
+      description: "Install this version as the `velo` command.",
       load: () => import("./cli/install.ts").then((m) => m.installCommand),
     },
     {
       name: "uninstall",
       description:
-        "Remove t3 from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
+        "Remove velo from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
       load: () => import("./cli/uninstall.ts").then((m) => m.uninstallCommand),
     },
     serviceLauncherCommand,

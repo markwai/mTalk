@@ -383,6 +383,6 @@ const browserOpenCommand = Command.make("open", {
 );
 
 export const browserCommand = Command.make("browser").pipe(
-  Command.withDescription("Open pages in T3's browser and set it up on this host."),
+  Command.withDescription("Open pages in Velo's browser and set it up on this host."),
   Command.withSubcommands([browserSetupCommand, browserOpenCommand]),
 );

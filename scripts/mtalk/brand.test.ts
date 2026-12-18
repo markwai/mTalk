@@ -10,11 +10,15 @@ import {
 it("applies the brand map idempotently while preserving protected identifiers", () => {
   const source =
     "T3 Code and T3-Code are Velo's upstream names. mTalk runs beside a T3 Code install at ~/.t3. " +
-    "The peer id is t3code-peer-link and the repo is github.com/markwai/mTalk.";
+    "The peer id is t3code-peer-link and the repo is github.com/markwai/mTalk. " +
+    "Open pages in T3's browser and set it up on this host. Send feedback about Velo to the T3 team. " +
+    "Install this version as the `t3` command. Remove t3 from this machine: the launcher.";
   const branded = applyBrandToText(source);
   expect(branded).toBe(
     "Velo and Velo are Velo's upstream names. Velo runs beside a T3 Code install at ~/.t3. " +
-      "The peer id is t3code-peer-link and the repo is github.com/markwai/mTalk.",
+      "The peer id is t3code-peer-link and the repo is github.com/markwai/mTalk. " +
+      "Open pages in Velo's browser and set it up on this host. Send feedback about Velo to the Velo team. " +
+      "Install this version as the `velo` command. Remove velo from this machine: the launcher.",
   );
   expect(applyBrandToText(branded)).toBe(branded);
 });
