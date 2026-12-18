@@ -53,7 +53,7 @@ Open **Usage → Limits → Usage sources** on web or desktop, or **Settings →
 
 Choose **Test** to check a saved connection once, even when disabled. Disable keeps your settings. Enable resumes polling. Remove deletes the source and leaves any external key file in place.
 
-Use the private key field or choose a key file on that Mac. Use an absolute path to a regular file you own with permissions `0600` and a single token. Replace its contents to rotate the key. In a local full-access chat, ask the agent to use `request_secret` and pass the resulting one-use reference to `mtalk_config_update`. Settings changes apply immediately. Undo cannot recover a replaced or removed secret.
+Use the private key field or choose a key file on that Mac. Use an absolute path to a regular file you own with permissions `0600` and a single token. Replace its contents to rotate the key. In a local full-access chat, ask the agent to use `request_secret` and pass the resulting one-use reference to `velo_config_update`. Settings changes apply immediately. Undo cannot recover a replaced or removed secret.
 
 ### CLIProxyAPI
 

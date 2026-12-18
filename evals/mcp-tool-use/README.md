@@ -440,6 +440,6 @@ Limits: the shell is simulated, so a CLI's output is the simulator's reading of 
 
 ## Fleet catalog and tracked clones
 
-`cases/mtalk-fleet.ndjson` checks `mtalk_fleet_repos` offline presence and machines,
-`mtalk_fleet_ensure_repo` default completion, and explicit `wait:false`. Run a setup check with
+`cases/mtalk-fleet.ndjson` checks `velo_fleet_repos` offline presence and machines,
+`velo_fleet_ensure_repo` default completion, and explicit `wait:false`. Run a setup check with
 `--case fleet-catalog-last-known,fleet-ensure-waits,fleet-ensure-nonblocking --samples 1`.

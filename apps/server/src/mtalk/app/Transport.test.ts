@@ -214,22 +214,22 @@ it.effect("linked read-only MCP clients can list the journal but cannot undo or 
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
     const list = yield* server.callTool({
-      name: "mtalk_config_changes",
+      name: "velo_config_changes",
       arguments: { action: "list" },
     });
     expect(list.isError).not.toBe(true);
     const read = yield* server.callTool({
-      name: "mtalk_config_read",
+      name: "velo_config_read",
       arguments: { scope: "keybindings" },
     });
     expect(read.isError).not.toBe(true);
     const undo = yield* server.callTool({
-      name: "mtalk_config_changes",
+      name: "velo_config_changes",
       arguments: { action: "revert", changeId: "any" },
     });
     expect(undo.isError).toBe(true);
     const write = yield* server.callTool({
-      name: "mtalk_config_update",
+      name: "velo_config_update",
       arguments: { action: "update", scope: "keybindings", value: [] },
     });
     expect(write.isError).toBe(true);
@@ -287,13 +287,13 @@ const liveFullAccessScope: Invocation.McpInvocationScope = {
   client: undefined,
 };
 it.effect(
-  "MCP mtalk_config_update applies directly and consumes secretRef from request_secret without leaking it",
+  "MCP velo_config_update applies directly and consumes secretRef from request_secret without leaking it",
   () =>
     Effect.gen(function* () {
       const server = yield* McpServer.McpServer;
       const settingsService = yield* Settings.ServerSettingsService;
       const updated = yield* server.callTool({
-        name: "mtalk_config_update",
+        name: "velo_config_update",
         arguments: {
           action: "update",
           scope: "serverSettings",
@@ -308,7 +308,7 @@ it.effect(
       expect(parsed.status).toBe("applied");
 
       const hub = yield* server.callTool({
-        name: "mtalk_config_update",
+        name: "velo_config_update",
         arguments: {
           action: "update",
           scope: "serverSettings",

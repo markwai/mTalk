@@ -27,21 +27,21 @@ import { MtalkConfigService, type ConfigCaller } from "./MtalkConfigService.ts";
 
 const dependencies = [Invocation.McpInvocationContext, ThreadManagement.ThreadManagementService];
 const shared = { failure: OrchestratorMcpFailure, failureMode: "return" as const, dependencies };
-const readTool = Tool.make("mtalk_config_read", {
+const readTool = Tool.make("velo_config_read", {
   ...shared,
   description:
     "Read this Mac's Velo serverSettings, keybindings, mcpServers or fleetProfile. Secrets return {stored:true}. Device preferences live in that device's Settings.",
   parameters: MtalkConfigReadInput,
   success: MtalkConfigReadResult,
 }).annotate(Tool.Readonly, true);
-const schemaTool = Tool.make("mtalk_config_schema", {
+const schemaTool = Tool.make("velo_config_schema", {
   ...shared,
   description:
     "Get JSON Schemas generated from this running Velo version's config contracts. Read before editing settings; never hand-edit settings.json or a database.",
   parameters: MtalkConfigSchemaInput,
   success: MtalkConfigSchemaResult,
 }).annotate(Tool.Readonly, true);
-const updateTool = Tool.make("mtalk_config_update", {
+const updateTool = Tool.make("velo_config_update", {
   ...shared,
   description:
     "Change Velo config (action update) with 30-day undo; any schema-valid path applies immediately. For secrets, use { secretRef, prefix? } from request_secret, { stored: true }, or vault { provider, reference }; secrets stay in Velo's 0600 secret store and are redacted in diffs. Requires a live full-access thread outside plan mode; linked callers cannot write. validateOnly checks without applying or consuming secretRefs.",
@@ -51,7 +51,7 @@ const updateTool = Tool.make("mtalk_config_update", {
   ]),
   success: MtalkConfigUpdateResult,
 });
-const changesTool = Tool.make("mtalk_config_changes", {
+const changesTool = Tool.make("velo_config_changes", {
   ...shared,
   description:
     "List 30 days of Velo config changes (action list), or undo a changeId (action revert). Undo refuses to overwrite newer config.",
@@ -61,7 +61,7 @@ const changesTool = Tool.make("mtalk_config_changes", {
   ]),
   success: Schema.Union([MtalkConfigChangesResult, MtalkConfigUpdateResult]),
 });
-const docsTool = Tool.make("mtalk_docs_search", {
+const docsTool = Tool.make("velo_docs_search", {
   ...shared,
   description:
     "Search Velo's bundled guides (Settings chat, remote access, keybindings, project settings, and secrets). No network calls or telemetry.",
@@ -149,18 +149,18 @@ const buildCaller = Effect.fn("MtalkConfigService.mcpCaller")(function* (
   } satisfies ConfigCaller;
 });
 export const handlersLayer = McpToolAccess.toLayer(AppToolkit, {
-  mtalk_config_read: McpToolAccess.reads((input) =>
+  velo_config_read: McpToolAccess.reads((input) =>
     Effect.flatMap(service, (s) => s.read(input)).pipe(Effect.mapError(failure)),
   ),
-  mtalk_config_schema: McpToolAccess.reads((input) =>
+  velo_config_schema: McpToolAccess.reads((input) =>
     Effect.flatMap(service, (s) => s.schema(input.scope, input.path)).pipe(
       Effect.mapError(failure),
     ),
   ),
-  mtalk_docs_search: McpToolAccess.reads((input) =>
+  velo_docs_search: McpToolAccess.reads((input) =>
     Effect.flatMap(service, (s) => s.docsSearch(input.query)),
   ),
-  mtalk_config_update: McpToolAccess.writesEnvironment((input, check) =>
+  velo_config_update: McpToolAccess.writesEnvironment((input, check) =>
     Effect.gen(function* () {
       const s = yield* service;
       const who = yield* buildCaller(check);
@@ -169,7 +169,7 @@ export const handlersLayer = McpToolAccess.toLayer(AppToolkit, {
       return yield* s.confirm({ pendingId: input.pendingId }, who).pipe(Effect.mapError(failure));
     }),
   ),
-  mtalk_config_changes: McpToolAccess.either(
+  velo_config_changes: McpToolAccess.either(
     (input) => input.action === "list",
     McpToolAccess.reads(() =>
       Effect.flatMap(service, (s) => s.changes({ includeTokens: false })).pipe(

@@ -83,7 +83,7 @@ export function formatPodOrchestratorContext(input: {
       : "- (No local member threads in this Pod yet. Use `t3_thread_list` across linked environments if members live on another machine.)";
 
   return [
-    `<mtalk_pod_orchestrator>`,
+    `<velo_pod_orchestrator>`,
     `You are the top-level orchestrator for Pod "${safeGroupName}" (groupId: ${safeGroupId}).`,
     ``,
     `## Local Pod members (${input.members.length})`,
@@ -96,12 +96,12 @@ export function formatPodOrchestratorContext(input: {
     `- Organize, settle, or group threads with \`t3_thread_organize\` and \`t3_thread_group\`.`,
     `- If this Pod spans linked Macs, check \`t3_environment_links\` and \`t3_thread_list\` with \`environmentId\`.`,
     `- Always cite member threads using their markdown \`link\` verbatim so the user can open them beside this chat.`,
-    `</mtalk_pod_orchestrator>`,
+    `</velo_pod_orchestrator>`,
   ].join("\n");
 }
 
 /**
- * Builds the live per-turn `<mtalk_pod_orchestrator>` instruction block for a Pod's top-level
+ * Builds the live per-turn `<velo_pod_orchestrator>` instruction block for a Pod's top-level
  * orchestrator thread. Returns `""` for ordinary threads or dissolved orchestrators.
  */
 export const buildPodOrchestratorTurnContext = Effect.fn("Pods.orchestratorTurnContext")(

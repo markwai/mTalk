@@ -2833,7 +2833,7 @@ it.effect.each(
   return Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
     const response = yield* server.callTool({
-      name: "mtalk_fleet_ensure_repo",
+      name: "velo_fleet_ensure_repo",
       arguments: {
         repository: "acme/app",
         wait: false,
@@ -2856,7 +2856,7 @@ it.effect.each(
     if (remote) {
       expect(forwarded).toMatchObject([
         {
-          tool: "mtalk_fleet_ensure_repo",
+          tool: "velo_fleet_ensure_repo",
           environmentId: peerEnv,
           args: { repository: "acme/app", wait: false },
         },

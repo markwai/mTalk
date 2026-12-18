@@ -41,7 +41,7 @@ const requireFleetService = Effect.serviceOption(FleetService.FleetService).pipe
   ),
 );
 
-const FleetSearchTool = Tool.make("mtalk_fleet_search", {
+const FleetSearchTool = Tool.make("velo_fleet_search", {
   description:
     "Search threads across this Mac and mirrored linked Macs (titles, user/assistant messages, tool-call commands/paths, settled and archived threads). Returns snippet, machine label, reachable status, and lastSyncedAt even when a peer Mac is asleep.",
   parameters: Schema.Struct({
@@ -60,7 +60,7 @@ const FleetSearchTool = Tool.make("mtalk_fleet_search", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
-const FleetReposTool = Tool.make("mtalk_fleet_repos", {
+const FleetReposTool = Tool.make("velo_fleet_repos", {
   description:
     "List the Fleet Repo Catalog and known machines (label, reachable, lastSyncedAt). Keys are owner/repo for GitHub and host/owner/repo for other forges. presentOn lists each registered checkout, including multiple on one machine; offline presence is last known, not live.",
   parameters: Schema.Struct({
@@ -74,7 +74,7 @@ const FleetReposTool = Tool.make("mtalk_fleet_repos", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
-const FleetEnsureRepoTool = Tool.make("mtalk_fleet_ensure_repo", {
+const FleetEnsureRepoTool = Tool.make("velo_fleet_ensure_repo", {
   description:
     "Ensure a repository is registered on this machine or a linked machine via environmentId. If missing, start the same tracked clone as the UI, with progress, thread guard, cancel and retry. Waits for completion by default; wait:false returns cloning with projectId for tracking. Uses an explicit destination, repo/catalog overrides, then the machine's Add project base directory. A linked caller needs full access, as for t3_project_create.",
   parameters: Schema.Struct({
@@ -145,7 +145,7 @@ export const FleetToolkit = Toolkit.make(
 );
 
 export const handlersLayer = McpToolAccess.toLayer(FleetToolkit, {
-  mtalk_fleet_search: McpToolAccess.reads((input) =>
+  velo_fleet_search: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const fleet = yield* requireFleetService;
       return yield* fleet
@@ -168,7 +168,7 @@ export const handlersLayer = McpToolAccess.toLayer(FleetToolkit, {
         );
     }),
   ),
-  mtalk_fleet_repos: McpToolAccess.reads(() =>
+  velo_fleet_repos: McpToolAccess.reads(() =>
     Effect.gen(function* () {
       const fleet = yield* requireFleetService;
       return yield* fleet
@@ -181,7 +181,7 @@ export const handlersLayer = McpToolAccess.toLayer(FleetToolkit, {
         );
     }),
   ),
-  mtalk_fleet_ensure_repo: McpToolAccess.writesEnvironment(
+  velo_fleet_ensure_repo: McpToolAccess.writesEnvironment(
     (input, check) =>
       Effect.gen(function* () {
         yield* check;

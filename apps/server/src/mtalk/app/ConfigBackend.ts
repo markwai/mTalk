@@ -1226,7 +1226,7 @@ const invalid = (cause: unknown) =>
     ? cause
     : new MtalkConfigError({
         code: "invalid",
-        message: "Config does not match the running version's schema. Use mtalk_config_schema.",
+        message: "Config does not match the running version's schema. Use velo_config_schema.",
         cause,
       });
 const invalidSecretTarget = () =>
