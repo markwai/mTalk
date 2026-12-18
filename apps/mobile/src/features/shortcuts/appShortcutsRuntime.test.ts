@@ -1,11 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { mSource } from "gt-react-native";
 
-type MockQuickAction = { id: string; title: string; params?: { href?: string } };
+type MockQuickAction = {
+  id: string;
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  params?: { href?: string };
+};
 
 const quickActionsState = vi.hoisted(() => ({
+  platform: "android" as "ios" | "android",
   initial: null as MockQuickAction | null,
   listeners: [] as Array<(action: MockQuickAction) => void>,
   consumeLaunchIntent: vi.fn<() => Promise<boolean>>(async () => true),
+  consumePendingIosQuickAction: vi.fn<() => Promise<MockQuickAction | null>>(async () => null),
+  setItems: vi.fn<(items: MockQuickAction[]) => Promise<void>>(async () => {}),
   readyQueue: [] as Array<() => void>,
   navigationReady: false,
 }));
@@ -23,9 +33,22 @@ vi.mock("expo-quick-actions", () => ({
       }),
     };
   }),
-  setItems: vi.fn(() => Promise.resolve()),
+  setItems: (items: MockQuickAction[]) => quickActionsState.setItems(items),
 }));
-vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
+vi.mock("gt-react-native", async () => {
+  const actual = await vi.importActual<typeof import("gt-react-native")>("gt-react-native");
+  return {
+    ...actual,
+    getMessages: vi.fn(async () => mSource),
+  };
+});
+vi.mock("react-native", () => ({
+  Platform: {
+    get OS() {
+      return quickActionsState.platform;
+    },
+  },
+}));
 vi.mock("../../lib/rootNavigation", () => ({
   whenRootNavigationReady: (callback: () => void) => {
     if (quickActionsState.navigationReady) {
@@ -37,6 +60,9 @@ vi.mock("../../lib/rootNavigation", () => ({
 }));
 vi.mock("../../native/androidLaunchIntent", () => ({
   consumeAndroidLaunchIntent: () => quickActionsState.consumeLaunchIntent(),
+}));
+vi.mock("../../native/iosLaunchQuickAction", () => ({
+  consumePendingIosQuickAction: () => quickActionsState.consumePendingIosQuickAction(),
 }));
 vi.mock("../../connection/catalog", () => ({
   environmentCatalog: { catalogValueAtom: {} },
@@ -59,6 +85,7 @@ vi.mock("./appShortcuts", async () => {
 });
 
 import type { RecentThreadShortcut } from "../../persistence/imperative";
+import type { WaitingThreadShortcut } from "./appShortcuts";
 import { createRecentThreadShortcuts, installAppShortcuts } from "./appShortcutsRuntime";
 
 const thread = (threadId: string, title = threadId): RecentThreadShortcut => ({
@@ -71,9 +98,13 @@ function setup(load: () => Promise<ReadonlyArray<RecentThreadShortcut>>) {
   const save = vi.fn<(list: ReadonlyArray<RecentThreadShortcut>) => Promise<void>>(() =>
     Promise.resolve(),
   );
-  const publish = vi.fn<(list: ReadonlyArray<RecentThreadShortcut>) => Promise<void>>(() =>
-    Promise.resolve(),
-  );
+  const publish = vi.fn<
+    (
+      list: ReadonlyArray<RecentThreadShortcut>,
+      waiting: WaitingThreadShortcut | null,
+      archived: ReadonlySet<string>,
+    ) => Promise<void>
+  >(() => Promise.resolve());
   return { save, publish, recents: createRecentThreadShortcuts({ load, save, publish }) };
 }
 
@@ -84,8 +115,24 @@ describe("createRecentThreadShortcuts", () => {
     expect(publish).not.toHaveBeenCalled();
     await recents.loaded;
     await recents.saved();
-    expect(publish).toHaveBeenLastCalledWith([thread("new"), thread("old")]);
+    expect(publish).toHaveBeenLastCalledWith([thread("new"), thread("old")], null, new Set());
     expect(save).toHaveBeenLastCalledWith([thread("new"), thread("old")]);
+  });
+
+  it("publishes waiting-thread changes and drops them when their environment is removed", async () => {
+    const { publish, recents } = setup(() => Promise.resolve([thread("old")]));
+    await recents.loaded;
+    const waiting: WaitingThreadShortcut = {
+      environmentId: "env-2",
+      threadId: "t-wait",
+      title: "Waiting",
+      requestKind: "approval",
+    };
+    recents.setWaitingThread(waiting);
+    expect(publish).toHaveBeenLastCalledWith([thread("old")], waiting, new Set());
+
+    recents.retainEnvironments(new Set(["env"]));
+    expect(publish).toHaveBeenLastCalledWith([thread("old")], null, new Set());
   });
 });
 
@@ -97,10 +144,15 @@ describe("installAppShortcuts", () => {
   };
 
   beforeEach(() => {
+    quickActionsState.platform = "android";
     quickActionsState.initial = null;
     quickActionsState.listeners.length = 0;
     quickActionsState.consumeLaunchIntent.mockReset();
     quickActionsState.consumeLaunchIntent.mockResolvedValue(true);
+    quickActionsState.consumePendingIosQuickAction.mockReset();
+    quickActionsState.consumePendingIosQuickAction.mockResolvedValue(null);
+    quickActionsState.setItems.mockReset();
+    quickActionsState.setItems.mockResolvedValue(undefined);
     quickActionsState.readyQueue.length = 0;
     quickActionsState.navigationReady = false;
   });
@@ -134,6 +186,54 @@ describe("installAppShortcuts", () => {
     expect(quickActionsState.consumeLaunchIntent).toHaveBeenCalledTimes(2);
     expect(navigate).toHaveBeenCalledTimes(1);
     disposeReload();
+  });
+
+  it("consumes cold-start iOS scene-delegate quick actions once navigation is ready", async () => {
+    quickActionsState.platform = "ios";
+    quickActionsState.consumePendingIosQuickAction.mockResolvedValue({
+      id: "search",
+      title: "Search",
+      params: { href: "/search" },
+    });
+
+    const navigate = vi.fn();
+    const dispose = installAppShortcuts(navigate);
+    expect(quickActionsState.consumePendingIosQuickAction).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+
+    await flushReady();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenLastCalledWith("/search");
+    expect(quickActionsState.setItems).toHaveBeenCalledTimes(1);
+    expect(quickActionsState.setItems.mock.calls[0]?.[0]?.map((item) => item.id)).toEqual([
+      "new-task",
+      "search",
+      "voice-task",
+    ]);
+    dispose();
+  });
+
+  it("supersedes buffered iOS cold-start action when a warm listener shortcut arrives first", async () => {
+    quickActionsState.platform = "ios";
+    quickActionsState.consumePendingIosQuickAction.mockResolvedValue({
+      id: "search",
+      title: "Search",
+      params: { href: "/search" },
+    });
+
+    const navigate = vi.fn();
+    const dispose = installAppShortcuts(navigate);
+    for (const listener of quickActionsState.listeners) {
+      listener({
+        id: "voice-task",
+        title: "Voice task",
+        params: { href: "/new?voice=1" },
+      });
+    }
+    await flushReady();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenLastCalledWith("/new?voice=1");
+    dispose();
   });
 
   it("still navigates to a cold-start shortcut when native intent cleanup rejects", async () => {

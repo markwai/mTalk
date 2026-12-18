@@ -6,6 +6,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { NavigationRow } from "../../components/ui/NavigationRow";
 import { AppBar } from "../../components/ui/AppBar";
 import {
+  CommonActions,
   StackActions,
   useFocusEffect,
   useIsFocused,
@@ -61,6 +62,7 @@ type NewTaskRouteParams = {
   readonly pr?: string | string[];
   readonly provider?: string | string[];
   readonly model?: string | string[];
+  readonly autoStartVoice?: string | string[];
 };
 
 function deriveProjectEmptyState(
@@ -189,6 +191,9 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const routeDraftId = Array.isArray(route.params?.draftId)
     ? route.params.draftId[0]
     : route.params?.draftId;
+  const routeAutoStartVoice = Array.isArray(route.params?.autoStartVoice)
+    ? route.params.autoStartVoice[0]
+    : route.params?.autoStartVoice;
   const incomingShareSubtitle = incomingShare
     ? incomingShare.attachments.length === 0
       ? gt`Choose a project for what you shared`
@@ -285,6 +290,17 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     const threadRoute = rootState?.routes[rootState.index - 1];
     if (routeDraftId === undefined && isDraftThreadRoute(threadRoute)) {
       setProject(project);
+      if (routeAutoStartVoice && threadRoute) {
+        const currentDraft = (
+          threadRoute.params as { readonly draft?: Record<string, unknown> } | undefined
+        )?.draft;
+        root?.dispatch({
+          ...CommonActions.setParams({
+            draft: { ...currentDraft, autoStartVoice: routeAutoStartVoice },
+          }),
+          source: threadRoute.key,
+        });
+      }
       root?.goBack();
       return;
     }
@@ -314,6 +330,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
           projectId: String(project.id),
           draftId,
           incomingShareId: incomingShare?.id,
+          ...(routeAutoStartVoice ? { autoStartVoice: routeAutoStartVoice } : {}),
         },
       },
     });

@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../../state/active-new-task";
 import { Toolbar } from "../../../components/ui/Toolbar";
@@ -29,6 +30,11 @@ import { useWorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
 import { useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useThreadSearchHistory } from "../../home/useThreadSearchHistory";
 import { useOpenPullRequestReference } from "../../pull-requests/useOpenPullRequestReference";
+import { useAppWindowId } from "../../../lib/appWindows";
+import {
+  consumeShortcutSearchRequest,
+  shortcutSearchRequestAtom,
+} from "../../shortcuts/shortcutRequests";
 
 const SEARCH_LABELS = {
   threads: msg("Search threads"),
@@ -43,6 +49,8 @@ export function WorkspaceToolbar(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const windowId = useAppWindowId();
+  const shortcutSearchRequest = useAtomValue(shortcutSearchRequestAtom);
   const workspace = useWorkspaceTabs()!;
   const activeNewTask = useActiveNewTask();
   const deviceType = useDeviceType();
@@ -154,6 +162,34 @@ export function WorkspaceToolbar(props: {
     return () => cancelAnimationFrame(frame);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Moving the search bar to the bottom toolbar restores its focus and query.
   }, [restoreSearch, tabActive, bottomSearch]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the native search bar once a Home Screen Search quick action lands on this tab
+  useEffect(() => {
+    if (
+      !shortcutSearchRequest ||
+      (shortcutSearchRequest.windowId !== null && shortcutSearchRequest.windowId !== windowId) ||
+      workspace.settingsOpen ||
+      selectedTab !== shortcutSearchRequest.tab ||
+      !tabActive ||
+      !searchHostVisible
+    ) {
+      return;
+    }
+    if (!consumeShortcutSearchRequest(shortcutSearchRequest.id)) return;
+    enterSearch();
+    const frame = requestAnimationFrame(() => {
+      if (NATIVE_LIQUID_GLASS_SUPPORTED) searchRef.current?.setActive(true);
+      searchRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    enterSearch,
+    searchHostVisible,
+    selectedTab,
+    shortcutSearchRequest,
+    tabActive,
+    windowId,
+    workspace.settingsOpen,
+  ]);
   const bottomCompose =
     deviceType === "duo-unfolded" && bottomSearch && searchVisible && compose !== null;
   const composeButton = (

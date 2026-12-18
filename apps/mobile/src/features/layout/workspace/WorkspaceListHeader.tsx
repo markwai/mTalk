@@ -1,6 +1,13 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { SearchBarCommands } from "react-native-screens";
+
+import { useAppWindowId } from "../../../lib/appWindows";
+import {
+  consumeShortcutSearchRequest,
+  shortcutSearchRequestAtom,
+} from "../../shortcuts/shortcutRequests";
 
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
@@ -23,6 +30,8 @@ function SidebarColumnHeader(
 ) {
   const gt = useGT();
   const m = useMessages();
+  const windowId = useAppWindowId();
+  const shortcutSearchRequest = useAtomValue(shortcutSearchRequestAtom);
   const { search, sidebar } = props;
   const searchBarRef = useRef<SearchBarCommands>(null);
   const searchHistory = useThreadSearchHistory(
@@ -47,6 +56,25 @@ function SidebarColumnHeader(
     }
     return true;
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the sidebar search bar when a Home Screen Search quick action lands on Chats
+  useEffect(() => {
+    if (
+      !shortcutSearchRequest ||
+      shortcutSearchRequest.tab !== "threads" ||
+      (shortcutSearchRequest.windowId !== null && shortcutSearchRequest.windowId !== windowId)
+    ) {
+      return;
+    }
+    if (!consumeShortcutSearchRequest(shortcutSearchRequest.id)) return;
+    const focus = () => searchBarRef.current?.focus();
+    if (!sidebar.visible) {
+      sidebar.onRequestVisibility();
+      const timer = setTimeout(focus, 240);
+      return () => clearTimeout(timer);
+    }
+    const frame = requestAnimationFrame(focus);
+    return () => cancelAnimationFrame(frame);
+  }, [shortcutSearchRequest, sidebar, windowId]);
   const items = createWorkspaceListHeaderItems({
     filter: {
       accessibilityLabel: gt`Filter threads`,

@@ -1,7 +1,14 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { BackHandler, Keyboard, type TextInputInstance } from "react-native";
+
+import { useAppWindowId } from "../../../lib/appWindows";
+import {
+  consumeShortcutSearchRequest,
+  shortcutSearchRequestAtom,
+} from "../../shortcuts/shortcutRequests";
 
 import { AppBar } from "../../../components/ui/AppBar";
 import { useWorkspaceConnectionState } from "../../../state/workspace";
@@ -16,6 +23,8 @@ import {
 
 export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
   const gt = useGT();
+  const windowId = useAppWindowId();
+  const shortcutSearchRequest = useAtomValue(shortcutSearchRequestAtom);
   const navigation = useNavigation();
   const workspace = useWorkspaceTabControls();
   const threadsSelected = useWorkspaceTabsSelector((state) => state.selectedTab === "threads");
@@ -41,6 +50,22 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
     return true;
   };
   useHardwareKeyboardCommand("focusSearch", openSearch);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens thread search when a Home Screen Search quick action lands on Chats
+  useEffect(() => {
+    if (
+      !shortcutSearchRequest ||
+      shortcutSearchRequest.tab !== "threads" ||
+      (shortcutSearchRequest.windowId !== null && shortcutSearchRequest.windowId !== windowId) ||
+      !listFocused
+    ) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      if (!consumeShortcutSearchRequest(shortcutSearchRequest.id)) return;
+      openSearch();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [listFocused, openSearch, shortcutSearchRequest, windowId]);
 
   const closeSearch = () => {
     searchHistory.remember(search.value);

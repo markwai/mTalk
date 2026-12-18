@@ -225,6 +225,9 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
               : params.incomingShareId
           }
           draftId={draftId}
+          autoStartVoiceToken={
+            Array.isArray(params.autoStartVoice) ? params.autoStartVoice[0] : params.autoStartVoice
+          }
         />
       )}
     </>

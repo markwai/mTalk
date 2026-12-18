@@ -26,6 +26,7 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import { pipe } from "effect/Function";
+import { AsyncResult } from "effect/reactivity";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
@@ -48,6 +49,17 @@ import {
   republishAppShortcuts,
   recordAppShortcutNavigationState,
 } from "./features/shortcuts/appShortcutsRuntime";
+import {
+  NEW_TASK_SHORTCUT_HREF,
+  SEARCH_SHORTCUT_HREF,
+  VOICE_TASK_SHORTCUT_HREF,
+} from "./features/shortcuts/appShortcuts";
+import {
+  clearPendingShortcutWorkspaceAction,
+  dispatchShortcutNewTask,
+  dispatchShortcutSearch,
+} from "./features/shortcuts/shortcutRequests";
+import { mobilePreferencesAtom } from "./state/preferences";
 import {
   AppearancePreferencesProvider,
   installAppearanceRuntime,
@@ -140,6 +152,7 @@ import {
   linkToRootPath,
   rootNavigationRef,
   rootNavigationRoutes,
+  whenRootNavigationReady,
 } from "./lib/rootNavigation";
 import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
@@ -252,6 +265,80 @@ function appLinkAction(href: string): NavigationAction {
 
 function linkToAppPath(href: string): void {
   linkToRootPath(href, appLinkAction);
+}
+
+const SHORTCUT_NEW_TASK_HYDRATION_MS = 600;
+let cancelPendingNewTaskShortcut: (() => void) | null = null;
+
+function openNewTaskFromShortcut(options: { readonly autoStartVoice: boolean }): void {
+  cancelPendingNewTaskShortcut?.();
+  cancelPendingNewTaskShortcut = null;
+  clearPendingShortcutWorkspaceAction();
+
+  const run = () => {
+    cancelPendingNewTaskShortcut = null;
+    whenRootNavigationReady(() => {
+      dispatchShortcutNewTask(options);
+    });
+  };
+
+  const isHydrated = () =>
+    appAtomRegistry.get(shellCachesReadAtom) &&
+    !AsyncResult.isInitial(appAtomRegistry.get(mobilePreferencesAtom));
+
+  if (isHydrated()) {
+    run();
+    return;
+  }
+
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    run();
+  };
+  const unsubscribeShells = appAtomRegistry.subscribe(shellCachesReadAtom, () => {
+    if (isHydrated()) finish();
+  });
+  const unsubscribePreferences = appAtomRegistry.subscribe(mobilePreferencesAtom, () => {
+    if (isHydrated()) finish();
+  });
+  const timer = setTimeout(finish, SHORTCUT_NEW_TASK_HYDRATION_MS);
+  const cleanup = () => {
+    clearTimeout(timer);
+    unsubscribeShells();
+    unsubscribePreferences();
+  };
+  cancelPendingNewTaskShortcut = () => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+  };
+}
+
+function handleAppShortcut(href: string): void {
+  if (href === SEARCH_SHORTCUT_HREF) {
+    cancelPendingNewTaskShortcut?.();
+    cancelPendingNewTaskShortcut = null;
+    clearPendingShortcutWorkspaceAction();
+    whenRootNavigationReady(() => {
+      dispatchShortcutSearch();
+    });
+    return;
+  }
+  if (href === NEW_TASK_SHORTCUT_HREF) {
+    openNewTaskFromShortcut({ autoStartVoice: false });
+    return;
+  }
+  if (href === VOICE_TASK_SHORTCUT_HREF) {
+    openNewTaskFromShortcut({ autoStartVoice: true });
+    return;
+  }
+  cancelPendingNewTaskShortcut?.();
+  cancelPendingNewTaskShortcut = null;
+  clearPendingShortcutWorkspaceAction();
+  linkToAppPath(href);
 }
 
 /** Every window's container hears an opened link; it belongs to the window in use. */
@@ -370,7 +457,11 @@ const appServiceDisposers = [
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
   installAgentNotificationNavigation(linkToAppPath),
-  installAppShortcuts(linkToAppPath),
+  installAppShortcuts(handleAppShortcut),
+  () => {
+    cancelPendingNewTaskShortcut?.();
+    clearPendingShortcutWorkspaceAction();
+  },
   installAppUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),
   subscribeAppWindows(handleNavigationStateChange),
@@ -434,7 +525,12 @@ function QuickActionsLanguage() {
   const publishedLocale = useRef(DEFAULT_LOCALE);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the launcher keeps quick action titles from the last publish, so a language switch republishes them
   useEffect(() => {
-    if (Platform.OS !== "android" || publishedLocale.current === locale) return;
+    if (
+      (Platform.OS !== "ios" && Platform.OS !== "android") ||
+      publishedLocale.current === locale
+    ) {
+      return;
+    }
     publishedLocale.current = locale;
     republishAppShortcuts();
   }, [locale]);

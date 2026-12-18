@@ -205,6 +205,7 @@ export interface ThreadComposerProps {
   readonly projectCwd: string | null;
   readonly sendBlockedReason?: string | null;
   readonly interactionLocked?: boolean;
+  readonly autoStartVoiceToken?: string | null;
   readonly draftKey?: string;
   readonly queuedEdit?: {
     readonly edit: QueuedRunEdit;
@@ -509,6 +510,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const voiceInput = useVoiceInputController({
     disabled: composerLocked,
     ownerKey: composerDraftKey,
+    autoStartToken: props.autoStartVoiceToken,
     recordingHandler:
       acceptsAudio && rawAudioEnabled
         ? (uri, { signal }) =>

@@ -1,4 +1,4 @@
-import { StackActions, useFocusEffect, useRoute } from "@react-navigation/native";
+import { StackActions, useFocusEffect, useIsFocused, useRoute } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
 import { useCallback, useEffect, useRef } from "react";
 import {
@@ -20,9 +20,11 @@ import {
 } from "./voiceInputSession";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
+const consumedAutoStartTokens = new Set<string>();
 
 export function useVoiceInputController(input: {
   readonly ownerKey: string | null;
+  readonly autoStartToken?: string | null;
   readonly label: string;
   readonly readDraftMessage: () => string | null;
   readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
@@ -38,6 +40,7 @@ export function useVoiceInputController(input: {
   const global = useGlobalVoiceInput();
   const { session } = global;
   const route = useRoute();
+  const isFocused = useIsFocused();
   const latestInput = useRef(input);
   // oxlint-disable-next-line react/refs -- Transcription finishes asynchronously and must reach the composer's current selection setter, not the one captured at start.
   latestInput.current = input;
@@ -151,6 +154,37 @@ export function useVoiceInputController(input: {
       }
     }, [micVisible, prewarmConnection]),
   );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- triggers one-shot dictation when a Voice task shortcut opens this draft
+  useEffect(() => {
+    const token = input.autoStartToken;
+    if (
+      !token ||
+      consumedAutoStartTokens.has(token) ||
+      !isFocused ||
+      !input.ownerKey ||
+      input.disabled ||
+      input.hidden ||
+      !isAvailable ||
+      isBusy ||
+      busyElsewhere
+    ) {
+      return;
+    }
+    if (!session.getSnapshot().focusedOwners.has(input.ownerKey)) return;
+    consumedAutoStartTokens.add(token);
+    start();
+  }, [
+    input.autoStartToken,
+    input.disabled,
+    input.hidden,
+    input.ownerKey,
+    isAvailable,
+    isBusy,
+    busyElsewhere,
+    isFocused,
+    session,
+    start,
+  ]);
   return {
     dictationEdit: session.dictationEditFor(input.ownerKey),
     isAvailable,
