@@ -53,7 +53,20 @@ ORIGIN_URL="$(git remote get-url origin 2>/dev/null || true)"
 DEFAULT_REPO="$(printf '%s' "$ORIGIN_URL" | sed -E 's#^https?://github\.com/##; s#^git@github\.com:##; s#\.git$##')"
 RELEASE_REPO="${VELO_RELEASE_REPO:-${MTALK_RELEASE_REPO:-${DEFAULT_REPO:-markwai/mTalk}}}"
 BUILD_TAG="${VELO_BUILD_TAG:-${MTALK_BUILD_TAG:-local-${SHORT_SHA}}}"
-MTALK_HOME_DIR="${VELO_HOME:-${MTALK_HOME:-${T3CODE_HOME:-}}}"
+# From productHome.ts POSIX_CONFIGURED_HOME (a test checks); the app swap below uses it too.
+velo_physical_path() {
+  case "$1" in "~"|"~/"*) set -- "${HOME:-}${1#?}" ;; esac
+  if [ -d "$1" ] && (CDPATH= cd "$1" 2>/dev/null && pwd -P); then return 0; fi
+  velo_parent=$(CDPATH= cd "$(dirname "$1")" 2>/dev/null && pwd -P) || { printf '%s' "$1"; return 0; }
+  printf '%s/%s' "${velo_parent%/}" "$(basename "$1")"
+}
+# T3CODE_HOME naming ~/.t3, the data folder of upstream T3 Code (a separate install), does not count.
+velo_configured_home() {
+  if [ -n "${VELO_HOME:-}${MTALK_HOME:-}" ]; then printf '%s' "${VELO_HOME:-$MTALK_HOME}"; return 0; fi
+  [ -n "${T3CODE_HOME:-}" ] || return 0
+  [ "$(velo_physical_path "$T3CODE_HOME")" = "$(velo_physical_path "${HOME:-}/.t3")" ] || printf '%s' "$T3CODE_HOME"
+}
+MTALK_HOME_DIR=$(velo_configured_home)
 if [ -z "$MTALK_HOME_DIR" ]; then
   # The same rule the app uses: an install from before the rename keeps its data folder.
   MTALK_HOME_DIR="$HOME/.velo"
@@ -160,7 +173,7 @@ STDIO_REDIRECTED=0
 EXPECTED_LABEL=""
 mtalk_redirect_broken_stdio() {
   [ "$STDIO_REDIRECTED" -eq 0 ] || return 0
-  base_dir="${VELO_HOME:-${MTALK_HOME:-${T3CODE_HOME:-}}}"
+  base_dir=$(velo_configured_home)
   if [ -z "$base_dir" ]; then
     # An install from before the rename keeps its data folder.
     base_dir="$HOME/.velo"

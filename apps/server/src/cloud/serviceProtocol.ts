@@ -1,4 +1,5 @@
 import type { ServerSelfUpdateOutcome } from "@t3tools/contracts";
+import { PRODUCT_HOME_ENV_NAMES } from "@t3tools/shared/productHome";
 
 // Protocol 4 launchers coordinate selection writes and reconcile the unit. A remote update
 // replaces only the child, so an installed protocol-3 launcher stays until a local update or
@@ -61,7 +62,7 @@ export const disabledServiceTask = (taskXml: string): string =>
 
 export function serviceUnitEnvironmentValueOf(
   contents: string,
-  name: "T3CODE_HOME" | "T3CODE_INSTALL_BIN_DIR",
+  name: (typeof PRODUCT_HOME_ENV_NAMES)[number] | "T3CODE_INSTALL_BIN_DIR",
 ): string | undefined {
   const systemd = new RegExp(`^Environment=${name}=(.*)$`, "m").exec(contents)?.[1];
   if (systemd !== undefined) return unquoteSystemdValue(systemd.trim());
@@ -69,9 +70,15 @@ export function serviceUnitEnvironmentValueOf(
   return plist === undefined ? undefined : unescapeXmlText(plist);
 }
 
+/**
+ * A unit's data folder: the first of the names the server reads that it sets. The app writes
+ * T3CODE_HOME; a unit edited by hand may set the others.
+ */
 export function serviceUnitBaseDirOf(contents: string): string | undefined {
-  const unix = serviceUnitEnvironmentValueOf(contents, "T3CODE_HOME");
-  if (unix !== undefined) return unix;
+  for (const name of PRODUCT_HOME_ENV_NAMES) {
+    const value = serviceUnitEnvironmentValueOf(contents, name);
+    if (value?.trim()) return value;
+  }
   const task = /<Arguments>[^<]* "--base-dir" "([^"]*)"/.exec(contents)?.[1];
   return task === undefined ? undefined : unquoteWindowsArgument(task);
 }

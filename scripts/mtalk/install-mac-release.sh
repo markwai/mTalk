@@ -57,6 +57,19 @@ SOURCE_APP="$EXTRACTED_APP"
 APP_PATH=/Applications/Velo.app
 REOPEN=always
 if [ "${VELO_RELAUNCH:-${MTALK_RELAUNCH:-1}}" != "1" ]; then REOPEN=never; fi
+# From productHome.ts POSIX_CONFIGURED_HOME (a test checks).
+velo_physical_path() {
+  case "$1" in "~"|"~/"*) set -- "${HOME:-}${1#?}" ;; esac
+  if [ -d "$1" ] && (CDPATH= cd "$1" 2>/dev/null && pwd -P); then return 0; fi
+  velo_parent=$(CDPATH= cd "$(dirname "$1")" 2>/dev/null && pwd -P) || { printf '%s' "$1"; return 0; }
+  printf '%s/%s' "${velo_parent%/}" "$(basename "$1")"
+}
+# T3CODE_HOME naming ~/.t3, the data folder of upstream T3 Code (a separate install), does not count.
+velo_configured_home() {
+  if [ -n "${VELO_HOME:-}${MTALK_HOME:-}" ]; then printf '%s' "${VELO_HOME:-$MTALK_HOME}"; return 0; fi
+  [ -n "${T3CODE_HOME:-}" ] || return 0
+  [ "$(velo_physical_path "$T3CODE_HOME")" = "$(velo_physical_path "${HOME:-}/.t3")" ] || printf '%s' "$T3CODE_HOME"
+}
 # --- Velo app swap (from MtalkUpdateService.ts APP_SWAP_SCRIPT; keep identical) ---
 WAS_RUNNING=0
 INSTALLED=0
@@ -76,7 +89,7 @@ STDIO_REDIRECTED=0
 EXPECTED_LABEL=""
 mtalk_redirect_broken_stdio() {
   [ "$STDIO_REDIRECTED" -eq 0 ] || return 0
-  base_dir="${VELO_HOME:-${MTALK_HOME:-${T3CODE_HOME:-}}}"
+  base_dir=$(velo_configured_home)
   if [ -z "$base_dir" ]; then
     # An install from before the rename keeps its data folder.
     base_dir="$HOME/.velo"

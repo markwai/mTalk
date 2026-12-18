@@ -7,6 +7,8 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { expect, it } from "vite-plus/test";
 
+import { POSIX_CONFIGURED_HOME } from "@t3tools/shared/productHome";
+
 import { APP_SWAP_SCRIPT, renderAppSwapHelper } from "./MtalkUpdateService.ts";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../../../../..");
@@ -586,12 +588,14 @@ it("writes recovery diagnostics to the durable log when stderr is closed", () =>
       ].join("\n");
       const result = NodeChildProcess.spawnSync(
         shell,
-        ["-c", `exec 2>&-\nset -eu\n${inputs}\n${APP_SWAP_SCRIPT}`],
+        ["-c", `exec 2>&-\nset -eu\n${POSIX_CONFIGURED_HOME}\n${inputs}\n${APP_SWAP_SCRIPT}`],
         {
           encoding: "utf8",
           env: {
             PATH: `${bin}:/usr/bin:/bin`,
             HOME: root,
+            // A shell set up for upstream T3 Code: its folder is never this app's.
+            T3CODE_HOME: NodePath.join(root, ".t3"),
             STUB_LOG: log,
             STUB_GUI_PID: "",
             STUB_DESKTOP: "0",
@@ -605,6 +609,7 @@ it("writes recovery diagnostics to the durable log when stderr is closed", () =>
       const fallbackLog = NodePath.join(root, ".velo", "userdata", "logs", "mtalk-update.log");
       expect(NodeFS.existsSync(fallbackLog), `${shell} did not create fallback log`).toBe(true);
       expect(NodeFS.readFileSync(fallbackLog, "utf8")).toContain("desktop session");
+      expect(NodeFS.existsSync(NodePath.join(root, ".t3"))).toBe(false);
     } finally {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }
@@ -1347,7 +1352,11 @@ it("falls back to the durable update log when stdout/stderr closes mid-swap (PTY
         "REOPEN=always",
         "UPDATE_TMP_DIR=''",
       ].join("\n");
-      NodeFS.writeFileSync(scriptFile, `set -eu\n${inputs}\n${APP_SWAP_SCRIPT}\n`, { mode: 0o755 });
+      NodeFS.writeFileSync(
+        scriptFile,
+        `set -eu\n${POSIX_CONFIGURED_HOME}\n${inputs}\n${APP_SWAP_SCRIPT}\n`,
+        { mode: 0o755 },
+      );
       const env = {
         PATH: `${bin}:/usr/bin:/bin`,
         HOME: root,
@@ -1493,6 +1502,7 @@ it("ships the same swap in every caller, each setting its own inputs to the real
   for (const caller of callers) {
     expect(caller).toContain(APP_SWAP_SCRIPT);
     const before = caller.slice(0, caller.indexOf(APP_SWAP_SCRIPT));
+    expect(before).toContain(POSIX_CONFIGURED_HOME);
     expect(before).toMatch(/^APP_PATH='?\/Applications\/Velo\.app'?$/m);
     for (const input of ["SOURCE_APP", "REOPEN", "UPDATE_TMP_DIR"]) {
       expect(before).toMatch(new RegExp(`^${input}=`, "m"));

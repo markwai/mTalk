@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { POSIX_CONFIGURED_HOME, PRODUCT_HOME_ENV_NAMES } from "@t3tools/shared/productHome";
 
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
@@ -126,15 +127,20 @@ export function renderAppImageUrlHandler(input: {
   readonly pid: number;
   readonly t3Home: Option.Option<string>;
 }): string {
+  const home = Option.getOrUndefined(input.t3Home);
   return [
     "#!/bin/sh",
     "# Written by Velo: opens links in the AppImage without mounting it again.",
     `app=${shellWord(input.appImagePath)}`,
     `exe=${shellWord(input.executablePath)}`,
     `pid=${input.pid}`,
-    ...(Option.isSome(input.t3Home)
-      ? [`[ -n "$T3CODE_HOME" ] || export T3CODE_HOME=${shellWord(input.t3Home.value)}`]
-      : []),
+    // A data folder the link's environment names wins, as it would for the app; else the app's own.
+    ...(home === undefined
+      ? []
+      : [
+          POSIX_CONFIGURED_HOME,
+          `[ -n "$(velo_configured_home)" ] || export ${PRODUCT_HOME_ENV_NAMES.map((name) => `${name}=${shellWord(home)}`).join(" ")}`,
+        ]),
     'if [ -O "/proc/$pid" ] && [ "$(readlink "/proc/$pid/exe")" = "$exe" ]; then',
     '  mount="/proc/$pid/root${exe%/*}"',
     '  APPDIR="$mount" APPIMAGE="$app" "$mount/AppRun" "$@"',

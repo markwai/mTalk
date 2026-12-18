@@ -18,6 +18,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { msg } from "gt-i18n";
+import { PRODUCT_HOME_ENV_NAMES } from "@t3tools/shared/productHome";
 
 import {
   computeShellBuildId,
@@ -188,7 +189,8 @@ function makeBundledDbRunner(input: {
         env: {
           ...process.env,
           ELECTRON_RUN_AS_NODE: "1",
-          T3CODE_HOME: input.baseDir,
+          // Every name, so an inherited one that outranks T3CODE_HOME cannot point it elsewhere.
+          ...Object.fromEntries(PRODUCT_HOME_ENV_NAMES.map((name) => [name, input.baseDir])),
         },
         maxBuffer: 4 * 1024 * 1024,
         timeout: 5 * 60 * 1000,

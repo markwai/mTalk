@@ -9,6 +9,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { POSIX_CONFIGURED_HOME } from "@t3tools/shared/productHome";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
@@ -275,9 +276,11 @@ describe("DesktopLinuxUrlHandler", () => {
         existingHandler: CURRENT_HANDLER,
         environment: { configuredT3Home: Option.some("/home/alice/T3's $HOME") },
       });
+      const home = `'/home/alice/T3'"'"'s $HOME'`;
+      assert.include(refreshed.files[0]?.content, POSIX_CONFIGURED_HOME);
       assert.include(
         refreshed.files[0]?.content,
-        `[ -n "$T3CODE_HOME" ] || export T3CODE_HOME='/home/alice/T3'"'"'s $HOME'`,
+        `[ -n "$(velo_configured_home)" ] || export VELO_HOME=${home} MTALK_HOME=${home} T3CODE_HOME=${home}`,
       );
       assert.deepEqual(refreshed.renames, [{ from: refreshed.files[0]?.path, to: HANDLER_PATH }]);
     });

@@ -1,6 +1,11 @@
 // oxlint-disable effecttsgo/global-fetch -- This boundary intentionally uses fetch outside the Effect runtime.
 // oxlint-disable effecttsgo/global-fetch-in-effect -- This boundary intentionally uses fetch at a cross-runtime adapter boundary.
-import { configuredProductHome, defaultProductHome, productEnv } from "@t3tools/shared/productHome";
+import {
+  configuredProductHome,
+  defaultProductHome,
+  POSIX_CONFIGURED_HOME,
+  productEnv,
+} from "@t3tools/shared/productHome";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Spawning detached macOS app-bundle swap helper and tar extraction.
 import * as NodeChildProcess from "node:child_process";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- SHA-256 verification of downloaded GitHub Release archive.
@@ -702,7 +707,8 @@ function readLogTail(path: string): string {
 
 /**
  * Shared word for word by both Mac install scripts (a test checks). Callers set SOURCE_APP,
- * APP_PATH, REOPEN and UPDATE_TMP_DIR first, so an exported variable can't pick what it deletes.
+ * APP_PATH, REOPEN and UPDATE_TMP_DIR first, so an exported variable can't pick what it deletes,
+ * and define `velo_configured_home` (POSIX_CONFIGURED_HOME).
  * Shell `${` is written `$\{`, since a template literal can't hold it.
  */
 export const APP_SWAP_SCRIPT =
@@ -725,7 +731,7 @@ STDIO_REDIRECTED=0
 EXPECTED_LABEL=""
 mtalk_redirect_broken_stdio() {
   [ "$STDIO_REDIRECTED" -eq 0 ] || return 0
-  base_dir="$\{VELO_HOME:-$\{MTALK_HOME:-$\{T3CODE_HOME:-}}}"
+  base_dir=$(velo_configured_home)
   if [ -z "$base_dir" ]; then
     # An install from before the rename keeps its data folder.
     base_dir="$HOME/.velo"
@@ -1277,6 +1283,7 @@ export function renderAppSwapHelper(input: {
     `UPDATE_TMP_DIR=${shellSingleQuote(input.tmpDir)}`,
     `APP_PATH=${shellSingleQuote(MAC_APP_PATH)}`,
     `REOPEN=${input.reopen}`,
+    POSIX_CONFIGURED_HOME,
     APP_SWAP_SCRIPT,
   ].join("\n");
 }

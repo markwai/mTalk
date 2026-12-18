@@ -160,6 +160,17 @@ describe("renderCliShim", () => {
         T3CODE_HOME: "/t3",
       }).stdout,
     ).toContain("home=/velo");
+    // A Terminal set up for upstream T3 Code names its own folder, which is never this app's.
+    const user = NodePath.join(NodeFS.realpathSync(root), "user");
+    NodeFS.mkdirSync(NodePath.join(user, ".t3"), { recursive: true });
+    for (const t3Home of [`${user}/.t3`, "~/.t3", `${user}//.t3/`]) {
+      expect(run(shim, [], { HOME: user, T3CODE_HOME: t3Home }).stdout, t3Home).toContain(
+        `home=${root}/home appimage=`,
+      );
+    }
+    expect(run(shim, [], { HOME: user, T3CODE_HOME: `${user}/dev` }).stdout).toContain(
+      `home=${user}/dev appimage=`,
+    );
     const relative = NodeChildProcess.spawnSync("./bin/t3", [], { cwd: root, encoding: "utf8" });
     expect(relative.stdout).toContain(`cli=${shim}`);
   });
@@ -225,5 +236,7 @@ describe("renderCliShim", () => {
     );
     expect(bare).toEqual([]);
     expect(lines).toContain('set "T3CODE_CLI_PATH=C:\\Users\\José\\.t3\\bin\\t3.cmd"');
+    // Upstream's own data folder never becomes this app's.
+    expect(lines).toContain('if /i "%T3CODE_HOME%"=="%USERPROFILE%\\.t3" set "T3CODE_HOME="');
   });
 });

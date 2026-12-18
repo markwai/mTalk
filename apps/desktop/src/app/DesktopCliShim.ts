@@ -3,7 +3,12 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Random from "effect/Random";
-import { CLI_SHIM_MARKER, isOwnCliShim, renderPosixCliShim } from "@t3tools/shared/cliShim";
+import {
+  CLI_SHIM_MARKER,
+  isOwnCliShim,
+  posixShimHomeLines,
+  renderPosixCliShim,
+} from "@t3tools/shared/cliShim";
 import { LEGACY_CLI_NAME, LEGACY_LAUNCHD_LABEL } from "@t3tools/shared/legacyIdentity";
 import { CLI_NAME, LAUNCHD_LABEL } from "@t3tools/shared/productIdentity";
 
@@ -64,6 +69,9 @@ export const renderCliShim = (input: {
           ]
         : []),
       `set "T3CODE_CLI_PATH=${cmdText(input.shimPath)}"`,
+      // Upstream's own data folder is never this app's.
+      'if /i "%T3CODE_HOME%"=="%USERPROFILE%\\.t3" set "T3CODE_HOME="',
+      'if /i "%T3CODE_HOME%"=="%USERPROFILE%\\.t3\\" set "T3CODE_HOME="',
       `if not defined VELO_HOME if defined MTALK_HOME set "VELO_HOME=%MTALK_HOME%"`,
       `if not defined VELO_HOME if defined T3CODE_HOME set "VELO_HOME=%T3CODE_HOME%"`,
       `if not defined VELO_HOME set "VELO_HOME=${cmdText(input.t3Home)}"`,
@@ -89,10 +97,7 @@ export const renderCliShim = (input: {
     "#!/bin/sh",
     `# ${MARKER}`,
     `export T3CODE_CLI_PATH=${shellWord(input.shimPath)}`,
-    `home=${shellWord(input.t3Home)}`,
-    'export VELO_HOME="${VELO_HOME:-${MTALK_HOME:-${T3CODE_HOME:-$home}}}"',
-    'export MTALK_HOME="$VELO_HOME"',
-    'export T3CODE_HOME="$VELO_HOME"',
+    ...posixShimHomeLines(input.t3Home),
     "export ELECTRON_RUN_AS_NODE=1",
     `app=${shellWord(target.kind === "appimage" ? target.appImage : target.executable)}`,
     'if [ ! -x "$app" ]; then',

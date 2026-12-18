@@ -13,6 +13,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { LEGACY_HOME_DIRNAME } from "@t3tools/shared/legacyIdentity";
+import { POSIX_CONFIGURED_HOME } from "@t3tools/shared/productHome";
 import { HOME_DIRNAME } from "@t3tools/shared/productIdentity";
 import { buildRemoteNodeEnvScript } from "@t3tools/ssh/tunnel";
 import { satisfiesSemverRange } from "@t3tools/shared/semver";
@@ -460,7 +461,7 @@ const formatNodePtyProbeFailureReason = (exitCode: number): string | null =>
 // Capture login-shell PATH because the server launches provider CLIs by name.
 const RESOLVED_PATH_LINE = `printf 'resolvedPath:%s\\n' "$PATH"`;
 // wsl.exe --exec skips the profile, so the server only sees a profile-exported data folder if passed on.
-const T3_HOME_LINE = `printf 't3Home:%s\\n' "\${VELO_HOME:-\${MTALK_HOME:-\${T3CODE_HOME:-}}}"`;
+const T3_HOME_LINE = `${POSIX_CONFIGURED_HOME}\nprintf 't3Home:%s\\n' "$(velo_configured_home)"`;
 
 const NODE_PTY_PROBE_SCRIPT = (
   linuxServerDir: string,

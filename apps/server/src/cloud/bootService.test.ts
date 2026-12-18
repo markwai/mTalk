@@ -63,6 +63,23 @@ it.each([
   ).toBe(program);
 });
 
+it("reads a unit's data folder by the names the server reads, first to last", () => {
+  const plist = (...entries: ReadonlyArray<readonly [string, string]>) =>
+    entries.map(([name, value]) => `<key>${name}</key>\n<string>${value}</string>`).join("\n");
+  expect(BootService.bootServiceBaseDirOf(plist(["T3CODE_HOME", "/t3"]))).toBe("/t3");
+  expect(
+    BootService.bootServiceBaseDirOf(plist(["T3CODE_HOME", "/t3"], ["MTALK_HOME", "/mtalk"])),
+  ).toBe("/mtalk");
+  expect(
+    BootService.bootServiceBaseDirOf(
+      plist(["T3CODE_HOME", "/t3"], ["MTALK_HOME", "/mtalk"], ["VELO_HOME", "/velo"]),
+    ),
+  ).toBe("/velo");
+  expect(
+    BootService.bootServiceBaseDirOf("Environment=T3CODE_HOME=/t3\nEnvironment=VELO_HOME=/velo\n"),
+  ).toBe("/velo");
+});
+
 const macInstallerPath =
   "/opt/homebrew/bin:/Users/theo/.npm-global/bin:/Users/theo/.nvm/versions/node/v22.16.0/bin:/usr/bin:/bin";
 

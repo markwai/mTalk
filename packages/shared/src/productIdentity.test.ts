@@ -1,4 +1,10 @@
-import { describe, expect, it } from "vite-plus/test";
+// oxlint-disable effecttsgo/node-builtin-import -- Builds a throwaway home directory to resolve against.
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Effect from "effect/Effect";
+import { describe, expect, it } from "@effect/vitest";
 
 import {
   LEGACY_HOME_DIRNAME,
@@ -12,6 +18,7 @@ import {
   linkClientMachineName,
   pickHomeDirname,
 } from "./productIdentity.ts";
+import { configuredProductHome, productHomeConfig } from "./productHome.ts";
 
 describe("pickHomeDirname", () => {
   const withFolders =
@@ -51,4 +58,60 @@ describe("names an older build still uses", () => {
     expect(APP_LINK_PROTOCOL.test("https:")).toBe(false);
     expect(APP_LINK_PROTOCOL.test("velocity:")).toBe(false);
   });
+});
+
+describe("configuredProductHome", () => {
+  it("never takes upstream's ~/.t3 from T3CODE_HOME, however it is spelled", () => {
+    const root = NodeFS.realpathSync(
+      NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "velo-home-")),
+    );
+    try {
+      const home = NodePath.join(root, "user");
+      NodeFS.mkdirSync(NodePath.join(home, ".t3"), { recursive: true });
+      NodeFS.symlinkSync(NodePath.join(home, ".t3"), NodePath.join(root, "t3-link"));
+      const read = (env: Record<string, string>) => configuredProductHome({ HOME: home, ...env });
+      for (const spelling of [
+        `${home}/.t3`,
+        "~/.t3",
+        `${home}/.t3/`,
+        `${home}//./.t3`,
+        NodePath.join(root, "t3-link"),
+      ]) {
+        expect(read({ T3CODE_HOME: spelling }), spelling).toBeUndefined();
+      }
+      // Before upstream T3 Code has created it, too.
+      NodeFS.rmSync(NodePath.join(home, ".t3"), { recursive: true });
+      expect(read({ T3CODE_HOME: "~/.t3" })).toBeUndefined();
+      // Any other folder still works, and the app's own names still win.
+      expect(read({ T3CODE_HOME: `${home}/dev-home` })).toBe(`${home}/dev-home`);
+      expect(read({ MTALK_HOME: "/mtalk", T3CODE_HOME: "~/.t3" })).toBe("/mtalk");
+      expect(read({ VELO_HOME: "/velo", MTALK_HOME: "/mtalk", T3CODE_HOME: "/t3" })).toBe("/velo");
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.effect("applies the same rule when read through Effect config", () =>
+    Effect.gen(function* () {
+      const home = "/nonexistent-velo-test-home";
+      expect(yield* productHomeConfig).toBeUndefined();
+      expect(
+        yield* productHomeConfig.pipe(
+          Effect.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromEnv({ env: { HOME: home, T3CODE_HOME: "/srv" } }),
+            ),
+          ),
+        ),
+      ).toBe("/srv");
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env: { HOME: "/nonexistent-velo-test-home", T3CODE_HOME: "~/.t3" },
+          }),
+        ),
+      ),
+    ),
+  );
 });
