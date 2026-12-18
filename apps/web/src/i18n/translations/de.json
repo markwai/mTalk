@@ -17827,7 +17827,7 @@
   "6d08f0285e2bbf34": "Ordner hinzufügen",
   "b7820a37d8ff1918": "Repositorys in diesem Ordner gehören zum Projekt, sobald sie dort liegen. Füge einen Ordner hinzu, um eines von woanders einzubinden.",
   "111a44209dc6e701": "Entfernen",
-  "d562dd8090326e4a": "Auf dem iPhone: Öffne Velo → Umgebung hinzufügen → tippe auf Mit GitHub anmelden → verbinde alle Macs.",
+  "d562dd8090326e4a": "Auf dem iPhone: Öffne Velo → Umgebung hinzufügen → tippe auf Mit GitHub anmelden → Alle Macs verbinden.",
   "9ae86a85b6cd2d23": "Verlorenen oder gestohlenen Mac? Entferne ihn hier oder von deinem Telefon, widerrufe dann die Velo-GitHub-App auf GitHub und melde dich auf deinen verbleibenden Macs und deinem Telefon erneut an.",
   "daafb41c2b3c066f": "In Arbeitsbereichsdatei",
   "2c5c798252f91fdc": "Hinzufügen",
@@ -22295,7 +22295,7 @@
   "a452844ccad82afd": "Nicht gespeichert. Auf dem Server hat sich nichts geändert.",
   "aa9de22e6979bf06": "Speichern fehlgeschlagen",
   "eb70fb86f07d8766": [["name"], " ist nicht verbunden"],
-  "afa988b92bfd930b": "Deine Workflows erscheinen wieder, sobald sie sich neu verbindet. Wähle eine andere Umgebung, um deren Läufe zu sehen.",
+  "afa988b92bfd930b": "Ihre Workflows erscheinen wieder, sobald sie sich neu verbindet. Wähle eine andere Umgebung, um deren Läufe zu sehen.",
   "a35e203303a6dbf6": "Die Workflow-Dateien konnten nicht gelesen werden",
   "d06916c7f844b313": [
     ["file"],
