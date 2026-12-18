@@ -74,17 +74,108 @@ bash "$REPO_ROOT/scripts/mtalk/sign-mac-app.sh" "$BUILT_APP"
 STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 
+DEV_ID_HASH=""
+if codesign -dvv "$BUILT_APP" 2>&1 | grep -q 'Authority=Developer ID Application:'; then
+  DEV_ID_HASH="${VELO_MAC_SIGN_IDENTITY:-${MTALK_MAC_SIGN_IDENTITY:-}}"
+  if [ -z "$DEV_ID_HASH" ]; then
+    DEV_ID_HASH="$(security find-identity -v -p codesigning 2>/dev/null | grep 'Developer ID Application:' | head -n 1 | awk '{print $2}' || true)"
+  fi
+fi
+
+ASC_KEY_ID="${VELO_ASC_KEY_ID:-${MTALK_ASC_KEY_ID:-${APPLE_API_KEY_ID:-}}}"
+ASC_ISSUER_ID="${VELO_ASC_ISSUER_ID:-${MTALK_ASC_ISSUER_ID:-${APPLE_API_ISSUER:-}}}"
+ASC_KEY_PATH="${VELO_ASC_KEY_PATH:-${MTALK_ASC_KEY_PATH:-${APPLE_API_KEY:-}}}"
+if [ -z "$ASC_KEY_PATH" ] && [ -n "$ASC_KEY_ID" ]; then
+  ASC_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+fi
+
+CAN_NOTARIZE=0
+if [ "${VELO_SKIP_NOTARIZE:-0}" != "1" ] \
+  && [ -n "$DEV_ID_HASH" ] \
+  && [ -n "$ASC_KEY_ID" ] \
+  && [ -n "$ASC_ISSUER_ID" ] \
+  && [ -f "$ASC_KEY_PATH" ]; then
+  CAN_NOTARIZE=1
+fi
+
+notarize_and_staple() {
+  local submit_path="$1"
+  local staple_target="$2"
+  local label="$3"
+
+  echo "==> Submitting $label for Apple notarization..."
+  local result_json
+  result_json="$(xcrun notarytool submit "$submit_path" \
+    --key "$ASC_KEY_PATH" \
+    --key-id "$ASC_KEY_ID" \
+    --issuer "$ASC_ISSUER_ID" \
+    --wait \
+    --output-format json || true)"
+
+  local status submission_id
+  status="$(node -e 'try { const d = JSON.parse(process.argv[1]); process.stdout.write(String(d.status ?? "")); } catch {}' "$result_json")"
+  submission_id="$(node -e 'try { const d = JSON.parse(process.argv[1]); process.stdout.write(String(d.id ?? "")); } catch {}' "$result_json")"
+
+  if [ "$status" != "Accepted" ]; then
+    echo "Apple notarization failed for $label (status=${status:-unknown}, id=${submission_id:-none})." >&2
+    if [ -n "$result_json" ]; then
+      printf '%s\n' "$result_json" >&2
+    fi
+    if [ -n "$submission_id" ]; then
+      xcrun notarytool log "$submission_id" \
+        --key "$ASC_KEY_PATH" \
+        --key-id "$ASC_KEY_ID" \
+        --issuer "$ASC_ISSUER_ID" >&2 || true
+    fi
+    exit 1
+  fi
+
+  echo "==> Notarization accepted ($submission_id). Stapling $label..."
+  xcrun stapler staple "$staple_target"
+  xcrun stapler validate "$staple_target"
+}
+
+NOTARIZED=0
+if [ "$CAN_NOTARIZE" = "1" ]; then
+  APP_NOTARIZE_ZIP="$STAGE_DIR/notarize-Velo.zip"
+  ditto -c -k --sequesterRsrc --keepParent "$BUILT_APP" "$APP_NOTARIZE_ZIP"
+  notarize_and_staple "$APP_NOTARIZE_ZIP" "$BUILT_APP" "Velo.app"
+  rm -f "$APP_NOTARIZE_ZIP"
+  spctl --assess --type execute --verbose=2 "$BUILT_APP"
+  NOTARIZED=1
+else
+  echo "==> Skipping Apple notarization (Developer ID cert or ASC API key not configured)."
+fi
+
 ARCHIVE_NAME="Velo-macos-${ARCH}.tar.gz"
 ARCHIVE_PATH="$STAGE_DIR/$ARCHIVE_NAME"
+ZIP_NAME="Velo-macos-${ARCH}.zip"
+ZIP_PATH="$STAGE_DIR/$ZIP_NAME"
+DMG_NAME="Velo-macos-${ARCH}.dmg"
+DMG_PATH="$STAGE_DIR/$DMG_NAME"
 APPCODE_NAME="Velo-appcode-${ARCH}.tar.gz"
 APPCODE_PATH="$STAGE_DIR/$APPCODE_NAME"
 MANIFEST_NAME="velo-release-manifest.json"
 MANIFEST_PATH="$STAGE_DIR/$MANIFEST_NAME"
 CHECKSUM_PATH="$STAGE_DIR/SHA256SUMS"
 
-echo "==> Packaging $ARCHIVE_NAME..."
-ditto -c -k --sequesterRsrc --keepParent "$BUILT_APP" "$STAGE_DIR/Velo-macos-${ARCH}.zip"
+echo "==> Packaging $ARCHIVE_NAME, $ZIP_NAME, and $DMG_NAME..."
+ditto -c -k --sequesterRsrc --keepParent "$BUILT_APP" "$ZIP_PATH"
 tar -C "$(dirname "$BUILT_APP")" -czf "$ARCHIVE_PATH" "Velo.app"
+
+DMG_STAGE="$STAGE_DIR/dmg-root"
+mkdir -p "$DMG_STAGE"
+ditto "$BUILT_APP" "$DMG_STAGE/Velo.app"
+ln -s /Applications "$DMG_STAGE/Applications"
+hdiutil create -volname "Velo" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH" >/dev/null
+rm -rf "$DMG_STAGE"
+
+if [ -n "$DEV_ID_HASH" ]; then
+  codesign --force --timestamp --sign "$DEV_ID_HASH" "$DMG_PATH"
+  if [ "$CAN_NOTARIZE" = "1" ]; then
+    notarize_and_staple "$DMG_PATH" "$DMG_PATH" "$DMG_NAME"
+  fi
+fi
 
 echo "==> Packaging $APPCODE_NAME and $MANIFEST_NAME..."
 node scripts/mtalk/build-appcode-overlay.ts \
@@ -97,27 +188,37 @@ node scripts/mtalk/build-appcode-overlay.ts \
   --arch "$ARCH" \
   --built-at "$BUILT_AT"
 
-(cd "$STAGE_DIR" && shasum -a 256 "$ARCHIVE_NAME" "Velo-macos-${ARCH}.zip" "$APPCODE_NAME" "$MANIFEST_NAME" > "$CHECKSUM_PATH")
+(cd "$STAGE_DIR" && shasum -a 256 "$ARCHIVE_NAME" "$ZIP_NAME" "$DMG_NAME" "$APPCODE_NAME" "$MANIFEST_NAME" > "$CHECKSUM_PATH")
+
+SIGNING_NOTE="Developer ID signed & Apple notarized"
+if [ "$NOTARIZED" != "1" ]; then
+  SIGNING_NOTE="Un-notarized build (use the curl installer below)"
+fi
 
 echo "==> Publishing GitHub Release '$TAG' on $RELEASE_REPO (commit $SHORT_SHA)..."
 if gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
-  gh release upload "$TAG" --repo "$RELEASE_REPO" "$ARCHIVE_PATH" "$STAGE_DIR/Velo-macos-${ARCH}.zip" "$APPCODE_PATH" "$MANIFEST_PATH" "$CHECKSUM_PATH" --clobber
+  gh release upload "$TAG" --repo "$RELEASE_REPO" "$ARCHIVE_PATH" "$ZIP_PATH" "$DMG_PATH" "$APPCODE_PATH" "$MANIFEST_PATH" "$CHECKSUM_PATH" --clobber
 else
   gh release create "$TAG" \
     --repo "$RELEASE_REPO" \
     "$ARCHIVE_PATH" \
-    "$STAGE_DIR/Velo-macos-${ARCH}.zip" \
+    "$ZIP_PATH" \
+    "$DMG_PATH" \
     "$APPCODE_PATH" \
     "$MANIFEST_PATH" \
     "$CHECKSUM_PATH" \
     --title "Velo $TAG ($SHORT_SHA)" \
-    --notes "macOS ($ARCH) build from commit \`$SHORT_SHA\`.
+    --notes "macOS ($ARCH) build from commit \`$SHORT_SHA\` ($SIGNING_NOTE).
 
-Install: \`curl -fsSL https://raw.githubusercontent.com/$RELEASE_REPO/main/scripts/mtalk/install-mac-release.sh | sh\`
+Download DMG: https://github.com/$RELEASE_REPO/releases/download/$TAG/$DMG_NAME
+
+Or install from Terminal: \`curl -fsSL https://raw.githubusercontent.com/$RELEASE_REPO/main/scripts/mtalk/install-mac-release.sh | sh\`
 
 A Mac still on mTalk, or on a Velo from before 2026-12-18, shows no update here. Move it across once with: \`curl -fsSL https://raw.githubusercontent.com/$RELEASE_REPO/main/scripts/mtalk/migrate-to-velo.sh | bash\`"
 fi
 
 echo "==> Published release '$TAG'."
+echo "Direct DMG download:"
+echo "  https://github.com/$RELEASE_REPO/releases/download/$TAG/$DMG_NAME"
 echo "Install on any other Mac with:"
-echo "  curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh"
+echo "  curl -fsSL https://raw.githubusercontent.com/$RELEASE_REPO/main/scripts/mtalk/install-mac-release.sh | sh"
