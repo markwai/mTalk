@@ -458,7 +458,9 @@ export const make = Effect.gen(function* () {
     if (setup === undefined) return yield* fail("Velo cannot add velo to this shell's PATH.");
     const shadowedBy = yield* foreignFirstOnPath;
     if (Option.isSome(shadowedBy)) {
-      return yield* fail(`Another velo at ${shadowedBy.value} runs first; Velo leaves it in place.`);
+      return yield* fail(
+        `Another velo at ${shadowedBy.value} runs first; Velo leaves it in place.`,
+      );
     }
     if (!(yield* folderOnPath(installed.value)) && !(yield* hasLine(setup))) {
       yield* fs.makeDirectory(path.dirname(setup.path), { recursive: true }).pipe(

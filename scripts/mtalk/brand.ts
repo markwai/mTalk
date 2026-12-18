@@ -100,7 +100,8 @@ const CLI_PROTECTED_PATTERNS = [
 function isCliSourcePath(relativePath: string | undefined): boolean {
   return (
     relativePath !== undefined &&
-    (/^apps\/server\/src\/cli\//.test(relativePath) || relativePath === "apps/server/src/binCli.ts" ||
+    (/^apps\/server\/src\/cli\//.test(relativePath) ||
+      relativePath === "apps/server/src/binCli.ts" ||
       relativePath === "apps/desktop/src/app/DesktopCliCommand.ts")
   );
 }
