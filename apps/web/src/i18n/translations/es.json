@@ -151,7 +151,6 @@
     " en el servidor."
   ],
   "a279312cbf1d834e": "En espera en el hilo original",
-  "ba8d5d38bac36bdf": "Enviado",
   "d9fb5f81e4193e31": "No enviado",
   "d71f604a01deec35": "Error",
   "000365af57580164": "Confuso",
@@ -17474,7 +17473,6 @@
     ["target"],
     " con acceso total, así que obtiene el código de emparejamiento. No hay que pegar ningún código."
   ],
-  "d7417ba9f3a49bf5": "Desde Compartir y acceso allí, o t3 pair",
   "6cb06b0b48367329": ["Vincular también ", ["target"], " de vuelta a ", ["source"]],
   "0af6c0790a164197": [
     "Los agentes de ",

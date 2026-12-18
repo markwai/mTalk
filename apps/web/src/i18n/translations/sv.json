@@ -156,7 +156,6 @@
     " på servern."
   ],
   "a279312cbf1d834e": "Väntar i den ursprungliga tråden",
-  "ba8d5d38bac36bdf": "Skickat",
   "d9fb5f81e4193e31": "Inte skickat",
   "d71f604a01deec35": "Bugg",
   "000365af57580164": "Otydligt",
@@ -17388,7 +17387,6 @@
     ["target"],
     " med full åtkomst och hämtar därför parkopplingskoden. Ingen kod att klistra in."
   ],
-  "d7417ba9f3a49bf5": "Från Delning och åtkomst där, eller t3 pair",
   "6cb06b0b48367329": ["Länka även ", ["target"], " tillbaka till ", ["source"]],
   "0af6c0790a164197": ["Agenter på ", ["target"], " kan då också arbeta på ", ["source"], "."],
   "390b19792f7b1601": [

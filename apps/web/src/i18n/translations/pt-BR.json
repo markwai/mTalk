@@ -151,7 +151,6 @@
     " no servidor."
   ],
   "a279312cbf1d834e": "Aguardando na thread original",
-  "ba8d5d38bac36bdf": "Enviado",
   "d9fb5f81e4193e31": "Não enviada",
   "d71f604a01deec35": "Bug",
   "000365af57580164": "Confuso",
@@ -17516,7 +17515,6 @@
     ["target"],
     " com acesso total, então obtém o código de pareamento. Nenhum código para colar."
   ],
-  "d7417ba9f3a49bf5": "Em Compartilhamento e acesso de lá, ou t3 pair",
   "6cb06b0b48367329": ["Vincular também ", ["target"], " de volta a ", ["source"]],
   "0af6c0790a164197": [
     "Os agentes de ",
