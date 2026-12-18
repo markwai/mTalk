@@ -513,7 +513,9 @@ export const make = Effect.gen(function* () {
           const present =
             (yield* exists(other)) || Option.isSome(yield* fs.readLink(other).pipe(Effect.option));
           if (present && (windows || !(yield* isOurLink(other)))) {
-            return yield* logInfo("left the velo command to Settings beside another velo", { other });
+            return yield* logInfo("left the velo command to Settings beside another velo", {
+              other,
+            });
           }
         }
       }
