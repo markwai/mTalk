@@ -31,6 +31,26 @@ Save the three exports to:
 
 The result must be a 1024×1024 PNG with the classic macOS safe area: the opaque icon body is 824×824, inset 100 pixels on every side, with only the native Icon Composer shadow extending into the surrounding transparent canvas.
 
+For the dev and nightly icons, a headless export is an accepted alternative to the native
+`macOS pre-Tahoe` export. Export the matching iOS 1024px PNG, resize it to 824×824 with Lanczos,
+then composite it at `(100,100)` over the production macOS PNG so the production shadow alpha is
+preserved:
+
+```bash
+for track in dev nightly; do
+  case "$track" in
+    dev) source="assets/dev/blueprint-ios-1024.png"; output="assets/dev/blueprint-macos-1024.png" ;;
+    nightly) source="assets/nightly/nightly-ios-1024.png"; output="assets/nightly/nightly-macos-1024.png" ;;
+  esac
+  body="$(mktemp)"
+  magick "$source" -filter Lanczos -resize 824x824 "$body"
+  magick assets/prod/black-macos-1024.png "$body" -geometry +100+100 -composite "$output"
+  rm -f "$body"
+done
+```
+
+This produces the same 1024×1024 canvas and safe-area geometry without editing the iOS render.
+
 To have Codex perform the native exports, paste this prompt into a task opened at the repository root:
 
 ```text
