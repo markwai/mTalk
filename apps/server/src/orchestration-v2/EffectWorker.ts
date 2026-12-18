@@ -758,6 +758,15 @@ export const layerExecutor: Layer.Layer<
                     allowAutoDownload: request.allowAutoDownload === true,
                   })
                   .pipe(
+                    Effect.tapCause((cause) =>
+                      willRetry || Cause.hasInterruptsOnly(cause)
+                        ? Effect.void
+                        : transcriber.failPendingMessage({
+                            threadId: effect.threadId,
+                            messageId: request.messageId,
+                            effectId: effect.id,
+                          }),
+                    ),
                     Effect.mapError(
                       (cause) =>
                         new OrchestrationEffectExecutionError({

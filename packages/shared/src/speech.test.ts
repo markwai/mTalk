@@ -239,6 +239,12 @@ describe("decodeVoiceClipWavPcm16", () => {
     expect(decodeVoiceClipWavPcm16(rate48k)).toBeNull();
 
     expect(decodeVoiceClipWavPcm16(valid.subarray(0, 20))).toBeNull();
+
+    // Streaming-header WAV with a truncated data chunk is rejected rather than clamped.
+    const truncated = Uint8Array.from(valid);
+    new DataView(truncated.buffer).setUint32(4, 0xffffffff, true);
+    new DataView(truncated.buffer).setUint32(40, 128, true);
+    expect(decodeVoiceClipWavPcm16(truncated)).toBeNull();
   });
 });
 

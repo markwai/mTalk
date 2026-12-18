@@ -50,6 +50,11 @@ export class VoiceClipTranscriber extends Context.Service<
       readonly effectId: string;
       readonly allowAutoDownload: boolean;
     }) => Effect.Effect<void, VoiceClipTranscriberError>;
+    readonly failPendingMessage: (input: {
+      readonly threadId: ThreadId;
+      readonly messageId: MessageId;
+      readonly effectId: string;
+    }) => Effect.Effect<void>;
   }
 >()("t3/mtalk/voice/VoiceClipTranscriber") {}
 
@@ -293,7 +298,35 @@ const make = Effect.gen(function* () {
       );
   });
 
-  return VoiceClipTranscriber.of({ transcribeMessage });
+  const failPendingMessage: VoiceClipTranscriber["Service"]["failPendingMessage"] = Effect.fn(
+    "VoiceClipTranscriber.failPendingMessage",
+  )(function* (input) {
+    const projection = yield* projectionStore
+      .getThreadRecords(input.threadId, ["messages"], { messageIds: [input.messageId] })
+      .pipe(Effect.orElseSucceed(() => null));
+    if (projection === null || projection.thread.deletedAt !== null) return;
+    const message = projection.messages.find((candidate) => candidate.id === input.messageId);
+    if (message === undefined) return;
+    const pendingClips = message.attachments.filter(
+      (attachment) =>
+        isVoiceClipAttachment(attachment) && attachment.transcription.status === "pending",
+    );
+    if (pendingClips.length === 0) return;
+    yield* threads
+      .dispatch({
+        type: "voice-clip.transcription.settle",
+        commandId: CommandId.make(`command:voice-clip-terminal-fail:${input.effectId}`),
+        threadId: input.threadId,
+        messageId: input.messageId,
+        results: pendingClips.map((clip) => ({
+          attachmentId: clip.id,
+          transcription: { status: "failed" as const, errorCode: "transcription_failed" as const },
+        })),
+      })
+      .pipe(Effect.ignore);
+  });
+
+  return VoiceClipTranscriber.of({ transcribeMessage, failPendingMessage });
 });
 
 export const layer = Layer.effect(VoiceClipTranscriber, make);
