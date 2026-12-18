@@ -29,6 +29,7 @@ export const BRAND_MAP = {
         { from: "T3 home", to: "Velo home" },
         { from: "T3 CLI", to: "Velo CLI" },
         { from: "Start T3", to: "Start Velo" },
+        { from: "Restart T3", to: "Restart Velo" },
         { from: "this t3", to: "this Velo" },
         { from: "downloading t3", to: "downloading Velo" },
         { from: "Could not install t3", to: "Could not install Velo" },
