@@ -42,12 +42,13 @@ export function VoiceClipTranscriptionStatus(props: {
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null);
   const isPending = props.transcription.status === "pending";
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls environment model download status while voice clip transcription is pending
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls environment model download status while a download is active for a pending voice clip
   useEffect(() => {
     if (!isPending || !prepared) {
       return;
     }
     let cancelled = false;
+    let timer: number | undefined;
     const poll = async () => {
       try {
         const result = await runEnvironmentSpeech(getEnvironmentSpeechModels(prepared, false));
@@ -68,17 +69,17 @@ export function VoiceClipTranscriptionStatus(props: {
           percent,
           verifying: active.state === "verifying",
         });
+        timer = window.setTimeout(() => {
+          void poll();
+        }, 1500);
       } catch {
         // Ignore transient poll errors; the server event still delivers transcription completion.
       }
     };
     void poll();
-    const timer = window.setInterval(() => {
-      void poll();
-    }, 1000);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [isPending, prepared]);
 

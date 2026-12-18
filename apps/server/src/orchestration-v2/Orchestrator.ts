@@ -1216,12 +1216,10 @@ function worktreeSetupPending(
 function nextQueuedRun(
   projection: Pick<OrchestrationV2ThreadProjection, "thread" | "runs" | "messages">,
 ): OrchestrationV2Run | undefined {
-  return queuedRunsInDeliveryOrder(projection).find(
-    (run) =>
-      run.queueHeld !== true &&
-      run.awaitingVoiceClipTranscription !== true &&
-      !pullRequestWatchWakeAwaitsRead(projection, run),
+  const head = queuedRunsInDeliveryOrder(projection).find(
+    (run) => run.queueHeld !== true && !pullRequestWatchWakeAwaitsRead(projection, run),
   );
+  return head?.awaitingVoiceClipTranscription === true ? undefined : head;
 }
 
 function pendingVoiceClipTranscribeEffect(
@@ -14480,17 +14478,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     if (
-      queuedRun.awaitingVoiceClipTranscription === true ||
-      hasPendingVoiceClips(queuedMessage.attachments) ||
-      hasFailedVoiceClips(queuedMessage.attachments)
-    ) {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: "Voice clip must finish transcribing before promoting to Steer.",
-      });
-    }
-    if (
       queuedMessage.delegatedCompletion !== undefined ||
       queuedMessage.notification !== undefined
     ) {
@@ -14549,12 +14536,39 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const { steerWhenReadyRunId: _, ...queued } = updatedRun;
       updatedRun = queued;
     }
-    const nextAttachments = command.attachments ?? queuedMessage.attachments;
+    const existingById = new Map(
+      queuedMessage.attachments.map((attachment) => [
+        attachment.id,
+        isVoiceClipAttachment(attachment) ? attachment.transcription : undefined,
+      ]),
+    );
+    const existingPendingIds = new Set(
+      queuedMessage.attachments.flatMap((attachment) =>
+        isVoiceClipAttachment(attachment) && attachment.transcription.status === "pending"
+          ? [attachment.id]
+          : [],
+      ),
+    );
+    const reconciledAttachments =
+      command.attachments === undefined
+        ? queuedMessage.attachments
+        : command.attachments.map((attachment) => {
+            if (attachment.type !== "file" || !existingById.has(attachment.id)) return attachment;
+            const serverTranscription = existingById.get(attachment.id);
+            if (serverTranscription === undefined) {
+              if (!isVoiceClipAttachment(attachment)) return attachment;
+              const { transcription: _, ...rest } = attachment;
+              return rest;
+            }
+            return { ...attachment, transcription: serverTranscription };
+          });
     const stillNeedsVoiceClipStt =
-      hasPendingVoiceClips(nextAttachments) || hasFailedVoiceClips(nextAttachments);
+      hasPendingVoiceClips(reconciledAttachments) || hasFailedVoiceClips(reconciledAttachments);
+    const clearedVoiceClipHold =
+      !stillNeedsVoiceClipStt && updatedRun.awaitingVoiceClipTranscription === true;
     if (stillNeedsVoiceClipStt && updatedRun.awaitingVoiceClipTranscription !== true) {
       updatedRun = { ...updatedRun, awaitingVoiceClipTranscription: true as const };
-    } else if (!stillNeedsVoiceClipStt && updatedRun.awaitingVoiceClipTranscription === true) {
+    } else if (clearedVoiceClipHold) {
       const { awaitingVoiceClipTranscription: _, ...released } = updatedRun;
       updatedRun = released;
     }
@@ -14569,7 +14583,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         payload: updatedRun,
       });
     }
-    if (hasPendingVoiceClips(nextAttachments)) {
+    const addedPendingVoiceClip = reconciledAttachments.some(
+      (attachment) =>
+        isVoiceClipAttachment(attachment) &&
+        attachment.transcription.status === "pending" &&
+        !existingPendingIds.has(attachment.id),
+    );
+    if (addedPendingVoiceClip) {
       const allowAutoDownload = yield* CanAutoDownloadSpeechModel;
       yield* Ref.update(effects, (existing) => [
         ...existing,
@@ -14582,7 +14602,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ]);
     }
     const editedAttachments =
-      command.attachments === undefined ? {} : { attachments: command.attachments };
+      command.attachments === undefined ? {} : { attachments: reconciledAttachments };
     const { followsThreadSelection: _followsThreadSelection, ...pinnedMessage } = queuedMessage;
     yield* emitEvent({
       type: "message.updated",
@@ -14617,9 +14637,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     // Thread deletion only cleans files the thread still references.
-    const keptAttachmentIds = new Set(
-      (command.attachments ?? queuedMessage.attachments).map((attachment) => attachment.id),
-    );
+    const keptAttachmentIds = new Set(reconciledAttachments.map((attachment) => attachment.id));
     const droppedAttachmentIds = queuedMessage.attachments
       .map((attachment) => attachment.id)
       .filter((id) => !keptAttachmentIds.has(id));
@@ -14638,6 +14656,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         } satisfies PendingOrchestrationEffectV2,
       ]);
     }
+    return clearedVoiceClipHold;
   });
 
   const subagentCount = (threadId: ThreadId) =>
@@ -14798,7 +14817,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ) {
       const projection = yield* loadProjectionForCommand(
         command,
-        ["runs", "attempts", "nodes", "providerThreads", "turnItems"],
+        ["runs", "attempts", "nodes", "providerThreads", "turnItems", "messages"],
         { turnItemTypes: ["command_execution"], turnItemRunId: command.runId },
       );
       const state = preparedRunState(command, projection);
@@ -14861,24 +14880,62 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         },
       });
       if (state.run.awaitingVoiceClipTranscription !== true) {
-        yield* emitEvent({
-          type: "run.updated",
-          threadId: command.threadId,
-          runId: state.run.id,
-          nodeId: state.rootNode.id,
-          providerInstanceId: state.run.providerInstanceId,
-          occurredAt: now,
-          payload: { ...state.run, status: "starting" },
-        });
-        yield* Ref.update(effects, (existing) => [
-          ...existing,
-          {
-            id: `effect:${command.commandId}:provider-turn.start:${state.run.id}`,
-            commandId: command.commandId,
+        const userMessage = projection.messages.find(
+          (candidate) => candidate.id === state.run.userMessageId,
+        );
+        if (userMessage !== undefined && hasFailedVoiceClips(userMessage.attachments)) {
+          yield* emitEvent({
+            type: "run-attempt.updated",
             threadId: command.threadId,
-            request: { type: "provider-turn.start", runId: state.run.id },
-          } satisfies PendingOrchestrationEffectV2,
-        ]);
+            runId: state.run.id,
+            nodeId: state.rootNode.id,
+            providerInstanceId: state.run.providerInstanceId,
+            occurredAt: now,
+            payload: { ...state.attempt, status: "failed", completedAt: now },
+          });
+          yield* emitEvent({
+            type: "node.updated",
+            threadId: command.threadId,
+            runId: state.run.id,
+            nodeId: state.rootNode.id,
+            providerInstanceId: state.run.providerInstanceId,
+            occurredAt: now,
+            payload: {
+              ...state.rootNode,
+              checkpointScopeId: checkpointScope.id,
+              status: "failed",
+              completedAt: now,
+            },
+          });
+          yield* emitEvent({
+            type: "run.updated",
+            threadId: command.threadId,
+            runId: state.run.id,
+            nodeId: state.rootNode.id,
+            providerInstanceId: state.run.providerInstanceId,
+            occurredAt: now,
+            payload: { ...state.run, status: "failed", completedAt: now },
+          });
+        } else {
+          yield* emitEvent({
+            type: "run.updated",
+            threadId: command.threadId,
+            runId: state.run.id,
+            nodeId: state.rootNode.id,
+            providerInstanceId: state.run.providerInstanceId,
+            occurredAt: now,
+            payload: { ...state.run, status: "starting" },
+          });
+          yield* Ref.update(effects, (existing) => [
+            ...existing,
+            {
+              id: `effect:${command.commandId}:provider-turn.start:${state.run.id}`,
+              commandId: command.commandId,
+              threadId: command.threadId,
+              request: { type: "provider-turn.start", runId: state.run.id },
+            } satisfies PendingOrchestrationEffectV2,
+          ]);
+        }
       }
     },
   );
@@ -14983,6 +15040,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const dispatchPreparedRunRetry = Effect.fn("Orchestrator.dispatchPreparedRunRetry")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "prepared-run.retry" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
     const retryStopped = yield* WorktreeSetupTracker.WorkspaceRetryStopped;
     if (yield* retryStopped) {
@@ -14994,7 +15052,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     const projection = yield* loadProjectionForCommand(
       command,
-      ["runs", "attempts", "nodes", "providerThreads", "turnItems"],
+      ["runs", "attempts", "nodes", "providerThreads", "turnItems", "messages"],
       {
         turnItemTypes: [
           "command_execution",
@@ -15094,6 +15152,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       type: "run.updated",
       payload: { ...state.run, status: "preparing", completedAt: null },
     });
+    const preparedUserMessage = projection.messages.find(
+      (candidate) => candidate.id === state.run.userMessageId,
+    );
+    if (
+      preparedUserMessage !== undefined &&
+      hasPendingVoiceClips(preparedUserMessage.attachments)
+    ) {
+      const allowAutoDownload = yield* CanAutoDownloadSpeechModel;
+      yield* Ref.update(effects, (existing) => [
+        ...existing,
+        pendingVoiceClipTranscribeEffect(
+          command.commandId,
+          command.threadId,
+          preparedUserMessage.id,
+          allowAutoDownload,
+        ),
+      ]);
+    }
     // Messages held by this preparation follow the run again. A later run's hold stays in place.
     const preparationOwnsQueue = latestExecutedRun(projection.runs)?.id === state.run.id;
     for (const run of projection.runs) {
@@ -15147,18 +15223,47 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       message.runId === null
         ? undefined
         : projection.runs.find((candidate) => candidate.id === message.runId);
+    if (run !== undefined && (run.status === "interrupted" || run.status === "cancelled")) {
+      return;
+    }
     const userTurnItem = projection.turnItems.find(
       (
         candidate,
       ): candidate is Extract<OrchestrationV2TurnItem, { readonly type: "user_message" }> =>
         candidate.type === "user_message" && candidate.messageId === message.id,
     );
+    const previouslyCompletedIds = new Set(
+      message.attachments.flatMap((attachment) =>
+        isVoiceClipAttachment(attachment) && attachment.transcription.status === "completed"
+          ? [attachment.id]
+          : [],
+      ),
+    );
+    const newlyCompletedIds = new Set(
+      updatedAttachments.flatMap((attachment) =>
+        isVoiceClipAttachment(attachment) &&
+        attachment.transcription.status === "completed" &&
+        !previouslyCompletedIds.has(attachment.id)
+          ? [attachment.id]
+          : [],
+      ),
+    );
     const stillPending = hasPendingVoiceClips(updatedAttachments);
     const anyFailed = hasFailedVoiceClips(updatedAttachments);
     const allCompleted = !stillPending && !anyFailed;
 
+    const alreadyHadCompletedClip =
+      previouslyCompletedIds.size > 0 &&
+      !isAttachmentOnlyBootstrapPrompt(message.text) &&
+      message.text.trim().length > 0;
     const finalizedText = allCompleted
-      ? composeVoiceClipMessageText(message.text, updatedAttachments, message.context)
+      ? composeVoiceClipMessageText(
+          message.text,
+          updatedAttachments,
+          message.context,
+          undefined,
+          alreadyHadCompletedClip ? newlyCompletedIds : undefined,
+        )
       : message.text;
     const messageUpdatedAt = allCompleted ? now : message.updatedAt;
 
@@ -15198,6 +15303,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         run !== undefined &&
         run.ordinal === 1 &&
         projection.thread.titleRenamed !== true &&
+        !hasTitleSetBeforeFirstMessage(projection.thread, "Voice") &&
         !isNativeMaintenanceCommand({ text: finalizedText, attachments: updatedAttachments })
       ) {
         const updatedThread: OrchestrationV2AppThread = {
@@ -15228,8 +15334,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ? undefined
             : projection.nodes.find((candidate) => candidate.id === run.rootNodeId);
         if (run.status === "preparing") {
-          const workspaceStillPreparing =
-            run.workspacePreparation !== undefined && rootNode?.checkpointScopeId === null;
+          const workspaceStillPreparing = rootNode?.checkpointScopeId === null;
           yield* emitEvent({
             type: "run.updated",
             threadId: command.threadId,
@@ -15280,6 +15385,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         run.rootNodeId === null
           ? undefined
           : projection.nodes.find((candidate) => candidate.id === run.rootNodeId);
+      if (rootNode?.checkpointScopeId === null) {
+        // Workspace preparation has not settled yet; clear the voice hold so prepared-run.release
+        // sees the failed voice clip and transitions the run to failed once setup finishes.
+        const { awaitingVoiceClipTranscription: _, ...released } = run;
+        yield* emitEvent({
+          type: "run.updated",
+          threadId: command.threadId,
+          runId: run.id,
+          ...(run.rootNodeId === null ? {} : { nodeId: run.rootNodeId }),
+          providerInstanceId: run.providerInstanceId,
+          occurredAt: now,
+          payload: released,
+        });
+        return;
+      }
       if (attempt !== undefined && (attempt.status === "pending" || attempt.status === "running")) {
         yield* emitEvent({
           type: "run-attempt.updated",
@@ -15338,17 +15458,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     const message = projection.messages.find((candidate) => candidate.id === command.messageId);
-    if (message === undefined || !hasFailedVoiceClips(message.attachments)) {
+    const run =
+      message === undefined || message.runId === null
+        ? undefined
+        : projection.runs.find((candidate) => candidate.id === message.runId);
+    const hasRetryableClip =
+      message !== undefined &&
+      (hasFailedVoiceClips(message.attachments) ||
+        (run !== undefined &&
+          (run.status === "failed" || run.status === "interrupted") &&
+          hasPendingVoiceClips(message.attachments)));
+    if (message === undefined || !hasRetryableClip) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
         cause: `Message ${command.messageId} has no failed voice clips to retry.`,
       });
     }
-    const run =
-      message.runId === null
+    const retryRootNode =
+      run === undefined || run.rootNodeId === null
         ? undefined
-        : projection.runs.find((candidate) => candidate.id === message.runId);
+        : projection.nodes.find((candidate) => candidate.id === run.rootNodeId);
+    if (
+      run !== undefined &&
+      (run.status === "failed" || run.status === "interrupted") &&
+      retryRootNode?.checkpointScopeId === null
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Run ${run.id} must finish workspace preparation before retrying voice clip transcription.`,
+      });
+    }
     if (
       run !== undefined &&
       projection.providerTurns.some((turn) => turn.runAttemptId === run.activeAttemptId)
@@ -15399,7 +15540,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const anotherRunActive =
       run !== undefined &&
       projection.runs.some((candidate) => candidate.id !== run.id && isActiveRun(candidate));
-    const retryAsQueued = run !== undefined && (run.status === "queued" || anotherRunActive);
+    const hasNewerRun =
+      run !== undefined && projection.runs.some((candidate) => candidate.ordinal > run.ordinal);
+    const retryAsQueued =
+      run !== undefined && (run.status === "queued" || anotherRunActive || hasNewerRun);
 
     if (userTurnItem !== undefined) {
       yield* emitEvent({
@@ -15443,7 +15587,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             item.runId === run.id &&
             (item.type === "run_interrupt_request" ||
               item.type === "run_interrupt_result" ||
-              (item.type === "error" && item.status === "failed"))
+              (item.type === "error" &&
+                item.status === "failed" &&
+                item.failure.code !== ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE))
           ) {
             yield* emitEvent({
               type: "turn-item.updated",
@@ -15497,7 +15643,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ? {
               ...run,
               status: "queued",
-              queueHeld: false,
+              queueHeld: run.status === "queued" ? run.queueHeld : false,
               queuePosition: run.status === "queued" ? run.queuePosition : nextQueuePosition,
               completedAt: null,
               awaitingVoiceClipTranscription: true as const,
@@ -16900,6 +17046,64 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
       }
       yield* stopRemainingWork();
+      if (run.awaitingVoiceClipTranscription === true) {
+        const { messages: runMessages, turnItems: runUserItems } = yield* loadProjectionForCommand(
+          command,
+          ["messages", "turnItems"],
+          {
+            messageIds: [run.userMessageId],
+            turnItemTypes: ["user_message"],
+            turnItemRunId: run.id,
+          },
+        );
+        const interruptedMessage = runMessages.find(
+          (candidate) => candidate.id === run.userMessageId,
+        );
+        if (
+          interruptedMessage !== undefined &&
+          hasPendingVoiceClips(interruptedMessage.attachments)
+        ) {
+          const failedAttachments = interruptedMessage.attachments.map((attachment) =>
+            isVoiceClipAttachment(attachment) && attachment.transcription.status === "pending"
+              ? {
+                  ...attachment,
+                  transcription: {
+                    status: "failed" as const,
+                    errorCode: "transcription_failed" as const,
+                  },
+                }
+              : attachment,
+          );
+          yield* emitEvent({
+            type: "message.updated",
+            threadId: command.threadId,
+            runId: run.id,
+            nodeId: rootNode.id,
+            providerInstanceId: run.providerInstanceId,
+            occurredAt: now,
+            payload: { ...interruptedMessage, attachments: failedAttachments },
+          });
+          const interruptedUserItem = runUserItems.find(
+            (candidate) =>
+              candidate.type === "user_message" && candidate.messageId === interruptedMessage.id,
+          );
+          if (interruptedUserItem !== undefined && interruptedUserItem.type === "user_message") {
+            yield* emitEvent({
+              type: "turn-item.updated",
+              threadId: command.threadId,
+              runId: run.id,
+              nodeId: rootNode.id,
+              providerInstanceId: run.providerInstanceId,
+              occurredAt: now,
+              payload: {
+                ...interruptedUserItem,
+                attachments: failedAttachments,
+                updatedAt: now,
+              },
+            });
+          }
+        }
+      }
       const scopeId = rootNode.checkpointScopeId;
       yield* Ref.update(effects, (existing) => [
         ...existing,
@@ -16916,7 +17120,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ]),
       ]);
       return {
-        effectTypes: ["provider-turn.start", "provider-turn.restart"],
+        effectTypes: ["provider-turn.start", "provider-turn.restart", "voice-clip.transcribe"],
         reason: `Run ${run.id} was interrupted before its provider turn started.`,
       } satisfies {
         readonly effectTypes: ReadonlyArray<OrchestrationEffectRequestV2["type"]>;
@@ -18892,6 +19096,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         readonly reason: string;
       };
       readonly updateDelegatedCompletionOnlyRunId?: RunId;
+      readonly clearedVoiceClipHold?: boolean;
     },
     OrchestratorV2Error
   > {
@@ -18911,6 +19116,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
       | undefined;
     let updateDelegatedCompletionOnlyRunId: RunId | undefined;
+    let clearedVoiceClipHold: boolean | undefined;
     switch (command.type) {
       case "thread.create": {
         yield* dispatchThreadCreate(command, events);
@@ -19141,6 +19347,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               "provider-turn.start",
               "provider-turn.restart",
               "provider-thread.rollback",
+              "voice-clip.transcribe",
             ],
             reason: "Thread deleted.",
           },
@@ -19269,7 +19476,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchPreparedRunFail(command, events);
         break;
       case "prepared-run.retry":
-        yield* dispatchPreparedRunRetry(command, events);
+        yield* dispatchPreparedRunRetry(command, events, effects);
         break;
       case "voice-clip.retry": {
         const thread = yield* refuseNativeSubagentMessage(command);
@@ -19500,7 +19707,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchQueuedRunCancel(command, events);
         break;
       case "queued-run.edit":
-        yield* dispatchQueuedRunEdit(command, events, effects);
+        clearedVoiceClipHold = yield* dispatchQueuedRunEdit(command, events, effects);
         break;
       case "run.output.submit":
         yield* dispatchRunOutputSubmit(command, events);
@@ -19583,6 +19790,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(updateDelegatedCompletionOnlyRunId === undefined
         ? {}
         : { updateDelegatedCompletionOnlyRunId }),
+      ...(clearedVoiceClipHold === true ? { clearedVoiceClipHold: true } : {}),
     };
   });
 
@@ -19940,7 +20148,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }),
       );
     }
-    if (command.type === "voice-clip.transcription.settle" || command.type === "queued-run.edit") {
+    if (
+      command.type === "voice-clip.transcription.settle" ||
+      (command.type === "queued-run.edit" && plan.clearedVoiceClipHold === true)
+    ) {
       const releasedQueuedRun = committed.storedEvents.find(
         (
           stored,

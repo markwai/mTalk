@@ -33,6 +33,7 @@ import * as ServerConfig from "../config.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as AttachmentClaims from "./AttachmentClaims.ts";
 import { sanitizeIncomingVoiceClipAttachments } from "../mtalk/voice/sanitizeAttachments.ts";
+import { CanAutoDownloadSpeechModel } from "./CommandPolicy.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as EventSink from "./EventSink.ts";
 import { withoutGuestAttribution } from "./GuestShareDecider.ts";
@@ -437,6 +438,7 @@ const make = Effect.gen(function* () {
           runtimeMode: input.runtimeMode,
           interactionMode: input.interactionMode,
         }),
+        Effect.provideService(CanAutoDownloadSpeechModel, true),
         Effect.mapError((error): { readonly message: string } => error),
       );
     const runOf = threads.getThreadRecords(threadId, ["runs"]).pipe(

@@ -232,7 +232,15 @@ const make = Effect.gen(function* () {
         .pipe(
           Effect.map((result) => ({ ok: true as const, ...result })),
           Effect.catch((error) =>
-            Effect.succeed({ ok: false as const, errorCode: mapSpeechErrorToCode(error) }),
+            error._tag === "SpeechBusyError"
+              ? Effect.fail(
+                  new VoiceClipTranscriberError({
+                    threadId: input.threadId,
+                    messageId: input.messageId,
+                    cause: error,
+                  }),
+                )
+              : Effect.succeed({ ok: false as const, errorCode: mapSpeechErrorToCode(error) }),
           ),
         );
 

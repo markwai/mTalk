@@ -1337,7 +1337,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   statusLabel={voicePresentation.statusLabel}
                   rawAudio={recordAsAttachment}
                   voiceClip={voiceRecordingMode === "voice-clip"}
-                  isAvailable={voiceInput.isAvailable}
+                  isAvailable={voiceInput.isAvailable || voiceClipMode}
                   disabled={isSubmissionLocked || voiceInput.busyElsewhere}
                   onStart={startVoiceInput}
                   onStop={voiceInput.stop}

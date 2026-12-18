@@ -561,3 +561,144 @@ it.effect(
       }).pipe(Effect.provide(testLayer));
     }),
 );
+
+it.effect(
+  "allows editing a queued voice-clip run while pending and marks pending clips failed on Stop",
+  () =>
+    Effect.gen(function* () {
+      const speechLayer = makeFakeSpeechLayer(() =>
+        Effect.succeed({
+          text: "transcribed note",
+          modelId: "handy-computer/parakeet-unified-en-0.6b-gguf",
+        }),
+      );
+
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const adapter = makeCapturingCodexAdapter(capturedTurns, {
+        response: "Done.",
+        modelSelection,
+      });
+      const baseRuntime = ProviderReplayHarness.layerWithRegistry(
+        { name: "voice-clip-edit-stop" },
+        ProviderAdapterRegistry.layerFromAdapters([adapter]),
+        {
+          databaseLayer: SqlitePersistence.layerMemory,
+          runEffectWorker: false,
+        },
+      );
+      const sharedConfig = ServerConfig.layerTest(process.cwd(), {
+        prefix: "t3-voice-clip-edit-stop-",
+      });
+      const testLayer = Layer.fresh(VoiceClipTranscriber.layer).pipe(
+        Layer.provideMerge(baseRuntime),
+        Layer.provideMerge(sharedConfig),
+        Layer.provideMerge(ServerSettings.layerTest()),
+        Layer.provideMerge(speechLayer),
+        Layer.provideMerge(NodeServices.layer),
+      );
+
+      yield* Effect.gen(function* () {
+        const threads = yield* ThreadManagementService.ThreadManagementService;
+        const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+
+        const threadId = ThreadId.make("thread:voice-clip-edit-stop");
+        yield* threads.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("command:voice-clip-edit-stop:create"),
+          threadId,
+          projectId: ProjectId.make("project:test"),
+          title: "Edit & stop thread",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+        });
+
+        const wav = encodeSpeechWav({ s16le: new Uint8Array(6400) });
+        const clip1Id = createAttachmentId(threadId, "wav");
+        assert.isNotNull(clip1Id);
+        const clip1: ChatAttachment = {
+          type: "file",
+          id: ChatAttachmentId.make(clip1Id!),
+          name: "recording-1700000000010.wav",
+          mimeType: "audio/wav",
+          sizeBytes: wav.byteLength,
+          transcription: { status: "pending" },
+        };
+
+        const msg1Id = MessageId.make("message:voice-clip-edit-stop-1");
+        yield* threads.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("command:voice-clip-edit-stop:send1"),
+          threadId,
+          messageId: msg1Id,
+          text: ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+          attachments: [clip1],
+          modelSelection,
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+
+        const clip2Id = createAttachmentId(threadId, "wav");
+        assert.isNotNull(clip2Id);
+        const clip2: ChatAttachment = {
+          type: "file",
+          id: ChatAttachmentId.make(clip2Id!),
+          name: "recording-1700000000011.wav",
+          mimeType: "audio/wav",
+          sizeBytes: wav.byteLength,
+          transcription: { status: "pending" },
+        };
+        const msg2Id = MessageId.make("message:voice-clip-edit-stop-2");
+        yield* threads.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("command:voice-clip-edit-stop:send2"),
+          threadId,
+          messageId: msg2Id,
+          text: ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+          attachments: [clip2],
+          modelSelection,
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+
+        const beforeEdit = yield* projectionStore.getThreadRecords(threadId, ["runs"]);
+        const run1 = beforeEdit.runs.find((r) => r.userMessageId === msg1Id)!;
+        const run2 = beforeEdit.runs.find((r) => r.userMessageId === msg2Id)!;
+
+        yield* threads.dispatch({
+          type: "queued-run.edit",
+          commandId: CommandId.make("command:voice-clip-edit-stop:edit2"),
+          threadId,
+          runId: run2.id,
+          text: "extra context",
+          attachments: [{ ...clip2, transcription: { status: "completed", transcript: "forged" } }],
+        });
+        const afterEdit = yield* projectionStore.getThreadRecords(threadId, ["messages"]);
+        const editedClip = afterEdit.messages.find((m) => m.id === msg2Id)?.attachments[0];
+        assert.isTrue(editedClip?.type === "file" && "transcription" in editedClip);
+        if (editedClip?.type === "file" && "transcription" in editedClip) {
+          assert.strictEqual(editedClip.transcription?.status, "pending");
+        }
+
+        yield* threads.dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make("command:voice-clip-edit-stop:stop1"),
+          threadId,
+          runId: run1.id,
+        });
+        const afterStop = yield* projectionStore.getThreadRecords(threadId, ["runs", "messages"]);
+        assert.strictEqual(afterStop.runs.find((r) => r.id === run1.id)?.status, "interrupted");
+        const stoppedClip = afterStop.messages.find((m) => m.id === msg1Id)?.attachments[0];
+        assert.isTrue(stoppedClip?.type === "file" && "transcription" in stoppedClip);
+        if (stoppedClip?.type === "file" && "transcription" in stoppedClip) {
+          assert.strictEqual(stoppedClip.transcription?.status, "failed");
+        }
+      }).pipe(Effect.provide(testLayer));
+    }),
+);

@@ -408,11 +408,16 @@ export function composeVoiceClipMessageText(
   attachments: ReadonlyArray<ChatAttachment>,
   context?: OrchestrationMessageContext,
   maxChars: number = PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+  onlyAttachmentIds?: ReadonlySet<string>,
 ): string {
   const transcriptByAttachmentId = new Map<string, string>();
   const orderedAttachmentIds: Array<string> = [];
   for (const attachment of attachments) {
-    if (!isVoiceClipAttachment(attachment) || attachment.transcription.status !== "completed") {
+    if (
+      !isVoiceClipAttachment(attachment) ||
+      attachment.transcription.status !== "completed" ||
+      (onlyAttachmentIds !== undefined && !onlyAttachmentIds.has(attachment.id))
+    ) {
       continue;
     }
     const text = attachment.transcription.transcript?.trim() ?? "";

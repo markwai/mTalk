@@ -1152,10 +1152,7 @@ export function useThreadComposerState(input: {
     const messageId = MessageId.make(metadata.messageId);
     onWillEnqueue?.();
     clearThreadComposerError(threadKey);
-    const transcribeVoiceClips =
-      appAtomRegistry.get(voiceRecordingModeAtom) === "voice-clip" &&
-      selectedEnvironmentRuntime?.serverConfig?.environment.capabilities?.voiceClipTranscription ===
-        true;
+    const transcribeVoiceClips = appAtomRegistry.get(voiceRecordingModeAtom) === "voice-clip";
     const enqueuePromise = enqueueThreadOutboxMessage({
       environmentId: selectedThreadShell.environmentId,
       threadId: selectedThreadShell.id,

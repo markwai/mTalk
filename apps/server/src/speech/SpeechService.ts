@@ -1053,7 +1053,15 @@ const make = Effect.gen(function* () {
     while (!closing) {
       if (activeOperation) {
         const pending = activeOperation;
-        yield* Effect.promise(() => pending);
+        yield* Effect.callback<void>((resume) => {
+          let active = true;
+          void pending.finally(() => {
+            if (active) resume(Effect.void);
+          });
+          return Effect.sync(() => {
+            active = false;
+          });
+        });
         continue;
       }
       if (downloading) {
@@ -1072,6 +1080,9 @@ const make = Effect.gen(function* () {
     const encoding = input.encoding ?? "pcm16";
     let attempts = 0;
     while (attempts < 12) {
+      if (closing) {
+        return yield* new SpeechBusyError({ operation: "voice clip transcription" });
+      }
       attempts += 1;
       const settings = yield* readSettings("voice clip transcription");
       const definition = selectedModel(settings);

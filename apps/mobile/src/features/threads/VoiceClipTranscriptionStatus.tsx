@@ -44,17 +44,29 @@ export function VoiceClipTranscriptionStatus(props: {
   const [retrying, setRetrying] = useState(false);
   const isPending = props.transcription.status === "pending";
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls environment speech model download status while voice clip transcription is pending
+  const isDownloadingModel =
+    isPending &&
+    modelsResult._tag === "Success" &&
+    (modelsResult.value?.models ?? []).some(
+      (model) => model.state === "downloading" || model.state === "verifying",
+    );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- checks model download status once on pending start and polls only while a download is active
   useEffect(() => {
     if (!isPending) return;
     refreshModels();
+  }, [isPending, refreshModels]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes download percentage while a model download is actively running
+  useEffect(() => {
+    if (!isDownloadingModel) return;
     const timer = setInterval(() => {
       refreshModels();
-    }, 1000);
+    }, 1500);
     return () => {
       clearInterval(timer);
     };
-  }, [isPending, refreshModels]);
+  }, [isDownloadingModel, refreshModels]);
 
   if (props.transcription.status === "completed") {
     return null;

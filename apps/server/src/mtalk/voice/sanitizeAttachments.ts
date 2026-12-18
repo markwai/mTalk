@@ -1,8 +1,4 @@
-import {
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  type ChatAttachment,
-  type VoiceClipTranscription,
-} from "@t3tools/contracts";
+import type { ChatAttachment, VoiceClipTranscription } from "@t3tools/contracts";
 import { isVoiceClipAttachment, voiceMessageDuration } from "@t3tools/shared/speech";
 
 function stripTranscription(attachment: ChatAttachment): ChatAttachment {
@@ -15,7 +11,6 @@ function isEligiblePendingVoiceClip(attachment: ChatAttachment): boolean {
   return (
     isVoiceClipAttachment(attachment) &&
     attachment.transcription.status === "pending" &&
-    attachment.sizeBytes <= PROVIDER_SEND_TURN_MAX_FILE_BYTES &&
     voiceMessageDuration(attachment) !== null
   );
 }
