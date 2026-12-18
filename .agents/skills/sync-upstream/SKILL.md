@@ -1,6 +1,6 @@
 ---
 name: sync-upstream
-description: Use for “sync upstream”, catching mTalk up to T3 Code (pingdotgg/t3code), planning or resuming a sync, or checking how far behind the fork is. Delegate the detailed work and get approval before merging locally.
+description: Use for “sync upstream”, catching Velo up to T3 Code (pingdotgg/t3code), planning or resuming a sync, or checking how far behind the fork is. Delegate the detailed work and get approval before merging locally.
 ---
 
 # Sync the fork with upstream
@@ -34,9 +34,9 @@ runner resolves a conflict automatically when the fork side equals the map-appli
 then reapplies the map to cleanly merged upstream files. Preserve protected wire IDs and explicit
 references to a separate T3 Code install.
 
-In mTalk, call `orchestrator_capabilities` before the first `delegate_task`. For each task use
+In Velo, call `orchestrator_capabilities` before the first `delegate_task`. For each task use
 a fresh `clientRequestId`, the project model in `target` and effort in `target.options`.
-Follow `next` without polling. Outside mTalk, use the available sub-agent mechanism under
+Follow `next` without polling. Outside Velo, use the available sub-agent mechanism under
 project rules. If delegation is unavailable, disclose the limitation and follow the runtime's
 fallback rules. Never present a self-review as independent.
 
@@ -70,7 +70,7 @@ to the actual changes.
 
 > Should I prepare and verify these 12 upstream changes on a separate branch?
 >
-> 1. Bring in the reconnect fixes and keep mTalk’s updater and privacy protections.
+> 1. Bring in the reconnect fixes and keep Velo’s updater and privacy protections.
 > 2. Keep suggested replies off unless you enabled them. They use an extra model request
 >    to draft a follow-up you can edit. Nothing is sent automatically.
 > 3. Resolve conflicts, run tests and get an independent review. I'll report back before

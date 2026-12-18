@@ -13,7 +13,7 @@ home to cover first run. Pass flags to the runner directly. Use the same home an
 each shell. Pair only the test client and keep credentials out of evidence.
 
 ```sh
-H="$PWD/.mtalk/first-run"
+H="$PWD/.velo/first-run"
 version=$(node -p 'require("./package.json").engines.node')
 fnm exec --using="$version" env T3CODE_DEV_SEED=0 T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD=0 \
   node scripts/dev-runner.ts dev --home-dir "$H"
@@ -29,7 +29,7 @@ The latter uses the open thread's project or the first project from a draft.
 
 ## Walk the workflows
 
-- Verify mTalk branding at pairing and first run. Add a small local Git project inside the test
+- Verify Velo branding at pairing and first run. Add a small local Git project inside the test
   home. Confirm that `showcase` streams thinking, a plan, tool calls, approval and Markdown.
   Approve, wait for completion and send a follow-up. Open the command palette and every Settings
   section. Check for errors and leftover upstream branding.

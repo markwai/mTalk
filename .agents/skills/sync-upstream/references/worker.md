@@ -77,7 +77,7 @@ highlights, potential losses and open choices. Keep these details in the artifac
 - Inspect incoming features for overlap or dependencies on stripped code. List excluded changes,
   skipped commits and anything superseded or dropped. Verify equivalent behavior before retiring
   a fork edit. Include the date and source for each relevant prior decision.
-- Preserve mTalk identity, local state, updater, privacy and direct remote access. Exclude Clerk,
+- Preserve Velo identity, local state, updater, privacy and direct remote access. Exclude Clerk,
   Connect relay, telemetry, remote cache and stripped apps. Respect saved settings, Fleet's local
   switch and managed restrictions. Keep suggested replies and automatic Claude in Chrome access
   opt-in under the recorded decisions.
@@ -151,12 +151,12 @@ If code changes mid-run, repeat affected checks on the final revision.
   file both sides changed (pair renamed paths from the `-M --name-status` lists, so a fork-edited
   file upstream renamed is included), compare each side's added lines against the merged file,
   restore real losses on upstream's code, and confirm fork-added tests still exist (port them if
-  upstream rewrote the test file). Keep mTalk's `0.0.1` package versions; don't adopt upstream's
+  upstream rewrote the test file). Keep Velo's `0.0.1` package versions; don't adopt upstream's
   release version bumps.
 - Require `vp run check:mtalk`. Run `vp run check:changed` plus project checks for touched packages,
   translations and affected builds. The changed-file selector can compare against upstream and
   miss relevant tests.
-- For a full sync, run `vp run test` across the workspace. mTalk has no CI covering this merge.
+- For a full sync, run `vp run test` across the workspace. Velo has no CI covering this merge.
   Run every test beside a conflict and the command-line "Still works when" checks. Reconcile
   coverage explicitly if a run stopped early. Retry failing browser files in isolation.
 - Compare failures against the **pre-sync fork SHA** in a separate clean baseline checkout, using

@@ -345,7 +345,7 @@ function main() {
       dateStr,
       remainingConflicts.map((file) => ({
         id: `conflict:${upstreamHead.slice(0, 10)}:${file}`,
-        summary: `Resolve content conflict in \`${file}\` while preserving mTalk fork invariants.`,
+        summary: `Resolve content conflict in \`${file}\` while preserving Velo fork invariants.`,
       })),
     );
     console.error(
