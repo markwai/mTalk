@@ -43,10 +43,10 @@ function WelcomeRouteView() {
   const hydrationStatus = useClientSettingsHydrationStatus();
   const onboardingCompletedAt = useClientSettings((settings) => settings.onboardingCompletedAt);
   const [alreadyOnboardedAtEntry, setAlreadyOnboardedAtEntry] = useState<boolean | null>(null);
-  if (!reviewProjects && alreadyOnboardedAtEntry === null && hydrationStatus !== "pending") {
+  if (alreadyOnboardedAtEntry === null && hydrationStatus !== "pending") {
     setAlreadyOnboardedAtEntry(onboardingCompletedAt !== null);
   }
-  const waitingForSettings = !reviewProjects && alreadyOnboardedAtEntry === null;
+  const waitingForSettings = alreadyOnboardedAtEntry === null;
   // Trust the id only once the catalog has it.
   const waitingForCatalog =
     !isReady && (resumeEnvironmentId !== undefined || primaryEnvironmentId === null);
@@ -76,6 +76,7 @@ function WelcomeRouteView() {
       setupInstanceId={setupForEnvironment}
       veloMode={veloMode}
       allowAutoSkip={allowAutoSkip}
+      markPostOnboardingOnComplete={alreadyOnboardedAtEntry === false}
       onCancel={
         reviewProjects
           ? () => void navigate({ to: "/settings/projects", replace: true })

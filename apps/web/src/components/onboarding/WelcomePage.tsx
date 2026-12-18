@@ -132,6 +132,7 @@ export function WelcomePage({
   setupInstanceId,
   veloMode,
   allowAutoSkip = false,
+  markPostOnboardingOnComplete = veloMode === "firstRun",
 }: {
   readonly environmentId: EnvironmentId;
   readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
@@ -142,6 +143,7 @@ export function WelcomePage({
   readonly setupInstanceId?: ProviderInstanceId | undefined;
   readonly veloMode?: VeloWelcomeMode | undefined;
   readonly allowAutoSkip?: boolean | undefined;
+  readonly markPostOnboardingOnComplete?: boolean | undefined;
 }) {
   const { environments } = useEnvironments();
   const gt = useGT();
@@ -213,7 +215,7 @@ export function WelcomePage({
           toastManager.close(completionErrorToastIdRef.current);
           completionErrorToastIdRef.current = null;
         }
-        if (veloMode === "firstRun") {
+        if (markPostOnboardingOnComplete) {
           markPostOnboardingCardEligible();
         }
         // Release before onDone so its own navigation is not blocked.
