@@ -390,7 +390,7 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
       });
     }
     const text = NodeFS.readFileSync(full, "utf8");
-    if (applyBrandToText(text) !== text) {
+    if (applyBrandToText(text, rel) !== text) {
       violations.push({
         rule: "brand-map-not-idempotent",
         file: rel,

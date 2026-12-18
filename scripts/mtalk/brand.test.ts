@@ -17,10 +17,24 @@ it("applies the brand map idempotently while preserving protected identifiers", 
   expect(branded).toBe(
     "Velo and Velo are Velo's upstream names. Velo runs beside a T3 Code install at ~/.t3. " +
       "The peer id is t3code-peer-link and the repo is github.com/markwai/mTalk. " +
-      "Open pages in Velo's browser and set it up on this host. Send feedback about Velo to the Velo team. " +
-      "Install this version as the `velo` command. Remove velo from this machine: the launcher.",
+      "Open pages in T3's browser and set it up on this host. Send feedback about Velo to the T3 team. " +
+      "Install this version as the `t3` command. Remove t3 from this machine: the launcher.",
   );
   expect(applyBrandToText(branded)).toBe(branded);
+});
+
+it("scopes CLI copy replacements without changing identifiers or URLs", () => {
+  const source =
+    "Run `t3 up`, install t3@1.2.3, or run npx t3 serve, and use ~/.t3/userdata. T3's browser is ready. " +
+    'T3 Connect stays available. Command.make("t3") and t3_feedback remain stable.';
+  expect(applyBrandToText(source, "apps/server/src/cli/up.ts")).toBe(
+    "Run `velo up`, install velo@1.2.3, or run npx t3 serve, and use ~/.t3/userdata. Velo's browser is ready. " +
+      'T3 Connect stays available. Command.make("t3") and t3_feedback remain stable.',
+  );
+  expect(applyBrandToText(source, "apps/server/src/other.ts")).toBe(
+    "Run `t3 up`, install t3@1.2.3, or run npx t3 serve, and use ~/.t3/userdata. T3's browser is ready. " +
+      'T3 Connect stays available. Command.make("t3") and t3_feedback remain stable.',
+  );
 });
 
 it("recognizes a fork conflict whose only change is the brand map", () => {

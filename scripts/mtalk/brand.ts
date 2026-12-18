@@ -14,29 +14,68 @@ export const BRAND_MAP = {
   replacements: [
     { from: "T3-Code", to: "Velo" },
     { from: "T3 Code", to: "Velo" },
-    {
-      from: "Open pages in T3's browser and set it up on this host.",
-      to: "Open pages in Velo's browser and set it up on this host.",
-    },
-    {
-      from: "Send feedback about Velo to the T3 team.",
-      to: "Send feedback about Velo to the Velo team.",
-    },
-    {
-      from: "Install this version as the `t3` command.",
-      to: "Install this version as the `velo` command.",
-    },
-    {
-      from: "Remove t3 from this machine:",
-      to: "Remove velo from this machine:",
-    },
     { from: "mTalk", to: "Velo" },
+  ],
+  pathReplacements: [
+    {
+      path: /^(?:apps\/server\/src\/cli\/(?!.*\.test\.ts$)|apps\/server\/src\/binCli\.ts$)/,
+      replacements: [
+        // Lowercase t3 is the upstream CLI spelling in prose and command examples. Keep
+        // identifiers, URLs and ~/.t3 paths unchanged by requiring command punctuation after it.
+        { from: /\bt3(?=\s|@|`)/g, to: "velo" },
+        { from: "\\`t3\\`", to: "\\`velo\\`" },
+        { from: "T3's browser", to: "Velo's browser" },
+        { from: "T3 server", to: "Velo server" },
+        { from: "T3 home", to: "Velo home" },
+        { from: "T3 CLI", to: "Velo CLI" },
+        { from: "Start T3", to: "Start Velo" },
+        { from: "this t3", to: "this Velo" },
+        { from: "downloading t3", to: "downloading Velo" },
+        { from: "Could not install t3", to: "Could not install Velo" },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/feedback\/FeedbackReport\.ts$/,
+      replacements: [
+        {
+          from: "T3 tool name, `t3` command",
+          to: "Velo tool name, `velo` command",
+        },
+      ],
+    },
+    {
+      path: /^docs\/user\/cli\.md$/,
+      beforeProtection: true,
+      replacements: [
+        {
+          from: "See [Install Velo](./install.md#command-line) for installation (`curl -fsSL https://t3.codes/install.sh | sh`, `irm https://t3.codes/install.ps1 | iex`, or `npx t3@latest`).",
+          to: "See [Install Velo](./install.md#command-line) for installation instructions.",
+        },
+        {
+          from: "(keeps ~/.t3/userdata and service.env)",
+          to: "(keeps ~/.velo/userdata and service.env, while older installs keep their existing folder)",
+        },
+      ],
+    },
+    {
+      path: /^docs\/user\/cli\.md$/,
+      replacements: [
+        { from: /\bt3(?=\s|@|`)/g, to: "velo" },
+        { from: "T3 triage", to: "Velo triage" },
+      ],
+    },
   ],
   protectedPatterns: [
     /\bt3code-peer-link\b/gi,
     /~\/\.t3(?:\/[A-Za-z0-9._-]+)*/g,
+    /\.t3\b/g,
+    /runtime\/versions\/<version>\/t3\b/g,
     /\bmigrate:t3\b/gi,
     /\bT3CODE_[A-Z0-9_]+\b/g,
+    // npm package invocations remain upstream package names even when they appear in a CLI hint.
+    /\b(?:npx|bunx) t3(?=\s|@|`)/g,
+    /\bpnpm dlx t3(?=\s|@|`)/g,
+    /`t3@\$\{channel\}`/g,
     // T3Code without a space is used by upstream protocol, bundle and native-module identifiers.
     /T3Code[A-Za-z0-9_-]*\b/gi,
     // Antigravity's MCP server identifier is an upstream protocol name, not product copy.
@@ -86,9 +125,24 @@ export function isBrandPath(relativePath: string): boolean {
 }
 
 /** Apply product copy replacements while preserving fork and upstream wire identifiers. */
-export function applyBrandToText(text: string): string {
+export function applyBrandToText(text: string, relativePath?: string): string {
   const protectedValues: string[] = [];
   let output = text;
+  const pathRules =
+    relativePath === undefined
+      ? []
+      : BRAND_MAP.pathReplacements.filter((rule) => rule.path.test(relativePath));
+  const applyReplacement = (
+    value: string,
+    replacement: { readonly from: string | RegExp; readonly to: string },
+  ) =>
+    typeof replacement.from === "string"
+      ? value.replaceAll(replacement.from, replacement.to)
+      : value.replace(replacement.from, replacement.to);
+  for (const rule of pathRules) {
+    if (!("beforeProtection" in rule) || !rule.beforeProtection) continue;
+    for (const replacement of rule.replacements) output = applyReplacement(output, replacement);
+  }
   for (const pattern of BRAND_MAP.protectedPatterns) {
     output = output.replace(pattern, (match) => {
       const token = `\u0000VELO_BRAND_PROTECTED_${protectedValues.length}\u0000`;
@@ -98,6 +152,12 @@ export function applyBrandToText(text: string): string {
   }
   for (const replacement of BRAND_MAP.replacements) {
     output = output.replaceAll(replacement.from, replacement.to);
+  }
+  for (const rule of pathRules) {
+    if ("beforeProtection" in rule && rule.beforeProtection) continue;
+    for (const replacement of rule.replacements) {
+      output = applyReplacement(output, replacement);
+    }
   }
   return output.replace(/\u0000VELO_BRAND_PROTECTED_(\d+)\u0000/g, (_, index: string) => {
     return protectedValues[Number(index)] ?? "";
@@ -110,7 +170,7 @@ export function isBrandOnlyChange(
   baseContent: string,
   forkContent: string,
 ): boolean {
-  return isBrandPath(relativePath) && applyBrandToText(baseContent) === forkContent;
+  return isBrandPath(relativePath) && applyBrandToText(baseContent, relativePath) === forkContent;
 }
 
 function filesInPath(path: string): ReadonlyArray<string> {
@@ -145,7 +205,7 @@ export function applyBrandToPaths(rootDir: string, paths: ReadonlyArray<string>)
       const relative = NodePath.relative(rootDir, file).replaceAll(NodePath.sep, "/");
       if (!isBrandPath(relative)) continue;
       const before = NodeFS.readFileSync(file, "utf8");
-      const after = applyBrandToText(before);
+      const after = applyBrandToText(before, relative);
       if (after === before) continue;
       NodeFS.writeFileSync(file, after, "utf8");
       changed.push(relative);
