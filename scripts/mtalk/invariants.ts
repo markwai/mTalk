@@ -87,9 +87,9 @@ const IDENTITY_CHECKS: ReadonlyArray<{
   {
     file: "scripts/mtalk/mobile-identity.ts",
     mustContain: new RegExp(
-      `production: identity\\("${BRAND_MAP.productName}", "mtalk", "com\\.markwai\\.mtalk"`,
+      `production: identity\\("${BRAND_MAP.productName}", "velo", "com\\.markwai\\.velo", \\["mtalk"\\]\\)`,
     ),
-    label: `Mobile production app must be ${BRAND_MAP.productName}, scheme mtalk, bundle ID com.markwai.mtalk`,
+    label: `Mobile production app must be ${BRAND_MAP.productName}, scheme velo (still answering mtalk), bundle ID com.markwai.velo`,
   },
   {
     file: "apps/mobile/app.config.ts",

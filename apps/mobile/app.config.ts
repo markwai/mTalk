@@ -72,21 +72,21 @@ const RELEASE_ASSETS = {
 const VARIANT_CONFIG = {
   development: {
     appName: MOBILE_IDENTITY.development.appName,
-    scheme: MOBILE_IDENTITY.development.scheme,
+    schemes: MOBILE_IDENTITY.development.schemes,
     iosBundleIdentifier: MOBILE_IDENTITY.development.bundleId,
     androidPackage: MOBILE_IDENTITY.development.bundleId,
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
     appName: MOBILE_IDENTITY.preview.appName,
-    scheme: MOBILE_IDENTITY.preview.scheme,
+    schemes: MOBILE_IDENTITY.preview.schemes,
     iosBundleIdentifier: MOBILE_IDENTITY.preview.bundleId,
     androidPackage: MOBILE_IDENTITY.preview.bundleId,
     assets: PREVIEW_ASSETS,
   },
   production: {
     appName: MOBILE_IDENTITY.production.appName,
-    scheme: MOBILE_IDENTITY.production.scheme,
+    schemes: MOBILE_IDENTITY.production.schemes,
     iosBundleIdentifier: MOBILE_IDENTITY.production.bundleId,
     androidPackage: MOBILE_IDENTITY.production.bundleId,
     assets: RELEASE_ASSETS,
@@ -231,10 +231,15 @@ const microphonePermission =
 
 const config: ExpoConfig = {
   name: variant.appName,
-  slug: "mtalk",
+  slug: "velo",
   platforms: ["ios", "android"],
-  scheme: variant.scheme,
-  version: repoEnv.MTALK_MOBILE_VERSION ?? repoEnv.T3CODE_MOBILE_VERSION ?? "0.0.1",
+  // The first scheme is the one Expo builds links with; the rest are also registered.
+  scheme: [...variant.schemes],
+  version:
+    repoEnv.VELO_MOBILE_VERSION ??
+    repoEnv.MTALK_MOBILE_VERSION ??
+    repoEnv.T3CODE_MOBILE_VERSION ??
+    "0.0.1",
   runtimeVersion: {
     policy: runtimeVersionPolicy,
   },
@@ -253,6 +258,32 @@ const config: ExpoConfig = {
     bundleIdentifier: iosBundleIdentifier,
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
+    },
+    // App Store Connect wants every "required reason" API an app calls declared. These are the
+    // ones React Native and Expo's modules use. Nothing is tracked, and no data is collected: the
+    // app only talks to servers its user runs.
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: [],
+      NSPrivacyAccessedAPITypes: [
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp",
+          NSPrivacyAccessedAPITypeReasons: ["C617.1", "0A2A.1", "3B52.1"],
+        },
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults",
+          NSPrivacyAccessedAPITypeReasons: ["CA92.1"],
+        },
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategorySystemBootTime",
+          NSPrivacyAccessedAPITypeReasons: ["35F9.1"],
+        },
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryDiskSpace",
+          NSPrivacyAccessedAPITypeReasons: ["E174.1", "85F4.1"],
+        },
+      ],
     },
     infoPlist: {
       UISupportedInterfaceOrientations: [

@@ -5,9 +5,9 @@
   "main": "index.ts",
   "scripts": {
     "dev": "expo start",
-    "dev:client": "APP_VARIANT=development expo start --dev-client --scheme mtalk-dev --lan",
-    "dev:client:reset": "APP_VARIANT=development expo start --dev-client --scheme mtalk-dev --clear --lan",
-    "dev:client:preview-env": "APP_VARIANT=development expo start --dev-client --scheme mtalk-dev --lan --port 0",
+    "dev:client": "APP_VARIANT=development expo start --dev-client --scheme velo-dev --lan",
+    "dev:client:reset": "APP_VARIANT=development expo start --dev-client --scheme velo-dev --clear --lan",
+    "dev:client:preview-env": "APP_VARIANT=development expo start --dev-client --scheme velo-dev --lan --port 0",
     "dev:client:preview": "eas env:exec preview 'EXPO_NO_DOTENV=1 APP_VARIANT=preview expo start --dev-client --scheme t3code-preview --lan'",
     "i18n:generate": "gt generate",
     "parakeet:harness": "node scripts/parakeet-harness.mts",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Allocate a monotonic iOS build number for the local mTalk checkout."""
+"""Allocate a monotonic iOS build number for the local Velo checkout."""
 
 from __future__ import annotations
 
