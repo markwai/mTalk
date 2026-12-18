@@ -12874,6 +12874,7 @@
   "9b69b797e414b981": ["No se pudo iniciar sesión en ", ["agent"], "."],
   "4591b4cd227d043e": "Instalado · a continuación",
   "0275eb1124b6ad4a": "A continuación",
+  "d0caa7169b51dbf7": "Installed · Needs sign-in",
   "8eacea665a81477b": "Sin configurar",
   "2fd5c6bab62300f4": "Actualizar",
   "c1e424b1544bf550": "Detalles",
@@ -12904,6 +12905,11 @@
     "Termina de iniciar sesión en ",
     ["host"],
     ". Esta página se actualiza cuando termines."
+  ],
+  "726bb4d8644922a6": [
+    "This opens ",
+    ["host"],
+    " in a new tab. Sign in, copy the code it shows, then paste it below."
   ],
   "2cf71d200399706e": [
     "Esto abre ",

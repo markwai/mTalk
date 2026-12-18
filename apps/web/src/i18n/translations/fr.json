@@ -12958,6 +12958,7 @@
   "9b69b797e414b981": ["Impossible de lancer la connexion à ", ["agent"], "."],
   "4591b4cd227d043e": "Installé · ensuite",
   "0275eb1124b6ad4a": "Ensuite",
+  "d0caa7169b51dbf7": "Installed · Needs sign-in",
   "8eacea665a81477b": "Non configuré",
   "2fd5c6bab62300f4": "Mettre à jour",
   "c1e424b1544bf550": "Détails",
@@ -12988,6 +12989,11 @@
     "Terminez la connexion sur ",
     ["host"],
     ". Cette page se met à jour une fois terminé."
+  ],
+  "726bb4d8644922a6": [
+    "This opens ",
+    ["host"],
+    " in a new tab. Sign in, copy the code it shows, then paste it below."
   ],
   "2cf71d200399706e": [
     "Ceci ouvre ",

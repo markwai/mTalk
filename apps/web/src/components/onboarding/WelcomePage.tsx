@@ -831,6 +831,7 @@ function AgentsSection({
                   ? gt`Free with a personal Google account`
                   : undefined
               }
+              streamlined={streamlined}
               onInteract={onInteract}
             />
           ))}
