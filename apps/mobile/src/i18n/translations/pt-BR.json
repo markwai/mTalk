@@ -3143,6 +3143,7 @@
   "22aa380db6f12f31": "Salvar com segurança",
   "3dc0cbed875782b8": "Valor",
   "11635de46626cc0f": "Recusar",
+  "40a7e6fe2f6fce24": "Feedback para a equipe do T3",
   "840a2c62208b6191": "Incluir a conversa",
   "acb2dde56f6e0bf1": "Ocultar",
   "ed0e83be5c4c238b": "Mostrar",
@@ -5373,26 +5374,6 @@
       {
         "one": ["Tentou enviar ", ["count"], " mensagem"],
         "other": ["Tentou enviar ", ["count"], " mensagens"]
-      }
-    ]
-  ],
-  "d181b3bad4079daa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Escreveu ", ["count"], " relatório de feedback do T3"],
-        "other": ["Escreveu ", ["count"], " relatórios de feedback do T3"]
-      }
-    ]
-  ],
-  "e7c9da1231bedb7a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou escrever ", ["count"], " relatório de feedback do T3"],
-        "other": ["Tentou escrever ", ["count"], " relatórios de feedback do T3"]
       }
     ]
   ],
@@ -9617,20 +9598,6 @@
       }
     ]
   ],
-  "99d5c1ebf7b55fa5": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Escreveu feedback do T3",
-        "declined": "Recusou-se a escrever feedback do T3",
-        "failed": "Falha ao escrever feedback do T3",
-        "inProgress": "Escrevendo feedback do T3",
-        "other": "Escrevendo feedback do T3",
-        "stopped": "Parou de escrever feedback do T3"
-      }
-    ]
-  ],
   "e9425ec49c42b470": "Raciocínio",
   "547f96861c267f10": "Leu o arquivo",
   "7e2c9d593ebbeb07": [["path"], " e mais ", ["count"]],
@@ -9648,7 +9615,6 @@
   "dd4c9171aa1932db": "Contexto transferido",
   "93518930036bf744": "Thread ramificada",
   "680804065f42e3a9": "Thread criada",
-  "40a7e6fe2f6fce24": "Feedback para a equipe do T3",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Chamada de ferramenta",
   "91fd96002f12aebc": "Plano atualizado",
@@ -13760,6 +13726,40 @@
   "025dcc42eb22e58a": "Abrir conversas na sua última mensagem",
   "3b2d9ef9d4799c03": "Abrir conversas",
   "a4b4399b75cd2179": "Mostra sua última mensagem no topo com a resposta abaixo, em vez de pular para o fim.",
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Escreveu ", ["count"], " relatório de feedback do T3"],
+        "other": ["Escreveu ", ["count"], " relatórios de feedback do T3"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou escrever ", ["count"], " relatório de feedback do T3"],
+        "other": ["Tentou escrever ", ["count"], " relatórios de feedback do T3"]
+      }
+    ]
+  ],
+  "99d5c1ebf7b55fa5": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Escreveu feedback do T3",
+        "declined": "Recusou-se a escrever feedback do T3",
+        "failed": "Falha ao escrever feedback do T3",
+        "inProgress": "Escrevendo feedback do T3",
+        "other": "Escrevendo feedback do T3",
+        "stopped": "Parou de escrever feedback do T3"
+      }
+    ]
+  ],
   "7691b8f075264bbf": [
     [
       "count",

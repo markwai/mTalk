@@ -3123,6 +3123,7 @@
   "22aa380db6f12f31": "Spara säkert",
   "3dc0cbed875782b8": "Värde",
   "11635de46626cc0f": "Avböj",
+  "40a7e6fe2f6fce24": "Återkoppling till T3-teamet",
   "840a2c62208b6191": "Ta med konversationen",
   "acb2dde56f6e0bf1": "Dölj",
   "ed0e83be5c4c238b": "Visa",
@@ -5349,26 +5350,6 @@
       {
         "one": ["Försökte skicka ", ["count"], " meddelande"],
         "other": ["Försökte skicka ", ["count"], " meddelanden"]
-      }
-    ]
-  ],
-  "d181b3bad4079daa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Skrev ", ["count"], " T3-feedbackrapport"],
-        "other": ["Skrev ", ["count"], " T3-feedbackrapporter"]
-      }
-    ]
-  ],
-  "e7c9da1231bedb7a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte skriva ", ["count"], " T3-feedbackrapport"],
-        "other": ["Försökte skriva ", ["count"], " T3-feedbackrapporter"]
       }
     ]
   ],
@@ -9563,20 +9544,6 @@
       }
     ]
   ],
-  "99d5c1ebf7b55fa5": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Skrev T3-feedback",
-        "declined": "Avböjde att skriva T3-feedback",
-        "failed": "Kunde inte skriva T3-feedback",
-        "inProgress": "Skriver T3-feedback",
-        "other": "Skriver T3-feedback",
-        "stopped": "Slutade skriva T3-feedback"
-      }
-    ]
-  ],
   "e9425ec49c42b470": "Tanke",
   "547f96861c267f10": "Läste fil",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " till"],
@@ -9594,7 +9561,6 @@
   "dd4c9171aa1932db": "Kontext överlämnad",
   "93518930036bf744": "Tråden forkades",
   "680804065f42e3a9": "Tråden skapades",
-  "40a7e6fe2f6fce24": "Återkoppling till T3-teamet",
   "804788512db53b4b": ["Länka ", ["target"]],
   "3731506899160dae": "Verktygsanrop",
   "91fd96002f12aebc": "Planen uppdaterades",
@@ -13650,6 +13616,40 @@
   "025dcc42eb22e58a": "Öppna trådar vid ditt senaste meddelande",
   "3b2d9ef9d4799c03": "Öppna trådar",
   "a4b4399b75cd2179": "Visar ditt senaste meddelande överst med svaret under, i stället för att hoppa till slutet.",
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Skrev ", ["count"], " T3-feedbackrapport"],
+        "other": ["Skrev ", ["count"], " T3-feedbackrapporter"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte skriva ", ["count"], " T3-feedbackrapport"],
+        "other": ["Försökte skriva ", ["count"], " T3-feedbackrapporter"]
+      }
+    ]
+  ],
+  "99d5c1ebf7b55fa5": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Skrev T3-feedback",
+        "declined": "Avböjde att skriva T3-feedback",
+        "failed": "Kunde inte skriva T3-feedback",
+        "inProgress": "Skriver T3-feedback",
+        "other": "Skriver T3-feedback",
+        "stopped": "Slutade skriva T3-feedback"
+      }
+    ]
+  ],
   "7691b8f075264bbf": [
     [
       "count",
