@@ -4207,7 +4207,6 @@
   "a279312cbf1d834e": "En attente dans le fil d'origine",
   "ba8d5d38bac36bdf": "Envoyé",
   "d9fb5f81e4193e31": "Non envoyé",
-  "f41c35d5ff8f3efe": "Fermé sans envoi",
   "d71f604a01deec35": "Bug",
   "000365af57580164": "Peu clair",
   "a76918a50ac00025": "Fonctionnalité manquante",
@@ -13783,37 +13782,37 @@
   "025dcc42eb22e58a": "Ouvrir les fils à votre dernier message",
   "3b2d9ef9d4799c03": "Ouverture des fils",
   "a4b4399b75cd2179": "Affiche votre dernier message en haut avec la réponse en dessous, au lieu d’aller directement à la fin.",
-  "d181b3bad4079daa": [
+  "0ab48cf62c188906": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " rapport de retour T3 rédigé"],
-        "other": [["count"], " rapports de retour T3 rédigés"]
+        "one": ["Wrote ", ["count"], " feedback report"],
+        "other": ["Wrote ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "e7c9da1231bedb7a": [
+  "3ebe18f50c6faea1": [
     [
       "count",
       "plural",
       {
-        "one": ["Tentative de rédaction de ", ["count"], " rapport de retour T3"],
-        "other": ["Tentative de rédaction de ", ["count"], " rapports de retour T3"]
+        "one": ["Tried to write ", ["count"], " feedback report"],
+        "other": ["Tried to write ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "99d5c1ebf7b55fa5": [
+  "e8796eb4b22f8eff": [
     [
       "status",
       "select",
       {
-        "completed": "Retour T3 rédigé",
-        "declined": "Refus de rédiger un retour T3",
-        "failed": "Impossible de rédiger un retour T3",
-        "inProgress": "Rédaction d’un retour T3",
-        "other": "Rédaction d’un retour T3",
-        "stopped": "Arrêt de la rédaction d’un retour T3"
+        "completed": "Wrote a feedback report",
+        "declined": "Declined to write a feedback report",
+        "failed": "Failed to write a feedback report",
+        "inProgress": "Writing a feedback report",
+        "other": "Writing a feedback report",
+        "stopped": "Stopped writing a feedback report"
       }
     ]
   ],
@@ -14989,5 +14988,7 @@
   "c9dfe145a351c5d0": "Widget de l’écran d’accueil",
   "2c8c9a369371dbc7": "Les widgets de l’écran d’accueil ne sont pas pris en charge dans cette app.",
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
-  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte."
+  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte.",
+  "1c8c9e70a08b4a49": "Saved on this machine",
+  "58f04cd10c2f65f4": "Not saved"
 }

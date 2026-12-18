@@ -42,6 +42,8 @@ export const BRAND_MAP = {
           from: "T3 tool name, `t3` command",
           to: "Velo tool name, `velo` command",
         },
+        { from: "The MCP client label `t3 feedback`", to: "The MCP client label `velo feedback`" },
+        { from: "t3 feedback cli", to: "velo feedback cli" },
       ],
     },
     {

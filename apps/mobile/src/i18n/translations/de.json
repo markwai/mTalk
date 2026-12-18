@@ -4163,7 +4163,6 @@
   "a279312cbf1d834e": "Wartet im ursprünglichen Thread",
   "ba8d5d38bac36bdf": "Gesendet",
   "d9fb5f81e4193e31": "Nicht gesendet",
-  "f41c35d5ff8f3efe": "Ohne Senden geschlossen",
   "d71f604a01deec35": "Fehler",
   "000365af57580164": "Unverständlich",
   "a76918a50ac00025": "Fehlende Funktion",
@@ -13769,37 +13768,37 @@
   "025dcc42eb22e58a": "Threads bei deiner letzten Nachricht öffnen",
   "3b2d9ef9d4799c03": "Threads öffnen",
   "a4b4399b75cd2179": "Zeigt deine letzte Nachricht oben und die Antwort darunter, statt ans Ende zu springen.",
-  "d181b3bad4079daa": [
+  "0ab48cf62c188906": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " T3-Feedbackbericht verfasst"],
-        "other": [["count"], " T3-Feedbackberichte verfasst"]
+        "one": ["Wrote ", ["count"], " feedback report"],
+        "other": ["Wrote ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "e7c9da1231bedb7a": [
+  "3ebe18f50c6faea1": [
     [
       "count",
       "plural",
       {
-        "one": ["Versucht, ", ["count"], " T3-Feedbackbericht zu verfassen"],
-        "other": ["Versucht, ", ["count"], " T3-Feedbackberichte zu verfassen"]
+        "one": ["Tried to write ", ["count"], " feedback report"],
+        "other": ["Tried to write ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "99d5c1ebf7b55fa5": [
+  "e8796eb4b22f8eff": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Feedback verfasst",
-        "declined": "Verfassen von T3-Feedback abgelehnt",
-        "failed": "T3-Feedback konnte nicht verfasst werden",
-        "inProgress": "T3-Feedback wird verfasst",
-        "other": "T3-Feedback wird verfasst",
-        "stopped": "Verfassen von T3-Feedback abgebrochen"
+        "completed": "Wrote a feedback report",
+        "declined": "Declined to write a feedback report",
+        "failed": "Failed to write a feedback report",
+        "inProgress": "Writing a feedback report",
+        "other": "Writing a feedback report",
+        "stopped": "Stopped writing a feedback report"
       }
     ]
   ],
@@ -14974,5 +14973,7 @@
   "c9dfe145a351c5d0": "Home-Bildschirm-Widget",
   "2c8c9a369371dbc7": "Home-Bildschirm-Widgets werden in dieser App nicht unterstützt.",
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill."
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
+  "1c8c9e70a08b4a49": "Saved on this machine",
+  "58f04cd10c2f65f4": "Not saved"
 }

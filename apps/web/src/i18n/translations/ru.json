@@ -151,7 +151,6 @@
   "a279312cbf1d834e": "Ожидание в исходном треде",
   "ba8d5d38bac36bdf": "Отправлено",
   "d9fb5f81e4193e31": "Не отправлено",
-  "f41c35d5ff8f3efe": "Закрыто без отправки",
   "d71f604a01deec35": "Ошибка",
   "000365af57580164": "Непонятное поведение",
   "a76918a50ac00025": "Не хватает возможности",
@@ -24855,41 +24854,37 @@
   "f98a3eced4876b0c": "Досуг и жизнь",
   "99787fcc8906b220": "Эмодзи",
   "9f218771174cc38d": "Монограмма",
-  "d181b3bad4079daa": [
+  "0ab48cf62c188906": [
     [
       "count",
       "plural",
       {
-        "one": ["Составлен ", ["count"], " отзыв о T3"],
-        "few": ["Составлено ", ["count"], " отзыва о T3"],
-        "many": ["Составлено ", ["count"], " отзывов о T3"],
-        "other": ["Составлено ", ["count"], " отзыва о T3"]
+        "one": ["Wrote ", ["count"], " feedback report"],
+        "other": ["Wrote ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "e7c9da1231bedb7a": [
+  "3ebe18f50c6faea1": [
     [
       "count",
       "plural",
       {
-        "one": ["Попытка составить ", ["count"], " отзыв о T3"],
-        "few": ["Попытка составить ", ["count"], " отзыва о T3"],
-        "many": ["Попытка составить ", ["count"], " отзывов о T3"],
-        "other": ["Попытка составить ", ["count"], " отзыва о T3"]
+        "one": ["Tried to write ", ["count"], " feedback report"],
+        "other": ["Tried to write ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "99d5c1ebf7b55fa5": [
+  "e8796eb4b22f8eff": [
     [
       "status",
       "select",
       {
-        "completed": "Отзыв о T3 составлен",
-        "declined": "Отклонено: составление отзыва о T3",
-        "failed": "Не удалось составить отзыв о T3",
-        "inProgress": "Составление отзыва о T3",
-        "other": "Составление отзыва о T3",
-        "stopped": "Остановлено: составление отзыва о T3"
+        "completed": "Wrote a feedback report",
+        "declined": "Declined to write a feedback report",
+        "failed": "Failed to write a feedback report",
+        "inProgress": "Writing a feedback report",
+        "other": "Writing a feedback report",
+        "stopped": "Stopped writing a feedback report"
       }
     ]
   ],
@@ -26302,5 +26297,7 @@
   ],
   "1d39176684bf17b3": "Не удалось вставить инструкции навыка. Выберите полный локальный файл навыка, доступный для чтения.",
   "215ec8bfe5df602c": "Инструкции навыка ещё вставляются в сообщение.",
-  "3f03e263cdc77407": "Отправьте снова, когда они появятся в черновике."
+  "3f03e263cdc77407": "Отправьте снова, когда они появятся в черновике.",
+  "1c8c9e70a08b4a49": "Saved on this machine",
+  "58f04cd10c2f65f4": "Not saved"
 }

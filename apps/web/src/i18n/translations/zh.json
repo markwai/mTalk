@@ -134,7 +134,6 @@
   "a279312cbf1d834e": "正在原始对话中等待",
   "ba8d5d38bac36bdf": "已发送",
   "d9fb5f81e4193e31": "未发送",
-  "f41c35d5ff8f3efe": "已关闭，未发送",
   "d71f604a01deec35": "错误",
   "000365af57580164": "难以理解",
   "a76918a50ac00025": "缺少功能",
@@ -21758,35 +21757,37 @@
   "f98a3eced4876b0c": "娱乐与生活",
   "99787fcc8906b220": "表情",
   "9f218771174cc38d": "字母图标",
-  "d181b3bad4079daa": [
+  "0ab48cf62c188906": [
     [
       "count",
       "plural",
       {
-        "other": ["已撰写 ", ["count"], " 份 T3 反馈"]
+        "one": ["Wrote ", ["count"], " feedback report"],
+        "other": ["Wrote ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "e7c9da1231bedb7a": [
+  "3ebe18f50c6faea1": [
     [
       "count",
       "plural",
       {
-        "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"]
+        "one": ["Tried to write ", ["count"], " feedback report"],
+        "other": ["Tried to write ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "99d5c1ebf7b55fa5": [
+  "e8796eb4b22f8eff": [
     [
       "status",
       "select",
       {
-        "completed": "已撰写 T3 反馈",
-        "declined": "已拒绝撰写 T3 反馈",
-        "failed": "撰写 T3 反馈失败",
-        "inProgress": "正在撰写 T3 反馈",
-        "other": "正在撰写 T3 反馈",
-        "stopped": "已停止撰写 T3 反馈"
+        "completed": "Wrote a feedback report",
+        "declined": "Declined to write a feedback report",
+        "failed": "Failed to write a feedback report",
+        "inProgress": "Writing a feedback report",
+        "other": "Writing a feedback report",
+        "stopped": "Stopped writing a feedback report"
       }
     ]
   ],
@@ -23087,5 +23088,7 @@
   ],
   "1d39176684bf17b3": "无法插入技能说明。请选择完整且可读的本地技能文件。",
   "215ec8bfe5df602c": "仍在把技能说明插入这条消息。",
-  "3f03e263cdc77407": "说明出现在草稿中后请再次发送。"
+  "3f03e263cdc77407": "说明出现在草稿中后请再次发送。",
+  "1c8c9e70a08b4a49": "Saved on this machine",
+  "58f04cd10c2f65f4": "Not saved"
 }

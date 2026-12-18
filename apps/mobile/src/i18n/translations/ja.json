@@ -4057,7 +4057,6 @@
   "a279312cbf1d834e": "元のスレッドで待機中",
   "ba8d5d38bac36bdf": "送信済み",
   "d9fb5f81e4193e31": "未送信",
-  "f41c35d5ff8f3efe": "送信せずに閉じました",
   "d71f604a01deec35": "不具合",
   "000365af57580164": "分かりにくい",
   "a76918a50ac00025": "機能の不足",
@@ -13004,35 +13003,37 @@
   "025dcc42eb22e58a": "スレッドを最後のメッセージから開く",
   "3b2d9ef9d4799c03": "スレッドを開くとき",
   "a4b4399b75cd2179": "末尾に移動する代わりに、最後に送ったメッセージを上部に表示し、その下に返信を表示します。",
-  "d181b3bad4079daa": [
+  "0ab48cf62c188906": [
     [
       "count",
       "plural",
       {
-        "other": [["count"], " 件の T3 フィードバックを作成しました"]
+        "one": ["Wrote ", ["count"], " feedback report"],
+        "other": ["Wrote ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "e7c9da1231bedb7a": [
+  "3ebe18f50c6faea1": [
     [
       "count",
       "plural",
       {
-        "other": [["count"], " 件の T3 フィードバックの作成を試みました"]
+        "one": ["Tried to write ", ["count"], " feedback report"],
+        "other": ["Tried to write ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "99d5c1ebf7b55fa5": [
+  "e8796eb4b22f8eff": [
     [
       "status",
       "select",
       {
-        "completed": "T3 フィードバックを作成しました",
-        "declined": "T3 フィードバックの作成は拒否されました",
-        "failed": "T3 フィードバックを作成できませんでした",
-        "inProgress": "T3 フィードバックを作成しています",
-        "other": "T3 フィードバックを作成しています",
-        "stopped": "T3 フィードバックの作成を中止しました"
+        "completed": "Wrote a feedback report",
+        "declined": "Declined to write a feedback report",
+        "failed": "Failed to write a feedback report",
+        "inProgress": "Writing a feedback report",
+        "other": "Writing a feedback report",
+        "stopped": "Stopped writing a feedback report"
       }
     ]
   ],
@@ -14164,5 +14165,7 @@
   "c9dfe145a351c5d0": "ホーム画面ウィジェット",
   "2c8c9a369371dbc7": "このアプリではホーム画面ウィジェットに対応していません。",
   "1d39176684bf17b3": "スキルの指示を挿入できませんでした。読み取り可能な完全なローカルスキルファイルを選択してください。",
-  "184a922d82984a2b": "このスキルの指示を挿入すると、メッセージが長すぎて送信できなくなります。下書きを短くするか、短いスキルを選んでください。"
+  "184a922d82984a2b": "このスキルの指示を挿入すると、メッセージが長すぎて送信できなくなります。下書きを短くするか、短いスキルを選んでください。",
+  "1c8c9e70a08b4a49": "Saved on this machine",
+  "58f04cd10c2f65f4": "Not saved"
 }

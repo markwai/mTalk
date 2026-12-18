@@ -138,7 +138,6 @@
   "a279312cbf1d834e": "원래 스레드에서 대기 중",
   "ba8d5d38bac36bdf": "보냄",
   "d9fb5f81e4193e31": "보내지 않음",
-  "f41c35d5ff8f3efe": "보내지 않고 닫음",
   "d71f604a01deec35": "버그",
   "000365af57580164": "이해하기 어려움",
   "a76918a50ac00025": "기능 부족",
@@ -22152,35 +22151,37 @@
   "f98a3eced4876b0c": "취미와 생활",
   "99787fcc8906b220": "이모지",
   "9f218771174cc38d": "모노그램",
-  "d181b3bad4079daa": [
+  "0ab48cf62c188906": [
     [
       "count",
       "plural",
       {
-        "other": ["T3 피드백 ", ["count"], "건을 작성함"]
+        "one": ["Wrote ", ["count"], " feedback report"],
+        "other": ["Wrote ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "e7c9da1231bedb7a": [
+  "3ebe18f50c6faea1": [
     [
       "count",
       "plural",
       {
-        "other": ["T3 피드백 ", ["count"], "건 작성 시도"]
+        "one": ["Tried to write ", ["count"], " feedback report"],
+        "other": ["Tried to write ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "99d5c1ebf7b55fa5": [
+  "e8796eb4b22f8eff": [
     [
       "status",
       "select",
       {
-        "completed": "T3 피드백 작성 완료",
-        "declined": "T3 피드백 작성 거부됨",
-        "failed": "T3 피드백 작성 실패",
-        "inProgress": "T3 피드백 작성 중",
-        "other": "T3 피드백 작성 중",
-        "stopped": "T3 피드백 작성 중지됨"
+        "completed": "Wrote a feedback report",
+        "declined": "Declined to write a feedback report",
+        "failed": "Failed to write a feedback report",
+        "inProgress": "Writing a feedback report",
+        "other": "Writing a feedback report",
+        "stopped": "Stopped writing a feedback report"
       }
     ]
   ],
@@ -23529,5 +23530,7 @@
   ],
   "1d39176684bf17b3": "스킬 지침을 삽입하지 못했습니다. 완전하고 읽을 수 있는 로컬 스킬 파일을 선택하세요.",
   "215ec8bfe5df602c": "스킬 지침을 아직 이 메시지에 삽입하는 중입니다.",
-  "3f03e263cdc77407": "초안에 표시되면 다시 보내세요."
+  "3f03e263cdc77407": "초안에 표시되면 다시 보내세요.",
+  "1c8c9e70a08b4a49": "Saved on this machine",
+  "58f04cd10c2f65f4": "Not saved"
 }

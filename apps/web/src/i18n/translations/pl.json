@@ -162,7 +162,6 @@
   "a279312cbf1d834e": "Oczekiwanie w pierwotnym wątku",
   "ba8d5d38bac36bdf": "Wysłano",
   "d9fb5f81e4193e31": "Nie wysłano",
-  "f41c35d5ff8f3efe": "Zamknięto bez wysyłania",
   "d71f604a01deec35": "Błąd",
   "000365af57580164": "Mylące",
   "a76918a50ac00025": "Brakująca funkcja",
@@ -25023,41 +25022,37 @@
   "f98a3eced4876b0c": "Rozrywka i życie",
   "99787fcc8906b220": "Emoji",
   "9f218771174cc38d": "Monogram",
-  "d181b3bad4079daa": [
+  "0ab48cf62c188906": [
     [
       "count",
       "plural",
       {
-        "one": ["Napisano ", ["count"], " raport opinii T3"],
-        "few": ["Napisano ", ["count"], " raporty opinii T3"],
-        "many": ["Napisano ", ["count"], " raportów opinii T3"],
-        "other": ["Napisano ", ["count"], " raportu opinii T3"]
+        "one": ["Wrote ", ["count"], " feedback report"],
+        "other": ["Wrote ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "e7c9da1231bedb7a": [
+  "3ebe18f50c6faea1": [
     [
       "count",
       "plural",
       {
-        "one": ["Próbowano napisać ", ["count"], " raport opinii T3"],
-        "few": ["Próbowano napisać ", ["count"], " raporty opinii T3"],
-        "many": ["Próbowano napisać ", ["count"], " raportów opinii T3"],
-        "other": ["Próbowano napisać ", ["count"], " raportu opinii T3"]
+        "one": ["Tried to write ", ["count"], " feedback report"],
+        "other": ["Tried to write ", ["count"], " feedback reports"]
       }
     ]
   ],
-  "99d5c1ebf7b55fa5": [
+  "e8796eb4b22f8eff": [
     [
       "status",
       "select",
       {
-        "completed": "Napisano opinię T3",
-        "declined": "Odrzucono pisanie opinii T3",
-        "failed": "Nie udało się napisać opinii T3",
-        "inProgress": "Pisanie opinii T3",
-        "other": "Pisanie opinii T3",
-        "stopped": "Zatrzymano pisanie opinii T3"
+        "completed": "Wrote a feedback report",
+        "declined": "Declined to write a feedback report",
+        "failed": "Failed to write a feedback report",
+        "inProgress": "Writing a feedback report",
+        "other": "Writing a feedback report",
+        "stopped": "Stopped writing a feedback report"
       }
     ]
   ],
@@ -26483,5 +26478,7 @@
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
-  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej."
+  "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
+  "1c8c9e70a08b4a49": "Saved on this machine",
+  "58f04cd10c2f65f4": "Not saved"
 }
