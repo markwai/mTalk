@@ -351,10 +351,9 @@ export function decodeVoiceClipWavPcm16(bytes: Uint8Array): Uint8Array | null {
       }
       validFmt = true;
     } else if (chunkTag === WAV_TAG_DATA) {
-      if (!validFmt) return null;
-      const clampedSize = Math.min(chunkSize, bytes.byteLength - chunkStart);
-      if (clampedSize <= 0 || clampedSize % 2 !== 0) return null;
-      return bytes.subarray(chunkStart, chunkStart + clampedSize);
+      if (!validFmt || chunkEnd > bytes.byteLength) return null;
+      if (chunkSize <= 0 || chunkSize % 2 !== 0) return null;
+      return bytes.subarray(chunkStart, chunkEnd);
     } else if (chunkEnd > bytes.byteLength) {
       return null;
     }
