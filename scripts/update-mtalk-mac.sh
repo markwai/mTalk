@@ -63,13 +63,15 @@ INSTALLED_STAMP="/Applications/Velo.app/Contents/Resources/mtalk-build-info.json
 CLI_BIN="$MTALK_HOME_DIR/bin/velo"
 
 SERVICE_PLIST="$HOME/Library/LaunchAgents/com.markwai.velo.service.plist"
+LEGACY_SERVICE_PLIST="$HOME/Library/LaunchAgents/com.markwai.mtalk.service.plist"
 SERVICE_MANAGED=0
-if [ -f "$SERVICE_PLIST" ]; then
-  MTALK_HOME_REAL="$(cd "$MTALK_HOME_DIR" 2>/dev/null && pwd -P || printf '%s' "$MTALK_HOME_DIR")"
-  if grep -Fq "<string>$MTALK_HOME_DIR</string>" "$SERVICE_PLIST" 2>/dev/null || grep -Fq "<string>$MTALK_HOME_REAL</string>" "$SERVICE_PLIST" 2>/dev/null; then
+MTALK_HOME_REAL="$(cd "$MTALK_HOME_DIR" 2>/dev/null && pwd -P || printf '%s' "$MTALK_HOME_DIR")"
+# A service set up before the rename keeps the former label, and still rules out the overlay.
+for service_plist in "$SERVICE_PLIST" "$LEGACY_SERVICE_PLIST"; do
+  if [ -f "$service_plist" ] && { grep -Fq "<string>$MTALK_HOME_DIR</string>" "$service_plist" 2>/dev/null || grep -Fq "<string>$MTALK_HOME_REAL</string>" "$service_plist" 2>/dev/null; }; then
     SERVICE_MANAGED=1
   fi
-fi
+done
 
 if [ "$FORCE_FULL" != "1" ] && [ -f "$INSTALLED_STAMP" ] && [ -x "$CLI_BIN" ] && [ "$SERVICE_MANAGED" != "1" ]; then
   echo "==> Checking shell compatibility for fast app-code overlay..."
@@ -622,8 +624,15 @@ fi
 # Refresh LaunchServices synchronously so open launches the new bundle inode rather than a stale deleted one.
 mtalk_refresh_ls "$APP_PATH"
 SERVICE_RESTART_FAILED=0
-SERVICE="gui/$(id -u)/com.markwai.velo.service"
-if launchctl print "$SERVICE" >/dev/null 2>&1; then
+SERVICE=""
+# A service set up before the rename keeps the former label until the migration re-registers it.
+for service_label in com.markwai.velo.service com.markwai.mtalk.service; do
+  if launchctl print "gui/$(id -u)/$service_label" >/dev/null 2>&1; then
+    SERVICE="gui/$(id -u)/$service_label"
+    break
+  fi
+done
+if [ -n "$SERVICE" ]; then
   mtalk_log "==> Restarting the background service..."
   launchctl kickstart -k "$SERVICE" || SERVICE_RESTART_FAILED=1
 fi

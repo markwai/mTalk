@@ -2,8 +2,9 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeUtil from "node:util";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { LEGACY_ATTACH_SESSION_LABEL } from "@t3tools/shared/legacyIdentity";
+import { LEGACY_ATTACH_SESSION_LABEL, LEGACY_LAUNCHD_LABEL } from "@t3tools/shared/legacyIdentity";
 import { LAUNCHD_LABEL } from "@t3tools/shared/productIdentity";
+import { PRODUCT_HOME_ENV_NAMES } from "@t3tools/shared/productHome";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -24,7 +25,7 @@ import * as DesktopState from "../app/DesktopState.ts";
 import * as DesktopHomeOwner from "../backend/DesktopHomeOwner.ts";
 
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
-const SERVICE_LABEL = LAUNCHD_LABEL;
+const SERVICE_LABELS = [LAUNCHD_LABEL, LEGACY_LAUNCHD_LABEL] as const;
 export const ATTACH_SESSION_LABEL = "Velo Local Desktop (service attach)";
 
 export const isLocalServiceOrigin = (origin: URL) =>
@@ -93,31 +94,48 @@ const command = Effect.fn("DesktopServiceAttach.command")(function* (file: strin
   });
 });
 
-const installedForHome = Effect.fn("DesktopServiceAttach.installedForHome")(
+// A service's data folder is the first of these its plist sets, the same order the server reads them.
+const plistHome = Effect.fn("DesktopServiceAttach.plistHome")(function* (plist: string) {
+  for (const name of PRODUCT_HOME_ENV_NAMES) {
+    const printed = yield* command("/usr/libexec/PlistBuddy", [
+      "-c",
+      `Print :EnvironmentVariables:${name}`,
+      plist,
+    ]).pipe(Effect.option);
+    const home = Option.isSome(printed) ? printed.value.stdout.trim() : "";
+    if (home) return Option.some(home);
+  }
+  return Option.none<string>();
+});
+
+// A service set up before the rename keeps the former label until the migration re-registers it.
+const installedServiceLabelForHome = Effect.fn("DesktopServiceAttach.installedServiceLabelForHome")(
   function* () {
     const fs = yield* FileSystem.FileSystem;
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    if (environment.platform !== "darwin" || environment.isDevelopment) return false;
-    const plist = environment.path.join(
-      environment.homeDirectory,
-      "Library",
-      "LaunchAgents",
-      `${SERVICE_LABEL}.plist`,
-    );
-    if (!(yield* fs.exists(plist))) return false;
-    const { stdout } = yield* command("/usr/libexec/PlistBuddy", [
-      "-c",
-      "Print :EnvironmentVariables:T3CODE_HOME",
-      plist,
-    ]);
-    const [installed, current] = yield* Effect.all([
-      fs.realPath(stdout.trim()),
-      fs.realPath(environment.baseDir),
-    ]);
-    return installed === current;
+    if (environment.platform !== "darwin" || environment.isDevelopment) return Option.none();
+    const current = yield* fs.realPath(environment.baseDir);
+    for (const label of SERVICE_LABELS) {
+      const plist = environment.path.join(
+        environment.homeDirectory,
+        "Library",
+        "LaunchAgents",
+        `${label}.plist`,
+      );
+      if (!(yield* fs.exists(plist))) continue;
+      const home = yield* plistHome(plist);
+      if (Option.isNone(home)) continue;
+      const installed = yield* fs.realPath(home.value).pipe(Effect.option);
+      if (Option.getOrUndefined(installed) === current) return Option.some(label);
+    }
+    return Option.none<string>();
   },
-  Effect.orElseSucceed(() => false),
+  Effect.orElseSucceed(() => Option.none<string>()),
 );
+
+const installedForHome = Effect.fn("DesktopServiceAttach.installedForHome")(function* () {
+  return Option.isSome(yield* installedServiceLabelForHome());
+});
 
 const attachService = Effect.fn("DesktopServiceAttach.attachService")(
   function* (start: boolean) {
@@ -126,7 +144,9 @@ const attachService = Effect.fn("DesktopServiceAttach.attachService")(
       if (!(yield* DesktopHomeOwner.isHomeOwnershipLocked())) {
         const uid = yield* HostProcess.UserId;
         if (uid === undefined) return false;
-        yield* command("/bin/launchctl", ["kickstart", "-k", `gui/${uid}/${SERVICE_LABEL}`]);
+        // Kickstart whichever label is installed; registering labels is the migration's job.
+        const label = Option.getOrElse(yield* installedServiceLabelForHome(), () => LAUNCHD_LABEL);
+        yield* command("/bin/launchctl", ["kickstart", "-k", `gui/${uid}/${label}`]);
       }
     }
     const httpClient = yield* HttpClient.HttpClient;

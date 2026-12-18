@@ -102,9 +102,7 @@ function readActiveOverlayMetaFromEnv(): MtalkOverlayGenerationMeta | null {
 }
 
 function defaultMtalkBaseDir(): string {
-  return (
-    configuredProductHome(process.env) || process.env.T3CODE_HOME?.trim() || defaultProductHome()
-  );
+  return configuredProductHome(process.env) || defaultProductHome();
 }
 
 function isOverlaySupportedForBuild(input: {
@@ -546,8 +544,7 @@ function buildUpdateCheckResult(
 
 export function defaultSwapLogPath(logsDir?: string): string {
   if (logsDir) return NodePath.join(logsDir, "mtalk-update.log");
-  const baseDir =
-    configuredProductHome(process.env) || process.env.T3CODE_HOME?.trim() || defaultProductHome();
+  const baseDir = configuredProductHome(process.env) || defaultProductHome();
   return NodePath.join(baseDir, "userdata", "logs", "mtalk-update.log");
 }
 
@@ -1192,8 +1189,15 @@ fi
 # Refresh LaunchServices synchronously so open launches the new bundle inode rather than a stale deleted one.
 mtalk_refresh_ls "$APP_PATH"
 SERVICE_RESTART_FAILED=0
-SERVICE="gui/$(id -u)/com.markwai.velo.service"
-if launchctl print "$SERVICE" >/dev/null 2>&1; then
+SERVICE=""
+# A service set up before the rename keeps the former label until the migration re-registers it.
+for service_label in com.markwai.velo.service com.markwai.mtalk.service; do
+  if launchctl print "gui/$(id -u)/$service_label" >/dev/null 2>&1; then
+    SERVICE="gui/$(id -u)/$service_label"
+    break
+  fi
+done
+if [ -n "$SERVICE" ]; then
   mtalk_log "==> Restarting the background service..."
   launchctl kickstart -k "$SERVICE" || SERVICE_RESTART_FAILED=1
 fi

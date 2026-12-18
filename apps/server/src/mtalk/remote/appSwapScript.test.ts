@@ -84,7 +84,11 @@ exit 0`,
   fi
   exit 0
 fi
-echo "launchctl $1" >>"$STUB_LOG"; [ "$1" = print ] && exit "$STUB_SERVICE_PRINT"; exit 0`,
+echo "launchctl $1" >>"$STUB_LOG"
+if [ "$1" = print ] && [ -n "$STUB_SERVICE_LABEL" ]; then [ "\${2##*/}" = "$STUB_SERVICE_LABEL" ]; exit; fi
+[ "$1" = print ] && exit "$STUB_SERVICE_PRINT"
+if [ "$1" = kickstart ] && [ -n "$STUB_SERVICE_LABEL" ]; then echo "kickstart \${3##*/}" >>"$STUB_LOG"; fi
+exit 0`,
   lsregister: `echo "lsregister $1" >>"$STUB_LOG"
 for candidate in "$(dirname "$2")"/.velo-update.*/*.app; do
   if [ -e "$candidate" ]; then echo "transient-app-bundle" >>"$STUB_LOG"; fi
@@ -174,6 +178,8 @@ function runSwap(options: {
   readonly dropLabelAfterVerify?: boolean;
   readonly runningDevBuild?: boolean;
   readonly existingLockHolder?: "live" | "dead";
+  /** The only launchd label `print` finds; unset, every label answers `STUB_SERVICE_PRINT`. */
+  readonly serviceLabel?: string;
 }) {
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-test-"));
   const newPidFile = NodePath.join(root, "new-gui.pid");
@@ -302,6 +308,7 @@ function runSwap(options: {
           STUB_DESKTOP: options.desktop === false ? "0" : "1",
           ...(options.allowNoDesktopSession ? { VELO_ALLOW_NO_DESKTOP_SESSION: "1" } : {}),
           STUB_SERVICE_PRINT: "0",
+          ...(options.serviceLabel ? { STUB_SERVICE_LABEL: options.serviceLabel } : {}),
           STUB_FAIL_INSTALL: options.failInstall ? "1" : "0",
           STUB_FAIL_ROLLBACK: options.failRollback ? "1" : "0",
         },
@@ -407,6 +414,24 @@ it("quits only the open app, swaps the bundle, restarts the service and reopens"
   expect(run.output).toContain("Velo relaunched (pid");
   expect(run.leftovers).toEqual([]);
   expect(run.victimIntact).toBe(true);
+});
+
+it("restarts a service still registered under the label from before the rename", () => {
+  const run = runSwap({
+    running: true,
+    reopen: "if-running",
+    serviceLabel: "com.markwai.mtalk.service",
+  });
+  expect(run.status, run.output).toBe(0);
+  expect(run.calls).toEqual([
+    "osascript",
+    "lsregister -f",
+    "launchctl print",
+    "launchctl print",
+    "launchctl kickstart",
+    "kickstart com.markwai.mtalk.service",
+    "open",
+  ]);
 });
 
 it("swaps without stalling on a dead LaunchServices pid and uses open -n immediately", () => {

@@ -39,6 +39,8 @@ interface Scenario {
   readonly releases?: boolean;
   readonly waits?: boolean;
   readonly quits?: boolean;
+  // The launch agent's label; one set up before the rename keeps the former label.
+  readonly label?: string;
   readonly expected: { readonly result: string; readonly dialogs: number };
 }
 
@@ -77,6 +79,13 @@ const scenarios: ReadonlyArray<Scenario> = [
     expected: { result: "unavailable", dialogs: 1 },
   },
   {
+    name: "a service still under the former label is waited on, then Retry/Quit",
+    label: "com.markwai.mtalk.service",
+    lock: true,
+    waits: true,
+    expected: { result: "unavailable", dialogs: 1 },
+  },
+  {
     name: "a service that takes the lock before kickstart is not kicked",
     lock: "race",
     waits: true,
@@ -110,7 +119,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "darwin")(
           const agents = path.join(home, "Library", "LaunchAgents");
           yield* fs.makeDirectory(agents, { recursive: true });
           yield* fs.writeFileString(
-            path.join(agents, "com.markwai.velo.service.plist"),
+            path.join(agents, `${scenario.label ?? "com.markwai.velo.service"}.plist`),
             `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>EnvironmentVariables</key><dict><key>T3CODE_HOME</key><string>${home}</string></dict></dict></plist>`,
           );
 
