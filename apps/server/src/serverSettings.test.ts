@@ -256,6 +256,24 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("remembers and revokes an approval an older client names by the former tool name", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const current = {
+        projectId: ProjectId.make("legacy-project"),
+        instanceId: ProviderInstanceId.make("codex"),
+        server: "t3-code-direct",
+        tool: "velo_fleet_search",
+      } as const;
+      const legacy = { ...current, tool: "mtalk_fleet_search" };
+      yield* service.updateSettings({ rememberCodexMcpToolApproval: current });
+      yield* service.updateSettings({ rememberCodexMcpToolApproval: legacy });
+      assert.deepEqual((yield* service.getSettings).codexMcpToolApprovals, [current]);
+      yield* service.updateSettings({ revokeCodexMcpToolApprovals: [legacy] });
+      assert.deepEqual((yield* service.getSettings).codexMcpToolApprovals, []);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(
       Effect.gen(function* () {

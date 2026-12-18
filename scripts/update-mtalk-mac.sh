@@ -61,9 +61,10 @@ velo_physical_path() {
   printf '%s/%s' "${velo_parent%/}" "$(basename "$1")"
 }
 # T3CODE_HOME naming ~/.t3, the data folder of upstream T3 Code (a separate install), does not count.
+# Without HOME that can't be ruled out, so T3CODE_HOME is ignored then.
 velo_configured_home() {
   if [ -n "${VELO_HOME:-}${MTALK_HOME:-}" ]; then printf '%s' "${VELO_HOME:-$MTALK_HOME}"; return 0; fi
-  [ -n "${T3CODE_HOME:-}" ] || return 0
+  [ -n "${T3CODE_HOME:-}" ] && [ -n "${HOME:-}" ] || return 0
   [ "$(velo_physical_path "$T3CODE_HOME")" = "$(velo_physical_path "${HOME:-}/.t3")" ] || printf '%s' "$T3CODE_HOME"
 }
 MTALK_HOME_DIR=$(velo_configured_home)

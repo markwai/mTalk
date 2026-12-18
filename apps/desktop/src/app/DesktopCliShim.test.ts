@@ -149,7 +149,13 @@ describe("renderCliShim", () => {
       entry: "/bin.mjs",
     });
     expect(run(shim, []).stdout).toContain(`home=${root}/home`);
-    expect(run(shim, [], { T3CODE_HOME: "/elsewhere" }).stdout).toContain("home=/elsewhere");
+    expect(run(shim, [], { HOME: root, T3CODE_HOME: "/elsewhere" }).stdout).toContain(
+      "home=/elsewhere",
+    );
+    // Without HOME, a T3CODE_HOME can't be checked against ~/.t3, so the install's home wins.
+    expect(run(shim, [], { T3CODE_HOME: "/elsewhere" }).stdout).toContain(
+      `home=${root}/home appimage=`,
+    );
     expect(run(shim, [], { MTALK_HOME: "/mtalk", T3CODE_HOME: "/t3" }).stdout).toContain(
       "home=/mtalk",
     );

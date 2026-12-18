@@ -1,5 +1,6 @@
 import type { ModelPreferences } from "@t3tools/contracts/settings";
 import {
+  type CodexMcpToolApproval,
   codexMcpToolApprovalKey,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
@@ -29,6 +30,7 @@ import {
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import { currentMcpToolName } from "./legacyIdentity.ts";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
@@ -451,16 +453,23 @@ export function applyServerSettingsPatch(
     ...patchForMerge
   } = patch;
   let codexMcpToolApprovals = current.codexMcpToolApprovals;
+  // An older client may name a tool by its pre-rename name; match and store the current one.
+  const currentApprovalKey = (approval: CodexMcpToolApproval) =>
+    codexMcpToolApprovalKey({ ...approval, tool: currentMcpToolName(approval.tool) });
   if (rememberCodexMcpToolApproval !== undefined) {
-    const key = codexMcpToolApprovalKey(rememberCodexMcpToolApproval);
-    if (!codexMcpToolApprovals.some((approval) => codexMcpToolApprovalKey(approval) === key)) {
-      codexMcpToolApprovals = [...codexMcpToolApprovals, rememberCodexMcpToolApproval];
+    const remembered = {
+      ...rememberCodexMcpToolApproval,
+      tool: currentMcpToolName(rememberCodexMcpToolApproval.tool),
+    };
+    const key = codexMcpToolApprovalKey(remembered);
+    if (!codexMcpToolApprovals.some((approval) => currentApprovalKey(approval) === key)) {
+      codexMcpToolApprovals = [...codexMcpToolApprovals, remembered];
     }
   }
   if (revokeCodexMcpToolApprovals !== undefined) {
-    const revoked = new Set(revokeCodexMcpToolApprovals.map(codexMcpToolApprovalKey));
+    const revoked = new Set(revokeCodexMcpToolApprovals.map(currentApprovalKey));
     codexMcpToolApprovals = codexMcpToolApprovals.filter(
-      (approval) => !revoked.has(codexMcpToolApprovalKey(approval)),
+      (approval) => !revoked.has(currentApprovalKey(approval)),
     );
   }
   const currentBackgroundActivity = normalizeServerBackgroundActivitySettings(current);
