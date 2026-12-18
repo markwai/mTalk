@@ -33,6 +33,7 @@ export const BRAND_MAP = {
         { from: "this t3", to: "this Velo" },
         { from: "downloading t3", to: "downloading Velo" },
         { from: "Could not install t3", to: "Could not install Velo" },
+        { from: "beside another t3", to: "beside another velo" },
       ],
     },
     {
