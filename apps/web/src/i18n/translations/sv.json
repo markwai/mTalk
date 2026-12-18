@@ -7295,6 +7295,29 @@
   "c65de112b48a66ed": "Lägg till parkopplingslänk",
   "bc8ab792af1d656f": "Kör på din dator:",
   "0e79b7a6508a6286": "Sedan",
+  "0daf042e3333f114": [
+    "Hoppa över installationen om du redan har ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "velo"
+    },
+    ". Om",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "velo"
+    },
+    " inte hittas efter installationen lägger du till",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "~/.local/bin"
+    },
+    " i din PATH."
+  ],
   "ba27e7c4e7a7e907": "Det gick inte att öppna filen med kortkommandon",
   "36c667ef3056f8c7": "Okänt fel när filen öppnades.",
   "72a2da9567734e5e": [
@@ -15384,6 +15407,11 @@
   "5cfe84c84ebab779": ["Anslut till ", ["environment"]],
   "92d06a062c5b5236": "Lägg till miljö",
   "57523972fdd8efe5": "Parkoppla den här datorn igen via en annan adress, till exempel dess Tailscale-namn. Den ansluter till de befintliga rutterna i stället för att lägga till en andra dator.",
+  "e7d244841c8df295": [
+    "Skapa en parkopplingskod på ",
+    ["environment"],
+    ", i dess Inställningar → Delning och åtkomst eller med `velo auth pairing create`, och ange den här."
+  ],
   "b8202934a70c3f04": "Parkoppla en annan miljö med den här klienten.",
   "6376c778fad07067": "Ange en backend-värd och en parkopplingskod.",
   "b9ef8b708adba03c": "Använd lokal SSH-konfiguration, agent och tunnlar för backenden.",
@@ -16025,6 +16053,7 @@
   "73e395d4cb08ad28": "Installerar Codex.",
   "2d911c334e9f2a0d": "Kontrollerar Codex.",
   "cbbe7293960a5d6f": ["Använder ditt installerade Codex · v", ["version"], "."],
+  "0ef031055869f141": ["Hanteras av Velo · v", ["version"], "."],
   "ce84e0c74d921247": "Använder ditt installerade Codex.",
   "8b0aab3b1d05ca48": "Hanteras av Velo.",
   "67fd93350e332262": "Velo laddar ned och hanterar Codex åt dig.",
@@ -16223,7 +16252,7 @@
   "ceb45e2895196b36": ["Exponerad på alla gränssnitt. Parkopplingslänkar använder ", ["host"], "."],
   "366db3049be070cc": "Exponerad på alla gränssnitt.",
   "e296d3b314d1ec4c": "Begränsad till den här datorn.",
-  "f29de0527cb41d7d": "Ansluten till Velos bakgrundstjänst. Hantera delning med mtalk up --lan.",
+  "940ad2f383399a98": "Ansluten till Velos bakgrundstjänst. Hantera delning med velo up --lan.",
   "792ac45bbfe850bd": "Den här anslutningen kan inte visa eller ändra nätverksexponeringen.",
   "95fdc73f6ac30759": "Fjärråtkomst är redan konfigurerad. Ändra nätverksexponeringen där servern startas.",
   "a85d67300d52c648": "Bara den här datorn kan ansluta. Starta om med en värd som inte är loopback för fjärrparkoppling.",
@@ -17338,6 +17367,11 @@
     " avslutas också om den svarar."
   ],
   "0c2beb684fd0c722": [["label"], " svarade inte"],
+  "154664923e001aad": [
+    "Återkalla ”Velo · …” under Delning och åtkomst på ",
+    ["label"],
+    " för att avsluta sessionen där också."
+  ],
   "135dc50eb50cd920": "Kunde inte glömma länken",
   "130e51beb6cf5aad": "Länka en miljö",
   "122c3e355699e69d": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i miljöns Delning och åtkomst, där den kan återkallas.",
@@ -18876,6 +18910,11 @@
   "d0f59e3bd18a620a": "När en inaktiv Claude-tråd på över 200 000 token ska komprimeras: när du kommer tillbaka, precis innan dess promptcache går ut, eller aldrig. Varje Claude-leverantör kan åsidosätta detta.",
   "c4187917b1a58a7f": "Återställ komprimering av inaktiva trådar till standard",
   "e4ca6af30278cfd4": "Nya projekt",
+  "24b9ab3aaa4fe9d0": [
+    "Lämna tomt för att använda \"",
+    ["folder"],
+    "\" när projekt läggs till eller klonas automatiskt."
+  ],
   "45d2bd7dfbb9f73a": "Återställ baskatalog för nya projekt till standard",
   "87925bc70e6eb4fb": "Återställ kloning till värdmappar till standard",
   "487cb8e319034ca3": "Snooza",
@@ -21019,6 +21058,7 @@
   "f3ad6fb1c4a347e5": "localhost loopback portvidarebefordran öppna på den här enheten webbläsarflikar strömma säkerhet port forwarding",
   "c9830652a255727f": "anslutningar server backend lokal fjärråtkomst administrativa behörigheter omfång parkopplingslänkar qr-kod auktoriserade klienter sessioner återkalla slutpunkt",
   "7a08bf5ecf7df3eb": "länka peer annan dator vps agenter arbetar där överlämning parkopplingskod",
+  "6e13f6be84828e56": "lägg till parkoppla backend värd kod ssh konfiguration agent tunnel sparad velo",
   "4bfcc5874edbfbc4": "Lastbalansering",
   "71d313d6073a3f20": "automatisk dator miljö resurser cpu minne kapacitet preferens vikt delade projekt",
   "27c0cd860622936f": "Delning av pull requests",
@@ -23241,29 +23281,6 @@
   "6efacefe45a02b14": ["Andra Macar, verktyg och arkiverat · speglat tillbaka till ", ["since"]],
   "e07dcc83d4d497cc": "Code copied to clipboard",
   "cf59984ae3d1996c": "Tillåt rensning",
-  "431c89680704496e": [
-    "Skip the install if you already have ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "mtalk"
-    },
-    ". If",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "mtalk"
-    },
-    " is not found after installing, add",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "~/.local/bin"
-    },
-    " to your PATH."
-  ],
   "a00020804c977c5b": "Hantera konton",
   "1fe8a39b16df20f8": "Prioritet och funktioner",
   "cff5a7f7d13ccb4d": "Lägg till en CLIProxyAPI-hubb för att hantera konton på den här datorn.",
@@ -23358,11 +23375,6 @@
   ],
   "bbad6b4b1e4b0657": "Reserverat för Fable",
   "8df57b2f005b8408": "Väntar på inloggning",
-  "068294ac3043a405": [
-    "Create a pairing code on ",
-    ["environment"],
-    ", in its Settings → Sharing & access or with `mtalk auth pairing create`, and enter it here."
-  ],
   "eccf9338a7d7c1cb": "provider busy overload retry overnight hours",
   "5b7851c25acdca4e": "This Mac",
   "d26e745366030e58": "Active agent turns are running.",
@@ -23458,7 +23470,6 @@
   "1f11836b94dee327": "Lägg till kodförråd",
   "0b96bf612968d405": "länkar båda datorerna med full åtkomst",
   "9de56438b790ea40": "Leverantörsinställningar",
-  "d0b056c21b4ea659": "Ändringar som görs av en inställningschatt eller mtalk-CLI visas här i 30 dagar, med Ångra.",
   "30ebb3319d6d9c05": ["Fråga Velo på ", ["machine"]],
   "10c136b255a17ba7": "Fråga Velo: ny inställningschatt",
   "6245e0aec5514264": "Your Velo App",
@@ -23466,7 +23477,6 @@
   "4ab1a127afeba0f9": "Hantera kontona som den här hubben använder för förfrågningar.",
   "9e116fcf78caf6e2": [["who"], " begärde ändringar ", ["age"]],
   "76849f77dcd74b79": "Före",
-  "bceae7e76740f60e": "Lämna tomt för att använda \"~/Velo/\" när projekt läggs till eller klonas automatiskt.",
   "86a99c2fdac34df7": "Hantera",
   "2ee95e7151103ce5": "Använd serverns lokala tid. Manuellt försök igen är fortfarande tillgängligt utanför detta fönster.",
   "521592ea8af7f6c9": "Konfigurera flottan",
@@ -23551,6 +23561,7 @@
     " ",
     "repo yet."
   ],
+  "154ed4a3308ab5dc": "Skapa privat velo-config-repo",
   "c08a4ca87eefacd1": "This Mac's short name",
   "8f6fd04403e245a3": "Indexgräns (MB)",
   "e7c3bac31e4dd263": "Waiting for approval… this advances automatically.",
@@ -23567,13 +23578,11 @@
   "f3d67c8ad2c22177": "GitHub sign-in expired",
   "18b6fe4471cf80fc": "Hitta hubbar",
   "315d92d074aac7ec": ["Återansluter · synkad ", ["syncedAgo"]],
-  "ea0fce4126ac6931": ["Hanteras av Velo · v", ["version"], "."],
   "2afdea08d28e3291": "Flottan är inte tillgänglig. Uppdatera för att försöka igen.",
   "a9d0cb0155a0e008": "Välj en Mac för att hantera simulatorrensning.",
   "fef001af6be403b4": ["Den här appen får inte flytta trådar på ", ["machine"], "."],
   "ccc8bcafa5a08c36": "Stoppa efter",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "b1aab0016113493f": "lägg till parkoppla backend värd kod ssh konfiguration agent tunnel sparad mtalk",
   "d3b7b076ae79fe4a": "Width",
   "78b137c473a7fd36": "Den här ändringen kan köra kod på den här datorn. Läs de fullständiga värdena innan du fortsätter.",
   "0917c826a5fdee5a": "i takt",
@@ -23689,7 +23698,6 @@
   "7954103554fd7fb1": "Det gick inte att läsa in kodförråden.",
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
   "923b96c6fecbd16e": "Visa README",
-  "8619349a112de4e3": "Velo Desktop",
   "d9804a767d3ca658": "Inte ansluten från den här enheten",
   "3cb534349e485086": "sidofält rubrik tema nightly ljust mörkt bakgrund grafik miljöidentifiering",
   "688065810e3ac0e7": "Redigera användningskälla",
@@ -23964,7 +23972,6 @@
   "f214744b8172554a": "En annan inloggning väntar",
   "e4069c27c3532b77": "Kontroller körs",
   "2d4cbcfc669f3fc1": "Could not open the terminal.",
-  "0b1ccb46083434d3": "mtalk-CLI",
   "b2fa95657153aa6a": [["count"], " modeller"],
   "7de6cc7b1fe0d9e6": "Trådar",
   "c0164e9a23e8cdf4": "Pods",
@@ -24025,6 +24032,7 @@
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "c40de9e24353c290": ["Remove ", ["pattern"]],
   "eb2762ced90b31fa": "Ångrad",
+  "b32489d36ab4fd8a": "Ändringar som görs av en inställningschatt eller mtalk-CLI visas här i 30 dagar, med Ångra.",
   "9c3a1614eb20c7b5": "Rensa tidigare vid minnestryck",
   "9766cbd1f2a73d25": ["Försök igen när den har återanslutit. ", ["title"], ": ", ["snippet"]],
   "d5a57aa645485471": "Håll igång",
@@ -24177,7 +24185,6 @@
   "2ec9d29bb9e01c96": ["Uppskattat per miljon token: $", ["input"], " in / $", ["output"], " ut"],
   "fd3cc74b6b900628": "Disk nästan full",
   "646b2c5632a393d7": "Other accounts (last):",
-  "ef991a9a9ede81ca": "Create private mtalk-config repo",
   "8b50d2597caf5129": ["Godkänd av ", ["who"], " ", ["age"]],
   "b7637d8c892a1582": ["Could not connect to ", ["label"]],
   "7a70653f0aff6f94": "Användning och hubbar",
@@ -24294,11 +24301,6 @@
   "c880d0b9db7b50a1": "Matches 0 accounts on this Mac",
   "c7030296f01d2d14": ["Logga in som ", ["account"], "."],
   "f84fdc49defb2e8b": "Trådkort",
-  "55ac7e1983908d58": [
-    "Återkalla ”Velo · …” under Delning och åtkomst på ",
-    ["label"],
-    " för att avsluta sessionen där också."
-  ],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
   "ed8c75397c2faebb": "Inga användningshubbar eller källor konfigurerade.",
   "82a4150fcce91c7c": "Gör till sökvärd",
@@ -24408,6 +24410,7 @@
   ],
   "a585da1d1169a9cc": "Ditt meddelande är tillbaka i redigeraren. Flytten kan fortfarande ligga i kön; ta i så fall bort den från kön.",
   "8a135e63b19b5636": "Inställningar",
+  "42f9718aa383716c": "mtalk-CLI",
   "c1b00df2e8be727a": "Logga in med kontot du valde i den här hubben.",
   "ec4f4829528daad0": "Close terminal",
   "eed8d97ed616160f": ["Minne ", ["used"], " / ", ["total"]],
@@ -24425,6 +24428,7 @@
   "9faa38068bd4ee58": "Sortera fallande",
   "809d555061380068": "Remove this Mac from fleet",
   "4cd73ea58480e55a": "Selected config repository",
+  "086b6b0de94bf5d9": "Velo Desktop",
   "5242ab3a13824639": ["Klonar ", ["remote"], " till ", ["path"], " på ", ["machine"], "."],
   "bd9a1823751150c8": "Sök på en annan port",
   "5e11ff0d5ef8c6e4": "Staplarna visar hur mycket som är kvar.",

@@ -2044,6 +2044,11 @@
   "85a52700c61c0ced": "Endereço",
   "0c883e0c85fa0dc2": "Código",
   "1beaf4a85c14844b": "Código de pareamento",
+  "e7d244841c8df295": [
+    "Crie um código de pareamento em ",
+    ["environment"],
+    ", em Configurações → Compartilhamento e acesso ou com `velo auth pairing create`, e digite-o aqui."
+  ],
   "52e33943213027a8": ["Entrar no ", ["product"]],
   "215302adde97fdc9": "Reach your machines from anywhere, no network setup.",
   "b39cfcc77695cca9": "Or enter it",
@@ -13936,7 +13941,6 @@
   "d0ce484f794ecea0": ["Todos ", ["count"]],
   "783bc75769839629": "Adicionar conta",
   "6a59578d19c67cc9": "Sem progresso há algum tempo",
-  "0b1ccb46083434d3": "CLI do mtalk",
   "35e426290622feb7": "Conexão remota gerenciada. Os detalhes da conexão são atualizados automaticamente.",
   "cdbc2b213394df54": [["requests"], " solicitações · ", ["failures"], " falhas"],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
@@ -14026,17 +14030,13 @@
   "8dfead3c3cd6c294": ["Escolha um projeto em ", ["machine"], "."],
   "bbad6b4b1e4b0657": "Kept for Fable",
   "8df57b2f005b8408": "Login pendente",
-  "068294ac3043a405": [
-    "Create a pairing code on ",
-    ["environment"],
-    ", in its Settings → Sharing & access or with `mtalk auth pairing create`, and enter it here."
-  ],
   "88c2b17b788c0bf7": "Cerca de 480 MB · Toque para baixar",
   "5b7851c25acdca4e": "This Mac",
   "e4d5f2d31d5cf162": "Usa a cota do plano",
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "4f4d3d7ca4669e03": "Copiar prepara uma mensagem do Slack. Não solicita um gate de revisão nem altera o estado do PR. A coleta e os resultados do gate não são acompanhados aqui.",
   "eb2762ced90b31fa": "Desfeito",
+  "b32489d36ab4fd8a": "Alterações feitas por um chat de configurações ou pela CLI do mtalk aparecem aqui por 30 dias, com Desfazer.",
   "576fc5842c874e67": "Copiar links prontos",
   "dbac604f9339f484": "Os relatórios ficam na máquina host. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
   "9c3a1614eb20c7b5": "Antecipar a limpeza quando faltar memória",
@@ -14101,7 +14101,6 @@
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "3d799f1cb8173d21": [["minutes"], " min"],
   "d33ab425ff18035f": ["Em espera até ", ["time"]],
-  "d0b056c21b4ea659": "Alterações feitas por um chat de configurações ou pela CLI do mtalk aparecem aqui por 30 dias, com Desfazer.",
   "8266e8ebdbeaf7fe": "Conecte uma máquina com um Velo que inclua o Your Velo App.",
   "107ff5d9c23c6c12": "Fixar",
   "485f3c4ea11dc75a": "Ocioso",
@@ -14685,7 +14684,6 @@
     }
   ],
   "79f17d010439a5a9": "Tornar host de pesquisa",
-  "bcec195b968831a6": "Velo Mobile",
   "b60b1077581bbc65": "Custom GitHub App",
   "86e4610e4992f0fb": "Sem host de uso",
   "b35f3e01cce70c76": "Redefinir",
@@ -14708,6 +14706,7 @@
     " falharam."
   ],
   "8a135e63b19b5636": "Configurações",
+  "42f9718aa383716c": "CLI do mtalk",
   "9d8661ea115638b2": ["Roda em ", ["machine"]],
   "1ef3233c9876d899": "Detectado neste Mac",
   "c1b00df2e8be727a": "Entre com a conta que você selecionou neste hub.",
@@ -14738,6 +14737,7 @@
   "bf0137acc29dbb8c": "Ela é movida com sua conversa e arquivos temporários. Esta cópia fica somente leitura.",
   "7a50043b4414337b": "Computador",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
+  "7049cf2ba7338cae": "Velo Mobile",
   "9d70fca19b71e7c2": [
     "Turn on \"Fleet links on this Mac\" in ",
     ["via"],

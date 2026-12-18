@@ -2026,6 +2026,11 @@
   "85a52700c61c0ced": "Address",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Pairing code",
+  "e7d244841c8df295": [
+    "Create a pairing code on ",
+    ["environment"],
+    ", in its Settings → Sharing & access or with `velo auth pairing create`, and enter it here."
+  ],
   "52e33943213027a8": ["Sign in to ", ["product"]],
   "215302adde97fdc9": "Reach your machines from anywhere, no network setup.",
   "b39cfcc77695cca9": "Or enter it",
@@ -13744,7 +13749,6 @@
   "d0ce484f794ecea0": ["All ", ["count"]],
   "783bc75769839629": "Add account",
   "6a59578d19c67cc9": "No progress for a while",
-  "0b1ccb46083434d3": "mtalk CLI",
   "35e426290622feb7": "Managed remote connection. Connection details update automatically.",
   "cdbc2b213394df54": [["requests"], " requests · ", ["failures"], " failed"],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
@@ -13834,17 +13838,13 @@
   "8dfead3c3cd6c294": ["Choose a project on ", ["machine"], "."],
   "bbad6b4b1e4b0657": "Kept for Fable",
   "8df57b2f005b8408": "Sign-in pending",
-  "068294ac3043a405": [
-    "Create a pairing code on ",
-    ["environment"],
-    ", in its Settings → Sharing & access or with `mtalk auth pairing create`, and enter it here."
-  ],
   "88c2b17b788c0bf7": "About 480 MB · Tap to download",
   "5b7851c25acdca4e": "This Mac",
   "e4d5f2d31d5cf162": "Uses plan quota",
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "4f4d3d7ca4669e03": "Copying prepares a Slack message. It does not request a review gate or change PR state. Gate pickup and results are not tracked here.",
   "eb2762ced90b31fa": "Undone",
+  "b32489d36ab4fd8a": "Changes made by a Settings chat or the velo CLI show here for 30 days, with Undo.",
   "576fc5842c874e67": "Copy ready links",
   "dbac604f9339f484": "Reports stay on the host machine. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "9c3a1614eb20c7b5": "Clean up sooner under memory pressure",
@@ -13909,7 +13909,6 @@
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "3d799f1cb8173d21": [["minutes"], " min"],
   "d33ab425ff18035f": ["Cooling down until ", ["time"]],
-  "d0b056c21b4ea659": "Changes made by a Settings chat or the mtalk CLI show here for 30 days, with Undo.",
   "8266e8ebdbeaf7fe": "Connect a machine running a Velo that includes Your Velo App.",
   "107ff5d9c23c6c12": "Pin",
   "485f3c4ea11dc75a": "Idle",
@@ -14473,7 +14472,6 @@
     }
   ],
   "79f17d010439a5a9": "Make search host",
-  "bcec195b968831a6": "Velo Mobile",
   "b60b1077581bbc65": "Custom GitHub App",
   "86e4610e4992f0fb": "No usage host",
   "b35f3e01cce70c76": "Reset",
@@ -14492,6 +14490,7 @@
     " failed."
   ],
   "8a135e63b19b5636": "Settings",
+  "42f9718aa383716c": "velo CLI",
   "9d8661ea115638b2": ["Runs on ", ["machine"]],
   "1ef3233c9876d899": "Detected on this Mac",
   "c1b00df2e8be727a": "Sign in with the account you selected on this hub.",
@@ -14522,6 +14521,7 @@
   "bf0137acc29dbb8c": "It moves with its conversation and scratch files. This copy becomes read-only.",
   "7a50043b4414337b": "Computer",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
+  "7049cf2ba7338cae": "Velo Mobile",
   "9d70fca19b71e7c2": [
     "Turn on \"Fleet links on this Mac\" in ",
     ["via"],

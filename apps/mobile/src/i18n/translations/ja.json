@@ -1941,6 +1941,11 @@
   "85a52700c61c0ced": "アドレス",
   "0c883e0c85fa0dc2": "コード",
   "1beaf4a85c14844b": "ペアリングコード",
+  "e7d244841c8df295": [
+    "",
+    ["environment"],
+    " の設定 → 共有とアクセス、または `velo auth pairing create` でペアリングコードを作成し、ここに入力してください。"
+  ],
   "52e33943213027a8": [["product"], " にサインイン"],
   "215302adde97fdc9": "Reach your machines from anywhere, no network setup.",
   "b39cfcc77695cca9": "Or enter it",
@@ -13207,7 +13212,6 @@
   "d0ce484f794ecea0": ["すべて ", ["count"]],
   "783bc75769839629": "アカウントを追加",
   "6a59578d19c67cc9": "しばらく進行がありません",
-  "0b1ccb46083434d3": "mtalk CLI",
   "35e426290622feb7": "管理されたリモート接続です。接続の詳細は自動的に更新されます。",
   "cdbc2b213394df54": [["requests"], " 件のリクエスト · ", ["failures"], " 件失敗"],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
@@ -13297,17 +13301,13 @@
   "8dfead3c3cd6c294": [["machine"], " のプロジェクトを選んでください。"],
   "bbad6b4b1e4b0657": "Kept for Fable",
   "8df57b2f005b8408": "サインイン待ち",
-  "068294ac3043a405": [
-    "Create a pairing code on ",
-    ["environment"],
-    ", in its Settings → Sharing & access or with `mtalk auth pairing create`, and enter it here."
-  ],
   "88c2b17b788c0bf7": "約 480 MB · タップしてダウンロード",
   "5b7851c25acdca4e": "This Mac",
   "e4d5f2d31d5cf162": "プランの利用枠を消費",
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "4f4d3d7ca4669e03": "コピーするとSlackメッセージを準備します。レビューゲートの申請やPR状態の変更は行いません。ゲートの取得や結果はここでは追跡しません。",
   "eb2762ced90b31fa": "元に戻し済み",
+  "b32489d36ab4fd8a": "設定チャットまたは velo CLI による変更は、元に戻すボタン付きでここに 30 日間表示されます。",
   "576fc5842c874e67": "準備完了リンクをコピー",
   "dbac604f9339f484": "レポートはホストマシンに保存されます。依頼したレポートは、最近のターンの概要とともに、まずカードで表示されます。レポートの対象となるターンのメッセージ本文を加えるには、そこで「会話を含める」をオンにします。",
   "9c3a1614eb20c7b5": "メモリ不足時に早めに停止",
@@ -13372,7 +13372,6 @@
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "3d799f1cb8173d21": [["minutes"], "分"],
   "d33ab425ff18035f": [["time"], " までクールダウン中"],
-  "d0b056c21b4ea659": "設定チャットまたは mtalk CLI による変更は、元に戻すボタン付きでここに 30 日間表示されます。",
   "8266e8ebdbeaf7fe": "Your Velo App を含む Velo が動いているマシンに接続してください。",
   "107ff5d9c23c6c12": "ピン留め",
   "485f3c4ea11dc75a": "待機中",
@@ -13934,7 +13933,6 @@
     }
   ],
   "79f17d010439a5a9": "検索ホストにする",
-  "bcec195b968831a6": "Velo Mobile",
   "b60b1077581bbc65": "Custom GitHub App",
   "86e4610e4992f0fb": "使用量ホストなし",
   "b35f3e01cce70c76": "リセット",
@@ -13956,6 +13954,7 @@
     " 件失敗）。"
   ],
   "8a135e63b19b5636": "設定",
+  "42f9718aa383716c": "velo CLI",
   "9d8661ea115638b2": [["machine"], " で実行"],
   "1ef3233c9876d899": "このMacで検出",
   "c1b00df2e8be727a": "このハブで選択したアカウントでログインしてください。",
@@ -13986,6 +13985,7 @@
   "bf0137acc29dbb8c": "会話と一時ファイルとともに移動します。このコピーは読み取り専用になります。",
   "7a50043b4414337b": "コンピューター",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
+  "7049cf2ba7338cae": "Velo Mobile",
   "9d70fca19b71e7c2": [
     "Turn on \"Fleet links on this Mac\" in ",
     ["via"],

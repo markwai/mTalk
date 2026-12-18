@@ -50,14 +50,15 @@
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
   "137282edf0fbb555": "Faller tillbaka på Windows-backend så att Velo kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
   "a3e515a19293f239": "En annan Velo-server använder den här datamappen. Stoppa servern och öppna Velo igen, eller ange ett separat T3CODE_HOME och parkoppla med den.",
-  "d692133d1a6f1c6f": [
-    "En annan Velo-server (till exempel `mtalk serve` eller en som startats via SSH) använder den här Velo-datamappen (PID ",
+  "aaf313b3040e80be": [
+    "En annan Velo-server (till exempel `velo serve` eller en som startats via SSH) använder den här Velo-datamappen (PID ",
     ["pid"],
     ", port ",
     ["port"],
     "). Om en annan Velo-app startade den via SSH, koppla först från SSH-miljön där. Stoppa sedan servern och öppna Velo igen. Du kan också ange ett separat T3CODE_HOME och parkoppla med den server som körs."
   ],
   "57d890d66f02c802": "Det gick inte att återställa den avbrutna Velo-uppdateringen",
+  "0185b5ce85e36033": "En avbruten uppdatering av appkoden lämnade en oläslig trial.json-fil. Databassäkerhetskopiorna finns intakta i ~/.velo/overlays, så ingenting skrivs över. Granska eller ta bort trial.json och återställ från db-backup innan du startar om.",
   "8d0e24a49eef1cd1": "Kontrollera utvecklingsservern och försök igen.",
   "84da4a267b180590": "Bygg webbappen till den här mappen. Fönstret laddas om när index.html dyker upp.",
   "248cca9d2ff58753": "Eget gränssnitt är inte tillgängligt",
@@ -167,20 +168,19 @@
   "4188ef53a7b02ef1": "Bilder",
   "6958c12e7c5bf16f": "Försök igen",
   "de5c3ce31a1b99cd": "Revert to bundled app code",
-  "46166c123281a697": [
-    "Tjänsten kanske fortfarande startar. Om T3CODE_HOST är inställt i service.env, använd en loopback-adress (127.0.0.1, localhost eller ::1) och starta sedan om tjänsten. Använd mtalk up --lan för nätverksdelning. Tjänstelogg: ",
-    ["logPath"]
-  ],
-  "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
   "d87b61a2ee1de38e": "Det gick inte att återställa Velo-databasens säkerhetskopia",
-  "d36851ca3dd62fee": "En avbruten uppdatering av appkoden kunde inte återställa databassäkerhetskopian. Säkerhetskopiorna finns intakta i ~/.mtalk/overlays (se trial.json och db-backup). Frigör diskutrymme eller åtgärda behörigheterna och starta om Velo.",
+  "a89ccfc3738c2c62": "En avbruten uppdatering av appkoden kunde inte återställa databassäkerhetskopian. Säkerhetskopiorna finns intakta i ~/.velo/overlays (se trial.json och db-backup). Frigör diskutrymme eller åtgärda behörigheterna och starta om Velo.",
   "e5ade46f1480add3": "Det gick inte att återställa den tidigare Velo-versionen",
-  "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
+  "2d3de94b23e26481": "En avbruten uppdatering av appkoden kunde inte återställa pekaren till den tidigare versionen. Säkerhetskopiorna finns intakta i ~/.velo/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "Databasen migrerades av den nyare appkoduppdateringen, men Velo kunde inte återställa den tidigare overlay-symboliska länken. Installera om den senaste Velo-uppdateringen.",
   "8dc55099b361568a": "Databasen migrerades av den nyare appkoduppdateringen, så den äldre medföljande servern kan inte öppna den. Velo återställde den aktiva uppdateringen.",
-  "1a52118cfa10ea3f": "The app-code update failed and restoring the previous version pointer did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
-  "726ccb09bec119fb": "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
-  "f5924994f90e83c8": "Velos bakgrundstjänst är inte tillgänglig",
-  "b144ef102db531ac": "Det gick inte att ansluta till Velos bakgrundstjänst."
+  "786f63c9870be7c6": "Uppdateringen av appkoden misslyckades och pekaren till den tidigare versionen kunde inte återställas. Säkerhetskopiorna finns intakta i ~/.velo/overlays.",
+  "ab0520a609a8f662": "Uppdateringen av appkoden misslyckades och den tidigare databassäkerhetskopian kunde inte återställas. Säkerhetskopiorna finns intakta i ~/.velo/overlays.",
+  "727bde533e461895": "Velos bakgrundstjänst är inte tillgänglig",
+  "4337b56d45e98fd5": "Det gick inte att ansluta till Velos bakgrundstjänst.",
+  "3aaeed09f82c64c3": [
+    "Tjänsten kanske fortfarande startar. Om T3CODE_HOST är inställt i service.env, använd en loopback-adress (127.0.0.1, localhost eller ::1) och starta sedan om tjänsten. Använd velo up --lan för nätverksdelning. Tjänstelogg: ",
+    ["logPath"]
+  ]
 }

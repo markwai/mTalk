@@ -6728,6 +6728,29 @@
   "c65de112b48a66ed": "添加配对链接",
   "bc8ab792af1d656f": "在你的电脑上运行：",
   "0e79b7a6508a6286": "然后",
+  "0daf042e3333f114": [
+    "如果已有 ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "velo"
+    },
+    "，可跳过安装。如果安装后找不到",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "velo"
+    },
+    "，请将",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "~/.local/bin"
+    },
+    " 添加到 PATH。"
+  ],
   "ba27e7c4e7a7e907": "无法打开快捷键文件",
   "36c667ef3056f8c7": "打开文件时发生未知错误。",
   "72a2da9567734e5e": [
@@ -14299,6 +14322,11 @@
   "5cfe84c84ebab779": ["连接到 ", ["environment"]],
   "92d06a062c5b5236": "添加环境",
   "57523972fdd8efe5": "使用其他地址（例如 Tailscale 名称）再次配对此机器。该地址将加入现有线路，不会重复添加机器。",
+  "e7d244841c8df295": [
+    "在 ",
+    ["environment"],
+    " 的设置 → 共享与访问中，或使用 `velo auth pairing create` 创建配对码，然后在此输入。"
+  ],
   "b8202934a70c3f04": "将其他环境与此客户端配对。",
   "6376c778fad07067": "输入后端主机和配对码。",
   "b9ef8b708adba03c": "使用本地 SSH 配置、认证代理和隧道连接后端。",
@@ -14925,6 +14953,7 @@
   "73e395d4cb08ad28": "正在安装 Codex。",
   "2d911c334e9f2a0d": "正在检查 Codex。",
   "cbbe7293960a5d6f": ["使用你已安装的 Codex · v", ["version"], "。"],
+  "0ef031055869f141": ["由 Velo 管理 · v", ["version"], "。"],
   "ce84e0c74d921247": "使用你已安装的 Codex。",
   "8b0aab3b1d05ca48": "由 Velo 管理。",
   "67fd93350e332262": "Velo 会为你下载和管理 Codex。",
@@ -15121,7 +15150,7 @@
   "ceb45e2895196b36": ["已向所有网络接口开放。配对链接使用 ", ["host"], "。"],
   "366db3049be070cc": "已向所有网络接口开放。",
   "e296d3b314d1ec4c": "仅限本机访问。",
-  "f29de0527cb41d7d": "已连接到 Velo 后台服务。请使用 mtalk up --lan 管理共享。",
+  "940ad2f383399a98": "已连接到 Velo 后台服务。请使用 velo up --lan 管理共享。",
   "792ac45bbfe850bd": "此连接无法查看或更改网络开放设置。",
   "95fdc73f6ac30759": "已配置远程访问。请在启动服务器的位置更改网络开放设置。",
   "a85d67300d52c648": "仅本机可以连接。请使用非回环主机地址重启服务器，再远程配对。",
@@ -16190,6 +16219,7 @@
     " 有响应，它们在那里的会话也会结束。"
   ],
   "0c2beb684fd0c722": [["label"], " 没有响应"],
+  "154664923e001aad": ["在 ", ["label"], " 的“共享与访问”中撤销“Velo · …”，以同时结束那里的连接。"],
   "135dc50eb50cd920": "无法移除关联",
   "130e51beb6cf5aad": "关联环境",
   "122c3e355699e69d": "这里的智能体随后就能在该环境中启动会话、发送消息并等待结果。此连接将显示在该环境“共享与访问”的“已授权客户端”中，可在那里撤销。",
@@ -17678,6 +17708,7 @@
   "d0f59e3bd18a620a": "空闲且超过 200,000 token 的 Claude 会话何时压缩：在你回来后、提示缓存即将过期前，或从不压缩。每个 Claude 提供方都可以单独覆盖此设置。",
   "c4187917b1a58a7f": "重置压缩空闲会话为默认值",
   "e4ca6af30278cfd4": "新项目",
+  "24b9ab3aaa4fe9d0": ["留空则在添加或自动克隆项目时默认使用 \"", ["folder"], "\"。"],
   "45d2bd7dfbb9f73a": "重置添加项目基础目录为默认值",
   "87925bc70e6eb4fb": "重置克隆到主机文件夹为默认值",
   "487cb8e319034ca3": "稍后处理",
@@ -19749,6 +19780,7 @@
   "f3ad6fb1c4a347e5": "localhost 回环 端口转发 在此设备上打开 浏览器 标签页 串流 安全 port forwarding",
   "c9830652a255727f": "连接 服务器 后端 本地 远程 访问 管理员 权限 范围 配对链接 二维码 已授权的客户端 客户端连接 撤销 端点",
   "7a08bf5ecf7df3eb": "关联 对等 另一台机器 vps 智能体 在那里工作 移交 配对码",
+  "6e13f6be84828e56": "添加 配对 后端 主机 代码 ssh 配置 智能体 隧道 已保存 velo",
   "4bfcc5874edbfbc4": "负载均衡",
   "71d313d6073a3f20": "自动 机器 环境 资源 cpu 内存 容量 偏好 权重 共享项目",
   "27c0cd860622936f": "PR 共享",
@@ -21811,29 +21843,6 @@
   "6efacefe45a02b14": ["其他 Mac、工具和已归档 · 镜像回溯至 ", ["since"]],
   "e07dcc83d4d497cc": "Code copied to clipboard",
   "cf59984ae3d1996c": "允许清理",
-  "431c89680704496e": [
-    "Skip the install if you already have ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "mtalk"
-    },
-    ". If",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "mtalk"
-    },
-    " is not found after installing, add",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "~/.local/bin"
-    },
-    " to your PATH."
-  ],
   "a00020804c977c5b": "管理账号",
   "1fe8a39b16df20f8": "优先级与功能",
   "cff5a7f7d13ccb4d": "请添加 CLIProxyAPI 中心以管理这台 Mac 上的账号。",
@@ -21924,11 +21933,6 @@
   ],
   "bbad6b4b1e4b0657": "为 Fable 保留",
   "8df57b2f005b8408": "等待登录",
-  "068294ac3043a405": [
-    "Create a pairing code on ",
-    ["environment"],
-    ", in its Settings → Sharing & access or with `mtalk auth pairing create`, and enter it here."
-  ],
   "eccf9338a7d7c1cb": "provider busy overload retry overnight hours",
   "5b7851c25acdca4e": "This Mac",
   "d26e745366030e58": "Active agent turns are running.",
@@ -22017,7 +22021,6 @@
   "1f11836b94dee327": "添加仓库",
   "0b96bf612968d405": "将以完全访问权限关联两台机器",
   "9de56438b790ea40": "提供商设置",
-  "d0b056c21b4ea659": "由设置聊天或 mtalk CLI 所做的更改会在此显示 30 天，并可撤销。",
   "30ebb3319d6d9c05": ["在 ", ["machine"], " 上询问 Velo"],
   "10c136b255a17ba7": "询问 Velo：新建设置聊天",
   "6245e0aec5514264": "Your Velo App",
@@ -22025,7 +22028,6 @@
   "4ab1a127afeba0f9": "管理此中枢用于处理请求的账号。",
   "9e116fcf78caf6e2": [["who"], " ", ["age"], "请求更改"],
   "76849f77dcd74b79": "更改前",
-  "bceae7e76740f60e": "留空则在添加或自动克隆项目时默认使用 \"~/Velo/\"。",
   "86a99c2fdac34df7": "管理",
   "2ee95e7151103ce5": "使用服务器本地时间。即使在此时间段之外，也可以手动“立即重试”。",
   "521592ea8af7f6c9": "设置设备组",
@@ -22101,6 +22103,7 @@
     " ",
     "repo yet."
   ],
+  "154ed4a3308ab5dc": "创建私有 velo-config 仓库",
   "c08a4ca87eefacd1": "This Mac's short name",
   "8f6fd04403e245a3": "索引上限（MB）",
   "e7c3bac31e4dd263": "Waiting for approval… this advances automatically.",
@@ -22113,13 +22116,11 @@
   "f3d67c8ad2c22177": "GitHub sign-in expired",
   "18b6fe4471cf80fc": "查找中心",
   "315d92d074aac7ec": ["正在重新连接 · 同步于 ", ["syncedAgo"]],
-  "ea0fce4126ac6931": ["由 Velo 管理 · v", ["version"], "。"],
   "2afdea08d28e3291": "设备群不可用。请刷新后重试。",
   "a9d0cb0155a0e008": "选择一台 Mac 来管理模拟器清理。",
   "fef001af6be403b4": ["此应用无权在 ", ["machine"], " 上移动会话。"],
   "ccc8bcafa5a08c36": "停止前的空闲时间",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "b1aab0016113493f": "添加 配对 后端 主机 代码 ssh 配置 智能体 隧道 已保存 mtalk",
   "d3b7b076ae79fe4a": "Width",
   "78b137c473a7fd36": "此更改可能会在这台机器上运行代码。继续之前请阅读完整的值。",
   "0917c826a5fdee5a": "持平",
@@ -22235,7 +22236,6 @@
   "7954103554fd7fb1": "无法加载仓库。",
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
   "923b96c6fecbd16e": "查看 README",
-  "8619349a112de4e3": "Velo Desktop",
   "d9804a767d3ca658": "未从此设备连接",
   "3cb534349e485086": "侧边栏 顶部 主题 nightly 浅色 深色 背景 背景图 环境标识",
   "688065810e3ac0e7": "编辑用量来源",
@@ -22492,7 +22492,6 @@
   "f214744b8172554a": "有其他登录正在等待",
   "e4069c27c3532b77": "检查进行中",
   "2d4cbcfc669f3fc1": "Could not open the terminal.",
-  "0b1ccb46083434d3": "mtalk CLI",
   "b2fa95657153aa6a": [["count"], " 个模型"],
   "7de6cc7b1fe0d9e6": "会话",
   "c0164e9a23e8cdf4": "Pods",
@@ -22540,6 +22539,7 @@
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "c40de9e24353c290": ["Remove ", ["pattern"]],
   "eb2762ced90b31fa": "已撤销",
+  "b32489d36ab4fd8a": "由设置聊天或 velo CLI 所做的更改会在此显示 30 天，并可撤销。",
   "9c3a1614eb20c7b5": "内存压力较大时提前清理",
   "9766cbd1f2a73d25": ["重新连接后请再试一次。", ["title"], "：", ["snippet"]],
   "d5a57aa645485471": "保持运行",
@@ -22688,7 +22688,6 @@
   "2ec9d29bb9e01c96": ["每百万令牌估价：输入 $", ["input"], " / 输出 $", ["output"]],
   "fd3cc74b6b900628": "磁盘即将满",
   "646b2c5632a393d7": "Other accounts (last):",
-  "ef991a9a9ede81ca": "Create private mtalk-config repo",
   "8b50d2597caf5129": [["who"], " ", ["age"], "批准"],
   "b7637d8c892a1582": ["Could not connect to ", ["label"]],
   "7a70653f0aff6f94": "用量与 Hub",
@@ -22804,7 +22803,6 @@
   "c880d0b9db7b50a1": "Matches 0 accounts on this Mac",
   "c7030296f01d2d14": ["请以 ", ["account"], " 身份登录。"],
   "f84fdc49defb2e8b": "对话卡片",
-  "55ac7e1983908d58": ["在 ", ["label"], " 的“共享与访问”中撤销“Velo · …”，以同时结束那里的连接。"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
   "ed8c75397c2faebb": "尚未配置任何用量 Hub 或来源。",
   "82a4150fcce91c7c": "设为搜索主机",
@@ -22905,6 +22903,7 @@
   "5839b31d1ca7957a": ["已检查 ", ["checked"], " 个账号的功能；", ["failed"], " 个失败。"],
   "a585da1d1169a9cc": "你的消息已回到输入框。移动可能仍在队列中；如果是，请将其从队列中移除。",
   "8a135e63b19b5636": "设置",
+  "42f9718aa383716c": "velo CLI",
   "c1b00df2e8be727a": "请登录你在此中枢上选择的账号。",
   "ec4f4829528daad0": "Close terminal",
   "eed8d97ed616160f": ["内存 ", ["used"], " / ", ["total"]],
@@ -22922,6 +22921,7 @@
   "9faa38068bd4ee58": "降序排列",
   "809d555061380068": "Remove this Mac from fleet",
   "4cd73ea58480e55a": "Selected config repository",
+  "086b6b0de94bf5d9": "Velo Desktop",
   "5242ab3a13824639": ["将在 ", ["machine"], " 上把 ", ["remote"], " 克隆到 ", ["path"], "。"],
   "bd9a1823751150c8": "查找其他端口",
   "5e11ff0d5ef8c6e4": "进度条显示剩余额度。",

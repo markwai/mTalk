@@ -50,14 +50,15 @@
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
   "137282edf0fbb555": "Retour au backend Windows pour que Velo puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
   "a3e515a19293f239": "Un autre serveur Velo utilise ce dossier de données. Arrêtez ce serveur et rouvrez Velo, ou définissez un T3CODE_HOME distinct et associez-vous au serveur.",
-  "d692133d1a6f1c6f": [
-    "Un autre serveur Velo (par exemple `mtalk serve` ou lancé via SSH) utilise ce dossier de données Velo (PID ",
+  "aaf313b3040e80be": [
+    "Un autre serveur Velo (par exemple `velo serve` ou lancé via SSH) utilise ce dossier de données Velo (PID ",
     ["pid"],
     ", port ",
     ["port"],
     "). Si une autre application Velo l’a lancé via SSH, déconnectez-y d’abord cet environnement SSH. Arrêtez ensuite le serveur et rouvrez Velo. Vous pouvez aussi définir un T3CODE_HOME distinct et vous associer au serveur actif."
   ],
   "57d890d66f02c802": "Impossible de récupérer la mise à jour interrompue de Velo",
+  "0185b5ce85e36033": "Une mise à jour interrompue du code de l’app a laissé un fichier trial.json illisible. Vos sauvegardes de base de données sont restées intactes dans ~/.velo/overlays, donc rien n’est écrasé. Inspectez ou supprimez trial.json et restaurez depuis db-backup avant de relancer.",
   "8d0e24a49eef1cd1": "Vérifiez le serveur de développement et réessayez.",
   "84da4a267b180590": "Compilez l’application web dans ce dossier. La fenêtre se recharge dès que index.html apparaît.",
   "248cca9d2ff58753": "Frontend personnalisé indisponible",
@@ -170,20 +171,19 @@
   "4188ef53a7b02ef1": "Images",
   "6958c12e7c5bf16f": "Réessayer",
   "de5c3ce31a1b99cd": "Revert to bundled app code",
-  "46166c123281a697": [
-    "Le service est peut-être encore en cours de démarrage. Si T3CODE_HOST est défini dans service.env, utilisez une adresse de bouclage (127.0.0.1, localhost ou ::1), puis redémarrez le service. Pour le partage réseau, utilisez mtalk up --lan. Journal du service : ",
-    ["logPath"]
-  ],
-  "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
   "d87b61a2ee1de38e": "Impossible de restaurer la sauvegarde de la base de données de Velo",
-  "d36851ca3dd62fee": "Une mise à jour interrompue du code de l’app n’a pas pu restaurer la sauvegarde de la base de données. Vos fichiers de sauvegarde sont restés intacts dans ~/.mtalk/overlays (voir trial.json et db-backup). Libérez de l’espace disque ou corrigez les permissions, puis relancez Velo.",
+  "a89ccfc3738c2c62": "Une mise à jour interrompue du code de l’app n’a pas pu restaurer la sauvegarde de la base de données. Vos fichiers de sauvegarde sont restés intacts dans ~/.velo/overlays (voir trial.json et db-backup). Libérez de l’espace disque ou corrigez les permissions, puis relancez Velo.",
   "e5ade46f1480add3": "Impossible de restaurer la version précédente de Velo",
-  "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
+  "2d3de94b23e26481": "Une mise à jour interrompue du code de l’app n’a pas pu restaurer le pointeur vers la version précédente. Vos fichiers de sauvegarde sont restés intacts dans ~/.velo/overlays.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "Votre base de données a été migrée par la mise à jour plus récente du code de l’app, et Velo n’a pas pu restaurer le lien symbolique de l’overlay précédent. Réinstallez la dernière mise à jour de Velo.",
   "8dc55099b361568a": "Votre base de données a été migrée par la mise à jour plus récente du code de l’app, l’ancien serveur fourni ne peut donc pas l’ouvrir. Velo a restauré la mise à jour active.",
-  "1a52118cfa10ea3f": "The app-code update failed and restoring the previous version pointer did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
-  "726ccb09bec119fb": "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
-  "f5924994f90e83c8": "Le service Velo en arrière-plan est indisponible",
-  "b144ef102db531ac": "Impossible de se connecter au service Velo en arrière-plan."
+  "786f63c9870be7c6": "La mise à jour du code de l’app a échoué et le pointeur vers la version précédente n’a pas pu être restauré. Vos fichiers de sauvegarde sont restés intacts dans ~/.velo/overlays.",
+  "ab0520a609a8f662": "La mise à jour du code de l’app a échoué et la sauvegarde précédente de la base de données n’a pas pu être restaurée. Vos fichiers de sauvegarde sont restés intacts dans ~/.velo/overlays.",
+  "727bde533e461895": "Le service Velo en arrière-plan est indisponible",
+  "4337b56d45e98fd5": "Impossible de se connecter au service Velo en arrière-plan.",
+  "3aaeed09f82c64c3": [
+    "Le service est peut-être encore en cours de démarrage. Si T3CODE_HOST est défini dans service.env, utilisez une adresse de bouclage (127.0.0.1, localhost ou ::1), puis redémarrez le service. Pour le partage réseau, utilisez velo up --lan. Journal du service : ",
+    ["logPath"]
+  ]
 }

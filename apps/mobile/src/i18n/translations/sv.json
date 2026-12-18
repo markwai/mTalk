@@ -2030,6 +2030,11 @@
   "85a52700c61c0ced": "Adress",
   "0c883e0c85fa0dc2": "Kod",
   "1beaf4a85c14844b": "Parkopplingskod",
+  "e7d244841c8df295": [
+    "Skapa en parkopplingskod på ",
+    ["environment"],
+    ", i dess Inställningar → Delning och åtkomst eller med `velo auth pairing create`, och ange den här."
+  ],
   "52e33943213027a8": ["Logga in på ", ["product"]],
   "215302adde97fdc9": "Reach your machines from anywhere, no network setup.",
   "b39cfcc77695cca9": "Or enter it",
@@ -13826,7 +13831,6 @@
   "d0ce484f794ecea0": ["Alla ", ["count"]],
   "783bc75769839629": "Lägg till konto",
   "6a59578d19c67cc9": "Inga framsteg på ett tag",
-  "0b1ccb46083434d3": "mtalk-CLI",
   "35e426290622feb7": "Hanterad fjärranslutning. Anslutningsuppgifter uppdateras automatiskt.",
   "cdbc2b213394df54": [["requests"], " förfrågningar · ", ["failures"], " misslyckade"],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
@@ -13916,17 +13920,13 @@
   "8dfead3c3cd6c294": ["Välj ett projekt på ", ["machine"], "."],
   "bbad6b4b1e4b0657": "Kept for Fable",
   "8df57b2f005b8408": "Väntar på inloggning",
-  "068294ac3043a405": [
-    "Create a pairing code on ",
-    ["environment"],
-    ", in its Settings → Sharing & access or with `mtalk auth pairing create`, and enter it here."
-  ],
   "88c2b17b788c0bf7": "Cirka 480 MB · Tryck för att ladda ned",
   "5b7851c25acdca4e": "This Mac",
   "e4d5f2d31d5cf162": "Använder abonnemangets kvot",
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "4f4d3d7ca4669e03": "Kopiering förbereder ett Slack-meddelande. Den begär inte en granskningsgrind och ändrar inte PR-status. Grindens hämtning och resultat följs inte här.",
   "eb2762ced90b31fa": "Ångrad",
+  "b32489d36ab4fd8a": "Ändringar som görs av en inställningschatt eller mtalk-CLI visas här i 30 dagar, med Ångra.",
   "576fc5842c874e67": "Kopiera redo länkar",
   "dbac604f9339f484": "Rapporter stannar på värddatorn. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
   "9c3a1614eb20c7b5": "Rensa tidigare vid minnestryck",
@@ -13991,7 +13991,6 @@
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "3d799f1cb8173d21": [["minutes"], " min"],
   "d33ab425ff18035f": ["Väntar till ", ["time"]],
-  "d0b056c21b4ea659": "Ändringar som görs av en inställningschatt eller mtalk-CLI visas här i 30 dagar, med Ångra.",
   "8266e8ebdbeaf7fe": "Anslut en dator som kör ett Velo som innehåller Your Velo App.",
   "107ff5d9c23c6c12": "Fäst",
   "485f3c4ea11dc75a": "Vilande",
@@ -14550,7 +14549,6 @@
     }
   ],
   "79f17d010439a5a9": "Gör till sökvärd",
-  "bcec195b968831a6": "Velo Mobile",
   "b60b1077581bbc65": "Custom GitHub App",
   "86e4610e4992f0fb": "Ingen användningsvärd",
   "b35f3e01cce70c76": "Återställ",
@@ -14573,6 +14571,7 @@
     " misslyckades."
   ],
   "8a135e63b19b5636": "Inställningar",
+  "42f9718aa383716c": "mtalk-CLI",
   "9d8661ea115638b2": ["Körs på ", ["machine"]],
   "1ef3233c9876d899": "Upptäckt på denna Mac",
   "c1b00df2e8be727a": "Logga in med kontot du valde i den här hubben.",
@@ -14603,6 +14602,7 @@
   "bf0137acc29dbb8c": "Den flyttas med sin konversation och sina tillfälliga filer. Den här kopian blir skrivskyddad.",
   "7a50043b4414337b": "Dator",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
+  "7049cf2ba7338cae": "Velo Mobile",
   "9d70fca19b71e7c2": [
     "Turn on \"Fleet links on this Mac\" in ",
     ["via"],

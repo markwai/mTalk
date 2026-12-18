@@ -7222,6 +7222,29 @@
   "c65de112b48a66ed": "Add pairing link",
   "bc8ab792af1d656f": "Run on your computer:",
   "0e79b7a6508a6286": "Then",
+  "0daf042e3333f114": [
+    "Skip the install if you already have ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "velo"
+    },
+    ". If",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "velo"
+    },
+    " is not found after installing, add",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "~/.local/bin"
+    },
+    " to your PATH."
+  ],
   "ba27e7c4e7a7e907": "Unable to open keybindings file",
   "36c667ef3056f8c7": "Unknown error opening file.",
   "72a2da9567734e5e": [
@@ -15272,6 +15295,11 @@
   "5cfe84c84ebab779": ["Connect to ", ["environment"]],
   "92d06a062c5b5236": "Add Environment",
   "57523972fdd8efe5": "Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.",
+  "e7d244841c8df295": [
+    "Create a pairing code on ",
+    ["environment"],
+    ", in its Settings → Sharing & access or with `velo auth pairing create`, and enter it here."
+  ],
   "b8202934a70c3f04": "Pair another environment to this client.",
   "6376c778fad07067": "Enter a backend host and pairing code.",
   "b9ef8b708adba03c": "Use local SSH config, agent, and tunnels for the backend.",
@@ -15914,6 +15942,7 @@
   "73e395d4cb08ad28": "Installing Codex.",
   "2d911c334e9f2a0d": "Checking Codex.",
   "cbbe7293960a5d6f": ["Using your installed Codex · v", ["version"], "."],
+  "0ef031055869f141": ["Managed by Velo · v", ["version"], "."],
   "ce84e0c74d921247": "Using your installed Codex.",
   "8b0aab3b1d05ca48": "Managed by Velo.",
   "67fd93350e332262": "Velo downloads and manages Codex for you.",
@@ -16111,7 +16140,7 @@
   "ceb45e2895196b36": ["Exposed on all interfaces. Pairing links use ", ["host"], "."],
   "366db3049be070cc": "Exposed on all interfaces.",
   "e296d3b314d1ec4c": "Limited to this machine.",
-  "f29de0527cb41d7d": "Connected to the Velo background service. Manage sharing with mtalk up --lan.",
+  "940ad2f383399a98": "Connected to the Velo background service. Manage sharing with velo up --lan.",
   "792ac45bbfe850bd": "This connection cannot view or change network exposure.",
   "95fdc73f6ac30759": "Remote access is already configured. Change network exposure where the server starts.",
   "a85d67300d52c648": "Only this machine can connect. Restart with a non-loopback host for remote pairing.",
@@ -17227,6 +17256,11 @@
     " ends too if it answers."
   ],
   "0c2beb684fd0c722": [["label"], " did not answer"],
+  "154664923e001aad": [
+    "Revoke \"Velo · …\" in ",
+    ["label"],
+    "'s Sharing & access to end the session there too."
+  ],
   "135dc50eb50cd920": "Could not forget the link",
   "130e51beb6cf5aad": "Link an environment",
   "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
@@ -18762,6 +18796,11 @@
   "d0f59e3bd18a620a": "When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.",
   "c4187917b1a58a7f": "Reset compact idle threads to default",
   "e4ca6af30278cfd4": "New projects",
+  "24b9ab3aaa4fe9d0": [
+    "Leave empty to use \"",
+    ["folder"],
+    "\" when adding or auto-cloning projects."
+  ],
   "45d2bd7dfbb9f73a": "Reset add project base directory to default",
   "87925bc70e6eb4fb": "Reset clone into host folders to default",
   "487cb8e319034ca3": "Snooze",
@@ -20869,6 +20908,7 @@
   "f3ad6fb1c4a347e5": "localhost loopback port forwarding open on this device browser tabs stream security",
   "c9830652a255727f": "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
   "7a08bf5ecf7df3eb": "link peer another machine vps agents work there handoff pairing code",
+  "6e13f6be84828e56": "add pair backend host code ssh config agent tunnel saved velo",
   "4bfcc5874edbfbc4": "Load balancing",
   "71d313d6073a3f20": "automatic machine environment resources cpu memory capacity preference weight shared projects",
   "27c0cd860622936f": "Pull request sharing",
@@ -23099,29 +23139,6 @@
   "6efacefe45a02b14": ["Other Macs, tools & archived · mirrored back to ", ["since"]],
   "e07dcc83d4d497cc": "Code copied to clipboard",
   "cf59984ae3d1996c": "Allow cleanup",
-  "431c89680704496e": [
-    "Skip the install if you already have ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "mtalk"
-    },
-    ". If",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "mtalk"
-    },
-    " is not found after installing, add",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "~/.local/bin"
-    },
-    " to your PATH."
-  ],
   "a00020804c977c5b": "Manage accounts",
   "1fe8a39b16df20f8": "Priority & features",
   "cff5a7f7d13ccb4d": "Add a CLIProxyAPI hub to manage accounts on this Mac.",
@@ -23216,11 +23233,6 @@
   ],
   "bbad6b4b1e4b0657": "Kept for Fable",
   "8df57b2f005b8408": "Sign-in pending",
-  "068294ac3043a405": [
-    "Create a pairing code on ",
-    ["environment"],
-    ", in its Settings → Sharing & access or with `mtalk auth pairing create`, and enter it here."
-  ],
   "eccf9338a7d7c1cb": "provider busy overload retry overnight hours",
   "5b7851c25acdca4e": "This Mac",
   "d26e745366030e58": "Active agent turns are running.",
@@ -23310,7 +23322,6 @@
   "1f11836b94dee327": "Add repository",
   "0b96bf612968d405": "links both machines with full access",
   "9de56438b790ea40": "Provider settings",
-  "d0b056c21b4ea659": "Changes made by a Settings chat or the mtalk CLI show here for 30 days, with Undo.",
   "30ebb3319d6d9c05": ["Ask Velo on ", ["machine"]],
   "10c136b255a17ba7": "Ask Velo: new Settings chat",
   "6245e0aec5514264": "Your Velo App",
@@ -23318,7 +23329,6 @@
   "4ab1a127afeba0f9": "Manage the accounts this hub uses for requests.",
   "9e116fcf78caf6e2": [["who"], " requested changes ", ["age"]],
   "76849f77dcd74b79": "Before",
-  "bceae7e76740f60e": "Leave empty to use \"~/Velo/\" when adding or auto-cloning projects.",
   "86a99c2fdac34df7": "Manage",
   "2ee95e7151103ce5": "Use the server's local time. Manual Retry now remains available outside this window.",
   "521592ea8af7f6c9": "Fleet setup",
@@ -23403,6 +23413,7 @@
     " ",
     "repo yet."
   ],
+  "154ed4a3308ab5dc": "Create private velo-config repo",
   "c08a4ca87eefacd1": "This Mac's short name",
   "8f6fd04403e245a3": "Index limit (MB)",
   "e7c3bac31e4dd263": "Waiting for approval… this advances automatically.",
@@ -23419,13 +23430,11 @@
   "f3d67c8ad2c22177": "GitHub sign-in expired",
   "18b6fe4471cf80fc": "Find hubs",
   "315d92d074aac7ec": ["Reconnecting · synced ", ["syncedAgo"]],
-  "ea0fce4126ac6931": ["Managed by Velo · v", ["version"], "."],
   "2afdea08d28e3291": "Fleet unavailable. Refresh to try again.",
   "a9d0cb0155a0e008": "Select one Mac to manage simulator cleanup.",
   "fef001af6be403b4": ["This app may not move threads on ", ["machine"], "."],
   "ccc8bcafa5a08c36": "Stop after",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "b1aab0016113493f": "add pair backend host code ssh config agent tunnel saved mtalk",
   "d3b7b076ae79fe4a": "Width",
   "78b137c473a7fd36": "This change can run code on this machine. Read the full values before you continue.",
   "0917c826a5fdee5a": "on pace",
@@ -23542,7 +23551,6 @@
   "7954103554fd7fb1": "Could not load repositories.",
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
   "923b96c6fecbd16e": "View README",
-  "8619349a112de4e3": "Velo Desktop",
   "d9804a767d3ca658": "Not connected from this device",
   "3cb534349e485086": "sidebar header theme nightly light dark backdrop environment identification",
   "688065810e3ac0e7": "Edit usage source",
@@ -23817,7 +23825,6 @@
   "f214744b8172554a": "Another sign-in pending",
   "e4069c27c3532b77": "Checks running",
   "2d4cbcfc669f3fc1": "Could not open the terminal.",
-  "0b1ccb46083434d3": "mtalk CLI",
   "b2fa95657153aa6a": [["count"], " models"],
   "7de6cc7b1fe0d9e6": "Threads",
   "c0164e9a23e8cdf4": "Pods",
@@ -23878,6 +23885,7 @@
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "c40de9e24353c290": ["Remove ", ["pattern"]],
   "eb2762ced90b31fa": "Undone",
+  "b32489d36ab4fd8a": "Changes made by a Settings chat or the velo CLI show here for 30 days, with Undo.",
   "9c3a1614eb20c7b5": "Clean up sooner under memory pressure",
   "9766cbd1f2a73d25": ["Try again once it reconnects. ", ["title"], ": ", ["snippet"]],
   "d5a57aa645485471": "Keep running",
@@ -24030,7 +24038,6 @@
   "2ec9d29bb9e01c96": ["Est. $", ["input"], " in / $", ["output"], " out per million tokens"],
   "fd3cc74b6b900628": "Disk almost full",
   "646b2c5632a393d7": "Other accounts (last):",
-  "ef991a9a9ede81ca": "Create private mtalk-config repo",
   "8b50d2597caf5129": ["Approved by ", ["who"], " ", ["age"]],
   "b7637d8c892a1582": ["Could not connect to ", ["label"]],
   "7a70653f0aff6f94": "Usage & hubs",
@@ -24147,11 +24154,6 @@
   "c880d0b9db7b50a1": "Matches 0 accounts on this Mac",
   "c7030296f01d2d14": ["Sign in as ", ["account"], "."],
   "f84fdc49defb2e8b": "Thread cards",
-  "55ac7e1983908d58": [
-    "Revoke \"Velo · …\" in ",
-    ["label"],
-    "'s Sharing & access to end the session there too."
-  ],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
   "ed8c75397c2faebb": "No usage hubs or sources configured.",
   "82a4150fcce91c7c": "Make search host",
@@ -24257,6 +24259,7 @@
   ],
   "a585da1d1169a9cc": "Your message is back in the composer. The move may still be queued; if it is, remove it from the queue.",
   "8a135e63b19b5636": "Settings",
+  "42f9718aa383716c": "velo CLI",
   "c1b00df2e8be727a": "Sign in with the account you selected on this hub.",
   "ec4f4829528daad0": "Close terminal",
   "eed8d97ed616160f": ["Memory ", ["used"], " / ", ["total"]],
@@ -24274,6 +24277,7 @@
   "9faa38068bd4ee58": "Sort descending",
   "809d555061380068": "Remove this Mac from fleet",
   "4cd73ea58480e55a": "Selected config repository",
+  "086b6b0de94bf5d9": "Velo Desktop",
   "5242ab3a13824639": ["Will clone ", ["remote"], " to ", ["path"], " on ", ["machine"], "."],
   "bd9a1823751150c8": "Look on another port",
   "5e11ff0d5ef8c6e4": "Bars show what is left.",

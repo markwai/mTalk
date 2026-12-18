@@ -8105,6 +8105,29 @@
   "c65de112b48a66ed": "Dodaj link parowania",
   "bc8ab792af1d656f": "Uruchom na swoim komputerze:",
   "0e79b7a6508a6286": "Potem",
+  "0daf042e3333f114": [
+    "Pomiń instalację, jeśli masz już ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "velo"
+    },
+    ". Jeśli",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "velo"
+    },
+    " nie zostanie znalezione po instalacji, dodaj",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "~/.local/bin"
+    },
+    " do zmiennej PATH."
+  ],
   "ba27e7c4e7a7e907": "Nie udało się otworzyć pliku skrótów klawiszowych",
   "36c667ef3056f8c7": "Nieznany błąd podczas otwierania pliku.",
   "72a2da9567734e5e": [
@@ -16840,6 +16863,11 @@
   "5cfe84c84ebab779": ["Połącz z ", ["environment"]],
   "92d06a062c5b5236": "Dodaj środowisko",
   "57523972fdd8efe5": "Sparuj ten komputer ponownie przez inny adres, na przykład jego nazwę Tailscale. Dołączy do istniejących tras zamiast dodawać drugi komputer.",
+  "e7d244841c8df295": [
+    "Utwórz kod parowania na ",
+    ["environment"],
+    ", w jego Ustawienia → Udostępnianie i dostęp lub poleceniem `velo auth pairing create`, i wpisz go tutaj."
+  ],
   "b8202934a70c3f04": "Sparuj inne środowisko z tym klientem.",
   "6376c778fad07067": "Wprowadź host backendu i kod parowania.",
   "b9ef8b708adba03c": "Użyj lokalnej konfiguracji SSH, agenta i tuneli dla backendu.",
@@ -17521,6 +17549,7 @@
   "73e395d4cb08ad28": "Instalowanie Codex.",
   "2d911c334e9f2a0d": "Sprawdzanie Codex.",
   "cbbe7293960a5d6f": ["Twój zainstalowany Codex · v", ["version"], "."],
+  "0ef031055869f141": ["Zarządzany przez Velo · v", ["version"], "."],
   "ce84e0c74d921247": "Używa zainstalowanego przez Ciebie Codex.",
   "8b0aab3b1d05ca48": "Zarządzany przez Velo.",
   "67fd93350e332262": "Velo pobiera Codex i zarządza nim za Ciebie.",
@@ -17726,7 +17755,7 @@
   ],
   "366db3049be070cc": "Udostępnione na wszystkich interfejsach.",
   "e296d3b314d1ec4c": "Ograniczone do tego komputera.",
-  "f29de0527cb41d7d": "Połączono z usługą Velo w tle. Zarządzaj udostępnianiem za pomocą mtalk up --lan.",
+  "940ad2f383399a98": "Połączono z usługą Velo w tle. Zarządzaj udostępnianiem za pomocą velo up --lan.",
   "792ac45bbfe850bd": "To połączenie nie może wyświetlić ani zmienić ekspozycji sieciowej.",
   "95fdc73f6ac30759": "Dostęp zdalny jest już skonfigurowany. Zmień ekspozycję sieciową tam, gdzie startuje serwer.",
   "a85d67300d52c648": "Tylko ten komputer może się połączyć. Uruchom ponownie z hostem bez loopback, aby parować zdalnie.",
@@ -18900,6 +18929,11 @@
     " również się zakończy, jeśli odpowiada."
   ],
   "0c2beb684fd0c722": [["label"], " nie odpowiedział"],
+  "154664923e001aad": [
+    "Odwołaj \"Velo · …\" w Udostępnianiu i dostępie ",
+    ["label"],
+    "'s, aby tam też zakończyć sesję."
+  ],
   "135dc50eb50cd920": "Nie udało się zapomnieć powiązania",
   "130e51beb6cf5aad": "Powiąż środowisko",
   "122c3e355699e69d": "Agenci tutaj będą wtedy mogli uruchamiać wątki tam, wysyłać wiadomości i czekać na nie. Pojawi się w sekcji Autoryzowani klienci w Udostępnianiu i dostępie tamtego środowiska, gdzie można to unieważnić.",
@@ -20463,6 +20497,11 @@
   "d0f59e3bd18a620a": "Kiedy kompaktować bezczynny wątek Claude o ponad 200 000 tokenów: po Twoim powrocie, tuż przed wygaśnięciem jego cache promptów albo nigdy. Każdy dostawca Claude może to nadpisać.",
   "c4187917b1a58a7f": "Zresetuj kompaktowanie bezczynnych wątków do domyślnych",
   "e4ca6af30278cfd4": "Nowe projekty",
+  "24b9ab3aaa4fe9d0": [
+    "Pozostaw puste, aby użyć \"",
+    ["folder"],
+    "\" przy dodawaniu lub automatycznym klonowaniu projektów."
+  ],
   "45d2bd7dfbb9f73a": "Zresetuj katalog bazowy dodawania projektów do domyślnego",
   "87925bc70e6eb4fb": "Zresetuj klonowanie do folderów hosta do domyślnego",
   "487cb8e319034ca3": "Uśpij",
@@ -22669,6 +22708,7 @@
   "f3ad6fb1c4a347e5": "localhost loopback przekazywanie portów otwórz na tym urządzeniu karty przeglądarki strumień bezpieczeństwo",
   "c9830652a255727f": "połączenia serwer backend lokalny zdalny dostęp administracyjne uprawnienia zakres parowanie linki kod qr autoryzowani klienci sesje cofnij punkt końcowy",
   "7a08bf5ecf7df3eb": "link peer inna maszyna vps agenci praca tam przekazanie kod parowania",
+  "6e13f6be84828e56": "dodaj sparuj backend host kod ssh konfiguracja agent tunel zapisany velo",
   "4bfcc5874edbfbc4": "Równoważenie obciążenia",
   "71d313d6073a3f20": "automatyczne maszyna środowisko zasoby cpu pamięć pojemność preferencja waga współdzielone projekty",
   "27c0cd860622936f": "Udostępnianie pull requestów",
@@ -25084,29 +25124,6 @@
   "6efacefe45a02b14": ["Inne Maki, narzędzia i archiwum · kopia od ", ["since"]],
   "e07dcc83d4d497cc": "Code copied to clipboard",
   "cf59984ae3d1996c": "Zezwól na sprzątanie",
-  "431c89680704496e": [
-    "Skip the install if you already have ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "mtalk"
-    },
-    ". If",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "mtalk"
-    },
-    " is not found after installing, add",
-    " ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": "~/.local/bin"
-    },
-    " to your PATH."
-  ],
   "a00020804c977c5b": "Zarządzaj kontami",
   "1fe8a39b16df20f8": "Priorytet i funkcje",
   "cff5a7f7d13ccb4d": "Dodaj koncentrator CLIProxyAPI, aby zarządzać kontami na tym Macu.",
@@ -25201,11 +25218,6 @@
   ],
   "bbad6b4b1e4b0657": "Zarezerwowane dla Fable",
   "8df57b2f005b8408": "Oczekiwanie na logowanie",
-  "068294ac3043a405": [
-    "Create a pairing code on ",
-    ["environment"],
-    ", in its Settings → Sharing & access or with `mtalk auth pairing create`, and enter it here."
-  ],
   "eccf9338a7d7c1cb": "provider busy overload retry overnight hours",
   "5b7851c25acdca4e": "This Mac",
   "d26e745366030e58": "Active agent turns are running.",
@@ -25302,7 +25314,6 @@
   "1f11836b94dee327": "Dodaj repozytorium",
   "0b96bf612968d405": "łączy oba komputery z pełnym dostępem",
   "9de56438b790ea40": "Ustawienia dostawcy",
-  "d0b056c21b4ea659": "Zmiany wprowadzone przez czat ustawień lub CLI mtalk są widoczne tutaj przez 30 dni, z opcją Cofnij.",
   "30ebb3319d6d9c05": ["Zapytaj Velo na ", ["machine"]],
   "10c136b255a17ba7": "Zapytaj Velo: nowy czat ustawień",
   "6245e0aec5514264": "Your Velo App",
@@ -25310,7 +25321,6 @@
   "4ab1a127afeba0f9": "Zarządzaj kontami używanymi przez ten hub do obsługi żądań.",
   "9e116fcf78caf6e2": ["Prośba o zmiany: ", ["who"], " ", ["age"]],
   "76849f77dcd74b79": "Przed",
-  "bceae7e76740f60e": "Pozostaw puste, aby użyć \"~/Velo/\" przy dodawaniu lub automatycznym klonowaniu projektów.",
   "86a99c2fdac34df7": "Zarządzaj",
   "2ee95e7151103ce5": "Używaj czasu lokalnego serwera. Ręczna opcja „Spróbuj teraz” pozostaje dostępna poza tym oknem.",
   "521592ea8af7f6c9": "Konfiguracja floty",
@@ -25395,6 +25405,7 @@
     " ",
     "repo yet."
   ],
+  "154ed4a3308ab5dc": "Utwórz prywatne repozytorium velo-config",
   "c08a4ca87eefacd1": "This Mac's short name",
   "8f6fd04403e245a3": "Limit indeksu (MB)",
   "e7c3bac31e4dd263": "Waiting for approval… this advances automatically.",
@@ -25411,13 +25422,11 @@
   "f3d67c8ad2c22177": "GitHub sign-in expired",
   "18b6fe4471cf80fc": "Znajdź huby",
   "315d92d074aac7ec": ["Ponowne łączenie · synchronizacja ", ["syncedAgo"]],
-  "ea0fce4126ac6931": ["Zarządzany przez Velo · v", ["version"], "."],
   "2afdea08d28e3291": "Flota niedostępna. Odśwież widok, aby spróbować ponownie.",
   "a9d0cb0155a0e008": "Wybierz jednego Maca, aby zarządzać sprzątaniem symulatorów.",
   "fef001af6be403b4": ["Ta aplikacja nie może przenosić wątków na ", ["machine"], "."],
   "ccc8bcafa5a08c36": "Zatrzymaj po",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "b1aab0016113493f": "dodaj sparuj backend host kod ssh konfiguracja agent tunel zapisany mtalk",
   "d3b7b076ae79fe4a": "Width",
   "78b137c473a7fd36": "Ta zmiana może uruchomić kod na tej maszynie. Przeczytaj pełne wartości, zanim przejdziesz dalej.",
   "0917c826a5fdee5a": "w tempie",
@@ -25535,7 +25544,6 @@
   "7954103554fd7fb1": "Nie udało się wczytać repozytoriów.",
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
   "923b96c6fecbd16e": "Wyświetl README",
-  "8619349a112de4e3": "Velo Desktop",
   "d9804a767d3ca658": "Nie połączono z tego urządzenia",
   "3cb534349e485086": "pasek boczny nagłówek motyw nightly jasny ciemny tło grafika identyfikacja środowiska",
   "688065810e3ac0e7": "Edytuj źródło danych o użyciu",
@@ -25819,7 +25827,6 @@
   "f214744b8172554a": "Trwa inne logowanie",
   "e4069c27c3532b77": "Kontrole w toku",
   "2d4cbcfc669f3fc1": "Could not open the terminal.",
-  "0b1ccb46083434d3": "CLI mtalk",
   "b2fa95657153aa6a": [["count"], " modeli"],
   "7de6cc7b1fe0d9e6": "Wątki",
   "c0164e9a23e8cdf4": "Pods",
@@ -25880,6 +25887,7 @@
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "c40de9e24353c290": ["Remove ", ["pattern"]],
   "eb2762ced90b31fa": "Cofnięto",
+  "b32489d36ab4fd8a": "Zmiany wprowadzone przez czat ustawień lub CLI mtalk są widoczne tutaj przez 30 dni, z opcją Cofnij.",
   "9c3a1614eb20c7b5": "Sprzątaj wcześniej przy braku pamięci",
   "9766cbd1f2a73d25": ["Spróbuj ponownie po ponownym połączeniu. ", ["title"], ": ", ["snippet"]],
   "d5a57aa645485471": "Pozostaw włączony",
@@ -26037,7 +26045,6 @@
   ],
   "fd3cc74b6b900628": "Dysk prawie pełny",
   "646b2c5632a393d7": "Other accounts (last):",
-  "ef991a9a9ede81ca": "Create private mtalk-config repo",
   "8b50d2597caf5129": ["Zatwierdzone przez ", ["who"], " ", ["age"]],
   "b7637d8c892a1582": ["Could not connect to ", ["label"]],
   "7a70653f0aff6f94": "Użycie i huby",
@@ -26158,11 +26165,6 @@
   "c880d0b9db7b50a1": "Matches 0 accounts on this Mac",
   "c7030296f01d2d14": ["Zaloguj się jako ", ["account"], "."],
   "f84fdc49defb2e8b": "Karty wątków",
-  "55ac7e1983908d58": [
-    "Odwołaj \"Velo · …\" w Udostępnianiu i dostępie ",
-    ["label"],
-    "'s, aby tam też zakończyć sesję."
-  ],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
   "ed8c75397c2faebb": "Nie skonfigurowano hubów ani źródeł użycia.",
   "82a4150fcce91c7c": "Ustaw jako host wyszukiwania",
@@ -26272,6 +26274,7 @@
   ],
   "a585da1d1169a9cc": "Twoja wiadomość wróciła do edytora. Przeniesienie może nadal czekać w kolejce; jeśli tak, usuń je z kolejki.",
   "8a135e63b19b5636": "Ustawienia",
+  "42f9718aa383716c": "CLI mtalk",
   "c1b00df2e8be727a": "Zaloguj się na konto wybrane na tym hubie.",
   "ec4f4829528daad0": "Close terminal",
   "eed8d97ed616160f": ["Pamięć ", ["used"], " / ", ["total"]],
@@ -26289,6 +26292,7 @@
   "9faa38068bd4ee58": "Sortuj malejąco",
   "809d555061380068": "Remove this Mac from fleet",
   "4cd73ea58480e55a": "Selected config repository",
+  "086b6b0de94bf5d9": "Velo Desktop",
   "5242ab3a13824639": ["Sklonuje ", ["remote"], " do ", ["path"], " na ", ["machine"], "."],
   "bd9a1823751150c8": "Sprawdź inny port",
   "5e11ff0d5ef8c6e4": "Paski pokazują pozostały limit.",

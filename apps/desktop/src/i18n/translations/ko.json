@@ -50,14 +50,15 @@
   "1d2cdba7f33a334f": "WSL 백엔드를 시작할 수 없습니다",
   "137282edf0fbb555": "Velo를 열 수 있도록 Windows 백엔드로 전환합니다. WSL 배포판을 고친 후 설정 > 공유 및 액세스에서 WSL 백엔드를 다시 켜세요.",
   "a3e515a19293f239": "다른 Velo 서버가 이 데이터 폴더를 사용 중입니다. 해당 서버를 중지하고 Velo을 다시 열거나, 별도의 T3CODE_HOME을 설정하고 연결하세요.",
-  "d692133d1a6f1c6f": [
-    "다른 Velo 서버(예: `mtalk serve` 또는 SSH로 시작한 서버)가 이 Velo 데이터 폴더를 사용 중입니다(PID ",
+  "aaf313b3040e80be": [
+    "다른 Velo 서버(예: `velo serve` 또는 SSH로 시작한 서버)가 이 Velo 데이터 폴더를 사용 중입니다(PID ",
     ["pid"],
     ", 포트 ",
     ["port"],
     "). 다른 Velo 앱이 SSH로 시작했다면 먼저 해당 앱에서 SSH 환경 연결을 해제하세요. 그런 다음 서버를 중지하고 Velo을 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버에 연결할 수도 있습니다."
   ],
   "57d890d66f02c802": "중단된 Velo 업데이트를 복구할 수 없습니다",
+  "0185b5ce85e36033": "중단된 앱 코드 업데이트가 읽을 수 없는 trial.json 파일을 남겼습니다. 데이터베이스 백업은 ~/.velo/overlays에 그대로 보존되어 있어 아무것도 덮어쓰지 않습니다. 다시 시작하기 전에 trial.json을 확인하거나 삭제하고 db-backup에서 복원하세요.",
   "8d0e24a49eef1cd1": "개발 서버를 확인한 후 다시 시도하세요.",
   "84da4a267b180590": "이 폴더에 웹 앱을 빌드하세요. index.html이 생기면 창이 다시 로드됩니다.",
   "248cca9d2ff58753": "사용자 지정 프런트엔드를 사용할 수 없음",
@@ -167,20 +168,19 @@
   "4188ef53a7b02ef1": "이미지",
   "6958c12e7c5bf16f": "다시 시도",
   "de5c3ce31a1b99cd": "Revert to bundled app code",
-  "46166c123281a697": [
-    "서비스가 아직 시작 중일 수 있습니다. service.env에 T3CODE_HOST가 설정되어 있으면 루프백 주소(127.0.0.1, localhost 또는 ::1)를 사용한 후 서비스를 다시 시작하세요. 네트워크 공유에는 mtalk up --lan을 사용하세요. 서비스 로그: ",
-    ["logPath"]
-  ],
-  "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
   "d87b61a2ee1de38e": "Velo 데이터베이스 백업을 복원할 수 없습니다",
-  "d36851ca3dd62fee": "중단된 앱 코드 업데이트가 데이터베이스 백업을 복원하지 못했습니다. 백업 파일은 ~/.mtalk/overlays에 그대로 보존되어 있습니다(trial.json 및 db-backup 참조). 디스크 공간을 확보하거나 권한을 수정한 뒤 Velo를 다시 시작하세요.",
+  "a89ccfc3738c2c62": "중단된 앱 코드 업데이트가 데이터베이스 백업을 복원하지 못했습니다. 백업 파일은 ~/.velo/overlays에 그대로 보존되어 있습니다(trial.json 및 db-backup 참조). 디스크 공간을 확보하거나 권한을 수정한 뒤 Velo를 다시 시작하세요.",
   "e5ade46f1480add3": "이전 Velo 버전을 복원할 수 없습니다",
-  "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
+  "2d3de94b23e26481": "중단된 앱 코드 업데이트가 이전 버전 포인터를 복원하지 못했습니다. 백업 파일은 ~/.velo/overlays에 그대로 보존되어 있습니다.",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "데이터베이스가 최신 앱 코드 업데이트로 마이그레이션되었지만 Velo가 이전 오버레이 심볼릭 링크를 복원하지 못했습니다. 최신 Velo 업데이트를 다시 설치하세요.",
   "8dc55099b361568a": "데이터베이스가 최신 앱 코드 업데이트로 마이그레이션되어 이전에 번들된 서버가 열 수 없습니다. Velo가 활성 업데이트를 복원했습니다.",
-  "1a52118cfa10ea3f": "The app-code update failed and restoring the previous version pointer did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
-  "726ccb09bec119fb": "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
-  "f5924994f90e83c8": "Velo 백그라운드 서비스를 사용할 수 없습니다",
-  "b144ef102db531ac": "Velo 백그라운드 서비스에 연결하지 못했습니다."
+  "786f63c9870be7c6": "앱 코드 업데이트가 실패했고 이전 버전 포인터를 복원하지 못했습니다. 백업 파일은 ~/.velo/overlays에 그대로 보존되어 있습니다.",
+  "ab0520a609a8f662": "앱 코드 업데이트가 실패했고 이전 데이터베이스 백업을 복원하지 못했습니다. 백업 파일은 ~/.velo/overlays에 그대로 보존되어 있습니다.",
+  "727bde533e461895": "Velo 백그라운드 서비스를 사용할 수 없습니다",
+  "4337b56d45e98fd5": "Velo 백그라운드 서비스에 연결하지 못했습니다.",
+  "3aaeed09f82c64c3": [
+    "서비스가 아직 시작 중일 수 있습니다. service.env에 T3CODE_HOST가 설정되어 있으면 루프백 주소(127.0.0.1, localhost 또는 ::1)를 사용한 후 서비스를 다시 시작하세요. 네트워크 공유에는 velo up --lan을 사용하세요. 서비스 로그: ",
+    ["logPath"]
+  ]
 }

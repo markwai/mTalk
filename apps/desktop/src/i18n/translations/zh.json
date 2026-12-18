@@ -41,14 +41,15 @@
   "1d2cdba7f33a334f": "WSL 后端无法启动",
   "137282edf0fbb555": "正在回退到 Windows 后端，以便打开 Velo。修复 WSL 发行版后，请在“设置 > 共享与访问”中重新启用 WSL 后端。",
   "a3e515a19293f239": "另一个 Velo 服务器正在使用此数据文件夹。请停止该服务器并重新打开 Velo，或设置单独的 T3CODE_HOME 并与其配对。",
-  "d692133d1a6f1c6f": [
-    "另一个 Velo 服务器（例如 `mtalk serve` 或通过 SSH 启动的服务器）正在使用此 Velo 数据文件夹（PID ",
+  "aaf313b3040e80be": [
+    "另一个 Velo 服务器（例如 `velo serve` 或通过 SSH 启动的服务器）正在使用此 Velo 数据文件夹（PID ",
     ["pid"],
     "，端口 ",
     ["port"],
     "）。如果它由另一个 Velo 应用通过 SSH 启动，请先在那个应用中断开该 SSH 环境。然后停止服务器并重新打开 Velo。也可以设置单独的 T3CODE_HOME 并与运行中的服务器配对。"
   ],
   "57d890d66f02c802": "无法恢复中断的 Velo 更新",
+  "0185b5ce85e36033": "中断的应用代码更新留下了无法读取的 trial.json 文件。数据库备份仍完整保存在 ~/.velo/overlays 中，因此不会覆盖任何内容。请在重新启动前检查或删除 trial.json，并从 db-backup 恢复。",
   "8d0e24a49eef1cd1": "请检查开发服务器，然后重试。",
   "84da4a267b180590": "将 Web 应用构建到此文件夹。出现 index.html 后窗口会重新加载。",
   "248cca9d2ff58753": "自定义前端不可用",
@@ -158,20 +159,19 @@
   "4188ef53a7b02ef1": "图片",
   "6958c12e7c5bf16f": "重试",
   "de5c3ce31a1b99cd": "Revert to bundled app code",
-  "46166c123281a697": [
-    "服务可能仍在启动。如果在 service.env 中设置了 T3CODE_HOST，请使用回环地址（127.0.0.1、localhost 或 ::1），然后重启服务。若要通过网络共享，请使用 mtalk up --lan。服务日志：",
-    ["logPath"]
-  ],
-  "3bcdb27383060fe8": "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
   "d87b61a2ee1de38e": "无法恢复 Velo 数据库备份",
-  "d36851ca3dd62fee": "中断的应用代码更新无法恢复数据库备份。备份文件仍完整保存在 ~/.mtalk/overlays 中（参见 trial.json 和 db-backup）。请释放磁盘空间或修复权限，然后重新启动 Velo。",
+  "a89ccfc3738c2c62": "中断的应用代码更新无法恢复数据库备份。备份文件仍完整保存在 ~/.velo/overlays 中（参见 trial.json 和 db-backup）。请释放磁盘空间或修复权限，然后重新启动 Velo。",
   "e5ade46f1480add3": "无法恢复之前的 Velo 版本",
-  "e3b5e3757493d61c": "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
+  "2d3de94b23e26481": "中断的应用代码更新无法恢复上一版本的指针。备份文件仍完整保存在 ~/.velo/overlays 中。",
   "5beeeec06f40b8bb": "Could not revert to bundled app code",
   "0d2a2377ed503d69": "你的数据库已由较新的应用代码更新迁移，但 Velo 无法恢复之前的 overlay 符号链接。请重新安装最新的 Velo 更新。",
   "8dc55099b361568a": "你的数据库已由较新的应用代码更新迁移，因此旧的内置服务器无法打开它。Velo 已恢复活动更新。",
-  "1a52118cfa10ea3f": "The app-code update failed and restoring the previous version pointer did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
-  "726ccb09bec119fb": "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
-  "f5924994f90e83c8": "Velo 后台服务不可用",
-  "b144ef102db531ac": "无法连接到 Velo 后台服务。"
+  "786f63c9870be7c6": "应用代码更新失败，且未能恢复上一版本的指针。备份文件仍完整保存在 ~/.velo/overlays 中。",
+  "ab0520a609a8f662": "应用代码更新失败，且未能恢复之前的数据库备份。备份文件仍完整保存在 ~/.velo/overlays 中。",
+  "727bde533e461895": "Velo 后台服务不可用",
+  "4337b56d45e98fd5": "无法连接到 Velo 后台服务。",
+  "3aaeed09f82c64c3": [
+    "服务可能仍在启动。如果在 service.env 中设置了 T3CODE_HOST，请使用回环地址（127.0.0.1、localhost 或 ::1），然后重启服务。若要通过网络共享，请使用 velo up --lan。服务日志：",
+    ["logPath"]
+  ]
 }
