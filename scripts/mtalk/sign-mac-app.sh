@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Signs a built macOS Velo.app bundle with a stable local Keychain certificate
 # (Developer ID Application or Apple Development) AFTER mtalk-build-info.json is stamped.
+# A stable signing identity lets macOS Keychain ("mtalk Safe Storage") and TCC permissions
+# persist across 1-click in-app updates instead of re-prompting on every rebuild.
 # Developer ID Application uses inside-out hardened-runtime signing + secure timestamps
 # so the bundle passes Apple notarization and Gatekeeper on other Macs.
 set -euo pipefail
@@ -50,7 +52,7 @@ if [ -z "$SIGN_IDENTITY" ]; then
   exit 0
 fi
 
-SIGN_LABEL="$(security find-identity -v -p codesigning 2>/dev/null | grep "$SIGN_IDENTITY" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/' || printf '%s' "$SIGN_IDENTITY")"
+SIGN_LABEL="$(security find-identity -v -p codesigning 2>/dev/null | grep -i "$SIGN_IDENTITY" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/' || printf '%s' "$SIGN_IDENTITY")"
 echo "==> Signing $APP_PATH with '$SIGN_LABEL'..."
 
 if [[ "$SIGN_LABEL" == Developer\ ID\ Application:* ]]; then
