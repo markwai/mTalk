@@ -2,7 +2,7 @@
 # One-time move of a Mac from mTalk (bundle com.markwai.mtalk, at mTalk.app or an early Velo.app) to
 # Velo (bundle com.markwai.velo). Run it from Terminal.app:
 #   curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/migrate-to-velo.sh | bash
-# Add `-s -- --move-home` to also rename the data folder ~/.mtalk to ~/.velo.
+# The data folder is never moved: a Mac on ~/.mtalk keeps it, as every component expects.
 #
 # Order matters. Everything that can fail without touching the install runs first. Then the app
 # and its service stop, the bundle, launchers and launch agent change while nothing runs, and Velo
@@ -34,7 +34,6 @@ STOP_WAIT_SECONDS=$(env_value STOP_TIMEOUT)
 STOP_WAIT_SECONDS=${STOP_WAIT_SECONDS:-120}
 LSREGISTER=$(env_value LSREGISTER)
 LSREGISTER=${LSREGISTER:-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister}
-MOVE_HOME=0
 LOCKS_HELD=
 STAGE_DIR=
 STAGING_APP=
@@ -43,7 +42,6 @@ POINTERS_CHANGED=0
 ROLLBACK_NEEDED=0
 VELO_INSTALLED=0
 OLD_VELO_MOVED=
-HOME_MOVED_FROM=
 RESTORE_FAILED=0
 GUI_WAS_RUNNING=0
 SERVICES_STOPPED=
@@ -78,7 +76,7 @@ mtalk_err() {
   fi
 }
 fail() { mtalk_err "$*"; exit 1; }
-usage() { mtalk_err "Usage: migrate-to-velo.sh [--apps-dir DIR] [--home DIR] [--release TAG] [--move-home]"; }
+usage() { mtalk_err "Usage: migrate-to-velo.sh [--apps-dir DIR] [--home DIR] [--release TAG]"; }
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --apps-dir)
@@ -89,9 +87,6 @@ while [ "$#" -gt 0 ]; do
       ;;
     --release)
       [ "$#" -ge 2 ] || { usage; exit 2; }; RELEASE=$2; shift 2
-      ;;
-    --move-home)
-      MOVE_HOME=1; shift
       ;;
     --help|-h)
       usage; exit 0
@@ -109,9 +104,6 @@ esac
 [ -n "${HOME:-}" ] || fail "HOME is required to locate the launch agent plist."
 LEGACY_HOME="$HOME/.mtalk"
 CURRENT_HOME="$HOME/.velo"
-# A --move-home run keeps this in the data folder from just before the rename until the old path
-# links to the new one, so the next run finishes a run stopped in between.
-HOME_MOVE_MARKER=stage/velo-home-move
 if [ -z "$HOME_DIR" ]; then
   # The same rule the app uses: an install from before the rename keeps its data folder.
   HOME_DIR=$CURRENT_HOME
@@ -134,12 +126,6 @@ SERVICE_PREFIX="gui/${UID:-$(id -u)}"
 bundle_id() {
   sed -n '/<key>CFBundleIdentifier<\/key>/{n;s/.*<string>\([^<]*\)<\/string>.*/\1/p;}' "$1/Contents/Info.plist" 2>/dev/null | head -n 1
 }
-# The staged copy lives in the data folder, so every path into it follows a renamed folder.
-set_home_paths() {
-  RETIRE_ROOT="$HOME_DIR/stage/retired.noindex"
-  BACKUP_DIR="$RETIRE_ROOT/$TIMESTAMP"
-  ADOPT_LOG="$HOME_DIR/stage/velo-migrate.log"
-}
 pointer_paths() {
   for pointer in "$HOME_DIR"/runtime/versions/*/t3; do
     [ -e "$pointer" ] && printf '%s\n' "$pointer"
@@ -161,14 +147,9 @@ service_pid() {
   launchctl print "$SERVICE_PREFIX/$1" 2>/dev/null | sed -n 's/.*pid = \([0-9][0-9]*\).*/\1/p' | head -n 1 || true
 }
 service_loaded() { launchctl print "$SERVICE_PREFIX/$1" >/dev/null 2>&1; }
-# After --move-home the old path links to the data folder, and files written before still name it.
-legacy_home_links_here() {
-  [ -L "$LEGACY_HOME" ] && [ "$(cd "$LEGACY_HOME" 2>/dev/null && pwd -P)" = "$HOME_DIR" ]
-}
 plist_serves_home() {
   [ -f "$1" ] || return 1
-  grep -Fq "<string>$HOME_DIR</string>" "$1" 2>/dev/null || grep -Fq "<string>$HOME_DIR_AS_GIVEN</string>" "$1" 2>/dev/null ||
-    { legacy_home_links_here && grep -Fq "<string>$LEGACY_HOME</string>" "$1" 2>/dev/null; }
+  grep -Fq "<string>$HOME_DIR</string>" "$1" 2>/dev/null || grep -Fq "<string>$HOME_DIR_AS_GIVEN</string>" "$1" 2>/dev/null
 }
 if [ -n "${T3_BOOT_SERVICE_UNIT:-}" ] || [ -n "${T3_SERVICE_LAUNCHER_CONTEXT:-}" ] || [ -n "${MTALK_SERVICE_CONTEXT:-}" ]; then
   fail "Run the migration from Terminal.app, not from the app's background service."
@@ -434,7 +415,7 @@ home_owner_pid() {
 }
 # A starting server takes this lock before it writes server-runtime.json, and holds it while it runs.
 # Probe it as the server does (isServerOwnershipHeld): the owner's exclusive lock turns a read-only
-# open away. A lock that cannot be read counts as held, so the folder is never moved under a server.
+# open away. A lock that cannot be read counts as held, so Velo never starts beside a server.
 home_owner_locked() {
   owner_lock="$HOME_DIR/userdata/server-owner.sqlite"
   [ -f "$owner_lock" ] || return 1
@@ -505,24 +486,11 @@ recovery_notes() {
   fi
   mtalk_log "To go back: quit Velo; run: launchctl bootout $SERVICE_PREFIX/$NEW_SERVICE_LABEL; delete $NEW_PLIST; move $VELO_APP aside and $old_app back into $APPS_DIR; open the old app."
   mtalk_log "If you used the background service, also run: ELECTRON_RUN_AS_NODE=1 \"$old_exec\" \"$old_app/Contents/Resources/app.asar/apps/server/dist/bin.mjs\" service install"
-  if [ -n "$HOME_MOVED_FROM" ]; then
-    mtalk_log "The data folder was renamed. To undo that first: remove the $HOME_MOVED_FROM link, then move $HOME_DIR back to $HOME_MOVED_FROM."
-  fi
 }
 acquire_lock "$APPS_DIR/.velo-app-swap.lock"
 # Builds from before the rename take this lock for their own updates.
 acquire_lock "$APPS_DIR/.mtalk-app-swap.lock"
 sweep_stale_stages
-undo_home_move() {
-  [ -n "$HOME_MOVED_FROM" ] || return 0
-  if [ -L "$HOME_MOVED_FROM" ]; then rm -f "$HOME_MOVED_FROM" || return 1; fi
-  [ ! -e "$HOME_MOVED_FROM" ] || return 1
-  mv "$HOME_DIR" "$HOME_MOVED_FROM" || return 1
-  HOME_DIR=$HOME_MOVED_FROM
-  HOME_MOVED_FROM=
-  set_home_paths
-  rm -f "$HOME_DIR/$HOME_MOVE_MARKER"
-}
 on_exit() {
   status=$?
   trap '' INT TERM HUP
@@ -531,7 +499,6 @@ on_exit() {
     mtalk_err "Migration failed before Velo started. Restoring the previous install."
     RESTORE_FAILED=0
     if [ "$POINTERS_CHANGED" -eq 1 ]; then restore_pointers || RESTORE_FAILED=1; fi
-    if [ "$RESTORE_FAILED" -eq 0 ]; then undo_home_move || RESTORE_FAILED=1; fi
     if [ "$RESTORE_FAILED" -eq 0 ]; then
       if [ "$VELO_INSTALLED" -eq 1 ] && [ -e "$VELO_APP" ]; then
         rm -rf "$VELO_APP" 2>/dev/null || RESTORE_FAILED=1
@@ -561,13 +528,6 @@ trap on_exit EXIT
 trap 'exit 130' INT TERM HUP
 
 # --- 1. What is installed ---
-if [ -f "$CURRENT_HOME/$HOME_MOVE_MARKER" ]; then
-  if [ ! -e "$LEGACY_HOME" ] && [ ! -L "$LEGACY_HOME" ]; then
-    mtalk_log "Linking $LEGACY_HOME to $CURRENT_HOME, which an interrupted --move-home run left out."
-    ln -s "$(basename "$CURRENT_HOME")" "$LEGACY_HOME" || fail "Could not link $LEGACY_HOME to $CURRENT_HOME."
-  fi
-  rm -f "$CURRENT_HOME/$HOME_MOVE_MARKER"
-fi
 pointers_recognised || fail "A launcher in $HOME_DIR names an app this script does not manage. Refusing to migrate."
 VELO_ID=
 if [ -e "$VELO_APP" ]; then VELO_ID=$(bundle_id "$VELO_APP"); fi
@@ -581,12 +541,7 @@ fi
 if [ -f "$OLD_PLIST" ] && ! plist_serves_home "$OLD_PLIST"; then
   fail "The background service serves another data folder, not $HOME_DIR. Pass --home for the folder it serves."
 fi
-WANT_HOME_MOVE=0
-if [ "$MOVE_HOME" -eq 1 ] && [ "$HOME_DIR" = "$LEGACY_HOME" ]; then
-  [ ! -e "$CURRENT_HOME" ] || fail "$CURRENT_HOME already exists, so $LEGACY_HOME cannot be renamed to it."
-  WANT_HOME_MOVE=1
-fi
-if [ ! -e "$MTALK_APP" ] && [ "$VELO_ID" = "$NEW_BUNDLE_ID" ] && [ ! -e "$OLD_PLIST" ] && [ -e "$HOME_DIR/bin/velo" ] && [ "$WANT_HOME_MOVE" -eq 0 ] && verify_velo "$VELO_APP"; then
+if [ ! -e "$MTALK_APP" ] && [ "$VELO_ID" = "$NEW_BUNDLE_ID" ] && [ ! -e "$OLD_PLIST" ] && [ -e "$HOME_DIR/bin/velo" ] && verify_velo "$VELO_APP"; then
   mtalk_log "already migrated: Velo is installed and its launchers and launch agent use the new names."
   exit 0
 fi
@@ -646,8 +601,8 @@ VELO_ENTRY="$VELO_SOURCE/Contents/Resources/app.asar/apps/server/dist/bin.mjs"
   fail "Velo.app failed validation before the database safety gate."
 VELO_MIGRATION_HEAD=$(velo_migration_head "$VELO_EXEC" "$VELO_ENTRY") || fail "Could not read Velo's migration level from the bundle."
 check_database_gate
-TIMESTAMP=$(date '+%Y%m%d-%H%M%S')
-set_home_paths
+BACKUP_DIR="$HOME_DIR/stage/retired.noindex/$(date '+%Y%m%d-%H%M%S')"
+ADOPT_LOG="$HOME_DIR/stage/velo-migrate.log"
 mkdir -p "$HOME_DIR/stage" "$BACKUP_DIR"
 backup_pointers
 
@@ -680,26 +635,9 @@ if [ "$VELO_NEEDS_INSTALL" -eq 1 ]; then
   VELO_ENTRY="$VELO_APP/Contents/Resources/app.asar/apps/server/dist/bin.mjs"
 fi
 POINTERS_CHANGED=1
-if [ "$WANT_HOME_MOVE" -eq 1 ]; then
-  mtalk_log "Renaming $LEGACY_HOME to $CURRENT_HOME and leaving a link at the old path."
-  : >"$LEGACY_HOME/$HOME_MOVE_MARKER" || fail "Could not prepare $LEGACY_HOME for the rename."
-  if ! mv "$LEGACY_HOME" "$CURRENT_HOME"; then
-    rm -f "$LEGACY_HOME/$HOME_MOVE_MARKER"
-    fail "Could not rename the data folder."
-  fi
-  HOME_MOVED_FROM=$LEGACY_HOME
-  HOME_DIR=$CURRENT_HOME
-  set_home_paths
-  # Worktrees, Git and scripts recorded the old path; the link keeps every one of them valid.
-  ln -s "$(basename "$CURRENT_HOME")" "$LEGACY_HOME" || fail "Could not link $LEGACY_HOME to $CURRENT_HOME."
-  rm -f "$CURRENT_HOME/$HOME_MOVE_MARKER"
-fi
 if [ -f "$OLD_PLIST" ]; then
-  # Velo's installer rewrites the launch agent it finds under its own label, so hand it the old
-  # one there, already naming the folder it will serve.
-  PLIST_HOME=$HOME_DIR
-  if legacy_home_links_here; then PLIST_HOME=$LEGACY_HOME; fi
-  sed -e "s#$OLD_SERVICE_LABEL#$NEW_SERVICE_LABEL#g" -e "s#<string>$PLIST_HOME#<string>$HOME_DIR#g" "$OLD_PLIST" >"$NEW_PLIST" || fail "Could not write $NEW_PLIST."
+  # Velo's installer rewrites the launch agent it finds under its own label, so hand it the old one there.
+  sed -e "s#$OLD_SERVICE_LABEL#$NEW_SERVICE_LABEL#g" "$OLD_PLIST" >"$NEW_PLIST" || fail "Could not write $NEW_PLIST."
   rm -f "$OLD_PLIST" || fail "Could not remove $OLD_PLIST."
 fi
 : >>"$ADOPT_LOG" 2>/dev/null || true

@@ -27,13 +27,7 @@ Afterwards macOS asks for things again, because it is a new app to it:
 - **Privacy & Security:** grant again whatever you had granted: Screen & System Audio Recording, Accessibility, Microphone, Full Disk Access. Local Network, Automation and folder access ask on first use.
 - **iPhone:** the App Store build is a new app too (`com.markwai.velo`). Install it, pair it once, then delete the old mTalk app.
 
-Your threads, settings, worktrees, peer links and paired devices carry over. The data folder stays at `~/.mtalk`. To rename it to `~/.velo` as well, add `--move-home`:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/migrate-to-velo.sh | bash -s -- --move-home
-```
-
-That renames the folder while nothing runs and leaves a link at `~/.mtalk`, so paths recorded there (Git worktrees, your own scripts) still work. One likely cost, not yet tried on a real Mac: Claude Code files a session under the real path of the folder it runs in, so a Claude thread that lives in a worktree under the data folder may be unable to resume its provider session after the move. Skip `--move-home` if that matters more than the folder's name; it can be run later.
+Your threads, settings, worktrees, peer links and paired devices carry over. The data folder stays at `~/.mtalk`, and Velo keeps using it there.
 
 Mixed fleets work while you migrate one Mac at a time. One gap: an unmigrated Mac does not recognise a migrated Mac's link session by name, so if you remove a Mac from the fleet during that window, revoke its session by hand in the unmigrated Mac's **Settings → Sharing & access**.
 
