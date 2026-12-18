@@ -16,7 +16,7 @@ import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { Socket } from "effect/socket";
 
 import { poolError } from "../mobile-e2e/device.ts";
-import { DEV_CLIENT } from "../mtalk/mobile-identity.ts";
+import { DEV_CLIENT } from "../velo/mobile-identity.ts";
 
 const InspectorTargets = Schema.Array(
   Schema.Struct({

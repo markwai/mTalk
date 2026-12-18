@@ -113,7 +113,7 @@ import {
   markPostOnboardingCardEligible,
   shouldAutoSkipFirstRunWelcome,
   type VeloWelcomeMode,
-} from "../../mtalk/onboarding/postOnboarding.logic";
+} from "../../velo/onboarding/postOnboarding.logic";
 
 const AGENT_ONBOARDING_THREAD_ID = ThreadId.make("onboarding-agent-setup");
 const SCAN_LIMIT_MESSAGE = msg(

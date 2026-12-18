@@ -18,8 +18,8 @@ import {
   type UnifiedSettings,
 } from "@t3tools/contracts";
 
-import { getLiveFleetSettingsSnapshot } from "../../mtalk/settings/fleetSettingsStore";
-import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/mtalk/fleetSettings";
+import { getLiveFleetSettingsSnapshot } from "../../velo/settings/fleetSettingsStore";
+import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/velo/fleetSettings";
 import { persistClientSettingsPatch, useMergedSettings } from "../../hooks/useSettings";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";

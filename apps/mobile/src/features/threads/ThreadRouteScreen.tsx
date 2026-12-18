@@ -114,7 +114,7 @@ import { useSelectedThreadWorktree } from "../../state/use-selected-thread-workt
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { useComposerMachinePick } from "./useComposerMachinePick";
-import { useMobileMachineLoad } from "../../mtalk/MachineLoadSummary";
+import { useMobileMachineLoad } from "../../velo/MachineLoadSummary";
 import { resolveMergeBackTargetThreadId } from "@t3tools/client-runtime/state/thread-relationships";
 import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
 import {

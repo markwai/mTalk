@@ -1,5 +1,5 @@
-import * as DesktopServiceAttach from "./mtalk/DesktopServiceAttach.ts";
-import * as DesktopOverlay from "./mtalk/DesktopOverlay.ts";
+import * as DesktopServiceAttach from "./velo/DesktopServiceAttach.ts";
+import * as DesktopOverlay from "./velo/DesktopOverlay.ts";
 import * as MacPermissions from "./permissions/MacPermissions.ts";
 import { handleStdioError } from "./app/stdioErrors.ts";
 

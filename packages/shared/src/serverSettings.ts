@@ -439,7 +439,14 @@ export function applyServerSettingsPatch(
     usageModelAliases: usageModelAliasesPatch,
     usageCard: usageCardPatch,
     usageAccountOrder: usageAccountOrderPatch,
-    mtalkHubRoutingLocalPolicy: mtalkHubRoutingLocalPolicyPatch,
+    veloUsageOwnAgySignIn: veloUsageOwnAgySignInPatch,
+    veloHubRoutingPaused: veloHubRoutingPausedPatch,
+    veloHubRoutingLocalPolicy: veloHubRoutingLocalPolicyPatch,
+    veloReviewGateRepository: veloReviewGateRepositoryPatch,
+    mtalkUsageOwnAgySignIn: legacyUsageOwnAgySignInPatch,
+    mtalkHubRoutingPaused: legacyHubRoutingPausedPatch,
+    mtalkHubRoutingLocalPolicy: legacyHubRoutingLocalPolicyPatch,
+    mtalkReviewGateRepository: legacyReviewGateRepositoryPatch,
     mcpServers: mcpServersPatch,
     removeProjectMcpServer,
     rememberCodexMcpToolApproval,
@@ -559,16 +566,38 @@ export function applyServerSettingsPatch(
       },
     };
   }
+  const resolvedUsageOwnAgySignIn = veloUsageOwnAgySignInPatch ?? legacyUsageOwnAgySignInPatch;
+  const resolvedHubRoutingPaused = veloHubRoutingPausedPatch ?? legacyHubRoutingPausedPatch;
+  const resolvedHubRoutingLocalPolicy =
+    veloHubRoutingLocalPolicyPatch !== undefined
+      ? veloHubRoutingLocalPolicyPatch
+      : legacyHubRoutingLocalPolicyPatch;
+  const resolvedReviewGateRepository =
+    veloReviewGateRepositoryPatch !== undefined
+      ? veloReviewGateRepositoryPatch
+      : legacyReviewGateRepositoryPatch;
   const next = deepMerge(current, patchForMerge);
   const disabled = next.disabledAgentMcpServers;
   const nextWithReplacementsBase = {
     ...next,
     usageCard: usageCardPatch ?? current.usageCard,
     usageAccountOrder: usageAccountOrderPatch ?? current.usageAccountOrder,
-    mtalkHubRoutingLocalPolicy:
-      mtalkHubRoutingLocalPolicyPatch === undefined
-        ? current.mtalkHubRoutingLocalPolicy
-        : mtalkHubRoutingLocalPolicyPatch,
+    veloUsageOwnAgySignIn:
+      resolvedUsageOwnAgySignIn === undefined
+        ? current.veloUsageOwnAgySignIn
+        : resolvedUsageOwnAgySignIn,
+    veloHubRoutingPaused:
+      resolvedHubRoutingPaused === undefined
+        ? current.veloHubRoutingPaused
+        : resolvedHubRoutingPaused,
+    veloHubRoutingLocalPolicy:
+      resolvedHubRoutingLocalPolicy === undefined
+        ? current.veloHubRoutingLocalPolicy
+        : resolvedHubRoutingLocalPolicy,
+    veloReviewGateRepository:
+      resolvedReviewGateRepository === undefined
+        ? current.veloReviewGateRepository
+        : resolvedReviewGateRepository,
     disabledAgentMcpServers:
       !setAgentMcpServerOff ||
       disabled.includes(setAgentMcpServerOff.name) === setAgentMcpServerOff.off

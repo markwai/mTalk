@@ -2930,3 +2930,52 @@ it.effect(
       ),
     ),
 );
+
+it.effect(
+  "migrates legacy mtalk* settings keys on load, writes only velo* keys, and accepts legacy patch keys",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const config = yield* ServerConfig.ServerConfig;
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      yield* fs.makeDirectory(config.stateDir, { recursive: true });
+      yield* fs.writeFileString(
+        config.settingsPath,
+        JSON.stringify({
+          mtalkHubRoutingPaused: true,
+          mtalkUsageOwnAgySignIn: true,
+          mtalkReviewGateRepository: "acme/legacy-repo",
+        }),
+      );
+
+      yield* service.start;
+      const loaded = yield* service.getSettings;
+      assert.equal(loaded.veloHubRoutingPaused, true);
+      assert.equal(loaded.veloUsageOwnAgySignIn, true);
+      assert.equal(loaded.veloReviewGateRepository, "acme/legacy-repo");
+
+      // Legacy wire patch keys from older clients map onto canonical velo* keys and never persist legacy names.
+      const updated = yield* service.updateSettings({
+        mtalkHubRoutingPaused: false,
+        mtalkReviewGateRepository: "acme/updated-repo",
+      });
+      assert.equal(updated.veloHubRoutingPaused, false);
+      assert.equal(updated.veloReviewGateRepository, "acme/updated-repo");
+
+      const raw = JSON.parse(yield* fs.readFileString(config.settingsPath)) as Record<
+        string,
+        unknown
+      >;
+      assert.equal(raw.veloUsageOwnAgySignIn, true);
+      assert.equal(raw.veloReviewGateRepository, "acme/updated-repo");
+      assert.equal("mtalkHubRoutingPaused" in raw, false);
+      assert.equal("mtalkUsageOwnAgySignIn" in raw, false);
+      assert.equal("mtalkReviewGateRepository" in raw, false);
+    }).pipe(
+      Effect.provide(
+        layerServerSettings().pipe(
+          Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        ),
+      ),
+    ),
+);

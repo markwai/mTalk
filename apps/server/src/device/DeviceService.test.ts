@@ -53,7 +53,7 @@ import {
   inspectSimulator,
   makeFileSimulatorOwnershipStore,
   type PersistedSimulatorOwnership,
-} from "../mtalk/simulatorCleanup.ts";
+} from "../velo/simulatorCleanup.ts";
 import * as DeviceService from "./DeviceService.ts";
 import {
   agentDeviceSession,

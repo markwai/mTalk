@@ -2,7 +2,7 @@ import {
   hubAuthFileFields,
   hubAccountState,
   providerErrorText,
-} from "../mtalk/usage/hubAccountState.ts";
+} from "../velo/usage/hubAccountState.ts";
 import {
   ProviderDriverKind,
   UsageLimitSourceError,

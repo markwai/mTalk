@@ -37,7 +37,7 @@ import {
 import type { PullRequestGlyphIcon } from "./pullRequestIcons";
 import { EnvironmentName } from "../EnvironmentName";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { LinkedReviewStatus } from "../../mtalk/pullRequests/LinkedReviewStatus";
+import { LinkedReviewStatus } from "../../velo/pullRequests/LinkedReviewStatus";
 
 const LABEL_SLOTS = [
   { overflow: "@xl/pr-row-meta:hidden" },

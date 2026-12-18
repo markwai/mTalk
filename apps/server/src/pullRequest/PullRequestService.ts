@@ -119,7 +119,7 @@ import {
   type ReviewGateSnapshot,
   readReviewGateSnapshot,
   reviewGateForPullRequest,
-} from "../mtalk/fleet/ReviewGateSnapshot.ts";
+} from "../velo/fleet/ReviewGateSnapshot.ts";
 
 export interface PullRequestMergeEvent extends PullRequestRef {
   readonly mergedAt: string;
@@ -3862,7 +3862,7 @@ const make = Effect.gen(function* () {
   const list: PullRequestService["Service"]["list"] = Effect.fn("PullRequestService.list")(
     function* (input) {
       const reviewGateRepository = yield* serverSettings.getSettings.pipe(
-        Effect.map((settings) => normalizeReviewGateRepository(settings.mtalkReviewGateRepository)),
+        Effect.map((settings) => normalizeReviewGateRepository(settings.veloReviewGateRepository)),
         Effect.orElseSucceed(() => null),
       );
       const key = listCacheKey(input, reviewGateRepository);

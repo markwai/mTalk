@@ -18,7 +18,7 @@ import { textDirection } from "~/textDirection";
 import type { EnvironmentPresentation } from "~/state/environments";
 import type { AddEnvironmentPrefill } from "~/state/linkedThreadView";
 import { peerLinkEnvironment } from "~/state/peerLinks";
-import { useFleetEnvironmentIds } from "../../mtalk/useFleetEnvironmentIds";
+import { useFleetEnvironmentIds } from "../../velo/useFleetEnvironmentIds";
 import { Badge } from "../ui/badge";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useClientSettings } from "../../hooks/useSettings";

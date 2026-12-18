@@ -475,33 +475,33 @@
       "types": "./src/state/sourceControl.ts",
       "default": "./src/state/sourceControl.ts"
     },
-    "./mtalk/pods": {
-      "types": "./src/mtalk/pods.ts",
-      "default": "./src/mtalk/pods.ts"
+    "./velo/pods": {
+      "types": "./src/velo/pods.ts",
+      "default": "./src/velo/pods.ts"
     },
-    "./mtalk/podRpc": {
-      "types": "./src/mtalk/podRpc.ts",
-      "default": "./src/mtalk/podRpc.ts"
+    "./velo/podRpc": {
+      "types": "./src/velo/podRpc.ts",
+      "default": "./src/velo/podRpc.ts"
     },
-    "./mtalk/pullRequestReviewStatus": {
-      "types": "./src/mtalk/pullRequestReviewStatus.ts",
-      "default": "./src/mtalk/pullRequestReviewStatus.ts"
+    "./velo/pullRequestReviewStatus": {
+      "types": "./src/velo/pullRequestReviewStatus.ts",
+      "default": "./src/velo/pullRequestReviewStatus.ts"
     },
-    "./mtalk/app": {
-      "types": "./src/mtalk/app.ts",
-      "default": "./src/mtalk/app.ts"
+    "./velo/app": {
+      "types": "./src/velo/app.ts",
+      "default": "./src/velo/app.ts"
     },
-    "./mtalk/fleet": {
-      "types": "./src/mtalk/fleet.ts",
-      "default": "./src/mtalk/fleet.ts"
+    "./velo/fleet": {
+      "types": "./src/velo/fleet.ts",
+      "default": "./src/velo/fleet.ts"
     },
-    "./mtalk/fleetMachines": {
-      "types": "./src/mtalk/fleetMachines.ts",
-      "default": "./src/mtalk/fleetMachines.ts"
+    "./velo/fleetMachines": {
+      "types": "./src/velo/fleetMachines.ts",
+      "default": "./src/velo/fleetMachines.ts"
     },
-    "./mtalk/remote": {
-      "types": "./src/mtalk/remote.ts",
-      "default": "./src/mtalk/remote.ts"
+    "./velo/remote": {
+      "types": "./src/velo/remote.ts",
+      "default": "./src/velo/remote.ts"
     },
     "./state/terminal": {
       "types": "./src/state/terminal.ts",
@@ -839,21 +839,21 @@
       "types": "./src/pullRequestReferences.ts",
       "default": "./src/pullRequestReferences.ts"
     },
-    "./mtalk/usage/*": {
-      "types": "./src/mtalk/usage/*.ts",
-      "default": "./src/mtalk/usage/*.ts"
+    "./velo/usage/*": {
+      "types": "./src/velo/usage/*.ts",
+      "default": "./src/velo/usage/*.ts"
     },
-    "./mtalk/projectParity": {
-      "types": "./src/mtalk/projectParity.ts",
-      "default": "./src/mtalk/projectParity.ts"
+    "./velo/projectParity": {
+      "types": "./src/velo/projectParity.ts",
+      "default": "./src/velo/projectParity.ts"
     },
-    "./mtalk/fleetSettings": {
-      "types": "./src/mtalk/fleetSettings/atoms.ts",
-      "default": "./src/mtalk/fleetSettings/atoms.ts"
+    "./velo/fleetSettings": {
+      "types": "./src/velo/fleetSettings/atoms.ts",
+      "default": "./src/velo/fleetSettings/atoms.ts"
     },
-    "./mtalk/fleetSettings/presentation": {
-      "types": "./src/mtalk/fleetSettings/presentation.ts",
-      "default": "./src/mtalk/fleetSettings/presentation.ts"
+    "./velo/fleetSettings/presentation": {
+      "types": "./src/velo/fleetSettings/presentation.ts",
+      "default": "./src/velo/fleetSettings/presentation.ts"
     }
   },
   "scripts": {

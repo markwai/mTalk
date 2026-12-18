@@ -102,7 +102,7 @@ import { ComposerActionButton, ComposerInlineControl } from "../../components/Co
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { MachineLoadDot } from "../../mtalk/MachineLoadSummary";
+import { MachineLoadDot } from "../../velo/MachineLoadSummary";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import {
   composerStripAttachments,

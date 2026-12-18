@@ -52,7 +52,7 @@ import {
   MOBILE_LOAD_DOT_CLASS,
   MOBILE_LOAD_TEXT_CLASS,
   useMobileMachineLoad,
-} from "../../mtalk/MachineLoadSummary";
+} from "../../velo/MachineLoadSummary";
 import {
   ConnectionDiagnosisDetails,
   useConnectionDiagnosis,

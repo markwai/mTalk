@@ -28,7 +28,7 @@ import { useRemoteConnections } from "../../state/use-remote-environment-registr
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { CloudEnvironmentRows } from "./CloudEnvironmentRows";
-import { GitHubFleetSection } from "../../mtalk/GitHubFleetSection";
+import { GitHubFleetSection } from "../../velo/GitHubFleetSection";
 import {
   autoConnectReport,
   devAutoConnectAttemptAtom,

@@ -1,4 +1,4 @@
-import { ProjectParityList } from "../../mtalk/projects/ProjectParityList";
+import { ProjectParityList } from "../../velo/projects/ProjectParityList";
 import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";

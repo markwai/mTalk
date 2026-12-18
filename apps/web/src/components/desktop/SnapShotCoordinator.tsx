@@ -49,7 +49,7 @@ import {
 } from "../../questionAttachments";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { readComposerImageBytes } from "../chat/composerAttachmentFiles";
-import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { isVeloAppProject } from "@t3tools/client-runtime/velo/app";
 
 type CaptureTarget = DraftId | ScopedThreadRef;
 type CaptureFailure = "missing-project" | "delivery";
@@ -565,12 +565,12 @@ function useRememberLastUsedProject(route: ThreadRouteTarget | null) {
     const draft = route
       ? store.getDraftThread(route.kind === "server" ? route.threadRef : route.draftId)
       : null;
-    return draft && !isMtalkAppProject({ id: draft.projectId }) ? scopedProjectKey(draft) : null;
+    return draft && !isVeloAppProject({ id: draft.projectId }) ? scopedProjectKey(draft) : null;
   });
   // Like mobile, a Settings chat in Your Velo App never becomes the last-used project.
   const projectKey =
     routeThreadRef && workspace
-      ? isMtalkAppProject({ id: workspace.projectId })
+      ? isVeloAppProject({ id: workspace.projectId })
         ? null
         : scopedProjectKey({
             environmentId: routeThreadRef.environmentId,

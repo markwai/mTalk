@@ -60,7 +60,7 @@ import { useThreadRouteTarget } from "./useThreadRouteTarget";
 import { readUnloadedThreadCount } from "../state/olderSettledShelf";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
-import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { isVeloAppProject } from "@t3tools/client-runtime/velo/app";
 
 export const LAST_USED_PROJECT_STORAGE_KEY = "t3code:last-used-project:v1";
 export const lastUsedProjectKeySchema = Schema.NullOr(Schema.String);
@@ -454,7 +454,7 @@ export function resolveDefaultProjectRef(
   groupingSettings?: ProjectGroupingSettings,
 ): ScopedProjectRef | null {
   // Your Velo App never becomes the default for a plain new thread, even after Ask Velo.
-  const candidates = projects.filter((project) => !isMtalkAppProject(project));
+  const candidates = projects.filter((project) => !isVeloAppProject(project));
   const lastUsed = candidates.find(
     (project) =>
       project.archivedAt == null &&

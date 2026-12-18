@@ -1,5 +1,5 @@
-import * as DesktopServiceAttach from "../mtalk/DesktopServiceAttach.ts";
-import * as DesktopOverlay from "../mtalk/DesktopOverlay.ts";
+import * as DesktopServiceAttach from "../velo/DesktopServiceAttach.ts";
+import * as DesktopOverlay from "../velo/DesktopOverlay.ts";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
 import * as Deferred from "effect/Deferred";

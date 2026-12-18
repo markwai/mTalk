@@ -20,10 +20,10 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
-  [WS_METHODS.mtalkPodsStatus]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkPodsDigest]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkPodsOrganize]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkPodsRecordOptOut]: AuthOrchestrationOperateScope,
+  [WS_METHODS.veloPodsStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.veloPodsDigest]: AuthOrchestrationReadScope,
+  [WS_METHODS.veloPodsOrganize]: AuthOrchestrationOperateScope,
+  [WS_METHODS.veloPodsRecordOptOut]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
@@ -124,45 +124,45 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Send stores and sends a report from a thread's turn: the bar of running that thread.
   [WS_METHODS.agentFeedbackAnswerRequest]: AuthOrchestrationOperateScope,
   // Local usage discovery reads credentials and configures sources.
-  [WS_METHODS.mtalkHubAccountsCommand]: AuthProvidersManageScope,
-  [WS_METHODS.mtalkHubRoutingSave]: AuthProvidersManageScope,
-  [WS_METHODS.mtalkHubRoutingRun]: AuthProvidersManageScope,
-  [WS_METHODS.mtalkCodexFleetAccountsGet]: AuthProvidersManageScope,
-  [WS_METHODS.mtalkCodexFleetAccountsSave]: AuthProvidersManageScope,
-  [WS_METHODS.mtalkUsageTest]: AuthProvidersManageScope,
-  [WS_METHODS.mtalkUsageDetect]: AuthProvidersManageScope,
-  [WS_METHODS.mtalkUsageAddDetected]: AuthProvidersManageScope,
+  [WS_METHODS.veloHubAccountsCommand]: AuthProvidersManageScope,
+  [WS_METHODS.veloHubRoutingSave]: AuthProvidersManageScope,
+  [WS_METHODS.veloHubRoutingRun]: AuthProvidersManageScope,
+  [WS_METHODS.veloCodexFleetAccountsGet]: AuthProvidersManageScope,
+  [WS_METHODS.veloCodexFleetAccountsSave]: AuthProvidersManageScope,
+  [WS_METHODS.veloUsageTest]: AuthProvidersManageScope,
+  [WS_METHODS.veloUsageDetect]: AuthProvidersManageScope,
+  [WS_METHODS.veloUsageAddDetected]: AuthProvidersManageScope,
   // Velo Fleet mutations (config, repo catalog, auto-clone).
-  [WS_METHODS.mtalkConfigUpdate]: AuthSettingsWriteScope,
-  [WS_METHODS.mtalkConfigConfirm]: AuthSettingsWriteScope,
-  [WS_METHODS.mtalkConfigRevert]: AuthSettingsWriteScope,
-  [WS_METHODS.mtalkFleetUpdateConfig]: AuthSettingsWriteScope,
-  [WS_METHODS.mtalkFleetSyncNow]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkFleetUpsertRepo]: AuthSettingsWriteScope,
-  [WS_METHODS.mtalkFleetImportReposJson]: AuthSettingsWriteScope,
-  [WS_METHODS.mtalkFleetEnsureRepo]: AuthSourceControlWriteScope,
-  [WS_METHODS.mtalkFleetSettingsSyncNow]: AuthSettingsWriteScope,
-  [WS_METHODS.mtalkFleetSettingsSetOverride]: AuthSettingsWriteScope,
-  [WS_METHODS.mtalkFleetSettingsReset]: AuthSettingsWriteScope,
-  [WS_METHODS.mtalkFleetSettingsResolveJoin]: AuthSettingsWriteScope,
+  [WS_METHODS.veloConfigUpdate]: AuthSettingsWriteScope,
+  [WS_METHODS.veloConfigConfirm]: AuthSettingsWriteScope,
+  [WS_METHODS.veloConfigRevert]: AuthSettingsWriteScope,
+  [WS_METHODS.veloFleetUpdateConfig]: AuthSettingsWriteScope,
+  [WS_METHODS.veloFleetSyncNow]: AuthOrchestrationReadScope,
+  [WS_METHODS.veloFleetUpsertRepo]: AuthSettingsWriteScope,
+  [WS_METHODS.veloFleetImportReposJson]: AuthSettingsWriteScope,
+  [WS_METHODS.veloFleetEnsureRepo]: AuthSourceControlWriteScope,
+  [WS_METHODS.veloFleetSettingsSyncNow]: AuthSettingsWriteScope,
+  [WS_METHODS.veloFleetSettingsSetOverride]: AuthSettingsWriteScope,
+  [WS_METHODS.veloFleetSettingsReset]: AuthSettingsWriteScope,
+  [WS_METHODS.veloFleetSettingsResolveJoin]: AuthSettingsWriteScope,
   // Velo Remote Environments (Cloudflare Tunnel + GitHub Config Repo profile).
-  [WS_METHODS.mtalkTunnelConfigure]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkTunnelDisconnect]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkProfileStartDeviceAuth]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkProfilePollDeviceAuth]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkProfileConfigure]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkUsageGather]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkUsageHostSet]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkUsageHostClear]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkSearchHostSet]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkSearchHostClear]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkProfileSyncNow]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkProfileSignOut]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkProfileRemoveEnvironment]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkProfileRejoinFleet]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkProfileMintRemotePairing]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkUpdateApply]: AuthAccessWriteScope,
-  [WS_METHODS.mtalkUpdateLog]: AuthDiagnosticsReadScope,
+  [WS_METHODS.veloTunnelConfigure]: AuthAccessWriteScope,
+  [WS_METHODS.veloTunnelDisconnect]: AuthAccessWriteScope,
+  [WS_METHODS.veloProfileStartDeviceAuth]: AuthAccessWriteScope,
+  [WS_METHODS.veloProfilePollDeviceAuth]: AuthAccessWriteScope,
+  [WS_METHODS.veloProfileConfigure]: AuthAccessWriteScope,
+  [WS_METHODS.veloUsageGather]: AuthOrchestrationReadScope,
+  [WS_METHODS.veloUsageHostSet]: AuthAccessWriteScope,
+  [WS_METHODS.veloUsageHostClear]: AuthAccessWriteScope,
+  [WS_METHODS.veloSearchHostSet]: AuthAccessWriteScope,
+  [WS_METHODS.veloSearchHostClear]: AuthAccessWriteScope,
+  [WS_METHODS.veloProfileSyncNow]: AuthOrchestrationReadScope,
+  [WS_METHODS.veloProfileSignOut]: AuthAccessWriteScope,
+  [WS_METHODS.veloProfileRemoveEnvironment]: AuthAccessWriteScope,
+  [WS_METHODS.veloProfileRejoinFleet]: AuthAccessWriteScope,
+  [WS_METHODS.veloProfileMintRemotePairing]: AuthAccessWriteScope,
+  [WS_METHODS.veloUpdateApply]: AuthAccessWriteScope,
+  [WS_METHODS.veloUpdateLog]: AuthDiagnosticsReadScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 
@@ -196,21 +196,19 @@ export function clientRpcRequiredScopes(
     return [AuthAccessWriteScope, AuthOrchestrationReadScope];
   }
   if (
-    method === WS_METHODS.mtalkUsageAddDetected ||
-    method === WS_METHODS.mtalkUsageTest ||
-    method === WS_METHODS.mtalkUsageDetect ||
-    method === WS_METHODS.mtalkHubAccountsCommand ||
-    method === WS_METHODS.mtalkHubRoutingSave ||
-    method === WS_METHODS.mtalkHubRoutingRun ||
-    method === WS_METHODS.mtalkCodexFleetAccountsSave
+    method === WS_METHODS.veloUsageAddDetected ||
+    method === WS_METHODS.veloUsageTest ||
+    method === WS_METHODS.veloUsageDetect ||
+    method === WS_METHODS.veloHubAccountsCommand ||
+    method === WS_METHODS.veloHubRoutingSave ||
+    method === WS_METHODS.veloHubRoutingRun ||
+    method === WS_METHODS.veloCodexFleetAccountsSave
   )
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
   if (
-    [
-      WS_METHODS.mtalkConfigUpdate,
-      WS_METHODS.mtalkConfigConfirm,
-      WS_METHODS.mtalkConfigRevert,
-    ].some((tag) => tag === method)
+    [WS_METHODS.veloConfigUpdate, WS_METHODS.veloConfigConfirm, WS_METHODS.veloConfigRevert].some(
+      (tag) => tag === method,
+    )
   )
     return [
       AuthSettingsWriteScope,

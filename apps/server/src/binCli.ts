@@ -32,7 +32,7 @@ import type { serveCommand, startCommand } from "./cli/serverCommand.ts";
 import { sharedServerCommandFlags } from "./cli/serverFlags.ts";
 import type { serviceCommand } from "./cli/service.ts";
 import type { servicePreflightCommand } from "./cli/servicePreflight.ts";
-import type { overlayDbCommand } from "./mtalk/overlay/overlayDbCommand.ts";
+import type { overlayDbCommand } from "./velo/overlay/overlayDbCommand.ts";
 import type { speechWorkerCommand } from "./cli/speechWorker.ts";
 import type { sshHelperCommand } from "./cli/sshHelper.ts";
 import type { themeCommand } from "./cli/theme.ts";
@@ -43,9 +43,9 @@ import type { uninstallCommand } from "./cli/uninstall.ts";
 import type { connectCommand, statusCommand, upCommand } from "./cli/up.ts";
 import type { workflowCommand } from "./cli/workflow.ts";
 import { hasCloudPublicConfig } from "./cloud/hasCloudPublicConfig.ts";
-import type { docsCommand, settingsCommand } from "./mtalk/app/cli.ts";
-import type { profileCommand, tunnelCommand } from "./mtalk/remote/cli.ts";
-import type { updateCommand } from "./mtalk/remote/updateCommand.ts";
+import type { docsCommand, settingsCommand } from "./velo/app/cli.ts";
+import type { profileCommand, tunnelCommand } from "./velo/remote/cli.ts";
+import type { updateCommand } from "./velo/remote/updateCommand.ts";
 import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
 
 const layerCliRuntime = Layer.mergeAll(
@@ -268,7 +268,7 @@ function makeSubcommandEntries(
     {
       name: "update",
       description: "Update /Applications/Velo.app from markwai/mTalk releases.",
-      load: () => import("./mtalk/remote/updateCommand.ts").then((m) => m.updateCommand),
+      load: () => import("./velo/remote/updateCommand.ts").then((m) => m.updateCommand),
     },
     {
       name: "install",
@@ -310,7 +310,7 @@ function makeSubcommandEntries(
     {
       name: "__overlay-db",
       unlisted: true,
-      load: () => import("./mtalk/overlay/overlayDbCommand.ts").then((m) => m.overlayDbCommand),
+      load: () => import("./velo/overlay/overlayDbCommand.ts").then((m) => m.overlayDbCommand),
     },
     {
       name: "theme",
@@ -320,12 +320,12 @@ function makeSubcommandEntries(
     {
       name: "settings",
       description: "Read, validate and change Velo config, with undo.",
-      load: () => import("./mtalk/app/cli.ts").then((m) => m.settingsCommand),
+      load: () => import("./velo/app/cli.ts").then((m) => m.settingsCommand),
     },
     {
       name: "docs",
       description: "Search this running Velo version's bundled guides.",
-      load: () => import("./mtalk/app/cli.ts").then((m) => m.docsCommand),
+      load: () => import("./velo/app/cli.ts").then((m) => m.docsCommand),
     },
     {
       name: "trace",
@@ -352,12 +352,12 @@ function makeSubcommandEntries(
     {
       name: "tunnel",
       description: "Manage this machine's personal Cloudflare Zero Trust Tunnel.",
-      load: () => import("./mtalk/remote/cli.ts").then((m) => m.tunnelCommand),
+      load: () => import("./velo/remote/cli.ts").then((m) => m.tunnelCommand),
     },
     {
       name: "profile",
       description: "Manage your GitHub App fleet profile and private velo-config sync.",
-      load: () => import("./mtalk/remote/cli.ts").then((m) => m.profileCommand),
+      load: () => import("./velo/remote/cli.ts").then((m) => m.profileCommand),
     },
     cloudEnabled
       ? {

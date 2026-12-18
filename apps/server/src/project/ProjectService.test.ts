@@ -1,4 +1,4 @@
-import { MTALK_APP_PROJECT_ID } from "@t3tools/contracts";
+import { VELO_APP_PROJECT_ID } from "@t3tools/contracts";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -309,13 +309,13 @@ it.layer(Layer.fresh(layerTest))("reserved Velo project", (it) => {
     Effect.gen(function* () {
       const service = yield* ProjectService.ProjectService;
       yield* service.create({
-        projectId: MTALK_APP_PROJECT_ID,
+        projectId: VELO_APP_PROJECT_ID,
         commandId: CommandId.make("reserved:create"),
         title: "Your Velo App",
         workspaceRoot: "/work/reserved-app",
       });
       yield* service.update({
-        projectId: MTALK_APP_PROJECT_ID,
+        projectId: VELO_APP_PROJECT_ID,
         commandId: CommandId.make("reserved:unchanged"),
         title: "Your Velo App",
         workspaceRoot: "/work/reserved-app",
@@ -324,7 +324,7 @@ it.layer(Layer.fresh(layerTest))("reserved Velo project", (it) => {
       for (const patch of [{ title: "Renamed" }, { workspaceRoot: "/other" }, { archived: true }]) {
         const error = yield* service
           .update({
-            projectId: MTALK_APP_PROJECT_ID,
+            projectId: VELO_APP_PROJECT_ID,
             commandId: CommandId.make("reserved:update"),
             ...patch,
           })
@@ -333,7 +333,7 @@ it.layer(Layer.fresh(layerTest))("reserved Velo project", (it) => {
       }
       const error = yield* service
         .delete({
-          projectId: MTALK_APP_PROJECT_ID,
+          projectId: VELO_APP_PROJECT_ID,
           commandId: CommandId.make("reserved:delete"),
           force: true,
         })

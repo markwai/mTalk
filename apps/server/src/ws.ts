@@ -1,28 +1,29 @@
-import { appWorkspaceRoot } from "./mtalk/app/workspace.ts";
+import { appWorkspaceRoot } from "./velo/app/workspace.ts";
 import {
   AuthSourceControlWriteScope,
-  MtalkConfigError,
-  MTALK_APP_PROJECT_ID,
-  MTALK_APP_PROJECT_TITLE,
+  VeloConfigError,
+  VELO_APP_PROJECT_ID,
+  VELO_APP_PROJECT_TITLE,
 } from "@t3tools/contracts";
-import * as MtalkAppConfig from "./mtalk/app/MtalkConfigService.ts";
-import * as PodOrganizer from "./mtalk/pods/PodOrganizer.ts";
-import * as PodRpc from "./mtalk/pods/rpc.ts";
-import { readAboutBuildInfo } from "./mtalk/remote/MtalkUpdateService.ts";
-import * as UsageGathering from "./mtalk/usage/UsageGathering.ts";
-import { usageHostConfigUpdates } from "./mtalk/usage/hostConfigStream.ts";
-import { makeUsageDetection } from "./mtalk/usage/usageDetection.ts";
+import * as VeloAppConfig from "./velo/app/VeloConfigService.ts";
+import * as PodOrganizer from "./velo/pods/PodOrganizer.ts";
+import * as PodRpc from "./velo/pods/rpc.ts";
+import { readAboutBuildInfo } from "./velo/remote/VeloUpdateService.ts";
+import * as UsageGathering from "./velo/usage/UsageGathering.ts";
+import { usageHostConfigUpdates } from "./velo/usage/hostConfigStream.ts";
+import { makeUsageDetection } from "./velo/usage/usageDetection.ts";
 import {
   AgentToolsListError,
   FleetError,
   FleetSettingsError,
   type FleetSettingsSnapshot,
-  MtalkRemoteError,
+  VeloRemoteError,
   GitCommandError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
+import { legacyWsMethodName } from "@t3tools/shared/legacyIdentity";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
@@ -45,12 +46,12 @@ import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
-import * as FleetService from "./mtalk/fleet/FleetService.ts";
-import { defaultCloneRoot } from "./mtalk/fleet/FleetIndexDb.ts";
-import * as FleetSettingsService from "./mtalk/fleetSettings/FleetSettingsService.ts";
-import * as CloudflareTunnelService from "./mtalk/remote/CloudflareTunnelService.ts";
-import * as FleetProfileService from "./mtalk/remote/FleetProfileService.ts";
-import * as MtalkUpdateService from "./mtalk/remote/MtalkUpdateService.ts";
+import * as FleetService from "./velo/fleet/FleetService.ts";
+import { defaultCloneRoot } from "./velo/fleet/FleetIndexDb.ts";
+import * as FleetSettingsService from "./velo/fleetSettings/FleetSettingsService.ts";
+import * as CloudflareTunnelService from "./velo/remote/CloudflareTunnelService.ts";
+import * as FleetProfileService from "./velo/remote/FleetProfileService.ts";
+import * as VeloUpdateService from "./velo/remote/VeloUpdateService.ts";
 
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -1362,18 +1363,43 @@ type SplitWsRpc = Extract<
   RemainingWsRpc,
   { readonly _tag: `${(typeof SPLIT_WS_RPC_PREFIXES)[number]}.${string}` }
 >;
-type MtalkWsRpc = Extract<RemainingWsRpc, { readonly _tag: `mtalk.${string}` }>;
-type OtherWsRpc = Exclude<RemainingWsRpc, SplitWsRpc | MtalkWsRpc>;
+type VeloWsRpc = Extract<RemainingWsRpc, { readonly _tag: `velo.${string}` }>;
+type OtherWsRpc = Exclude<RemainingWsRpc, SplitWsRpc | VeloWsRpc>;
 const isRemainingWsRpc = (rpc: ServerWsRpc): rpc is RemainingWsRpc =>
   !EXTRACTED_WS_RPC_TAGS.has(rpc._tag);
 const isSplitWsRpc = (rpc: RemainingWsRpc): rpc is SplitWsRpc =>
   SPLIT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
-const isMtalkWsRpc = (rpc: RemainingWsRpc): rpc is MtalkWsRpc => rpc._tag.startsWith("mtalk.");
+const isVeloWsRpc = (rpc: RemainingWsRpc): rpc is VeloWsRpc => rpc._tag.startsWith("velo.");
 const isOtherWsRpc = (rpc: RemainingWsRpc): rpc is OtherWsRpc =>
-  !isSplitWsRpc(rpc) && !isMtalkWsRpc(rpc);
+  !isSplitWsRpc(rpc) && !isVeloWsRpc(rpc);
 const remainingWsRpcs = serverWsRpcs.filter(isRemainingWsRpc);
+const veloWsRpcs = remainingWsRpcs.filter(isVeloWsRpc);
+const LEGACY_VELO_WS_METHOD_ALIASES: ReadonlyMap<string, string> = new Map(
+  veloWsRpcs.map((rpc) => [legacyWsMethodName(rpc._tag), rpc._tag]),
+);
+/**
+ * Rewrites legacy `mtalk.*` RPC method tags to their canonical `velo.*` tags before
+ * dispatch so older desktop/mobile clients keep working against newer servers.
+ */
+export function withLegacyVeloRpcAliases(
+  protocol: RpcServer.Protocol["Service"],
+): RpcServer.Protocol["Service"] {
+  return {
+    ...protocol,
+    run: (write) =>
+      protocol.run((clientId, message) => {
+        if (message._tag === "Request") {
+          const canonical = LEGACY_VELO_WS_METHOD_ALIASES.get(message.tag);
+          if (canonical !== undefined) {
+            return write(clientId, { ...message, tag: canonical });
+          }
+        }
+        return write(clientId, message);
+      }),
+  };
+}
 const SplitWsRpcGroup = RpcGroup.make(...remainingWsRpcs.filter(isSplitWsRpc));
-const MtalkWsRpcGroup = RpcGroup.make(...remainingWsRpcs.filter(isMtalkWsRpc));
+const VeloWsRpcGroup = RpcGroup.make(...veloWsRpcs);
 const OtherWsRpcGroup = RpcGroup.make(...remainingWsRpcs.filter(isOtherWsRpc));
 const RemainingWsRpcGroup = RpcGroup.make(...remainingWsRpcs);
 function toAuthAccessStreamEvent(
@@ -3583,18 +3609,18 @@ const layerWsRpc = (
         const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
         const serverSettings = yield* ServerSettings.ServerSettingsService;
         const peerLinks = yield* PeerLinks.PeerLinks;
-        const appConfigOption = yield* Effect.serviceOption(MtalkAppConfig.MtalkConfigService);
-        const configCaller = MtalkAppConfig.configSessionCaller(currentSession);
+        const appConfigOption = yield* Effect.serviceOption(VeloAppConfig.VeloConfigService);
+        const configCaller = VeloAppConfig.configSessionCaller(currentSession);
         const appWorkspace = appWorkspaceRoot(config.stateDir, yield* Path.Path);
         const withAppConfig = <A>(
           fn: (
-            service: MtalkAppConfig.MtalkConfigService["Service"],
-          ) => Effect.Effect<A, MtalkConfigError>,
-        ): Effect.Effect<A, MtalkConfigError> =>
+            service: VeloAppConfig.VeloConfigService["Service"],
+          ) => Effect.Effect<A, VeloConfigError>,
+        ): Effect.Effect<A, VeloConfigError> =>
           Option.match(appConfigOption, {
             onNone: () =>
               Effect.fail(
-                new MtalkConfigError({
+                new VeloConfigError({
                   code: "unavailable",
                   message: "Velo config service is unavailable.",
                 }),
@@ -3617,12 +3643,12 @@ const layerWsRpc = (
         const withTunnel = <A>(
           fn: (
             tunnel: CloudflareTunnelService.CloudflareTunnelServiceShape,
-          ) => Effect.Effect<A, MtalkRemoteError>,
-        ): Effect.Effect<A, MtalkRemoteError> =>
+          ) => Effect.Effect<A, VeloRemoteError>,
+        ): Effect.Effect<A, VeloRemoteError> =>
           Option.match(tunnelServiceOption, {
             onNone: () =>
               Effect.fail(
-                new MtalkRemoteError({
+                new VeloRemoteError({
                   message: "Velo Cloudflare tunnel service is unavailable.",
                 }),
               ),
@@ -3651,26 +3677,26 @@ const layerWsRpc = (
         const withProfile = <A>(
           fn: (
             profile: FleetProfileService.FleetProfileServiceShape,
-          ) => Effect.Effect<A, MtalkRemoteError>,
-        ): Effect.Effect<A, MtalkRemoteError> =>
+          ) => Effect.Effect<A, VeloRemoteError>,
+        ): Effect.Effect<A, VeloRemoteError> =>
           Option.match(profileServiceOption, {
             onNone: () =>
               Effect.fail(
-                new MtalkRemoteError({ message: "Velo fleet profile service is unavailable." }),
+                new VeloRemoteError({ message: "Velo fleet profile service is unavailable." }),
               ),
             onSome: fn,
           });
         const updateServiceOption = yield* Effect.serviceOption(
-          MtalkUpdateService.MtalkUpdateService,
+          VeloUpdateService.VeloUpdateService,
         );
         const withUpdate = <A>(
           fn: (
-            updater: MtalkUpdateService.MtalkUpdateServiceShape,
-          ) => Effect.Effect<A, MtalkRemoteError>,
-        ): Effect.Effect<A, MtalkRemoteError> =>
+            updater: VeloUpdateService.VeloUpdateServiceShape,
+          ) => Effect.Effect<A, VeloRemoteError>,
+        ): Effect.Effect<A, VeloRemoteError> =>
           Option.match(updateServiceOption, {
             onNone: () =>
-              Effect.fail(new MtalkRemoteError({ message: "Velo update service is unavailable." })),
+              Effect.fail(new VeloRemoteError({ message: "Velo update service is unavailable." })),
             onSome: fn,
           });
         const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
@@ -4521,72 +4547,72 @@ const layerWsRpc = (
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(peerLinkRequests.answer(input)),
             ),
-          [WS_METHODS.mtalkHubAccountsList]: (input) => usageLimitSources.hubAccountsList(input),
-          [WS_METHODS.mtalkHubAccountsCommand]: (input) =>
+          [WS_METHODS.veloHubAccountsList]: (input) => usageLimitSources.hubAccountsList(input),
+          [WS_METHODS.veloHubAccountsCommand]: (input) =>
             usageLimitSources.hubAccountsCommand(input),
-          [WS_METHODS.mtalkHubRoutingGet]: () => usageLimitSources.hubRoutingGet,
-          [WS_METHODS.mtalkHubRoutingSave]: (input) => usageLimitSources.hubRoutingSave(input),
-          [WS_METHODS.mtalkHubRoutingRun]: (input) => usageLimitSources.hubRoutingRun(input),
-          [WS_METHODS.mtalkCodexFleetAccountsGet]: () =>
+          [WS_METHODS.veloHubRoutingGet]: () => usageLimitSources.hubRoutingGet,
+          [WS_METHODS.veloHubRoutingSave]: (input) => usageLimitSources.hubRoutingSave(input),
+          [WS_METHODS.veloHubRoutingRun]: (input) => usageLimitSources.hubRoutingRun(input),
+          [WS_METHODS.veloCodexFleetAccountsGet]: () =>
             withProfile((profile) => profile.codexAccounts()),
-          [WS_METHODS.mtalkCodexFleetAccountsSave]: (input) =>
+          [WS_METHODS.veloCodexFleetAccountsSave]: (input) =>
             withProfile((profile) =>
               profile.codexAccounts(input, usageLimitSources.hubAccountsList),
             ),
-          [WS_METHODS.mtalkFleetSettingsGet]: () => withFleetSettings((s) => s.getSnapshot()),
-          [WS_METHODS.mtalkFleetSettingsSyncNow]: () => withFleetSettings((s) => s.syncNow()),
-          [WS_METHODS.mtalkFleetSettingsSetOverride]: (input) =>
+          [WS_METHODS.veloFleetSettingsGet]: () => withFleetSettings((s) => s.getSnapshot()),
+          [WS_METHODS.veloFleetSettingsSyncNow]: () => withFleetSettings((s) => s.syncNow()),
+          [WS_METHODS.veloFleetSettingsSetOverride]: (input) =>
             withFleetSettings((s) => s.setOverride(input)),
-          [WS_METHODS.mtalkFleetSettingsReset]: (input) => withFleetSettings((s) => s.reset(input)),
-          [WS_METHODS.mtalkFleetSettingsResolveJoin]: (input) =>
+          [WS_METHODS.veloFleetSettingsReset]: (input) => withFleetSettings((s) => s.reset(input)),
+          [WS_METHODS.veloFleetSettingsResolveJoin]: (input) =>
             withFleetSettings((s) => s.resolveJoin(input)),
-          [WS_METHODS.mtalkUsageTest]: ({ sourceId }) => usageLimitSources.testSource(sourceId),
-          [WS_METHODS.mtalkUsageDetect]: (input) => usageDetection.detect(input),
-          [WS_METHODS.mtalkUsageAddDetected]: (input) => usageDetection.addDetected(input),
-          [WS_METHODS.mtalkConfigRead]: (input) => withAppConfig((s) => s.read(input)),
-          [WS_METHODS.mtalkConfigSchema]: (input) =>
+          [WS_METHODS.veloUsageTest]: ({ sourceId }) => usageLimitSources.testSource(sourceId),
+          [WS_METHODS.veloUsageDetect]: (input) => usageDetection.detect(input),
+          [WS_METHODS.veloUsageAddDetected]: (input) => usageDetection.addDetected(input),
+          [WS_METHODS.veloConfigRead]: (input) => withAppConfig((s) => s.read(input)),
+          [WS_METHODS.veloConfigSchema]: (input) =>
             withAppConfig((s) => s.schema(input.scope, input.path)),
-          [WS_METHODS.mtalkConfigUpdate]: (input) =>
+          [WS_METHODS.veloConfigUpdate]: (input) =>
             withAppConfig((s) => s.update(input, configCaller)),
-          [WS_METHODS.mtalkConfigConfirm]: (input) =>
+          [WS_METHODS.veloConfigConfirm]: (input) =>
             withAppConfig((s) => s.confirm(input, configCaller)),
-          [WS_METHODS.mtalkConfigChanges]: (input) =>
+          [WS_METHODS.veloConfigChanges]: (input) =>
             withAppConfig((s) =>
               s.changes({
                 includeTokens: configCaller.human,
                 ...(input.limit === undefined ? {} : { limit: input.limit }),
               }),
             ),
-          [WS_METHODS.mtalkConfigRevert]: (input) =>
+          [WS_METHODS.veloConfigRevert]: (input) =>
             withAppConfig((s) => s.revert(input.changeId, configCaller)),
-          [WS_METHODS.mtalkDocsSearch]: (input) => withAppConfig((s) => s.docsSearch(input.query)),
-          [WS_METHODS.mtalkAppProject]: () =>
+          [WS_METHODS.veloDocsSearch]: (input) => withAppConfig((s) => s.docsSearch(input.query)),
+          [WS_METHODS.veloAppProject]: () =>
             Effect.succeed({
-              projectId: MTALK_APP_PROJECT_ID,
-              title: MTALK_APP_PROJECT_TITLE,
+              projectId: VELO_APP_PROJECT_ID,
+              title: VELO_APP_PROJECT_TITLE,
               workspaceRoot: appWorkspace,
             }),
           ...podHandlers,
-          [WS_METHODS.mtalkFleetSearch]: (input) => withFleet((fleet) => fleet.search(input)),
-          [WS_METHODS.mtalkFleetStatus]: () => withFleet((fleet) => fleet.status()),
-          [WS_METHODS.mtalkFleetUpdateConfig]: (input) =>
+          [WS_METHODS.veloFleetSearch]: (input) => withFleet((fleet) => fleet.search(input)),
+          [WS_METHODS.veloFleetStatus]: () => withFleet((fleet) => fleet.status()),
+          [WS_METHODS.veloFleetUpdateConfig]: (input) =>
             withFleet((fleet) => fleet.updateConfig(input)),
-          [WS_METHODS.mtalkUsageGather]: () =>
+          [WS_METHODS.veloUsageGather]: () =>
             Option.isSome(usageGathering)
               ? usageGathering.value.gather
               : Effect.fail(new FleetError({ message: "Usage gathering unavailable." })),
-          [WS_METHODS.mtalkFleetSyncNow]: () => withFleet((fleet) => fleet.syncNow()),
-          [WS_METHODS.mtalkFleetListRepos]: () => withFleet((fleet) => fleet.listRepos()),
-          [WS_METHODS.mtalkFleetUpsertRepo]: (input) =>
+          [WS_METHODS.veloFleetSyncNow]: () => withFleet((fleet) => fleet.syncNow()),
+          [WS_METHODS.veloFleetListRepos]: () => withFleet((fleet) => fleet.listRepos()),
+          [WS_METHODS.veloFleetUpsertRepo]: (input) =>
             withFleet((fleet) => fleet.upsertRepo(input)),
-          [WS_METHODS.mtalkFleetImportReposJson]: (input) =>
+          [WS_METHODS.veloFleetImportReposJson]: (input) =>
             withFleet((fleet) => fleet.importReposJson(input)),
-          [WS_METHODS.mtalkFleetEnsureRepo]: (input) =>
+          [WS_METHODS.veloFleetEnsureRepo]: (input) =>
             withFleet((fleet) => fleet.ensureRepo(input)),
-          [WS_METHODS.mtalkFleetPreviewClone]: (input) =>
+          [WS_METHODS.veloFleetPreviewClone]: (input) =>
             withFleet((fleet) => fleet.previewCloneDestination(input)),
-          [WS_METHODS.mtalkTunnelStatus]: () => withTunnel((tunnel) => tunnel.status()),
-          [WS_METHODS.mtalkTunnelConfigure]: (input) =>
+          [WS_METHODS.veloTunnelStatus]: () => withTunnel((tunnel) => tunnel.status()),
+          [WS_METHODS.veloTunnelConfigure]: (input) =>
             withTunnel((tunnel) => tunnel.configure(input)).pipe(
               Effect.tap(() =>
                 Option.isSome(profileServiceOption)
@@ -4594,7 +4620,7 @@ const layerWsRpc = (
                   : Effect.void,
               ),
             ),
-          [WS_METHODS.mtalkTunnelDisconnect]: () =>
+          [WS_METHODS.veloTunnelDisconnect]: () =>
             withTunnel((tunnel) => tunnel.disconnect()).pipe(
               Effect.tap(() =>
                 Option.isSome(profileServiceOption)
@@ -4602,32 +4628,32 @@ const layerWsRpc = (
                   : Effect.void,
               ),
             ),
-          [WS_METHODS.mtalkUsageHostSet]: (input) =>
+          [WS_METHODS.veloUsageHostSet]: (input) =>
             withProfile((profile) => profile.setUsageHost(input.environmentId)),
-          [WS_METHODS.mtalkUsageHostClear]: () =>
+          [WS_METHODS.veloUsageHostClear]: () =>
             withProfile((profile) => profile.setUsageHost(null)),
-          [WS_METHODS.mtalkSearchHostSet]: (input) =>
+          [WS_METHODS.veloSearchHostSet]: (input) =>
             withProfile((profile) => profile.setSearchHost(input.environmentId)),
-          [WS_METHODS.mtalkSearchHostClear]: () =>
+          [WS_METHODS.veloSearchHostClear]: () =>
             withProfile((profile) => profile.setSearchHost(null)),
-          [WS_METHODS.mtalkProfileStatus]: () => withProfile((profile) => profile.status()),
-          [WS_METHODS.mtalkProfileStartDeviceAuth]: (input) =>
+          [WS_METHODS.veloProfileStatus]: () => withProfile((profile) => profile.status()),
+          [WS_METHODS.veloProfileStartDeviceAuth]: (input) =>
             withProfile((profile) => profile.startDeviceAuth(input)),
-          [WS_METHODS.mtalkProfilePollDeviceAuth]: (input) =>
+          [WS_METHODS.veloProfilePollDeviceAuth]: (input) =>
             withProfile((profile) => profile.pollDeviceAuth(input)),
-          [WS_METHODS.mtalkProfileConfigure]: (input) =>
+          [WS_METHODS.veloProfileConfigure]: (input) =>
             withProfile((profile) => profile.configure(input)),
-          [WS_METHODS.mtalkProfileSyncNow]: () => withProfile((profile) => profile.syncNow()),
-          [WS_METHODS.mtalkProfileSignOut]: () => withProfile((profile) => profile.signOut()),
-          [WS_METHODS.mtalkProfileRemoveEnvironment]: (input) =>
+          [WS_METHODS.veloProfileSyncNow]: () => withProfile((profile) => profile.syncNow()),
+          [WS_METHODS.veloProfileSignOut]: () => withProfile((profile) => profile.signOut()),
+          [WS_METHODS.veloProfileRemoveEnvironment]: (input) =>
             withProfile((profile) => profile.removeEnvironment(input.environmentId)),
-          [WS_METHODS.mtalkProfileRejoinFleet]: () =>
+          [WS_METHODS.veloProfileRejoinFleet]: () =>
             withProfile((profile) => profile.rejoinFleet()),
-          [WS_METHODS.mtalkProfileMintRemotePairing]: (input) =>
+          [WS_METHODS.veloProfileMintRemotePairing]: (input) =>
             withProfile((profile) => profile.mintRemotePairing(input)),
-          [WS_METHODS.mtalkUpdateCheck]: () => withUpdate((updater) => updater.check()),
-          [WS_METHODS.mtalkUpdateApply]: (input) => withUpdate((updater) => updater.apply(input)),
-          [WS_METHODS.mtalkUpdateLog]: () => withUpdate((updater) => updater.getLog()),
+          [WS_METHODS.veloUpdateCheck]: () => withUpdate((updater) => updater.check()),
+          [WS_METHODS.veloUpdateApply]: (input) => withUpdate((updater) => updater.apply(input)),
+          [WS_METHODS.veloUpdateLog]: () => withUpdate((updater) => updater.getLog()),
           [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
           [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
             const thread =
@@ -5325,12 +5351,12 @@ const layerWsRpc = (
             ),
         });
         const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
-        const mtalkHandlers: Pick<typeof handlers, MtalkWsRpc["_tag"]> = handlers;
+        const veloHandlers: Pick<typeof handlers, VeloWsRpc["_tag"]> = handlers;
         const otherHandlers: Pick<typeof handlers, OtherWsRpc["_tag"]> = handlers;
         return Context.merge(
           Context.merge(
             yield* SplitWsRpcGroup.toHandlers(splitHandlers),
-            yield* MtalkWsRpcGroup.toHandlers(mtalkHandlers),
+            yield* VeloWsRpcGroup.toHandlers(veloHandlers),
           ),
           yield* OtherWsRpcGroup.toHandlers(otherHandlers),
         );
@@ -5437,7 +5463,10 @@ export const makeWsRoute = <E, R>(
       const rpcWebSocketHttpEffect = yield* Effect.gen(function* () {
         const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
         yield* startRpcServer(connection).pipe(
-          Effect.provideService(RpcServer.Protocol, withOutputWindow(protocol, { ackWindow })),
+          Effect.provideService(
+            RpcServer.Protocol,
+            withLegacyVeloRpcAliases(withOutputWindow(protocol, { ackWindow })),
+          ),
           Effect.forkScoped,
         );
         return httpEffect;
@@ -5499,7 +5528,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
-    const appConfigOption = yield* Effect.serviceOption(MtalkAppConfig.MtalkConfigService);
+    const appConfigOption = yield* Effect.serviceOption(VeloAppConfig.VeloConfigService);
     const fleetServiceOption = yield* Effect.serviceOption(FleetService.FleetService);
     const tunnelServiceOption = yield* Effect.serviceOption(
       CloudflareTunnelService.CloudflareTunnelService,
@@ -5510,17 +5539,17 @@ export const layer = Layer.unwrap(
     const fleetSettingsOption = yield* Effect.serviceOption(
       FleetSettingsService.FleetSettingsService,
     );
-    const updateServiceOption = yield* Effect.serviceOption(MtalkUpdateService.MtalkUpdateService);
+    const updateServiceOption = yield* Effect.serviceOption(VeloUpdateService.VeloUpdateService);
     const podOrganizerOption = yield* Effect.serviceOption(PodOrganizer.PodOrganizer);
     const usageGatheringOption = yield* Effect.serviceOption(UsageGathering.UsageGathering);
     // layerWsRpc is built per connection, so every optional service it reads with
     // serviceOption must be forwarded here or it silently disappears.
-    const mtalkCoreServicesLayer = Layer.mergeAll(
+    const veloCoreServicesLayer = Layer.mergeAll(
       Option.isSome(usageGatheringOption)
         ? Layer.succeed(UsageGathering.UsageGathering, usageGatheringOption.value)
         : Layer.empty,
       Option.isSome(appConfigOption)
-        ? Layer.succeed(MtalkAppConfig.MtalkConfigService, appConfigOption.value)
+        ? Layer.succeed(VeloAppConfig.VeloConfigService, appConfigOption.value)
         : Layer.empty,
       Option.isSome(podOrganizerOption)
         ? Layer.succeed(PodOrganizer.PodOrganizer, podOrganizerOption.value)
@@ -5529,7 +5558,7 @@ export const layer = Layer.unwrap(
         ? Layer.succeed(FleetService.FleetService, fleetServiceOption.value)
         : Layer.empty,
     );
-    const mtalkRemoteServicesLayer = Layer.mergeAll(
+    const veloRemoteServicesLayer = Layer.mergeAll(
       Option.isSome(tunnelServiceOption)
         ? Layer.succeed(CloudflareTunnelService.CloudflareTunnelService, tunnelServiceOption.value)
         : Layer.empty,
@@ -5540,10 +5569,10 @@ export const layer = Layer.unwrap(
         ? Layer.succeed(FleetSettingsService.FleetSettingsService, fleetSettingsOption.value)
         : Layer.empty,
       Option.isSome(updateServiceOption)
-        ? Layer.succeed(MtalkUpdateService.MtalkUpdateService, updateServiceOption.value)
+        ? Layer.succeed(VeloUpdateService.VeloUpdateService, updateServiceOption.value)
         : Layer.empty,
     );
-    const mtalkServicesLayer = Layer.merge(mtalkCoreServicesLayer, mtalkRemoteServicesLayer);
+    const veloServicesLayer = Layer.merge(veloCoreServicesLayer, veloRemoteServicesLayer);
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -5594,7 +5623,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
-              Layer.provide(mtalkServicesLayer),
+              Layer.provide(veloServicesLayer),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

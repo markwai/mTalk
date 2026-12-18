@@ -43,7 +43,7 @@ import {
   decodeSparseServerSettings,
 } from "./settings.ts";
 import { DesktopUpdateChannelSchema } from "./ipc.ts";
-import { FleetSettingsSnapshot } from "./mtalk/fleetSettings.ts";
+import { FleetSettingsSnapshot } from "./velo/fleetSettings.ts";
 
 const KeybindingsMalformedConfigIssue = Schema.Struct({
   kind: Schema.Literal("keybindings.malformed-config"),

@@ -103,7 +103,7 @@ export interface SettingsSearchAvailability {
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasLocalApp?: boolean;
-  readonly hasMtalkApp?: boolean;
+  readonly hasVeloApp?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
   readonly hasMcpGatewayEnvironment?: boolean;
 }
@@ -1995,7 +1995,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.localEnvironmentOnly || !availability.localEnvironmentDisabled) &&
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
       (!item.localAppOnly || availability.hasLocalApp === true) &&
-      (!item.mtalkAppOnly || availability.hasMtalkApp === true) &&
+      (!item.mtalkAppOnly || availability.hasVeloApp === true) &&
       (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
       (!item.managedTunnelOnly || availability.managedTunnelActive === true) &&

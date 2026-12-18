@@ -1,6 +1,6 @@
 import { useFocusEffect } from "@react-navigation/native";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { isVeloAppProject } from "@t3tools/client-runtime/velo/app";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { AsyncResult } from "effect/reactivity";
@@ -19,7 +19,7 @@ export function useRememberThreadProject(project: EnvironmentProject | null) {
     project !== null &&
     serverConfig !== null &&
     !isScratchProject(project, serverConfig.scratchWorkspaceRoot) &&
-    !isMtalkAppProject(project);
+    !isVeloAppProject(project);
 
   useFocusEffect(
     useCallback(() => {

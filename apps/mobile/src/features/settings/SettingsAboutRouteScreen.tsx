@@ -1,4 +1,4 @@
-import { appBuild } from "../../mtalk/buildInfo";
+import { appBuild } from "../../velo/buildInfo";
 import { useGT } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";

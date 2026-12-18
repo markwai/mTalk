@@ -1,5 +1,5 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { summarizePodHeading } from "@t3tools/client-runtime/mtalk/pods";
+import { summarizePodHeading } from "@t3tools/client-runtime/velo/pods";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   threadGroupPullRequestCount,
@@ -19,7 +19,7 @@ import { useLayoutEffect, useState } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { observeResize } from "~/lib/observeResize";
 import { useUiStateStore } from "../../uiStateStore";
-import { PodNotificationCountBadge } from "../../mtalk/pods/PodNotificationBadge";
+import { PodNotificationCountBadge } from "../../velo/pods/PodNotificationBadge";
 import {
   pickSnoozePreset,
   resolveSnoozePresets,

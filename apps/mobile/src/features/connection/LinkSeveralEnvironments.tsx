@@ -22,7 +22,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { useFleetEnvironmentIds } from "../../mtalk/useFleetEnvironmentIds";
+import { useFleetEnvironmentIds } from "../../velo/useFleetEnvironmentIds";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";

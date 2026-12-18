@@ -71,8 +71,8 @@ describe("filterSettingsSections", () => {
 
   it("finds repeated actions by keyword and narrows them to the named machine", () => {
     const changes = (machine: string) => ({
-      id: `SettingsMtalkAppChanges:${machine}`,
-      searchId: "SettingsMtalkAppChanges",
+      id: `SettingsVeloAppChanges:${machine}`,
+      searchId: "SettingsVeloAppChanges",
       label: "Recent changes",
       value: machine,
     });

@@ -1,0 +1,56 @@
+import { CommandId, VELO_APP_PROJECT_ID, VELO_APP_PROJECT_TITLE } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as ServerConfig from "../../config.ts";
+import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import * as ProjectService from "../../project/ProjectService.ts";
+import * as FleetProfile from "../remote/FleetProfileService.ts";
+import { encodeJson } from "./json.ts";
+import { generateWorkspace } from "./workspace.ts";
+
+export const ensureReservedProject = Effect.fn("VeloConfigService.ensureReservedProject")(
+  function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    const environment = yield* ServerEnvironment.ServerEnvironment;
+    const profile = yield* FleetProfile.FleetProfileService;
+    const projects = yield* ProjectService.ProjectService;
+    const descriptor = yield* environment.getDescriptor;
+    const fleet = yield* profile.status();
+    const info = yield* generateWorkspace({
+      stateDir: config.stateDir,
+      machineId: descriptor.environmentId,
+      label: descriptor.label ?? "This machine",
+      version: descriptor.serverVersion,
+      fleet: yield* encodeJson(
+        fleet.environments.map((entry) => ({
+          environmentId: entry.environmentId,
+          label: entry.label,
+        })),
+      ),
+    });
+    const existing = yield* projects.getById(VELO_APP_PROJECT_ID);
+    if (Option.isNone(existing))
+      yield* projects.create({
+        commandId: CommandId.make("mtalk:app:ensure"),
+        projectId: VELO_APP_PROJECT_ID,
+        title: VELO_APP_PROJECT_TITLE,
+        workspaceRoot: info.workspaceRoot,
+      });
+    else if (existing.value.workspaceRoot !== info.workspaceRoot)
+      yield* projects.update({
+        commandId: CommandId.make(`mtalk:app:reconcile:${info.workspaceRoot}`),
+        projectId: VELO_APP_PROJECT_ID,
+        workspaceRoot: info.workspaceRoot,
+        allowReservedWorkspaceRoot: true,
+      });
+    return info;
+  },
+);
+export const layer = Layer.effectDiscard(
+  ensureReservedProject().pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Failed to initialize Your Velo App reserved project", cause),
+    ),
+  ),
+);

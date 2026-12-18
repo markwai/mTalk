@@ -17,7 +17,7 @@ import { readEnvironment } from "../state/environments";
 import { projectEnvironment } from "../state/projects";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
-import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { isVeloAppProject } from "@t3tools/client-runtime/velo/app";
 
 export type ProjectGroupUpdate = Partial<{
   title: string;
@@ -100,7 +100,7 @@ export function useProjectGroupUpdate() {
   ) =>
     members.every(
       (member) =>
-        (options?.allowReserved === true || !isMtalkAppProject(member)) &&
+        (options?.allowReserved === true || !isVeloAppProject(member)) &&
         serverConfigs.get(member.environmentId)?.environment.capabilities.projectOrganization ===
           true,
     );

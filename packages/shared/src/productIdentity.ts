@@ -1,5 +1,5 @@
 /**
- * The names a person sees, types or finds on disk. `scripts/mtalk/invariants.ts` checks them, and
+ * The names a person sees, types or finds on disk. `scripts/velo/invariants.ts` checks them, and
  * `legacyIdentity.ts` holds what each one was called before the rename.
  */
 import {
@@ -53,4 +53,17 @@ export const DEFAULT_CLONE_ROOT = "~/Velo";
 export function pickHomeDirname(exists: (relativePath: string) => boolean): string {
   if (!exists(LEGACY_HOME_DIRNAME)) return HOME_DIRNAME;
   return exists(`${HOME_DIRNAME}/userdata`) ? HOME_DIRNAME : LEGACY_HOME_DIRNAME;
+}
+
+/**
+ * Which on-disk state file a data folder uses. Fresh installs always create `currentName`; an
+ * existing install that already has `legacyName` keeps using it in place until `currentName` exists.
+ */
+export function pickStateFilename(
+  exists: (filename: string) => boolean,
+  currentName: string,
+  legacyName: string,
+): string {
+  if (exists(currentName)) return currentName;
+  return exists(legacyName) ? legacyName : currentName;
 }

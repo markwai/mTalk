@@ -1,12 +1,12 @@
-import { PodSwitch } from "../mtalk/pods/PodSwitch";
-import { recordPodOptOut } from "../mtalk/pods/state";
-import { collectPodOrchestrators, sortPodsActiveThreads } from "@t3tools/client-runtime/mtalk/pods";
+import { PodSwitch } from "../velo/pods/PodSwitch";
+import { recordPodOptOut } from "../velo/pods/state";
+import { collectPodOrchestrators, sortPodsActiveThreads } from "@t3tools/client-runtime/velo/pods";
 import {
   filterThreadsForPodsView,
   findPodOrchestrator,
   isPodOrchestratorThread,
-} from "@t3tools/shared/mtalk/pods";
-import { FleetSidebarResults } from "../mtalk/FleetSidebarResults";
+} from "@t3tools/shared/velo/pods";
+import { FleetSidebarResults } from "../velo/FleetSidebarResults";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -249,7 +249,7 @@ import {
   type SidebarListItem,
   type SidebarSection,
 } from "./Sidebar.logic";
-import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { isVeloAppProject } from "@t3tools/client-runtime/velo/app";
 import {
   createSidebarCollisionDetection,
   createSidebarSortingStrategy,
@@ -941,7 +941,7 @@ function isOptimisticDropReleased(input: {
 function useSidebarLookups() {
   const projects = useProjects();
   // Your Velo App is always there, so it does not count toward "No projects yet".
-  const hasUserProjects = projects.some((project) => !isMtalkAppProject(project));
+  const hasUserProjects = projects.some((project) => !isVeloAppProject(project));
   const environments = useEnvironmentIdentities();
   const serverConfigs = useServerConfigs();
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);

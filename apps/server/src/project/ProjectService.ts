@@ -1,4 +1,4 @@
-import { MTALK_APP_PROJECT_ID } from "@t3tools/contracts";
+import { VELO_APP_PROJECT_ID } from "@t3tools/contracts";
 import {
   CommandId,
   isListedThreadLineage,
@@ -698,7 +698,7 @@ export const make = Effect.gen(function* () {
               workspaceRoot: input.workspaceRoot,
             });
       if (
-        input.projectId === MTALK_APP_PROJECT_ID &&
+        input.projectId === VELO_APP_PROJECT_ID &&
         ((input.title !== undefined && input.title !== existing.value.title) ||
           (workspaceRoot !== previousRoot && input.allowReservedWorkspaceRoot !== true) ||
           input.archived === true)
@@ -959,7 +959,7 @@ export const make = Effect.gen(function* () {
   const deleteProject: ProjectService["Service"]["delete"] = Effect.fn("ProjectService.delete")(
     function* (input) {
       const { projectId } = input;
-      if (projectId === MTALK_APP_PROJECT_ID)
+      if (projectId === VELO_APP_PROJECT_ID)
         return yield* new ProjectInvalidError({
           projectId,
           detail: "Your Velo App is reserved and cannot be deleted.",

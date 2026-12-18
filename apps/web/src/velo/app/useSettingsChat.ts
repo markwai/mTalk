@@ -1,0 +1,23 @@
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { findVeloAppProject } from "@t3tools/client-runtime/velo/app";
+import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
+
+import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
+import { useProjects } from "../../state/entities";
+import { useEnvironmentScope } from "../../state/session";
+
+/** Starts a Settings chat in Your Velo App on one machine; `null` where that machine has none. */
+export function useStartSettingsChat(environmentId: EnvironmentId | null) {
+  const project = findVeloAppProject(useProjects(), environmentId);
+  const canStart = useEnvironmentScope(
+    project?.environmentId ?? null,
+    AuthOrchestrationOperateScope,
+  );
+  const create = useNewThreadHandler();
+  if (project === null || !canStart) return null;
+  return (prompt?: string) =>
+    create(
+      scopeProjectRef(project.environmentId, project.id),
+      prompt === undefined ? undefined : { prompt },
+    );
+}

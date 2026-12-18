@@ -2,7 +2,7 @@ import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import { describe, expect, it } from "vite-plus/test";
 
-import { usageSourceDraft } from "@t3tools/client-runtime/mtalk/usage/sources";
+import { usageSourceDraft } from "@t3tools/client-runtime/velo/usage/sources";
 import { sourceIdFromUrl } from "./AddUsageLimitSourceDialog.logic";
 
 describe("adding usage limit sources", () => {

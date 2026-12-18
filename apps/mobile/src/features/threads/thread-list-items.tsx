@@ -41,12 +41,12 @@ import {
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
-import { isPodThreadAttention, isPodThreadWorking } from "@t3tools/client-runtime/mtalk/pods";
+import { isPodThreadAttention, isPodThreadWorking } from "@t3tools/client-runtime/velo/pods";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import {
   PodNotificationCountBadge,
   PodNotificationDot,
-} from "../../mtalk/pods/PodNotificationBadge";
+} from "../../velo/pods/PodNotificationBadge";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
 import { StackActions, useNavigation } from "@react-navigation/native";
@@ -89,7 +89,7 @@ import {
   openAppWindow,
   threadWindowPath,
   useCanOpenAppWindows,
-} from "../../mtalk/windows/appWindowRoutes";
+} from "../../velo/windows/appWindowRoutes";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";

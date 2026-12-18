@@ -1,6 +1,6 @@
-import { configuredHubSources } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
+import { configuredHubSources } from "@t3tools/client-runtime/velo/usage/hubAccounts";
 import { AdvancedSettings } from "./AdvancedSettings";
-import { usageSourceAtoms } from "../../mtalk/usage/state";
+import { usageSourceAtoms } from "../../velo/usage/state";
 import { SettingsGroup } from "./SettingsGroup";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
@@ -119,8 +119,8 @@ import { getProviderReinstallCommand } from "./providerStatus";
 import { providerClients } from "./providerDriverMeta";
 import { useSearchableSetting } from "./settingsSearch";
 import { useRememberSettingsTarget, useSettingsScroll, useSettingsTarget } from "./settingsResume";
-import { ProviderHubAccounts } from "../../mtalk/usage/ProviderHubAccounts";
-import { CodexFleetAccounts } from "../../mtalk/usage/CodexFleetAccounts";
+import { ProviderHubAccounts } from "../../velo/usage/ProviderHubAccounts";
+import { CodexFleetAccounts } from "../../velo/usage/CodexFleetAccounts";
 import { CompactIdleThreadsRow } from "./SettingsPanels";
 import {
   backgroundActivityOverrideSettings,

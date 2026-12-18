@@ -219,7 +219,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
     preloadPath: path.join(input.dirname, "preload.cjs"),
     previewPickPreloadPath: path.join(input.dirname, "preview-pick-preload.cjs"),
     compileCachePath: path.join(input.dirname, "compileCache.cjs"),
-    overlayHookPath: path.join(input.dirname, "mtalk/overlayHook.cjs"),
+    overlayHookPath: path.join(input.dirname, "velo/overlayHook.cjs"),
     appUpdateYmlPath: input.isPackaged
       ? path.join(resourcesPath, "app-update.yml")
       : path.join(input.appPath, "dev-app-update.yml"),

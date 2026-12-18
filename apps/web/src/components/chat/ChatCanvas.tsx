@@ -14,7 +14,7 @@ import { observeResize } from "../../lib/observeResize";
 import {
   resolveChatWidthCssValue,
   useThreadChatWidthOverride,
-} from "../../mtalk/threadChatWidthStore";
+} from "../../velo/threadChatWidthStore";
 import { DEFAULT_CHAT_CUSTOM_WIDTH_REM } from "@t3tools/contracts/settings";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 

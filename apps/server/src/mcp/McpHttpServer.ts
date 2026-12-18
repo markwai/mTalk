@@ -1,5 +1,5 @@
 import { HANDOFF_TOOLS, INPUT_TARGET_ACTIONS, RESULT_TARGET_ACTIONS } from "./handoffTools.ts";
-import * as MtalkAppMcp from "../mtalk/app/AppMcpToolkit.ts";
+import * as VeloAppMcp from "../velo/app/AppMcpToolkit.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -128,7 +128,7 @@ import {
 } from "./toolkits/device/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
-import * as MtalkFleetMcp from "../mtalk/fleet/FleetMcpToolkit.ts";
+import * as VeloFleetMcp from "../velo/fleet/FleetMcpToolkit.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
@@ -1578,9 +1578,9 @@ export const layerThreadToolkit = servedToolkitRegistration(ThreadToolkit, Threa
 const layerWorkflowToolkit = servedToolkitRegistration(WorkflowToolkit, WorkflowHandlers.layer);
 
 export const layerMessageToolkit = servedToolkitRegistration(MessageToolkit, MessageHandlers.layer);
-export const layerMtalkFleetToolkit = toolkitRegistration(
-  MtalkFleetMcp.FleetToolkit,
-  MtalkFleetMcp.handlersLayer,
+export const layerVeloFleetToolkit = toolkitRegistration(
+  VeloFleetMcp.FleetToolkit,
+  VeloFleetMcp.handlersLayer,
 );
 
 const layerWorktreeToolkitRegistration = servedToolkitRegistration(
@@ -1705,8 +1705,8 @@ export const layerTools = Layer.mergeAll(
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
-  layerMtalkFleetToolkit,
-  toolkitRegistration(MtalkAppMcp.AppToolkit, MtalkAppMcp.handlersLayer),
+  layerVeloFleetToolkit,
+  toolkitRegistration(VeloAppMcp.AppToolkit, VeloAppMcp.handlersLayer),
 );
 
 const enabledWhenFallbackClient = {

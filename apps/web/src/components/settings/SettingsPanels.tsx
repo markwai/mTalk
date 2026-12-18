@@ -72,8 +72,8 @@ import {
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
-import { supportsFleetSettings } from "@t3tools/client-runtime/mtalk/fleetSettings";
-import { isFleetSyncedRawServerSettingKey } from "@t3tools/shared/mtalk/fleetSettings";
+import { supportsFleetSettings } from "@t3tools/client-runtime/velo/fleetSettings";
+import { isFleetSyncedRawServerSettingKey } from "@t3tools/shared/velo/fleetSettings";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
 import { scopedIdleCompaction } from "./scopedSettings";
@@ -81,8 +81,8 @@ import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
-import { MtalkAppUpdateSection } from "../../mtalk/MtalkAppUpdateSection";
-import { MtalkAppGeneralSections } from "../../mtalk/app/GeneralSections";
+import { VeloAppUpdateSection } from "../../velo/VeloAppUpdateSection";
+import { VeloAppGeneralSections } from "../../velo/app/GeneralSections";
 import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
   getTextGenerationModelOptionsByInstance,
@@ -923,7 +923,7 @@ export function GeneralSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <MtalkAppUpdateSection />
+      <VeloAppUpdateSection />
 
       <SettingsSection id="notifications" title={gt`Notifications`}>
         <NotificationSettings />
@@ -1333,7 +1333,7 @@ export function GeneralSettingsPanel() {
         />
       </SettingsSection>
 
-      <MtalkAppGeneralSections />
+      <VeloAppGeneralSections />
     </SettingsPageContainer>
   );
 }

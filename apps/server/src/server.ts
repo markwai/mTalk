@@ -1,8 +1,8 @@
-import * as MtalkAppConfig from "./mtalk/app/MtalkConfigService.ts";
-import * as MtalkAppBackend from "./mtalk/app/ConfigBackend.ts";
-import * as MtalkAppProject from "./mtalk/app/reservedProject.ts";
-import * as MtalkAppHttp from "./mtalk/app/AppHttp.ts";
-import * as PodOrganizer from "./mtalk/pods/PodOrganizer.ts";
+import * as VeloAppConfig from "./velo/app/VeloConfigService.ts";
+import * as VeloAppBackend from "./velo/app/ConfigBackend.ts";
+import * as MtalkAppProject from "./velo/app/reservedProject.ts";
+import * as VeloAppHttp from "./velo/app/AppHttp.ts";
+import * as PodOrganizer from "./velo/pods/PodOrganizer.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
@@ -169,7 +169,7 @@ import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.t
 import * as ProviderAdapterRegistry from "./orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as ProviderUsageLimitsIngestion from "./provider/ProviderUsageLimitsIngestion.ts";
-import * as UsageGathering from "./mtalk/usage/UsageGathering.ts";
+import * as UsageGathering from "./velo/usage/UsageGathering.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
 import * as T3ProjectFileLoader from "./project/T3ProjectFileLoader.ts";
@@ -227,15 +227,15 @@ import * as EnvironmentAuthPolicy from "./auth/EnvironmentAuthPolicy.ts";
 import * as CloudHttp from "./cloud/http.ts";
 import * as GuestHttp from "./guest/http.ts";
 import * as LinkThreadHttp from "./peer/linkThreadHttp.ts";
-import * as FleetFeedHttp from "./mtalk/fleet/FleetFeedHttp.ts";
-import * as FleetDiagnostics from "./mtalk/FleetDiagnostics.ts";
-import * as FleetService from "./mtalk/fleet/FleetService.ts";
-import * as FleetSettingsService from "./mtalk/fleetSettings/FleetSettingsService.ts";
-import * as CloudflareTunnelService from "./mtalk/remote/CloudflareTunnelService.ts";
-import * as FleetAuthHttp from "./mtalk/remote/FleetAuthHttp.ts";
-import * as FleetAutoLinkReconciler from "./mtalk/remote/FleetAutoLinkReconciler.ts";
-import * as FleetProfileService from "./mtalk/remote/FleetProfileService.ts";
-import * as MtalkUpdateService from "./mtalk/remote/MtalkUpdateService.ts";
+import * as FleetFeedHttp from "./velo/fleet/FleetFeedHttp.ts";
+import * as FleetDiagnostics from "./velo/FleetDiagnostics.ts";
+import * as FleetService from "./velo/fleet/FleetService.ts";
+import * as FleetSettingsService from "./velo/fleetSettings/FleetSettingsService.ts";
+import * as CloudflareTunnelService from "./velo/remote/CloudflareTunnelService.ts";
+import * as FleetAuthHttp from "./velo/remote/FleetAuthHttp.ts";
+import * as FleetAutoLinkReconciler from "./velo/remote/FleetAutoLinkReconciler.ts";
+import * as FleetProfileService from "./velo/remote/FleetProfileService.ts";
+import * as VeloUpdateService from "./velo/remote/VeloUpdateService.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
 import * as HostEnrollment from "./cloud/HostEnrollment.ts";
 import * as ConnectReachability from "./cloud/ConnectReachability.ts";
@@ -256,7 +256,7 @@ import * as CloudCliState from "./cloud/CliState.ts";
 import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
 import * as DesktopAppUpdate from "./desktopUpdate/DesktopAppUpdate.ts";
 import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
-import * as OverlayTrialClient from "./mtalk/overlay/OverlayTrialClient.ts";
+import * as OverlayTrialClient from "./velo/overlay/OverlayTrialClient.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as HistoryReads from "./diagnostics/HistoryReads.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
@@ -1031,7 +1031,7 @@ const layerMakeRoutes = Layer.mergeAll(
     GuestHttp.layer,
     LinkThreadHttp.layer,
     FleetFeedHttp.layer,
-    MtalkAppHttp.layer,
+    VeloAppHttp.layer,
     MtalkAppProject.layer,
     FleetAuthHttp.layer,
     DeviceHubProxy.layer,
@@ -1098,8 +1098,8 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(Layer.mergeAll(PreviewBrowser.layer, UsageGathering.layer)),
   // Velo Fleet cross-machine search index, peer feed sync, repo catalog, remote tunnel/profile sync, updater, and guarded app config.
   Layer.provide(
-    MtalkAppConfig.layer.pipe(
-      Layer.provide(MtalkAppBackend.layer),
+    VeloAppConfig.layer.pipe(
+      Layer.provide(VeloAppBackend.layer),
       Layer.provideMerge(
         Layer.mergeAll(
           // The search host, fleet settings sync, and auto-link reconciler read peers and credentials from the fleet profile.
@@ -1118,7 +1118,7 @@ const layerMakeRoutes = Layer.mergeAll(
               TextGeneration.layer.pipe(Layer.provide(layerSourceControlProviderRegistry)),
             ),
           ),
-          MtalkUpdateService.layer,
+          VeloUpdateService.layer,
         ),
       ),
     ),

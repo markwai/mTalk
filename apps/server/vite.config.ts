@@ -1,4 +1,4 @@
-import { bundledDocsPlugin } from "./src/mtalk/app/bundledDocsPlugin.ts";
+import { bundledDocsPlugin } from "./src/velo/app/bundledDocsPlugin.ts";
 import "vite-plus/test/config";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- tsdown needs the asset path when it reads this config.
 import * as NodePath from "node:path";

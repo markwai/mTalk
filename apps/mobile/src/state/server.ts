@@ -1,4 +1,4 @@
-import { createFleetSettingsAtoms } from "@t3tools/client-runtime/mtalk/fleetSettings";
+import { createFleetSettingsAtoms } from "@t3tools/client-runtime/velo/fleetSettings";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
 import {
   createOutdatedServerDescriptionCommand,

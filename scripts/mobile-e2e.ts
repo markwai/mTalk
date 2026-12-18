@@ -27,7 +27,7 @@ import {
   waitForPort,
 } from "./mobile-showcase.ts";
 import { SHOWCASE_ENVIRONMENTS } from "./mobile-showcase-environment.ts";
-import { DEV_CLIENT } from "./mtalk/mobile-identity.ts";
+import { DEV_CLIENT } from "./velo/mobile-identity.ts";
 
 const REPO_ROOT = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
 

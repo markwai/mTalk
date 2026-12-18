@@ -59,7 +59,7 @@ vi.mock("./v5-workspace-context", async () => {
     WorkspaceColumnMetricsContext: createContext(null),
   };
 });
-vi.mock("../mtalk/duoRailLayout", () => ({
+vi.mock("../velo/duoRailLayout", () => ({
   useFoldedDuoThreadFitToScreen: () => bridge.fitToScreen,
 }));
 vi.mock("./native-layout-metrics", async () => {

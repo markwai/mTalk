@@ -108,14 +108,14 @@ import {
   UserAlertFilledIcon,
   UserFilledIcon,
 } from "../Icons";
-import { isPodThreadAttention, isPodThreadWorking } from "@t3tools/client-runtime/mtalk/pods";
+import { isPodThreadAttention, isPodThreadWorking } from "@t3tools/client-runtime/velo/pods";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
   shouldRecedeThreadListRow,
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
-import { PodNotificationDot } from "../../mtalk/pods/PodNotificationBadge";
+import { PodNotificationDot } from "../../velo/pods/PodNotificationBadge";
 import {
   animateSidebarLayoutChanges,
   resolveSidebarRowAccessibility,

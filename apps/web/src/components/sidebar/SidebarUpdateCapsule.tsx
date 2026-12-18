@@ -4,7 +4,7 @@ import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
-import { MtalkUpdateLogInline } from "~/mtalk/MtalkUpdateLogPanel";
+import { VeloUpdateLogInline } from "~/velo/VeloUpdateLogPanel";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentUpdateStatesAtom } from "~/state/server";
 import { useServerUpdate } from "../ServerUpdateAction";
@@ -236,7 +236,7 @@ export function SidebarUpdateCapsule({
                 <span className="break-words text-muted-foreground">{machine.failure}</span>
               ) : null}
               {machine.appTag !== undefined && status === "failed" ? (
-                <MtalkUpdateLogInline
+                <VeloUpdateLogInline
                   environmentId={machine.environmentId}
                   connected={
                     current.find((entry) => entry.environmentId === machine.environmentId)

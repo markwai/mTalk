@@ -10,7 +10,7 @@ import {
 import { brokenVersionDetail } from "@t3tools/provider-core/server/compatibility";
 import { satisfiesSemverRange } from "@t3tools/shared/semver";
 import * as Schema from "effect/Schema";
-import { UPSTREAM_VERSION } from "../mtalk/upstreamVersion.ts";
+import { UPSTREAM_VERSION } from "../velo/upstreamVersion.ts";
 
 const StableVersion = TrimmedNonEmptyString.pipe(
   Schema.check(Schema.makeFilter((value) => /^\d+\.\d+\.\d+$/.test(value))),

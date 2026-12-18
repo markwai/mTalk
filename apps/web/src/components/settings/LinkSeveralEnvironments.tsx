@@ -23,7 +23,7 @@ import { peerLinkEnvironment, useLinkableMachines, useLinkBackOffers } from "~/s
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentsWithScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { useFleetEnvironmentIds } from "../../mtalk/useFleetEnvironmentIds";
+import { useFleetEnvironmentIds } from "../../velo/useFleetEnvironmentIds";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { EnvironmentName } from "../EnvironmentName";
 import { Button } from "../ui/button";

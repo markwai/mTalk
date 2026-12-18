@@ -47,7 +47,7 @@ import {
   usePreparedConnection,
 } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { useFleetEnvironmentIds } from "../../mtalk/useFleetEnvironmentIds";
+import { useFleetEnvironmentIds } from "../../velo/useFleetEnvironmentIds";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { Badge } from "../ui/badge";

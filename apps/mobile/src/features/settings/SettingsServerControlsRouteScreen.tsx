@@ -16,7 +16,7 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import { mtalkFleetEnvironment } from "../../mtalk/fleetState";
+import { veloFleetEnvironment } from "../../velo/fleetState";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -66,12 +66,12 @@ import {
   revokeToolApprovalWrites,
   supportsSharedSettingsSync,
 } from "@t3tools/client-runtime/state/shared-settings";
-import { FleetSettingBadge } from "../../mtalk/settings/FleetSettingBadge";
-import { MobileFleetSettingsBanner } from "../../mtalk/settings/MobileFleetSettingsBanner";
+import { FleetSettingBadge } from "../../velo/settings/FleetSettingBadge";
+import { MobileFleetSettingsBanner } from "../../velo/settings/MobileFleetSettingsBanner";
 import {
   filterMobileScopedFleetWrites,
   getMobileFleetSettingsSnapshot,
-} from "../../mtalk/settings/fleetSettingsStore";
+} from "../../velo/settings/fleetSettingsStore";
 
 type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
 
@@ -962,8 +962,8 @@ function FleetCloneFolderRow(props: {
   readonly disabled: boolean;
 }) {
   const gt = useGT();
-  const fetchStatus = useAtomCommand(mtalkFleetEnvironment.statusCommand, { reportFailure: false });
-  const updateConfig = useAtomCommand(mtalkFleetEnvironment.updateConfig, { reportFailure: false });
+  const fetchStatus = useAtomCommand(veloFleetEnvironment.statusCommand, { reportFailure: false });
+  const updateConfig = useAtomCommand(veloFleetEnvironment.updateConfig, { reportFailure: false });
   const [savedRoot, setSavedRoot] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);

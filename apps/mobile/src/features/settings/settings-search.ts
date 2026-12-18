@@ -239,12 +239,12 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`restart`,
     msg({ context: "settings search keyword" })`manage environments`,
   ],
-  // Velo: Your Velo App rows (mtalk/app/settingsSection.ts).
-  MtalkAppAsk: [
+  // Velo: Your Velo App rows (velo/app/settingsSection.ts).
+  VeloAppAsk: [
     msg({ context: "settings search keyword" })`settings chat`,
     msg({ context: "settings search keyword" })`config`,
   ],
-  SettingsMtalkAppChanges: [
+  SettingsVeloAppChanges: [
     msg("Your Velo App"),
     msg({ context: "settings search keyword" })`undo`,
     msg({ context: "settings search keyword" })`history`,
@@ -266,7 +266,7 @@ const SETTINGS_SEARCH_TERMS = {
   ],
 } satisfies Partial<
   Record<
-    SettingsPageTarget | "account" | "MtalkAppAsk" | "SettingsMtalkAppChanges",
+    SettingsPageTarget | "account" | "VeloAppAsk" | "SettingsVeloAppChanges",
     readonly (string | Msg)[]
   >
 >;

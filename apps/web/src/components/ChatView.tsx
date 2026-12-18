@@ -1,6 +1,6 @@
 import { displayLinkLabel } from "@t3tools/shared/productIdentity";
-import { isActivePodOrchestrator } from "@t3tools/shared/mtalk/pods";
-import { PodOrchestratorStrip } from "../mtalk/pods/PodOrchestratorStrip";
+import { isActivePodOrchestrator } from "@t3tools/shared/velo/pods";
+import { PodOrchestratorStrip } from "../velo/pods/PodOrchestratorStrip";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";

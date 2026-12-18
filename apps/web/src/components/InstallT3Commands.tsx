@@ -16,7 +16,7 @@ export function InstallT3Commands({
   return (
     <div className={cn("space-y-2", className)}>
       <p className="text-xs text-muted-foreground">macOS</p>
-      <CommandBlock command="curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh" />
+      <CommandBlock command="curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/velo/install-mac-release.sh | sh" />
       <p className="text-xs text-muted-foreground">
         <T>Then</T>
       </p>

@@ -4,53 +4,53 @@ import {
   HubAccountsCommand,
   HubAccountsResult,
   HubAccountsError,
-} from "./mtalk/usage/hubAccounts.ts";
+} from "./velo/usage/hubAccounts.ts";
 import {
   HubRoutingSnapshot,
   HubRoutingSaveInput,
   HubRoutingRunInput,
   HubRoutingError,
-} from "./mtalk/usage/hubRouting.ts";
+} from "./velo/usage/hubRouting.ts";
 import {
   CodexFleetAccountsSaveInput,
   CodexFleetAccountsSnapshot,
-} from "./mtalk/usage/codexAccounts.ts";
+} from "./velo/usage/codexAccounts.ts";
 import {
-  MTALK_APP_WS_METHODS,
-  MtalkConfigError,
-  MtalkDocsSearchInput,
-  MtalkDocsSearchResult,
-  MtalkAppProjectInfo,
-  MtalkConfigReadInput,
-  MtalkConfigSchemaInput,
-  MtalkConfigUpdateInput,
-  MtalkConfigConfirmInput,
-  MtalkConfigChangesInput,
-  MtalkConfigRevertInput,
-  MtalkConfigReadResult,
-  MtalkConfigSchemaResult,
-  MtalkConfigUpdateResult,
-  MtalkConfigChangesResult,
-} from "./mtalk/appConfig.ts";
+  VELO_APP_WS_METHODS,
+  VeloConfigError,
+  VeloDocsSearchInput,
+  VeloDocsSearchResult,
+  VeloAppProjectInfo,
+  VeloConfigReadInput,
+  VeloConfigSchemaInput,
+  VeloConfigUpdateInput,
+  VeloConfigConfirmInput,
+  VeloConfigChangesInput,
+  VeloConfigRevertInput,
+  VeloConfigReadResult,
+  VeloConfigSchemaResult,
+  VeloConfigUpdateResult,
+  VeloConfigChangesResult,
+} from "./velo/appConfig.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
-import { podRpcs } from "./mtalk/podRpc.ts";
-import { MTALK_POD_WS_METHODS } from "./mtalk/pods.ts";
-import { UsageHostChoice, UsageHostSetInput } from "./mtalk/usage/host.ts";
+import { podRpcs } from "./velo/podRpc.ts";
+import { VELO_POD_WS_METHODS } from "./velo/pods.ts";
+import { UsageHostChoice, UsageHostSetInput } from "./velo/usage/host.ts";
 import {
   FleetSettingsError,
   FleetSettingsResetInput,
   FleetSettingsResolveJoinInput,
   FleetSettingsSetOverrideInput,
   FleetSettingsSnapshot,
-  MTALK_FLEET_SETTINGS_WS_METHODS,
-} from "./mtalk/fleetSettings.ts";
+  VELO_FLEET_SETTINGS_WS_METHODS,
+} from "./velo/fleetSettings.ts";
 import {
-  MTALK_USAGE_WS_METHODS,
+  VELO_USAGE_WS_METHODS,
   UsageHubDetectInput,
   UsageHubAddInput,
   UsageHubDetection,
   UsageHubDetectionError,
-} from "./mtalk/usage/contracts.ts";
+} from "./velo/usage/contracts.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -135,27 +135,27 @@ import {
   FleetSearchHostSetInput,
   FleetSyncNowResult,
   FleetUpsertRepoInput,
-  MTALK_FLEET_WS_METHODS,
-} from "./mtalk/fleet.ts";
+  VELO_FLEET_WS_METHODS,
+} from "./velo/fleet.ts";
 import {
-  MTALK_REMOTE_WS_METHODS,
-  MtalkFleetAuthExchangeResponse,
-  MtalkProfileConfigureInput,
-  MtalkProfileMintRemotePairingInput,
-  MtalkProfilePollDeviceAuthInput,
-  MtalkProfilePollDeviceAuthResult,
-  MtalkProfileRemoveEnvironmentInput,
-  MtalkProfileStartDeviceAuthInput,
-  MtalkProfileStartDeviceAuthResult,
-  MtalkProfileStatus,
-  MtalkRemoteError,
-  MtalkTunnelConfigureInput,
-  MtalkTunnelStatus,
-  MtalkUpdateApplyInput,
-  MtalkUpdateApplyResult,
-  MtalkUpdateCheckResult,
-  MtalkUpdateLogResult,
-} from "./mtalk/remote.ts";
+  VELO_REMOTE_WS_METHODS,
+  VeloFleetAuthExchangeResponse,
+  VeloProfileConfigureInput,
+  VeloProfileMintRemotePairingInput,
+  VeloProfilePollDeviceAuthInput,
+  VeloProfilePollDeviceAuthResult,
+  VeloProfileRemoveEnvironmentInput,
+  VeloProfileStartDeviceAuthInput,
+  VeloProfileStartDeviceAuthResult,
+  VeloProfileStatus,
+  VeloRemoteError,
+  VeloTunnelConfigureInput,
+  VeloTunnelStatus,
+  VeloUpdateApplyInput,
+  VeloUpdateApplyResult,
+  VeloUpdateCheckResult,
+  VeloUpdateLogResult,
+} from "./velo/remote.ts";
 import {
   ProviderAuthCancelInput,
   ProviderAuthCompleteInput,
@@ -905,12 +905,12 @@ export const WS_METHODS = {
   subscribeAuthAccess: "subscribeAuthAccess",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
 
-  ...MTALK_FLEET_WS_METHODS,
-  ...MTALK_FLEET_SETTINGS_WS_METHODS,
-  ...MTALK_APP_WS_METHODS,
-  ...MTALK_POD_WS_METHODS,
-  ...MTALK_USAGE_WS_METHODS,
-  ...MTALK_REMOTE_WS_METHODS,
+  ...VELO_FLEET_WS_METHODS,
+  ...VELO_FLEET_SETTINGS_WS_METHODS,
+  ...VELO_APP_WS_METHODS,
+  ...VELO_POD_WS_METHODS,
+  ...VELO_USAGE_WS_METHODS,
+  ...VELO_REMOTE_WS_METHODS,
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -2924,290 +2924,290 @@ const WsSubscribeResourceTelemetryRpc = Rpc.make(WS_METHODS.subscribeResourceTel
   stream: true,
 });
 
-const WsMtalkUsageGatherRpc = Rpc.make(WS_METHODS.mtalkUsageGather, {
+const WsVeloUsageGatherRpc = Rpc.make(WS_METHODS.veloUsageGather, {
   payload: Schema.Void,
   success: Schema.Void,
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkUsageHostSetRpc = Rpc.make(WS_METHODS.mtalkUsageHostSet, {
+const WsVeloUsageHostSetRpc = Rpc.make(WS_METHODS.veloUsageHostSet, {
   payload: UsageHostSetInput,
   success: UsageHostChoice,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
-const WsMtalkUsageHostClearRpc = Rpc.make(WS_METHODS.mtalkUsageHostClear, {
+const WsVeloUsageHostClearRpc = Rpc.make(WS_METHODS.veloUsageHostClear, {
   payload: Schema.Void,
   success: UsageHostChoice,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
-const WsMtalkSearchHostSetRpc = Rpc.make(WS_METHODS.mtalkSearchHostSet, {
+const WsVeloSearchHostSetRpc = Rpc.make(WS_METHODS.veloSearchHostSet, {
   payload: FleetSearchHostSetInput,
   success: FleetSearchHostChoice,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
-const WsMtalkSearchHostClearRpc = Rpc.make(WS_METHODS.mtalkSearchHostClear, {
+const WsVeloSearchHostClearRpc = Rpc.make(WS_METHODS.veloSearchHostClear, {
   payload: Schema.Void,
   success: FleetSearchHostChoice,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
-const WsMtalkHubAccountsListRpc = Rpc.make(WS_METHODS.mtalkHubAccountsList, {
+const WsVeloHubAccountsListRpc = Rpc.make(WS_METHODS.veloHubAccountsList, {
   payload: HubAccountsInput,
   success: HubAccountsSnapshot,
   error: Schema.Union([HubAccountsError, EnvironmentAuthorizationError]),
 });
-const WsMtalkHubAccountsCommandRpc = Rpc.make(WS_METHODS.mtalkHubAccountsCommand, {
+const WsVeloHubAccountsCommandRpc = Rpc.make(WS_METHODS.veloHubAccountsCommand, {
   payload: HubAccountsCommand,
   success: HubAccountsResult,
   error: Schema.Union([HubAccountsError, EnvironmentAuthorizationError]),
 });
-const WsMtalkHubRoutingGetRpc = Rpc.make(WS_METHODS.mtalkHubRoutingGet, {
+const WsVeloHubRoutingGetRpc = Rpc.make(WS_METHODS.veloHubRoutingGet, {
   payload: Schema.Void,
   success: HubRoutingSnapshot,
   error: Schema.Union([HubRoutingError, EnvironmentAuthorizationError]),
 });
-const WsMtalkHubRoutingSaveRpc = Rpc.make(WS_METHODS.mtalkHubRoutingSave, {
+const WsVeloHubRoutingSaveRpc = Rpc.make(WS_METHODS.veloHubRoutingSave, {
   payload: HubRoutingSaveInput,
   success: HubRoutingSnapshot,
   error: Schema.Union([HubRoutingError, EnvironmentAuthorizationError]),
 });
-const WsMtalkHubRoutingRunRpc = Rpc.make(WS_METHODS.mtalkHubRoutingRun, {
+const WsVeloHubRoutingRunRpc = Rpc.make(WS_METHODS.veloHubRoutingRun, {
   payload: HubRoutingRunInput,
   success: HubRoutingSnapshot,
   error: Schema.Union([HubRoutingError, EnvironmentAuthorizationError]),
 });
-const WsMtalkCodexFleetAccountsGetRpc = Rpc.make(WS_METHODS.mtalkCodexFleetAccountsGet, {
+const WsVeloCodexFleetAccountsGetRpc = Rpc.make(WS_METHODS.veloCodexFleetAccountsGet, {
   payload: Schema.Void,
   success: CodexFleetAccountsSnapshot,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
-const WsMtalkCodexFleetAccountsSaveRpc = Rpc.make(WS_METHODS.mtalkCodexFleetAccountsSave, {
+const WsVeloCodexFleetAccountsSaveRpc = Rpc.make(WS_METHODS.veloCodexFleetAccountsSave, {
   payload: CodexFleetAccountsSaveInput,
   success: CodexFleetAccountsSnapshot,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
-const WsMtalkFleetSettingsGetRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsGet, {
+const WsVeloFleetSettingsGetRpc = Rpc.make(WS_METHODS.veloFleetSettingsGet, {
   payload: Schema.Void,
   success: FleetSettingsSnapshot,
   error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
 });
-const WsMtalkFleetSettingsSyncNowRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsSyncNow, {
+const WsVeloFleetSettingsSyncNowRpc = Rpc.make(WS_METHODS.veloFleetSettingsSyncNow, {
   payload: Schema.Void,
   success: FleetSettingsSnapshot,
   error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
 });
-const WsMtalkFleetSettingsSetOverrideRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsSetOverride, {
+const WsVeloFleetSettingsSetOverrideRpc = Rpc.make(WS_METHODS.veloFleetSettingsSetOverride, {
   payload: FleetSettingsSetOverrideInput,
   success: FleetSettingsSnapshot,
   error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
 });
-const WsMtalkFleetSettingsResetRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsReset, {
+const WsVeloFleetSettingsResetRpc = Rpc.make(WS_METHODS.veloFleetSettingsReset, {
   payload: FleetSettingsResetInput,
   success: FleetSettingsSnapshot,
   error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
 });
-const WsMtalkFleetSettingsResolveJoinRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsResolveJoin, {
+const WsVeloFleetSettingsResolveJoinRpc = Rpc.make(WS_METHODS.veloFleetSettingsResolveJoin, {
   payload: FleetSettingsResolveJoinInput,
   success: FleetSettingsSnapshot,
   error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
 });
-const WsMtalkUsageTestRpc = Rpc.make(WS_METHODS.mtalkUsageTest, {
+const WsVeloUsageTestRpc = Rpc.make(WS_METHODS.veloUsageTest, {
   payload: Schema.Struct({ sourceId: UsageLimitSourceId }),
   success: Schema.Struct({ accounts: Schema.Number }),
   error: Schema.Union([UsageLimitSourceError, EnvironmentAuthorizationError]),
 });
-const WsMtalkUsageDetectRpc = Rpc.make(WS_METHODS.mtalkUsageDetect, {
+const WsVeloUsageDetectRpc = Rpc.make(WS_METHODS.veloUsageDetect, {
   payload: UsageHubDetectInput,
   success: UsageHubDetection,
   error: Schema.Union([UsageHubDetectionError, EnvironmentAuthorizationError]),
 });
-const WsMtalkUsageAddDetectedRpc = Rpc.make(WS_METHODS.mtalkUsageAddDetected, {
+const WsVeloUsageAddDetectedRpc = Rpc.make(WS_METHODS.veloUsageAddDetected, {
   payload: UsageHubAddInput,
   success: UsageHubDetection,
   error: Schema.Union([UsageHubDetectionError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkAppReadRpc = Rpc.make(WS_METHODS.mtalkConfigRead, {
-  payload: MtalkConfigReadInput,
-  success: MtalkConfigReadResult,
-  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+const WsVeloAppReadRpc = Rpc.make(WS_METHODS.veloConfigRead, {
+  payload: VeloConfigReadInput,
+  success: VeloConfigReadResult,
+  error: Schema.Union([VeloConfigError, EnvironmentAuthorizationError]),
 });
-const WsMtalkAppSchemaRpc = Rpc.make(WS_METHODS.mtalkConfigSchema, {
-  payload: MtalkConfigSchemaInput,
-  success: MtalkConfigSchemaResult,
-  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+const WsVeloAppSchemaRpc = Rpc.make(WS_METHODS.veloConfigSchema, {
+  payload: VeloConfigSchemaInput,
+  success: VeloConfigSchemaResult,
+  error: Schema.Union([VeloConfigError, EnvironmentAuthorizationError]),
 });
-const WsMtalkAppUpdateRpc = Rpc.make(WS_METHODS.mtalkConfigUpdate, {
-  payload: MtalkConfigUpdateInput,
-  success: MtalkConfigUpdateResult,
-  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+const WsVeloAppUpdateRpc = Rpc.make(WS_METHODS.veloConfigUpdate, {
+  payload: VeloConfigUpdateInput,
+  success: VeloConfigUpdateResult,
+  error: Schema.Union([VeloConfigError, EnvironmentAuthorizationError]),
 });
-const WsMtalkAppConfirmRpc = Rpc.make(WS_METHODS.mtalkConfigConfirm, {
-  payload: MtalkConfigConfirmInput,
-  success: MtalkConfigUpdateResult,
-  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+const WsVeloAppConfirmRpc = Rpc.make(WS_METHODS.veloConfigConfirm, {
+  payload: VeloConfigConfirmInput,
+  success: VeloConfigUpdateResult,
+  error: Schema.Union([VeloConfigError, EnvironmentAuthorizationError]),
 });
-const WsMtalkAppChangesRpc = Rpc.make(WS_METHODS.mtalkConfigChanges, {
-  payload: MtalkConfigChangesInput,
-  success: MtalkConfigChangesResult,
-  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+const WsVeloAppChangesRpc = Rpc.make(WS_METHODS.veloConfigChanges, {
+  payload: VeloConfigChangesInput,
+  success: VeloConfigChangesResult,
+  error: Schema.Union([VeloConfigError, EnvironmentAuthorizationError]),
 });
-const WsMtalkAppRevertRpc = Rpc.make(WS_METHODS.mtalkConfigRevert, {
-  payload: MtalkConfigRevertInput,
-  success: MtalkConfigUpdateResult,
-  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+const WsVeloAppRevertRpc = Rpc.make(WS_METHODS.veloConfigRevert, {
+  payload: VeloConfigRevertInput,
+  success: VeloConfigUpdateResult,
+  error: Schema.Union([VeloConfigError, EnvironmentAuthorizationError]),
 });
-const WsMtalkAppDocsSearchRpc = Rpc.make(WS_METHODS.mtalkDocsSearch, {
-  payload: MtalkDocsSearchInput,
-  success: MtalkDocsSearchResult,
-  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+const WsVeloAppDocsSearchRpc = Rpc.make(WS_METHODS.veloDocsSearch, {
+  payload: VeloDocsSearchInput,
+  success: VeloDocsSearchResult,
+  error: Schema.Union([VeloConfigError, EnvironmentAuthorizationError]),
 });
-const WsMtalkAppAppProjectRpc = Rpc.make(WS_METHODS.mtalkAppProject, {
+const WsVeloAppAppProjectRpc = Rpc.make(WS_METHODS.veloAppProject, {
   payload: Schema.Struct({}),
-  success: MtalkAppProjectInfo,
-  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+  success: VeloAppProjectInfo,
+  error: Schema.Union([VeloConfigError, EnvironmentAuthorizationError]),
 });
-const WsMtalkFleetSearchRpc = Rpc.make(WS_METHODS.mtalkFleetSearch, {
+const WsVeloFleetSearchRpc = Rpc.make(WS_METHODS.veloFleetSearch, {
   payload: FleetSearchInput,
   success: FleetSearchResult,
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkFleetStatusRpc = Rpc.make(WS_METHODS.mtalkFleetStatus, {
+const WsVeloFleetStatusRpc = Rpc.make(WS_METHODS.veloFleetStatus, {
   payload: Schema.Struct({}),
   success: FleetStatusResult,
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkFleetUpdateConfigRpc = Rpc.make(WS_METHODS.mtalkFleetUpdateConfig, {
+const WsVeloFleetUpdateConfigRpc = Rpc.make(WS_METHODS.veloFleetUpdateConfig, {
   payload: FleetConfigPatch,
   success: FleetConfig,
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkFleetSyncNowRpc = Rpc.make(WS_METHODS.mtalkFleetSyncNow, {
+const WsVeloFleetSyncNowRpc = Rpc.make(WS_METHODS.veloFleetSyncNow, {
   payload: Schema.Struct({}),
   success: FleetSyncNowResult,
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkFleetListReposRpc = Rpc.make(WS_METHODS.mtalkFleetListRepos, {
+const WsVeloFleetListReposRpc = Rpc.make(WS_METHODS.veloFleetListRepos, {
   payload: Schema.Struct({}),
   success: FleetListReposResult,
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkFleetUpsertRepoRpc = Rpc.make(WS_METHODS.mtalkFleetUpsertRepo, {
+const WsVeloFleetUpsertRepoRpc = Rpc.make(WS_METHODS.veloFleetUpsertRepo, {
   payload: FleetUpsertRepoInput,
   success: FleetListReposResult,
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkFleetImportReposJsonRpc = Rpc.make(WS_METHODS.mtalkFleetImportReposJson, {
+const WsVeloFleetImportReposJsonRpc = Rpc.make(WS_METHODS.veloFleetImportReposJson, {
   payload: FleetImportReposJsonInput,
   success: FleetImportReposJsonResult,
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkFleetEnsureRepoRpc = Rpc.make(WS_METHODS.mtalkFleetEnsureRepo, {
+const WsVeloFleetEnsureRepoRpc = Rpc.make(WS_METHODS.veloFleetEnsureRepo, {
   payload: FleetEnsureRepoInput,
   success: FleetEnsureRepoResult,
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkFleetPreviewCloneRpc = Rpc.make(WS_METHODS.mtalkFleetPreviewClone, {
+const WsVeloFleetPreviewCloneRpc = Rpc.make(WS_METHODS.veloFleetPreviewClone, {
   payload: FleetPreviewCloneInput,
   success: FleetPreviewCloneResult,
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkTunnelStatusRpc = Rpc.make(WS_METHODS.mtalkTunnelStatus, {
+const WsVeloTunnelStatusRpc = Rpc.make(WS_METHODS.veloTunnelStatus, {
   payload: Schema.Struct({}),
-  success: MtalkTunnelStatus,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  success: VeloTunnelStatus,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkTunnelConfigureRpc = Rpc.make(WS_METHODS.mtalkTunnelConfigure, {
-  payload: MtalkTunnelConfigureInput,
-  success: MtalkTunnelStatus,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+const WsVeloTunnelConfigureRpc = Rpc.make(WS_METHODS.veloTunnelConfigure, {
+  payload: VeloTunnelConfigureInput,
+  success: VeloTunnelStatus,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkTunnelDisconnectRpc = Rpc.make(WS_METHODS.mtalkTunnelDisconnect, {
+const WsVeloTunnelDisconnectRpc = Rpc.make(WS_METHODS.veloTunnelDisconnect, {
   payload: Schema.Struct({}),
-  success: MtalkTunnelStatus,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  success: VeloTunnelStatus,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkProfileStatusRpc = Rpc.make(WS_METHODS.mtalkProfileStatus, {
+const WsVeloProfileStatusRpc = Rpc.make(WS_METHODS.veloProfileStatus, {
   payload: Schema.Struct({}),
-  success: MtalkProfileStatus,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  success: VeloProfileStatus,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkProfileStartDeviceAuthRpc = Rpc.make(WS_METHODS.mtalkProfileStartDeviceAuth, {
-  payload: MtalkProfileStartDeviceAuthInput,
-  success: MtalkProfileStartDeviceAuthResult,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+const WsVeloProfileStartDeviceAuthRpc = Rpc.make(WS_METHODS.veloProfileStartDeviceAuth, {
+  payload: VeloProfileStartDeviceAuthInput,
+  success: VeloProfileStartDeviceAuthResult,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkProfilePollDeviceAuthRpc = Rpc.make(WS_METHODS.mtalkProfilePollDeviceAuth, {
-  payload: MtalkProfilePollDeviceAuthInput,
-  success: MtalkProfilePollDeviceAuthResult,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+const WsVeloProfilePollDeviceAuthRpc = Rpc.make(WS_METHODS.veloProfilePollDeviceAuth, {
+  payload: VeloProfilePollDeviceAuthInput,
+  success: VeloProfilePollDeviceAuthResult,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkProfileConfigureRpc = Rpc.make(WS_METHODS.mtalkProfileConfigure, {
-  payload: MtalkProfileConfigureInput,
-  success: MtalkProfileStatus,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+const WsVeloProfileConfigureRpc = Rpc.make(WS_METHODS.veloProfileConfigure, {
+  payload: VeloProfileConfigureInput,
+  success: VeloProfileStatus,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkProfileSyncNowRpc = Rpc.make(WS_METHODS.mtalkProfileSyncNow, {
+const WsVeloProfileSyncNowRpc = Rpc.make(WS_METHODS.veloProfileSyncNow, {
   payload: Schema.Struct({}),
-  success: MtalkProfileStatus,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  success: VeloProfileStatus,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkProfileSignOutRpc = Rpc.make(WS_METHODS.mtalkProfileSignOut, {
+const WsVeloProfileSignOutRpc = Rpc.make(WS_METHODS.veloProfileSignOut, {
   payload: Schema.Struct({}),
-  success: MtalkProfileStatus,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  success: VeloProfileStatus,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkProfileRemoveEnvironmentRpc = Rpc.make(WS_METHODS.mtalkProfileRemoveEnvironment, {
-  payload: MtalkProfileRemoveEnvironmentInput,
-  success: MtalkProfileStatus,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+const WsVeloProfileRemoveEnvironmentRpc = Rpc.make(WS_METHODS.veloProfileRemoveEnvironment, {
+  payload: VeloProfileRemoveEnvironmentInput,
+  success: VeloProfileStatus,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkProfileRejoinFleetRpc = Rpc.make(WS_METHODS.mtalkProfileRejoinFleet, {
+const WsVeloProfileRejoinFleetRpc = Rpc.make(WS_METHODS.veloProfileRejoinFleet, {
   payload: Schema.Struct({}),
-  success: MtalkProfileStatus,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  success: VeloProfileStatus,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkProfileMintRemotePairingRpc = Rpc.make(WS_METHODS.mtalkProfileMintRemotePairing, {
-  payload: MtalkProfileMintRemotePairingInput,
-  success: MtalkFleetAuthExchangeResponse,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+const WsVeloProfileMintRemotePairingRpc = Rpc.make(WS_METHODS.veloProfileMintRemotePairing, {
+  payload: VeloProfileMintRemotePairingInput,
+  success: VeloFleetAuthExchangeResponse,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkUpdateCheckRpc = Rpc.make(WS_METHODS.mtalkUpdateCheck, {
+const WsVeloUpdateCheckRpc = Rpc.make(WS_METHODS.veloUpdateCheck, {
   payload: Schema.Struct({}),
-  success: MtalkUpdateCheckResult,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  success: VeloUpdateCheckResult,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkUpdateApplyRpc = Rpc.make(WS_METHODS.mtalkUpdateApply, {
-  payload: MtalkUpdateApplyInput,
-  success: MtalkUpdateApplyResult,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+const WsVeloUpdateApplyRpc = Rpc.make(WS_METHODS.veloUpdateApply, {
+  payload: VeloUpdateApplyInput,
+  success: VeloUpdateApplyResult,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
-const WsMtalkUpdateLogRpc = Rpc.make(WS_METHODS.mtalkUpdateLog, {
+const WsVeloUpdateLogRpc = Rpc.make(WS_METHODS.veloUpdateLog, {
   payload: Schema.Struct({}),
-  success: MtalkUpdateLogResult,
-  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+  success: VeloUpdateLogResult,
+  error: Schema.Union([VeloRemoteError, EnvironmentAuthorizationError]),
 });
 
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
@@ -3497,57 +3497,57 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribeThreadRpc,
   WsOrchestrationV2SubscribeCommandOutputRpc,
   WsOrchestrationV2SubscribePromptSuggestionRpc,
-  WsMtalkUsageGatherRpc,
-  WsMtalkUsageHostSetRpc,
-  WsMtalkUsageHostClearRpc,
-  WsMtalkSearchHostSetRpc,
-  WsMtalkSearchHostClearRpc,
-  WsMtalkHubAccountsListRpc,
-  WsMtalkHubAccountsCommandRpc,
-  WsMtalkHubRoutingGetRpc,
-  WsMtalkHubRoutingSaveRpc,
-  WsMtalkHubRoutingRunRpc,
-  WsMtalkCodexFleetAccountsGetRpc,
-  WsMtalkCodexFleetAccountsSaveRpc,
-  WsMtalkFleetSettingsGetRpc,
-  WsMtalkFleetSettingsSyncNowRpc,
-  WsMtalkFleetSettingsSetOverrideRpc,
-  WsMtalkFleetSettingsResetRpc,
-  WsMtalkFleetSettingsResolveJoinRpc,
-  WsMtalkUsageTestRpc,
-  WsMtalkUsageDetectRpc,
-  WsMtalkUsageAddDetectedRpc,
-  WsMtalkAppReadRpc,
-  WsMtalkAppSchemaRpc,
-  WsMtalkAppUpdateRpc,
-  WsMtalkAppConfirmRpc,
-  WsMtalkAppChangesRpc,
-  WsMtalkAppRevertRpc,
-  WsMtalkAppDocsSearchRpc,
-  WsMtalkAppAppProjectRpc,
+  WsVeloUsageGatherRpc,
+  WsVeloUsageHostSetRpc,
+  WsVeloUsageHostClearRpc,
+  WsVeloSearchHostSetRpc,
+  WsVeloSearchHostClearRpc,
+  WsVeloHubAccountsListRpc,
+  WsVeloHubAccountsCommandRpc,
+  WsVeloHubRoutingGetRpc,
+  WsVeloHubRoutingSaveRpc,
+  WsVeloHubRoutingRunRpc,
+  WsVeloCodexFleetAccountsGetRpc,
+  WsVeloCodexFleetAccountsSaveRpc,
+  WsVeloFleetSettingsGetRpc,
+  WsVeloFleetSettingsSyncNowRpc,
+  WsVeloFleetSettingsSetOverrideRpc,
+  WsVeloFleetSettingsResetRpc,
+  WsVeloFleetSettingsResolveJoinRpc,
+  WsVeloUsageTestRpc,
+  WsVeloUsageDetectRpc,
+  WsVeloUsageAddDetectedRpc,
+  WsVeloAppReadRpc,
+  WsVeloAppSchemaRpc,
+  WsVeloAppUpdateRpc,
+  WsVeloAppConfirmRpc,
+  WsVeloAppChangesRpc,
+  WsVeloAppRevertRpc,
+  WsVeloAppDocsSearchRpc,
+  WsVeloAppAppProjectRpc,
   ...podRpcs,
-  WsMtalkFleetSearchRpc,
-  WsMtalkFleetStatusRpc,
-  WsMtalkFleetUpdateConfigRpc,
-  WsMtalkFleetSyncNowRpc,
-  WsMtalkFleetListReposRpc,
-  WsMtalkFleetUpsertRepoRpc,
-  WsMtalkFleetImportReposJsonRpc,
-  WsMtalkFleetEnsureRepoRpc,
-  WsMtalkFleetPreviewCloneRpc,
-  WsMtalkTunnelStatusRpc,
-  WsMtalkTunnelConfigureRpc,
-  WsMtalkTunnelDisconnectRpc,
-  WsMtalkProfileStatusRpc,
-  WsMtalkProfileStartDeviceAuthRpc,
-  WsMtalkProfilePollDeviceAuthRpc,
-  WsMtalkProfileConfigureRpc,
-  WsMtalkProfileSyncNowRpc,
-  WsMtalkProfileSignOutRpc,
-  WsMtalkProfileRemoveEnvironmentRpc,
-  WsMtalkProfileRejoinFleetRpc,
-  WsMtalkProfileMintRemotePairingRpc,
-  WsMtalkUpdateCheckRpc,
-  WsMtalkUpdateApplyRpc,
-  WsMtalkUpdateLogRpc,
+  WsVeloFleetSearchRpc,
+  WsVeloFleetStatusRpc,
+  WsVeloFleetUpdateConfigRpc,
+  WsVeloFleetSyncNowRpc,
+  WsVeloFleetListReposRpc,
+  WsVeloFleetUpsertRepoRpc,
+  WsVeloFleetImportReposJsonRpc,
+  WsVeloFleetEnsureRepoRpc,
+  WsVeloFleetPreviewCloneRpc,
+  WsVeloTunnelStatusRpc,
+  WsVeloTunnelConfigureRpc,
+  WsVeloTunnelDisconnectRpc,
+  WsVeloProfileStatusRpc,
+  WsVeloProfileStartDeviceAuthRpc,
+  WsVeloProfilePollDeviceAuthRpc,
+  WsVeloProfileConfigureRpc,
+  WsVeloProfileSyncNowRpc,
+  WsVeloProfileSignOutRpc,
+  WsVeloProfileRemoveEnvironmentRpc,
+  WsVeloProfileRejoinFleetRpc,
+  WsVeloProfileMintRemotePairingRpc,
+  WsVeloUpdateCheckRpc,
+  WsVeloUpdateApplyRpc,
+  WsVeloUpdateLogRpc,
 ).middleware(RpcScopeAuthorization);

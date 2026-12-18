@@ -65,7 +65,7 @@ import {
   seedRowsDraft,
 } from "./ProviderSettingsForm";
 import { ProviderModelsSection } from "./ProviderModelsSection";
-import { OwnAgyUsageRow } from "../../mtalk/usage/DetectedSources";
+import { OwnAgyUsageRow } from "../../velo/usage/DetectedSources";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";

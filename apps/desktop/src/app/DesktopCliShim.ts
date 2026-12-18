@@ -14,7 +14,7 @@ import { CLI_NAME, LAUNCHD_LABEL } from "@t3tools/shared/productIdentity";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
-import * as DesktopOverlay from "../mtalk/DesktopOverlay.ts";
+import * as DesktopOverlay from "../velo/DesktopOverlay.ts";
 
 // AppImage mounts change each run; the launcher must mount the image itself.
 const { logInfo, logWarning } = makeComponentLogger("desktop-cli-shim");

@@ -16,7 +16,7 @@ import {
   isOrchestrationV2WorkActive,
   linkOriginIsFenced,
   MessageId,
-  MTALK_APP_PROJECT_ID,
+  VELO_APP_PROJECT_ID,
   type OrchestrationV2DomainEvent,
   type OrchestratorMcpFailure,
   ThreadHandoffError,
@@ -62,8 +62,8 @@ import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
-import { FleetToolkit, isSafeHandoffCloneUrl } from "../../mtalk/fleet/FleetMcpToolkit.ts";
-import { fleetRepositoryIdentity } from "../../mtalk/fleet/FleetRepository.ts";
+import { FleetToolkit, isSafeHandoffCloneUrl } from "../../velo/fleet/FleetMcpToolkit.ts";
+import { fleetRepositoryIdentity } from "../../velo/fleet/FleetRepository.ts";
 import * as AttachmentClaims from "../../orchestration-v2/AttachmentClaims.ts";
 import { withoutGuestAttribution } from "../../orchestration-v2/GuestShareDecider.ts";
 import { isProviderSignOutPrompt } from "../../orchestration-v2/CommandPolicy.ts";
@@ -374,7 +374,7 @@ const make = Effect.gen(function* () {
     },
     opts?: { readonly inspectScratch?: boolean },
   ) {
-    if (thread.projectId === MTALK_APP_PROJECT_ID) {
+    if (thread.projectId === VELO_APP_PROJECT_ID) {
       return {
         kind: "reserved_app",
         reason: "Your Velo App stays on this machine, so it cannot move.",
@@ -647,7 +647,7 @@ const make = Effect.gen(function* () {
       for (const listed of page.projects) {
         const { id, title, workspaceRoot, repositoryIdentity, isScratch, cloning, archivedAt } =
           listed;
-        if (id === MTALK_APP_PROJECT_ID) continue;
+        if (id === VELO_APP_PROJECT_ID) continue;
         // Skip unfinished clones even if their git remote already resolved, so handoff joins
         // them through ensureRepo instead of failing at import while the clone is still running.
         if (cloning === true) continue;
@@ -1670,13 +1670,13 @@ const make = Effect.gen(function* () {
         .getThreadRecords(threadId, ["runs"], { messageRoles: [] })
         .pipe(Effect.mapError(notFound));
       const thread = records.thread;
-      if (thread.projectId === MTALK_APP_PROJECT_ID) {
+      if (thread.projectId === VELO_APP_PROJECT_ID) {
         return yield* new ThreadHandoffError({
           reason: "refused",
           message: "Your Velo App stays on this machine, so it cannot move.",
         });
       }
-      if (input.projectId === MTALK_APP_PROJECT_ID) {
+      if (input.projectId === VELO_APP_PROJECT_ID) {
         return yield* new ThreadHandoffError({
           reason: "refused",
           message: "Your Velo App cannot receive moved threads.",
@@ -1779,13 +1779,13 @@ const make = Effect.gen(function* () {
         .getThreadRecords(input.threadId, ["runs"])
         .pipe(Effect.mapError(notFound));
       const thread = records.thread;
-      if (thread.projectId === MTALK_APP_PROJECT_ID) {
+      if (thread.projectId === VELO_APP_PROJECT_ID) {
         return yield* new ThreadHandoffError({
           reason: "refused",
           message: "Your Velo App stays on this machine, so it cannot move.",
         });
       }
-      if (input.projectId === MTALK_APP_PROJECT_ID) {
+      if (input.projectId === VELO_APP_PROJECT_ID) {
         return yield* new ThreadHandoffError({
           reason: "refused",
           message: "Your Velo App cannot receive moved threads.",
@@ -1882,7 +1882,7 @@ const make = Effect.gen(function* () {
       const projectHint =
         input.projectId ??
         (request?.environmentId === input.environmentId ? request.projectId : undefined);
-      if (projectHint === MTALK_APP_PROJECT_ID) {
+      if (projectHint === VELO_APP_PROJECT_ID) {
         return yield* new ThreadHandoffError({
           reason: "refused",
           message: "Your Velo App cannot receive moved threads.",

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { findMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { findVeloAppProject } from "@t3tools/client-runtime/velo/app";
 import { useMessages } from "gt-react";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
 import { AuthEnvironmentMaintainScope } from "@t3tools/contracts";
@@ -97,7 +97,7 @@ export function useAvailableSettingsSearchItems() {
         environments,
         primaryEnvironmentId,
       ).environment;
-  const hasMtalkApp = findMtalkAppProject(projects, appEnvironment?.environmentId ?? null) !== null;
+  const hasVeloApp = findVeloAppProject(projects, appEnvironment?.environmentId ?? null) !== null;
   const canMaintain = useEnvironmentScope(primaryEnvironmentId, AuthEnvironmentMaintainScope);
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const cloudLinkState = usePrimaryCloudLinkState().data;
@@ -135,7 +135,7 @@ export function useAvailableSettingsSearchItems() {
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasLocalApp,
-    hasMtalkApp,
+    hasVeloApp,
     hasSecretProvidersEnvironment,
     hasMcpGatewayEnvironment,
   });
