@@ -94,7 +94,7 @@ it.layer(appTestLayer)("reserved project startup", (it) => {
       expect(updates).toBe(2);
       expect(commandIds).toEqual([
         `mtalk:app:reconcile:${first.workspaceRoot}`,
-        `mtalk:app:reconcile-title:${first.workspaceRoot}`,
+        `mtalk:app:reconcile-title:Your Velo App:${first.workspaceRoot}`,
       ]);
       expect(Option.getOrThrow(existing).title).toBe("Your Velo App");
       yield* run;

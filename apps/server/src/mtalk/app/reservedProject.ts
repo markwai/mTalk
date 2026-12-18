@@ -44,7 +44,7 @@ export const ensureReservedProject = Effect.fn("MtalkConfigService.ensureReserve
       yield* projects.update({
         commandId: CommandId.make(
           titleChanged
-            ? `mtalk:app:reconcile-title:${info.workspaceRoot}`
+            ? `mtalk:app:reconcile-title:${MTALK_APP_PROJECT_TITLE}:${info.workspaceRoot}`
             : `mtalk:app:reconcile:${info.workspaceRoot}`,
         ),
         projectId: MTALK_APP_PROJECT_ID,
