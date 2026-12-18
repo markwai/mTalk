@@ -5,11 +5,11 @@ const path = require("node:path");
 // Include the major version, which Expo ignores, to prevent OTAs reaching older store binaries.
 const appConfig = fs.readFileSync(path.join(__dirname, "app.config.ts"), "utf8");
 const version =
+  process.env.VELO_MOBILE_VERSION ??
   process.env.MTALK_MOBILE_VERSION ??
   process.env.T3CODE_MOBILE_VERSION ??
-  appConfig.match(
-    /^ {2}version: repoEnv\.MTALK_MOBILE_VERSION \?\? repoEnv\.T3CODE_MOBILE_VERSION \?\? "([^"]+)"/m,
-  )?.[1];
+  // The default after any `repoEnv.*_MOBILE_VERSION ??` fallbacks, however they are wrapped.
+  appConfig.match(/^ {2}version:\s*(?:repoEnv\.\w+_MOBILE_VERSION\s*\?\?\s*)*"([^"]+)"/m)?.[1];
 const majorVersion = version?.match(/^(\d+)\./)?.[1];
 if (!majorVersion) {
   throw new Error("fingerprint.config.js could not read the app version from app.config.ts");

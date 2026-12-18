@@ -39,6 +39,14 @@ describe("extractPairingUrlFromQrPayload", () => {
       ),
     ).toBe("https://remote.example.com/pair#token=pairing-token");
   });
+
+  it.each(["velo", "mtalk"])('unwraps the renamed app link scheme "%s"', (scheme) => {
+    expect(
+      extractPairingUrlFromQrPayload(
+        `${scheme}://pair?pairingUrl=https%3A%2F%2Fremote.example.com%2Fpair%23token%3Dpairing-token`,
+      ),
+    ).toBe("https://remote.example.com/pair#token=pairing-token");
+  });
 });
 
 describe("parsePairingUrl", () => {

@@ -1,4 +1,4 @@
-import { readHostedPairingRequest } from "@t3tools/shared/remote";
+import { readHostedPairingRequest, readPairingAppLink } from "@t3tools/shared/remote";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";
 
@@ -86,6 +86,8 @@ export function extractPairingUrlFromQrPayload(payload: string): string {
   }
 
   try {
+    const appLinkPairingUrl = readPairingAppLink(trimmed);
+    if (appLinkPairingUrl !== null) return appLinkPairingUrl;
     const url = new URL(trimmed);
     if (url.protocol === "t3code:") {
       const pairingUrl = url.searchParams.get(MOBILE_PAIRING_URL_PARAM)?.trim() ?? "";
