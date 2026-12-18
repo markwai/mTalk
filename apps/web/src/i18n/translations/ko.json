@@ -12242,6 +12242,8 @@
   "271368293f28803c": "환영합니다",
   "6736fa884520a914": "프로젝트 · 첫 에이전트가 준비된 후",
   "20ef7845b99603bb": "가져오는 중…",
+  "119570f12ec3b44a": "Done",
+  "21eca2c185e98f9f": "Continue",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -12263,6 +12265,10 @@
       }
     ]
   ],
+  "777ca557f9f3b046": "Checking your accounts…",
+  "2c15e13ac58de886": "Connect an account.",
+  "ae41795c0fb49c31": ["Connect an account on ", ["computer"], "."],
+  "75f5b2fddf818069": "Sign in with Claude, Codex, or Google.",
   "43849f5989514f7f": "에이전트를 설정하세요.",
   "5305bbc5e369b63b": [["computer"], "에서 에이전트를 설정하세요."],
   "379879dcccc4b8de": "설치하고, 로그인하고, 코드를 붙여 넣으세요.",
@@ -12273,6 +12279,7 @@
   "c3d8d2c3bec5635f": "설정",
   "5efc72c86adec3f5": "이 연결로는 터미널을 제어할 수 없습니다.",
   "441292fac46ad155": "이 연결로는 에이전트를 관리할 수 없습니다.",
+  "e332a27f8cc6abde": "Free with a personal Google account",
   "ee4d104c54e60bd3": "에이전트",
   "179565d65b7426ab": "에이전트 더 추가",
   "df94c015517e1027": "에이전트 설정",
@@ -12353,6 +12360,7 @@
   "e91952ce5869d80c": "지금",
   "216ab7514aea1d61": "에이전트 없이 시작",
   "3ea437f214bc0c1d": "뒤로",
+  "63df00e96bb046c8": "Skip for now",
   "f77d000c0710f066": "켜기",
   "867aad9fa51d58df": "모두 설정",
   "d45aa3e45e1f98e3": [
@@ -15141,15 +15149,15 @@
     },
     ")"
   ],
-  "e2965944edd98775": "t3를 설치할 수 없습니다",
-  "53d25c6a8148e181": "t3를 제거할 수 없습니다",
-  "c5e4d388ae5d901d": "t3를 PATH에 추가할 수 없습니다",
-  "a91dfbe71275acce": [
-    "새 터미널에서는 ",
+  "6f870047c20b8128": "Could not install velo",
+  "8822118b0a4741a9": "Could not remove velo",
+  "ccec40de7cfa87e8": "Could not add velo to PATH",
+  "70f620648a421284": [
+    "Another velo at ",
     ["path"],
-    "의 다른 t3가 먼저 실행됩니다. Velo의 t3를 사용하려면 해당 항목을 제거하세요."
+    " runs first in a new terminal. Remove it to use Velo's."
   ],
-  "4d6b1db8c007491d": "어느 터미널에서나 Velo의 CLI를 `t3`로 실행합니다.",
+  "81c12e6029c3cd51": "Run Velo's CLI as `velo` from any terminal.",
   "497204e7b2dfae2d": [["path"], "에 설치되었습니다. 사용하려면 새 터미널을 여세요."],
   "08a21c563e58a6e1": [
     ["path"],
@@ -15158,12 +15166,13 @@
     "에서 PATH에 추가되었습니다. 사용하려면 새 터미널을 여세요."
   ],
   "0f4950bf5da43e32": [["path"], "에 설치되었지만 아직 PATH에 없습니다."],
-  "06d1d1d6663b2bf2": [
+  "defecbb530540d9a": [
+    "Installed at ",
     ["path"],
-    "에 설치되었지만 아직 PATH에 없습니다. `t3`를 실행하려면 해당 폴더를 PATH에 추가하세요."
+    ", which is not on your PATH yet. Add its folder to your PATH to run `velo`."
   ],
-  "9fcba6ab75be131d": "제거",
-  "5a7141d30e272792": "설치",
+  "70e380e227018047": "Remove",
+  "5c5c74384ce09ac7": "Install",
   "73076e4b1abe7154": "OpenRouter 모델",
   "3dd684fce2f7fd48": "받아쓰기 모델 검색",
   "d6a83a50104ff552": "이 변경 사항을 저장할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
@@ -22511,6 +22520,12 @@
   "433f2748fe544122": [["provider"], " 로그인 대기 중. ", ["time"], "에 만료됩니다."],
   "0637a117f285fe37": "This Mac was removed from the fleet",
   "3770956c3b1b62ac": [["free"], " 여유 / ", ["total"]],
+  "f5e530887f536755": "Dismiss optional setup",
+  "46c55e8f575d9645": "Adding velo to PATH…",
+  "57abf9ae3fcafbe9": "Add velo to PATH",
+  "f6c53de1e0657ff1": "Optional setup",
+  "1adbd3ca3f408457": "Connect another Mac",
+  "23b0e4d9c12c6cc4": "Import past projects",
   "982ed3edb6d3f210": "Could not start Pod orchestrator",
   "f9a6f7345c256c2f": ["Coordinate \"", ["_gt_1"], "\"…"],
   "9342bf8921670244": "Start Pod chat",
