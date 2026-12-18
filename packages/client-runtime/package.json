@@ -479,6 +479,10 @@
       "types": "./src/mtalk/pods.ts",
       "default": "./src/mtalk/pods.ts"
     },
+    "./mtalk/podGravity": {
+      "types": "./src/mtalk/podGravity.ts",
+      "default": "./src/mtalk/podGravity.ts"
+    },
     "./mtalk/podRpc": {
       "types": "./src/mtalk/podRpc.ts",
       "default": "./src/mtalk/podRpc.ts"

@@ -24,6 +24,8 @@ export const PodThreadDigest = Schema.Struct({
   latestMessageId: Schema.String,
   firstUser: Schema.String,
   lastUser: Schema.String,
+  lastAssistant: Schema.optionalKey(Schema.String),
+  lastAssistantAt: Schema.optionalKey(Schema.NullOr(Schema.String)),
   finished: Schema.Boolean,
   scheduled: Schema.Boolean,
 });

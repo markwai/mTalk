@@ -1067,7 +1067,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const sidebarView = useUiStateStore((s) => s.sidebarView);
   const showingPods = podsEnabled && sidebarView === "pods";
   const pathname = useLocation({ select: (location) => location.pathname });
-  const activePodDraftGroupId = pathname.startsWith("/pod/")
+  const activePodPathGroupId = pathname.startsWith("/pod/")
     ? decodeURIComponent(pathname.slice("/pod/".length).split("/")[0] ?? "")
     : null;
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
@@ -1170,6 +1170,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const routeDraftThread = useComposerDraftStore((store) =>
     routeTarget?.kind === "draft" ? store.getDraftSession(routeTarget.draftId) : null,
   );
+  const activePodDraftGroupId =
+    activePodPathGroupId ??
+    (routeDraftThread?.group && isPodOrchestratorThread({ id: routeDraftThread.threadId })
+      ? routeDraftThread.group.id
+      : null);
   const routeDraftRedirect = useComposerDraftStore((store) =>
     routeTarget?.kind === "draft" ? store.getPromotedDraftRedirect(routeTarget.draftId) : null,
   );

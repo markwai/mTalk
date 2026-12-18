@@ -61,6 +61,7 @@ import { readUnloadedThreadCount } from "../state/olderSettledShelf";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { isPodOrchestratorThread } from "@t3tools/shared/mtalk/pods";
 
 export const LAST_USED_PROJECT_STORAGE_KEY = "t3code:last-used-project:v1";
 export const lastUsedProjectKeySchema = Schema.NullOr(Schema.String);
@@ -120,6 +121,8 @@ export function createNewThreadHandler(router: AnyRouter) {
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
        */
       group?: ThreadGroup;
+      /** Optional preset thread ID (used by Pod orchestrator drafts so they stay `pod-orch:`). */
+      threadId?: ThreadId;
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
@@ -279,9 +282,11 @@ export function createNewThreadHandler(router: AnyRouter) {
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
       : null;
+    const wantsPodOrchestrator = isPodOrchestratorThread({ id: options?.threadId });
     const reusableStoredDraftThread =
       storedDraftThread !== null &&
       storedDraftThread.promotedTo == null &&
+      isPodOrchestratorThread({ id: storedDraftThread.threadId }) === wantsPodOrchestrator &&
       storedDraftThreadRef !== null &&
       readThreadShell(storedDraftThreadRef) === null
         ? storedDraftThread
@@ -384,6 +389,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       latestActiveDraftThread.logicalProjectKey === logicalProjectKey &&
       // An open group draft stays that group's draft; an ordinary draft does not become one.
       latestActiveDraftThread.group?.id === group?.id &&
+      isPodOrchestratorThread({ id: latestActiveDraftThread.threadId }) === wantsPodOrchestrator &&
       latestActiveDraftThread.promotedTo == null &&
       !composerDraftHasUserContent(getComposerDraft(currentRouteTarget.draftId))
     ) {
@@ -410,7 +416,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     }
 
     const draftId = newDraftId();
-    const threadId = newThreadId();
+    const threadId = options?.threadId ?? newThreadId();
     const createdAt = new Date().toISOString();
     return (async () => {
       const defaultEnvMode = options?.envMode === undefined ? resolveDefaultEnvMode() : null;

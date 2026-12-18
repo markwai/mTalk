@@ -50,6 +50,22 @@ export const readPodDigests = Effect.fn("PodDigests.read")(function* (
         ORDER BY created_at DESC, message_id DESC
         LIMIT 1`;
 
+      const lastAssistant = yield* sql<{ text: string | null; created_at: string | null }>`
+        SELECT
+          substr(json_extract(payload_json,'$.text'), 1, 280) AS text,
+          created_at
+        FROM orchestration_v2_projection_messages m
+        WHERE thread_id=${threadId}
+          AND role='assistant'
+          AND length(trim(COALESCE(json_extract(payload_json,'$.text'), ''))) > 0
+          AND (
+            streaming=0
+            OR run_id IS NULL
+            OR EXISTS(SELECT 1 FROM orchestration_v2_projection_runs r WHERE r.run_id=m.run_id AND r.status='completed')
+          )
+        ORDER BY created_at DESC, message_id DESC
+        LIMIT 1`;
+
       const latest = yield* sql<{ message_id: string }>`
         SELECT message_id
         FROM orchestration_v2_projection_messages m
@@ -69,6 +85,8 @@ export const readPodDigests = Effect.fn("PodDigests.read")(function* (
         latestMessageId: latest[0]?.message_id ?? "",
         firstUser: first[0]?.text ?? "",
         lastUser: lastOwner[0]?.text ?? "",
+        lastAssistant: lastAssistant[0]?.text ?? "",
+        lastAssistantAt: lastAssistant[0]?.created_at ?? null,
         finished: (counts[0]?.assistants ?? 0) > 0,
         scheduled: Boolean(first[0]?.scheduled),
       };

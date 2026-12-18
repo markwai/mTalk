@@ -351,6 +351,8 @@ interface ComposerSendInput {
         dispatchMode: ComposerDispatchMode;
       }) => Promise<boolean>)
     | undefined;
+  readonly shouldRedirectSend?: ((prompt: string) => boolean) | undefined;
+  readonly resolveRedirectEnvironmentId?: ((prompt: string) => EnvironmentId | null) | undefined;
   readonly onSideChat?: ((message: SideChatMessage | undefined) => Promise<boolean>) | undefined;
   /** Refuses `/side` with this reason and keeps the draft. */
   readonly sideChatDisabledReason: string | null;
@@ -456,6 +458,8 @@ export function useComposerSend(input: ComposerSendInput) {
     onSideChat,
     redirectSend,
     redirectSendPreview,
+    shouldRedirectSend,
+    resolveRedirectEnvironmentId,
     sideChatDisabledReason,
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
@@ -728,7 +732,7 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       return true;
     };
-    if (redirectSend && sendCtx) {
+    if (redirectSend && sendCtx && (shouldRedirectSend ? shouldRedirectSend(promptAtSend) : true)) {
       if (
         !sendCtx.providerAvailable ||
         /^\/(?:compact|side|clear)(?:\s|$)/.test(promptAtSend.trim())
@@ -755,14 +759,30 @@ export function useComposerSend(input: ComposerSendInput) {
         sendableTerminalContexts,
         replyTo,
       });
-      const capabilities = liveAttachmentCapabilities(environmentId, snapshot.files, m);
+      const redirectEnvId = resolveRedirectEnvironmentId?.(promptAtSend) ?? environmentId;
+      const capabilities = liveAttachmentCapabilities(redirectEnvId, snapshot.files, m);
       if (capabilities.fileBlockReason) {
         setThreadError(activeThread.id, capabilities.fileBlockReason);
         return;
       }
       const modelSelection = sendCtx.selectedModelSelection;
       sendInFlightRef.current = true;
-      if (capabilities.supportsAttachmentUploads) startDraftAttachmentUploads(snapshot.attachments);
+      if (capabilities.supportsAttachmentUploads) {
+        if (redirectEnvId === environmentId) {
+          startDraftAttachmentUploads(snapshot.attachments);
+        } else {
+          for (const attachment of snapshot.attachments) {
+            if (attachment.file) {
+              startAttachmentUpload({
+                environmentId: redirectEnvId,
+                image: attachment,
+                draftTarget: composerDraftTarget,
+                force: true,
+              });
+            }
+          }
+        }
+      }
       // The host persists the unresolved send here, before the draft clears.
       redirectSendPreview?.({
         text: snapshot.messageText,
@@ -777,10 +797,10 @@ export function useComposerSend(input: ComposerSendInput) {
       const result = await settlePromise(async () => {
         const transcribeVoiceClips =
           readVoiceRecordingMode() === "voice-clip" &&
-          readEnvironmentPresentation(environmentId)?.serverConfig?.environment.capabilities
+          readEnvironmentPresentation(redirectEnvId)?.serverConfig?.environment.capabilities
             ?.voiceClipTranscription === true;
         const attachments = await prepareTurnAttachments({
-          environmentId,
+          environmentId: redirectEnvId,
           attachments: snapshot.attachments,
           usesAttachmentUploads: capabilities.supportsAttachmentUploads,
           draftTarget: composerDraftTarget,
