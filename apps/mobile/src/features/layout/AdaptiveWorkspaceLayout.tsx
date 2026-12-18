@@ -79,6 +79,8 @@ import {
 } from "../keyboard/hardwareKeyboardCommands";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { useEnabledNavigationTabs } from "./workspace/navigation-tabs";
+import { enabledNavigationTabs } from "./workspace/navigation-tab-order";
+import { registerShortcutWorkspaceActions } from "../shortcuts/shortcutRequests";
 import { floatingTabsMetrics } from "./workspace/floating-workspace-tabs";
 import {
   AndroidWorkspaceNavigation,
@@ -619,7 +621,7 @@ function AdaptiveWorkspaceLayoutContent(
   const compactAndroidSettings =
     Platform.OS === "android" && androidSettingsOpen && !layout.usesSplitView;
   // Reads the open page when pressed, so the layout context doesn't change on every navigation.
-  const handleStartNewTask = () => {
+  const handleStartNewTask = (options?: { readonly autoStartVoice?: boolean }) => {
     const state = rootStackState(navigation);
     const currentRoute = workspaceRoutesOf(
       state?.routes.slice(0, state.index + 1) ?? [],
@@ -656,9 +658,11 @@ function AdaptiveWorkspaceLayoutContent(
         .filter((environment) => environment.connectionState === "connected")
         .map((environment) => environment.environmentId),
     );
+    const requestId = uuidv4();
+    const autoStartVoice = options?.autoStartVoice ? requestId : undefined;
     const destination = newTaskDestination({
       projects,
-      requestId: uuidv4(),
+      requestId,
       useLastProject: saved?.useLastProjectForNewThreads,
       currentProject: environmentId && projectId ? { environmentId, projectId } : undefined,
       filteredProject: filteredScope
@@ -673,11 +677,52 @@ function AdaptiveWorkspaceLayoutContent(
     });
     // Without a project the draft would only push the picker over itself a frame later; open it directly.
     if (destination.draft.projectId === undefined) {
-      navigation.dispatch(CommonActions.navigate("NewTaskProject"));
+      navigation.dispatch(
+        CommonActions.navigate("NewTaskProject", autoStartVoice ? { autoStartVoice } : undefined),
+      );
       return;
     }
-    handleSelectThreadRoute(destination);
+    handleSelectThreadRoute({
+      draft: {
+        ...destination.draft,
+        ...(autoStartVoice ? { autoStartVoice } : {}),
+      },
+    });
   };
+
+  const handleOpenSearchTab = (): WorkspaceTab | null => {
+    const preferences = appAtomRegistry.get(mobilePreferencesAtom);
+    const saved = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
+    const enabled = enabledNavigationTabs(saved?.navigationTabOrder, saved?.hiddenNavigationTabs);
+    const targetTab: WorkspaceTab | null = enabled.includes("threads")
+      ? "threads"
+      : (enabled.find((tab) => tab === "pullRequests" || tab === "issues") ?? null);
+    if (targetTab === null) return null;
+    openWorkspaceTab(targetTab);
+    workspace?.dispatch({ type: "select", tab: targetTab });
+    return targetTab;
+  };
+
+  const latestShortcutActions = useRef({
+    startNewTask: handleStartNewTask,
+    openSearchTab: handleOpenSearchTab,
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- points the shortcut registration at the latest commit's handlers
+  useLayoutEffect(() => {
+    latestShortcutActions.current = {
+      startNewTask: handleStartNewTask,
+      openSearchTab: handleOpenSearchTab,
+    };
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this window's workspace actions for Home Screen Quick Actions
+  useEffect(
+    () =>
+      registerShortcutWorkspaceActions(windowId, {
+        startNewTask: (options) => latestShortcutActions.current.startNewTask(options),
+        openSearchTab: () => latestShortcutActions.current.openSearchTab(),
+      }),
+    [windowId],
+  );
 
   useHardwareKeyboardCommand("newTask", () => {
     handleStartNewTask();

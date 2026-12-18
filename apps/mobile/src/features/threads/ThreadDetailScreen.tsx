@@ -262,6 +262,7 @@ export interface ThreadDetailScreenProps {
     readonly editorRef: React.RefObject<ComposerEditorHandle | null>;
     readonly sendBlockedReason: string | null;
     readonly interactionLocked: boolean;
+    readonly autoStartVoiceToken?: string | null;
   };
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   /** The composer's machine chip, beside its model control. */
@@ -2255,6 +2256,7 @@ function ThreadDetailBody(
                           props.draftMode?.interactionLocked ??
                           (props.composerLockedReason ?? null) !== null
                         }
+                        autoStartVoiceToken={props.draftMode?.autoStartVoiceToken ?? null}
                         draftKey={props.composerDraftKey ?? undefined}
                         followUpBehavior={
                           props.activePendingApprovals.length > 0 &&

@@ -1,7 +1,13 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useEffect } from "react";
 import { BackHandler, Keyboard } from "react-native";
+import { useAppWindowId } from "../../../lib/appWindows";
+import {
+  consumeShortcutSearchRequest,
+  shortcutSearchRequestAtom,
+} from "../../shortcuts/shortcutRequests";
 import { AppBar } from "../../../components/ui/AppBar";
 import { appBarMenuItemsFromActions } from "../../../components/ui/menuActionItems";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
@@ -20,6 +26,8 @@ export function ListSearchToolbar(props: {
   readonly onRequestVisibility?: () => void;
 }) {
   const gt = useGT();
+  const windowId = useAppWindowId();
+  const shortcutSearchRequest = useAtomValue(shortcutSearchRequestAtom);
   const navigation = useNavigation();
   const { filters, tab: section } = props;
   const workspace = useWorkspaceTabControls()!;
@@ -39,6 +47,19 @@ export function ListSearchToolbar(props: {
     return true;
   };
   useHardwareKeyboardCommand("focusSearch", openSearch);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens list search when a Home Screen Search quick action targets this tab
+  useEffect(() => {
+    if (
+      !shortcutSearchRequest ||
+      shortcutSearchRequest.tab !== section ||
+      (shortcutSearchRequest.windowId !== null && shortcutSearchRequest.windowId !== windowId) ||
+      !isTabActive(section)
+    ) {
+      return;
+    }
+    if (!consumeShortcutSearchRequest(shortcutSearchRequest.id)) return;
+    openSearch();
+  }, [isTabActive, openSearch, section, shortcutSearchRequest, windowId]);
   const closeSearch = () => {
     Keyboard.dismiss();
     recordScrollOffset(section, tab.searchEntryOffset);

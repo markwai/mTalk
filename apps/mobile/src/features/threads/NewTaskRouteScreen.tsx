@@ -61,6 +61,7 @@ type NewTaskRouteParams = {
   readonly pr?: string | string[];
   readonly provider?: string | string[];
   readonly model?: string | string[];
+  readonly autoStartVoice?: string | string[];
 };
 
 function deriveProjectEmptyState(
@@ -189,6 +190,9 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const routeDraftId = Array.isArray(route.params?.draftId)
     ? route.params.draftId[0]
     : route.params?.draftId;
+  const routeAutoStartVoice = Array.isArray(route.params?.autoStartVoice)
+    ? route.params.autoStartVoice[0]
+    : route.params?.autoStartVoice;
   const incomingShareSubtitle = incomingShare
     ? incomingShare.attachments.length === 0
       ? gt`Choose a project for what you shared`
@@ -314,6 +318,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
           projectId: String(project.id),
           draftId,
           incomingShareId: incomingShare?.id,
+          ...(routeAutoStartVoice ? { autoStartVoice: routeAutoStartVoice } : {}),
         },
       },
     });

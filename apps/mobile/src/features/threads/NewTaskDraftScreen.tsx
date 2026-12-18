@@ -166,6 +166,7 @@ export function NewTaskDraftScreen(props: {
   };
   readonly draftId?: string;
   readonly incomingShareId?: string;
+  readonly autoStartVoiceToken?: string;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1068,6 +1069,7 @@ export function NewTaskDraftScreen(props: {
           editorRef: promptInputRef,
           sendBlockedReason: setupBlockReason,
           interactionLocked: isComposerInteractionLocked,
+          autoStartVoiceToken: props.autoStartVoiceToken ?? null,
         }}
         machineChip={{
           environmentId: selectedProject.environmentId,
