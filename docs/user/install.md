@@ -8,66 +8,39 @@ You need at least one installed, authenticated coding agent (provider) before st
 
 ## Command line
 
-Install the `t3` command to `~/.local/bin`:
+The `velo` command comes with the Velo desktop app. Install Velo from [GitHub releases](https://github.com/markwai/mTalk/releases). On a Mac, the release script installs `/Applications/Velo.app`:
 
 ```bash
-# macOS / Linux
-curl -fsSL https://t3.codes/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh
 ```
 
-```powershell
-# Windows (PowerShell)
-irm https://t3.codes/install.ps1 | iex
-```
+After launching Velo, open **Settings → About → Velo command** and choose **Add to PATH**. Open a new terminal before running `velo`.
 
-Set `T3CODE_CHANNEL=nightly` for nightly builds or `T3CODE_VERSION=<ver>` to pin a version. To try once without installing, run `npx t3@latest` (requires Node.js; always runs the latest stable release).
+| Task                          | Command                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| Start server and open web app | `velo` (or `velo ./my-project`)                                           |
+| Start server without browser  | `velo serve`                                                              |
+| Set up remote access          | `velo up` ([Remote access](./remote-access.md))                           |
+| Run in the background         | `velo service install` ([Background service](./background-service.md))    |
+| Update                        | `velo update [tag]`                                                       |
+| Reclaim database space        | `velo doctor` ([Details](./background-service.md#reclaim-database-space)) |
+| Uninstall                     | `velo uninstall`                                                          |
 
-| Task                          | Command                                                                 |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| Start server and open web app | `t3` (or `t3 ./my-project`)                                             |
-| Start server without browser  | `t3 serve`                                                              |
-| Set up remote access          | `t3 up` ([Remote access](./remote-access.md))                           |
-| Run in the background         | `t3 service install` ([Background service](./background-service.md))    |
-| Update                        | `t3 update`                                                             |
-| Reclaim database space        | `t3 doctor` ([Details](./background-service.md#reclaim-database-space)) |
-| Uninstall                     | `t3 uninstall`                                                          |
-
-If `t3` reports a server is already running, connect with `t3 pair` or pass a separate `--base-dir`. Run `t3 --help` for all commands.
+If `velo` reports a server is already running, connect with `velo pair` or pass a separate `--base-dir`. Run `velo --help` for all commands.
 
 ### Intel Macs
 
-There is no standalone `t3` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/pingdotgg/t3code/blob/main/docs/operations/00_development.md#first-checkout)):
-
-```bash
-git clone https://github.com/pingdotgg/t3code
-cd t3code && vp i && vp run build:desktop
-node apps/server/dist/bin.mjs
-```
+The same macOS release script selects the Intel (`x64`) build automatically.
 
 ## Desktop app
 
-Choose your installer on the [download page](https://t3.codes/download) or install via a package manager:
+Download the Velo desktop app from [GitHub releases](https://github.com/markwai/mTalk/releases). On macOS, unpack `Velo-macos-*.tar.gz` and move `Velo.app` to `/Applications`.
 
-| Platform                | Command                                                          |
-| ----------------------- | ---------------------------------------------------------------- |
-| macOS                   | `brew install --cask t3-code`                                    |
-| Windows                 | `winget install T3Tools.T3Code` or `scoop install extras/t3code` |
-| Debian / Ubuntu         | `sudo apt install ./Velo-*.deb`                                  |
-| Arch Linux              | `yay -S t3code-bin` (or `yay -S t3code-nightly-bin`)             |
-| Nix (flakes, Nix 2.30+) | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`     |
+### The `velo` command
 
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+The desktop app bundles `velo` and sets it up on first launch (manage anytime under **Settings → About → velo command**). Use **Add to PATH** if needed, then open a new terminal.
 
-- **Ubuntu and Debian**: Install the `.deb` package. Velo asks for your password when it installs an update.
-- **Linux AppImage**: Make the file executable and run it directly (`chmod +x ./Velo-*.AppImage && ./Velo-*.AppImage`). Extracted copies cannot update themselves. If you already extracted the app, point your shortcut to the original AppImage. On Ubuntu or Debian, you can also install the `.deb` and use its launcher.
-- **Arch Linux**: Update AUR packages with your AUR helper (`yay -Syu`).
-- **NixOS / Home Manager**: Add `pkgs.t3code` to `environment.systemPackages` or `home.packages` (`t3code-desktop` launches the app; `t3` is included). Update via Nix rather than the in-app updater.
-
-### The `t3` command
-
-The desktop app bundles `t3` and sets it up on first launch (manage anytime under **Settings → About → t3 command**). Use **Add to PATH** if needed, then open a new terminal.
-
-- **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
+- **Open a folder in the running desktop app**: Run `velo app` (or `velo app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 
 ### Windows Subsystem for Linux
 
@@ -106,7 +79,7 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 If a working CLI times out during Velo's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
 ```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serve
+T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 velo serve
 ```
 
 | Provider     | Environment variable                   |

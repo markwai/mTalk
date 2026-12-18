@@ -18,7 +18,7 @@ export const BRAND_MAP = {
   ],
   pathReplacements: [
     {
-      path: /^(?:apps\/server\/src\/cli\/(?!.*\.test\.ts$)|apps\/server\/src\/binCli\.ts$)/,
+      path: /^(?:apps\/server\/src\/cli\/(?!.*\.test\.ts$)|apps\/server\/src\/binCli\.ts$|docs\/user\/)/,
       replacements: [
         // Lowercase t3 is the upstream CLI spelling in prose and command examples. Keep
         // identifiers, URLs and ~/.t3 paths unchanged by requiring command punctuation after it.
@@ -73,6 +73,50 @@ export const BRAND_MAP = {
       replacements: [
         { from: /\bt3(?=\s|@|`)/g, to: "velo" },
         { from: "T3 triage", to: "Velo triage" },
+        { from: "host-scripts-t3-thread", to: "host-scripts-velo-thread" },
+        {
+          from: /^\| `velo update \[version\]`.*$/m,
+          to: "| `velo update [tag]` | Update /Applications/Velo.app from Velo releases (`--yes`, `--force`, `--allow-downgrade`, `--from-dir`, `--release-tag`, `--commit`, `--build-id`). |",
+        },
+        {
+          from: /^\| `velo connect`\s+\| Manage T3 Connect.*$/m,
+          to: "| `velo connect` | Cloud relay connect is disabled in Velo. |",
+        },
+        {
+          from: "| `velo feedback`      | Send or inspect agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |",
+          to: "| `velo feedback`      | Save or inspect agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |",
+        },
+      ],
+    },
+    {
+      path: /^docs\/user\/install\.md$/,
+      beforeProtection: true,
+      replacements: [
+        {
+          from: "Install the `t3` command to `~/.local/bin`:\n\n```bash\n# macOS / Linux\ncurl -fsSL https://t3.codes/install.sh | sh\n```\n\n```powershell\n# Windows (PowerShell)\nirm https://t3.codes/install.ps1 | iex\n```\n\nSet `T3CODE_CHANNEL=nightly` for nightly builds or `T3CODE_VERSION=<ver>` to pin a version. To try once without installing, run `npx t3@latest` (requires Node.js; always runs the latest stable release).",
+          to: "The `velo` command comes with the Velo desktop app. Install Velo from [GitHub releases](https://github.com/markwai/mTalk/releases). On a Mac, the release script installs `/Applications/Velo.app`:\n\n```bash\ncurl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh\n```\n\nAfter launching Velo, open **Settings → About → Velo command** and choose **Add to PATH**. Open a new terminal before running `velo`.",
+        },
+        {
+          from: "### Intel Macs\n\nThere is no standalone `t3` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/pingdotgg/t3code/blob/main/docs/operations/00_development.md#first-checkout)):\n\n```bash\ngit clone https://github.com/pingdotgg/t3code\ncd t3code && vp i && vp run build:desktop\nnode apps/server/dist/bin.mjs\n```",
+          to: "### Intel Macs\n\nThe same macOS release script selects the Intel (`x64`) build automatically.",
+        },
+        {
+          from: "Choose your installer on the [download page](https://t3.codes/download) or install via a package manager:\n\n| Platform                | Command                                                          |\n| ----------------------- | ---------------------------------------------------------------- |\n| macOS                   | `brew install --cask t3-code`                                    |\n| Windows                 | `winget install T3Tools.T3Code` or `scoop install extras/t3code` |\n| Debian / Ubuntu         | `sudo apt install ./T3-Code-*.deb`                               |\n| Arch Linux              | `yay -S t3code-bin` (or `yay -S t3code-nightly-bin`)             |\n| Nix (flakes, Nix 2.30+) | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`     |\n\nIf you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.",
+          to: "Download the Velo desktop app from [GitHub releases](https://github.com/markwai/mTalk/releases). On macOS, unpack `Velo-macos-*.tar.gz` and move `Velo.app` to `/Applications`.",
+        },
+        {
+          from: /^\n- \*\*Ubuntu and Debian\*\*:.*\n- \*\*Linux AppImage\*\*:.*\n- \*\*Arch Linux\*\*:.*\n- \*\*NixOS \/ Home Manager\*\*:.*$/m,
+          to: "",
+        },
+      ],
+    },
+    {
+      path: /^docs\/user\/faq\.md$/,
+      replacements: [
+        {
+          from: "Yes, all three (desktop app and CLI). Note: there is no standalone `velo` binary for Intel Macs (use the desktop app there), and Windows users can also run agents inside WSL. See [Install](./install.md).",
+          to: "Yes, all three (desktop app and CLI). Velo publishes Apple Silicon and Intel macOS builds, and Windows users can also run agents inside WSL. See [Install](./install.md).",
+        },
       ],
     },
   ],

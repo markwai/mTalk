@@ -49,6 +49,12 @@ it("brands upstream CLI docs and protects package commands", () => {
       "Run `velo thread list` or `velo pair` from a terminal.",
   );
   expect(applyBrandToText(branded, "docs/user/cli.md")).toBe(branded);
+  expect(
+    applyBrandToText(
+      "Run `t3 thread start`; keep ~/.t3 and npx t3@latest.",
+      "docs/user/outside-agents.md",
+    ),
+  ).toBe("Run `velo thread start`; keep ~/.t3 and npx t3@latest.");
 });
 
 it("keeps package commands and replaces the upstream uninstall advice", () => {
