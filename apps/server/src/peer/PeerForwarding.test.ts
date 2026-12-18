@@ -1037,7 +1037,7 @@ it.effect("a renamed tool reaches a linked environment on a build from before th
           failureMode: "return",
         }),
       );
-      const answer = { defaultCloneRoot: "~/mTalk", repos: [] };
+      const answer = { defaultCloneRoot: "~/src", repos: [] };
       const old = yield* servePeer(
         box,
         McpHttpServer.toolkitRegistration(

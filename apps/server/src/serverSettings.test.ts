@@ -234,6 +234,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("reads an approval saved under both tool names once", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const current = {
+        projectId: ProjectId.make("legacy-project"),
+        instanceId: ProviderInstanceId.make("codex"),
+        server: "t3-code-direct",
+        tool: "velo_fleet_search",
+      } as const;
+      const other = { ...current, tool: "velo_fleet_repos" };
+      yield* fs.writeFileString(
+        config.settingsPath,
+        JSON.stringify({
+          codexMcpToolApprovals: [{ ...current, tool: "mtalk_fleet_search" }, current, other],
+        }),
+      );
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      assert.deepEqual((yield* service.getSettings).codexMcpToolApprovals, [current, other]);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(
       Effect.gen(function* () {

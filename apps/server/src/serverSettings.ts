@@ -1,4 +1,5 @@
 import {
+  codexMcpToolApprovalKey,
   DEFAULT_SERVER_SETTINGS,
   type McpServerName,
   type McpServerProjectOverride,
@@ -608,17 +609,22 @@ const PersistedServerSettings = Schema.Struct({
 const decodeSettingsFileJsonExit = Schema.decodeUnknownExit(fromLenientJson(Schema.Unknown));
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServerSettings);
 
-// An approval saved before the rename names the tool's former name; it reads as the current one.
-const withCurrentMcpToolNames = (settings: ServerSettings): ServerSettings =>
-  settings.codexMcpToolApprovals.some(({ tool }) => currentMcpToolName(tool) !== tool)
-    ? {
-        ...settings,
-        codexMcpToolApprovals: settings.codexMcpToolApprovals.map((approval) => ({
-          ...approval,
-          tool: currentMcpToolName(approval.tool),
-        })),
-      }
-    : settings;
+// An approval saved before the rename names the tool's former name; it reads as the current one,
+// once, even when the same approval was also saved under the current name.
+const withCurrentMcpToolNames = (settings: ServerSettings): ServerSettings => {
+  if (!settings.codexMcpToolApprovals.some(({ tool }) => currentMcpToolName(tool) !== tool)) {
+    return settings;
+  }
+  const seen = new Set<string>();
+  const codexMcpToolApprovals = settings.codexMcpToolApprovals.flatMap((approval) => {
+    const current = { ...approval, tool: currentMcpToolName(approval.tool) };
+    const key = codexMcpToolApprovalKey(current);
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [current];
+  });
+  return { ...settings, codexMcpToolApprovals };
+};
 
 /**
  * The settings on disk with the managed policy laid over them, read without the service: no
