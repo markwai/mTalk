@@ -4,6 +4,7 @@ import {
   withMessageSenderNote,
 } from "@t3tools/contracts";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
+import { isVoiceClipAttachment } from "@t3tools/shared/speech";
 import * as Effect from "effect/Effect";
 
 import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
@@ -66,7 +67,9 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
           : text;
       })
       .join("\n\n");
-    const promptAttachments = promptMessages.flatMap((part) => part.attachments);
+    const promptAttachments = promptMessages.flatMap((part) =>
+      part.attachments.filter((attachment) => !isVoiceClipAttachment(attachment)),
+    );
     return {
       promptText,
       promptAttachments,
