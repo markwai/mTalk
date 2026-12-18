@@ -121,6 +121,14 @@ export const BRAND_MAP = {
         },
       ],
     },
+    {
+      path: /^apps\/web\/src\/components\/settings\/LinkedEnvironmentsSettings\.tsx$/,
+      replacements: [{ from: "t3 pair", to: "velo pair" }],
+    },
+    {
+      path: /^apps\/web\/src\/components\/settings\/LinkEnvironmentDialog\.browser\.test\.tsx$/,
+      replacements: [{ from: "t3 pair", to: "velo pair" }],
+    },
   ],
   protectedPatterns: [
     /\bt3code-peer-link\b/gi,
