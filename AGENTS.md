@@ -1,18 +1,19 @@
-# mTalk (Fork of T3 Code)
+# Velo (Fork of T3 Code)
 
 > **Fork & Upstream Pointer**
 >
-> - **This repository** is **mTalk** (`https://github.com/markwai/mTalk`, remote `origin`), a personal, local-first, zero-telemetry fork of **T3 Code**. See [README.md](README.md) for fork goals and invariants.
+> - **This repository** is **Velo** (`https://github.com/markwai/mTalk`, remote `origin`; the app was called mTalk until 2026-12-18 and the repository keeps that name), a personal, local-first, zero-telemetry fork of **T3 Code**. See [README.md](README.md) for fork goals and invariants.
 > - **Local worktree → local `main` → push.** Do not open GitHub PRs, including during `full-send`, unless Mark explicitly asks. Start a local worktree from `origin/main`. Fix, test and review there. Run `git fetch origin main`, merge `origin/main` into the worktree branch and reverify if it moved. In the clean primary checkout on `main`, run `git merge --ff-only origin/main` and verify that local `main` now equals `origin/main` before merging the reviewed branch. Push with `git push origin main`. Fetch again, verify a clean checkout and matching tips, then remove the temporary worktree and branch.
 > - Never force-push or include unrelated local commits. If the primary checkout is dirty or on another branch, leave it untouched, push the reviewed worktree with `git push origin HEAD:main` and report that local `main` needs syncing. See also `~/.agents/projects/mTalk.md`.
 > - **Official upstream repository:** `https://github.com/pingdotgg/t3code` (configured as git remote `upstream`). When checking upstream behavior, cherry-picking fixes, or comparing new features, run `git fetch upstream` and inspect `upstream/main`.
-> - **mTalk workstream docs:** Project explorations, options considered, decisions, and build records live in `docs/mtalk/<workstream>/` (indexed in [docs/mtalk/README.md](docs/mtalk/README.md)). This intentionally overrides the upstream "Plans and work artifacts" rule below for mTalk workstreams.
+> - **Velo workstream docs:** Project explorations, options considered, decisions, and build records live in `docs/mtalk/<workstream>/` (indexed in [docs/mtalk/README.md](docs/mtalk/README.md)). This intentionally overrides the upstream "Plans and work artifacts" rule below for Velo workstreams.
 > - **Research upstream first:** Before any engineering exploration or design, search `pingdotgg/t3code` open/closed PRs, issues, and discussions for prior work and cite it in the workstream doc (commands in [docs/mtalk/README.md](docs/mtalk/README.md#research-upstream-first)).
 > - **Fork invariants (never regress, enforced by `vp run check:mtalk`):**
 >   - Zero telemetry/analytics (`ingest.t3.codes`, PostHog, Axiom/OTLP relay traces, `expo-observe`, Vite+ remote cache).
 >   - No Clerk (`@clerk/*`), no T3 Connect cloud relay (`infra/relay`). Remote access uses direct **LAN**, **Tailscale HTTPS**, or **SSH**.
->   - Isolated identity: `mTalk`, bundle ID `com.markwai.mtalk`, URL scheme `mtalk://`, CLI `mtalk`, default port `4773`, state dir `~/.mtalk` (`~/.t3` belongs to the separate T3 Code install — never write to `~/.t3`).
->   - Useful local scripts: `vp run update:mac` (rebuild/install `/Applications/mTalk.app`), `vp run update:ios` (build/sign/install on paired iPhone over USB/local Wi-Fi), `vp run update:ios:testflight` (headless archive + upload to internal TestFlight for OTA updates), `vp run migrate:t3` (read-only live-thread sync from `~/.t3`).
+>   - Isolated identity: `Velo`, bundle ID `com.markwai.velo` (macOS and iOS), URL scheme `velo://`, CLI `velo`, default port `4773`, state dir `~/.velo` (`~/.t3` belongs to the separate T3 Code install — never write to `~/.t3`). The names live in `packages/shared/src/productIdentity.ts`.
+>   - Installs from before the rename keep working: `packages/shared/src/legacyIdentity.ts` holds the former names (`~/.mtalk`, `mtalk://`, CLI `mtalk`, `MTALK_*`, the `mTalk · ` peer-link prefix), and it is the only source file that may spell them. A machine that has `~/.mtalk` keeps using it in place. Never drop one of those names without a migration; [docs/mtalk/brand/RENAME.md](docs/mtalk/brand/RENAME.md) lists each one and what reads it.
+>   - Useful local scripts: `vp run update:mac` (rebuild/install `/Applications/Velo.app`), `vp run update:ios` (build/sign/install on paired iPhone over USB/local Wi-Fi), `vp run update:ios:testflight` (headless archive + upload to TestFlight for OTA updates; `-- --internal-only` for a build only the team can install), `vp run migrate:t3` (read-only live-thread sync from `~/.t3`), `scripts/mtalk/migrate-to-velo.sh` (one-time move of a Mac from the old bundle ID).
 
 ---
 
@@ -74,7 +75,7 @@ Of note: Most T3 Code contributions will come from T3 Code itself, often control
 The most common defect in this repo is a change that works on the path you tested and is missing everywhere else. Before calling frontend work done, walk this list and say which entries applied:
 
 - **Entry points.** Chat view, Settings, command palette, and keybindings. Fixing one is not fixing the feature.
-- **Clients.** Web, desktop (Electron shell/IPC), and mobile (`apps/mobile`, React Native; mTalk strips upstream's `apps/mobile-nitro`). Shared logic lives in `packages/client-runtime`.
+- **Clients.** Web, desktop (Electron shell/IPC), and mobile (`apps/mobile`, React Native; Velo strips upstream's `apps/mobile-nitro`). Shared logic lives in `packages/client-runtime`.
 - **Providers.** Every provider adapter needs a decision, even if the decision is "not supported here".
 - **Agents.** Capabilities a user triggers should be service methods reachable by MCP tools and scheduled tasks, not inline handler code.
 - **Contracts.** Wire changes go in `packages/contracts` so server, web, mobile, and desktop follow.
@@ -133,7 +134,7 @@ Most code changes do not need an internal documentation change. Agents can read 
 ## Where code lives
 
 - `apps/server` - WebSocket, event-sourced orchestration (`Orchestrator` → `EventSink` → `EffectWorker`), providers, checkpointing. Read [02_effect-services.md](docs/internals/02_effect-services.md) and `.repos/effect/LLMS.md`.
-- `apps/web` - React/Vite UI. `apps/desktop` wraps it; `apps/mobile` is React Native. mTalk strips upstream's `apps/mobile-nitro` and `apps/marketing`.
+- `apps/web` - React/Vite UI. `apps/desktop` wraps it; `apps/mobile` is React Native. Velo strips upstream's `apps/mobile-nitro` and `apps/marketing`.
 - `packages/contracts` - Effect/Schema wire contracts plus small derived helpers. No heavy runtime logic.
 - `packages/shared` - shared runtime utils, subpath exports, no barrel.
 - `packages/client-runtime` - client connection and domain state shared by web and mobile.

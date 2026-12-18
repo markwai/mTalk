@@ -1,6 +1,6 @@
-# mTalk Project Docs
+# Velo Project Docs
 
-This directory holds mTalk-specific workstream docs—separate from upstream's `docs/internals/`, `docs/operations/`, and `docs/user/` so upstream merges stay conflict-free.
+This directory holds Velo-specific workstream docs—separate from upstream's `docs/internals/`, `docs/operations/`, and `docs/user/` so upstream merges stay conflict-free.
 
 For overall fork goals, invariants, and commands, see the root [README.md](../../README.md).
 
@@ -10,7 +10,7 @@ Each initiative gets its own folder (`docs/mtalk/<workstream>/`) capturing the p
 
 | Workstream                                                         | Status                         | Summary                                                                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [brand](brand/README.md)                                           | Icon shipped; rename pending   | App name (moving to Velo) and the painted raptor-track icon in Tide's watercolour style, with the names and marks we dropped and how to repaint it.                                                                                                                                   |
+| [brand](brand/README.md)                                           | Shipped                        | The app is Velo, with the painted raptor-track icon in Tide's watercolour style: the names and marks we dropped, how to repaint it, and [every identifier the rename changed](brand/RENAME.md) with what still reads the old one.                                                     |
 | [runtime-efficiency](runtime-efficiency/README.md)                 | Built                          | Cherry-picked `#53270` hidden macOS preview throttling, forked non-blocking preview closure on thread settlement, 30-minute idle `<webview>` hibernation for hidden human-opened desktop tabs, and persisted iOS simulator boot ownership across restarts.                            |
 | [split-updater](split-updater/README.md)                           | Built                          | Phase 0 macOS zero-window/asset fixes plus Phase 1 combined `server+web` app-code overlay updates under `~/.mtalk/overlays/` with multi-DB trial rollback, active-turn refusal, and smart local `vp run update:mac`.                                                                  |
 | [usage-accounts-table](usage-accounts-table/README.md)             | Landed                         | Compact sortable Usage & Accounts table with inline Hubs & Routing, `/regex/` tier matching, per-account capability probing (models, speed tiers, cyber/Daybreak access), and simplified Providers settings.                                                                          |

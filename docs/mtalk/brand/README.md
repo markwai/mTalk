@@ -2,7 +2,7 @@
 
 ## Decision
 
-The app is being renamed **Velo** (from Velociraptor; Latin _velox_, "swift"). Dictation spells it reliably, which matters because users talk to their agents ("start a new Velo thread").
+The app is named **Velo** (from Velociraptor; Latin _velox_, "swift"). Dictation spells it reliably, which matters because users talk to their agents ("start a new Velo thread").
 
 The production icon is a three-toed raptor track. It is painted as a transparent watercolour wash on cold-press paper, so it reads as a sibling of the Tide Browser icon. Dark mode paints the same track on a deep forest-green ground.
 

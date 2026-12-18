@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Standalone fork invariant guard runs with native Node APIs and reports violations before an Effect runtime exists.
 /**
- * Automated mTalk fork invariant guard (`vp run check:mtalk`).
+ * Automated Velo fork invariant guard (`vp run check:mtalk`).
  * Exits 0 only when all privacy, zero-telemetry, and identity invariants hold.
  * Must FAIL on upstream `pingdotgg/t3code` and PASS on `markwai/mTalk`.
  */
@@ -13,6 +13,7 @@ import {
   BRAND_MAP,
   countUnbrandedUpstreamSpellings,
   isBrandPath,
+  LEGACY_IDENTITY_FILES,
 } from "./brand.ts";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../..");
@@ -91,6 +92,42 @@ const IDENTITY_CHECKS: ReadonlyArray<{
     ),
     label: `Mobile production app must be ${BRAND_MAP.productName}, scheme velo (still answering mtalk), bundle ID com.markwai.velo`,
   },
+  ...(
+    [
+      ["PRODUCT_NAME", BRAND_MAP.productName],
+      ["HOME_DIRNAME", ".velo"],
+      ["HOME_ENV", "VELO_HOME"],
+      ["CLI_NAME", "velo"],
+      ["URL_SCHEME", "velo"],
+      ["MAC_BUNDLE_ID", "com.markwai.velo"],
+      ["LAUNCHD_LABEL", "com.markwai.velo.service"],
+    ] as const
+  ).map(([name, value]) => ({
+    file: "packages/shared/src/productIdentity.ts",
+    mustContain: new RegExp(`export const ${name} = "${value.replaceAll(".", "\\.")}";`),
+    label: `${name} must be ${value}`,
+  })),
+  // Each of these keeps an install from before the rename working; dropping one strands it.
+  ...(
+    [
+      ["LEGACY_HOME_DIRNAME", ".mtalk"],
+      ["LEGACY_HOME_ENV", "MTALK_HOME"],
+      ["LEGACY_CLI_NAME", "mtalk"],
+      ["LEGACY_URL_SCHEME", "mtalk"],
+      ["LEGACY_LAUNCHD_LABEL", "com.markwai.mtalk.service"],
+      ["LEGACY_LINK_CLIENT_NAME_PREFIX", "mTalk · "],
+    ] as const
+  ).map(([name, value]) => ({
+    file: "packages/shared/src/legacyIdentity.ts",
+    mustContain: new RegExp(`export const ${name} = "${value.replaceAll(".", "\\.")}";`),
+    label: `${name} must stay ${JSON.stringify(value)} so installs from before the rename keep working`,
+  })),
+  {
+    file: "apps/server/src/mtalk/remote/MtalkUpdateService.ts",
+    mustContain: /macArchiveName = \(arch: string\) => `Velo-macos-\$\{arch\}\.tar\.gz`/,
+    label:
+      "The updater's asset must stay Velo-macos-*: builds from before the bundle ID changed look for Velo-darwin-* and must find no update",
+  },
   {
     file: "apps/mobile/app.config.ts",
     mustContain: /iosBundleIdentifier: MOBILE_IDENTITY\.production\.bundleId/,
@@ -105,7 +142,7 @@ const IDENTITY_CHECKS: ReadonlyArray<{
     file: "scripts/build-desktop-artifact.ts",
     mustContain: /const stagePackageJson:\s*StagePackageJson\s*=\s*\{[\s\S]*?\n\s*name:\s*"mtalk",/,
     label:
-      'Packaged desktop package name must stay "mtalk" because it anchors the safe-storage Keychain item',
+      'Packaged desktop package name must stay "mtalk": Electron names the Keychain item that encrypts every saved secret after it',
   },
   {
     file: "apps/server/src/telemetry/AnalyticsService.ts",
@@ -265,7 +302,7 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
     }
   }
 
-  // Deep links must default to mtalk://; upstream spells its scheme as a bare "t3code" default.
+  // Deep links must default to velo://; upstream spells its scheme as a bare "t3code" default.
   const upstreamSchemeDefault =
     /APP_SCHEME = \/\^t3code|scheme = "t3code"|\?\? "t3code"|getString\("scheme", "t3code"\)/;
   for (const rel of [
@@ -279,7 +316,7 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
       violations.push({
         rule: "upstream-scheme",
         file: rel,
-        detail: `Defaults to upstream's t3code scheme (${match[0]}); use mtalk`,
+        detail: `Defaults to upstream's t3code scheme (${match[0]}); use velo`,
       });
     }
   }
@@ -294,7 +331,7 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
       violations.push({
         rule: "upstream-home-path",
         file: rel,
-        detail: `Uses T3 Code's home (${match[0]}); use ~/.mtalk`,
+        detail: `Uses T3 Code's home (${match[0]}); use defaultProductHome()`,
       });
     }
   }
@@ -308,7 +345,33 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
       violations.push({
         rule: "upstream-device-path",
         file: rel,
-        detail: `Uses upstream's device directory (${match[0]}); use .mtalk/device`,
+        detail: `Uses upstream's device directory (${match[0]}); use the data folder's device directory`,
+      });
+    }
+  }
+
+  // Names from before the rename (the data folder, URL scheme and bundle ids) live in one module,
+  // where the code that still accepts them reads them. Spelled anywhere else they are a leftover.
+  // The update service embeds the swap script, which resolves an old data folder in shell.
+  const legacyIdentifier =
+    /(?:~|HOME|%s)\/\.mtalk\b|["'`]\.mtalk["'`/]|\bmtalk(?:-dev|-preview)?:\/\/|com\.markwai\.m[tT]alk\b/;
+  const legacyIdentifierAllowed = new Set([
+    ...LEGACY_IDENTITY_FILES,
+    "apps/server/src/mtalk/remote/MtalkUpdateService.ts",
+  ]);
+  for (const rel of [
+    ...sourceFiles,
+    ...tracked.filter((f) => /^apps\/mobile\/(?:modules|plugins)\/.+\.(?:swift|kt|cjs)$/.test(f)),
+  ]) {
+    if (legacyIdentifierAllowed.has(rel) || rel.includes("/scripts/")) continue;
+    const full = NodePath.join(rootDir, rel);
+    if (!NodeFS.existsSync(full)) continue;
+    const match = legacyIdentifier.exec(NodeFS.readFileSync(full, "utf8"));
+    if (match) {
+      violations.push({
+        rule: "legacy-identity",
+        file: rel,
+        detail: `Spells a name from before the rename (${match[0]}); use packages/shared/src/productIdentity.ts, or legacyIdentity.ts where an old install must still be read`,
       });
     }
   }
@@ -360,7 +423,7 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
     }
   }
 
-  // 5. Required mTalk identity & disabled-feature checks.
+  // 5. Required Velo identity & disabled-feature checks.
   for (const check of IDENTITY_CHECKS) {
     const full = NodePath.join(rootDir, check.file);
     if (!NodeFS.existsSync(full)) {
