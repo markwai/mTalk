@@ -49,11 +49,11 @@ export const BRAND_MAP = {
       beforeProtection: true,
       replacements: [
         {
-          from: "See [Install Velo](./install.md#command-line) for installation (`curl -fsSL https://t3.codes/install.sh | sh`, `irm https://t3.codes/install.ps1 | iex`, or `npx t3@latest`).",
+          from: "See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL https://t3.codes/install.sh | sh`, `irm https://t3.codes/install.ps1 | iex`, or `npx t3@latest`).",
           to: "See [Install Velo](./install.md#command-line) for installation instructions.",
         },
         {
-          from: "(keeps ~/.t3/userdata and service.env)",
+          from: "(keeps `~/.t3/userdata` and `service.env`)",
           to: "(keeps ~/.velo/userdata and service.env, while older installs keep their existing folder)",
         },
       ],

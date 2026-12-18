@@ -37,6 +37,20 @@ it("scopes CLI copy replacements without changing identifiers or URLs", () => {
   );
 });
 
+it("brands upstream CLI docs and protects package commands", () => {
+  const upstream =
+    "See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL https://t3.codes/install.sh | sh`, `irm https://t3.codes/install.ps1 | iex`, or `npx t3@latest`).\n" +
+    "Remove the launcher (keeps `~/.t3/userdata` and `service.env`).\n" +
+    "Run `t3 thread list` or `t3 pair` from a terminal.";
+  const branded = applyBrandToText(upstream, "docs/user/cli.md");
+  expect(branded).toBe(
+    "See [Install Velo](./install.md#command-line) for installation instructions.\n" +
+      "Remove the launcher (keeps ~/.velo/userdata and service.env, while older installs keep their existing folder).\n" +
+      "Run `velo thread list` or `velo pair` from a terminal.",
+  );
+  expect(applyBrandToText(branded, "docs/user/cli.md")).toBe(branded);
+});
+
 it("recognizes a fork conflict whose only change is the brand map", () => {
   expect(isBrandOnlyChange("apps/web/src/brand.ts", "T3 Code\n", "Velo\n")).toBe(true);
   expect(isBrandOnlyChange("apps/web/src/brand.ts", "T3 Code\n", "Velo\nextra\n")).toBe(false);
