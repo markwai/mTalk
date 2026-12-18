@@ -62,7 +62,7 @@ export const findOwnedLauncher = Effect.fn("cli.uninstall.find_launcher")(functi
   return yield* findPosixLauncher({ launchedAs: input.launchedAs, versionsDir: input.versionsDir });
 });
 
-/** Whether `launcher` is a link, unedited `velo` script, or unedited `t3.cmd` into this home's runtime/versions. */
+/** Whether `launcher` is a link, unedited `t3` script, or unedited `t3.cmd` into this home's runtime/versions. */
 const ownsLauncher = Effect.fn("cli.uninstall.owns_launcher")(function* (
   launcher: string,
   versionsDir: string,
@@ -126,7 +126,7 @@ export const findRecordedLaunchers = Effect.fn("cli.uninstall.find_recorded_laun
 });
 
 /**
- * The `velo` launchers in the install bin dir and on PATH that point into this home's
+ * The `t3` launchers in the install bin dir and on PATH that point into this home's
  * runtime/versions. Installs from before launchers were recorded left them unrecorded.
  */
 const findUnrecordedLaunchers = Effect.fn("cli.uninstall.find_unrecorded_launchers")(function* (
@@ -271,7 +271,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
     yield* Console.log(`Nothing to remove: velo is not installed for ${input.baseDir}.`);
     if (!(yield* HostProcess.IsExecutable)) {
       yield* Console.log(
-        "  This velo runs from a Node script, so it was installed by npm or built from source. Remove it the same way (`npm uninstall -g velo`, or delete the checkout).",
+        "  This Velo runs from a Node script or a source checkout. Delete the checkout to remove it.",
       );
     }
     yield* logLeftService(plan);

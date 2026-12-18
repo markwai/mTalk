@@ -51,6 +51,25 @@ it("brands upstream CLI docs and protects package commands", () => {
   expect(applyBrandToText(branded, "docs/user/cli.md")).toBe(branded);
 });
 
+it("keeps package commands and replaces the upstream uninstall advice", () => {
+  const upstream =
+    "This t3 runs from a Node script, so it was installed by npm or built from source. Remove it the same way (`npm uninstall -g t3`, or delete the checkout).\n" +
+    "Run `t3 uninstall` after npm uninstall -g t3, pnpm install -g t3, yarn remove t3, or bun add t3.";
+  const branded = applyBrandToText(upstream, "apps/server/src/cli/uninstall.ts");
+  expect(branded).toBe(
+    "This Velo runs from a Node script or a source checkout. Delete the checkout to remove it.\n" +
+      "Run `velo uninstall` after npm uninstall -g t3, pnpm install -g t3, yarn remove t3, or bun add t3.",
+  );
+  expect(applyBrandToText(branded, "apps/server/src/cli/uninstall.ts")).toBe(branded);
+});
+
+it("keeps the upstream launcher names in uninstall comments", () => {
+  const source =
+    "/** Whether `launcher` is a link, unedited `t3` script, or unedited `t3.cmd`. */\n" +
+    "/** The `t3` launchers in the install bin dir. */";
+  expect(applyBrandToText(source, "apps/server/src/cli/uninstall.ts")).toBe(source);
+});
+
 it("recognizes a fork conflict whose only change is the brand map", () => {
   expect(isBrandOnlyChange("apps/web/src/brand.ts", "T3 Code\n", "Velo\n")).toBe(true);
   expect(isBrandOnlyChange("apps/web/src/brand.ts", "T3 Code\n", "Velo\nextra\n")).toBe(false);

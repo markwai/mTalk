@@ -45,6 +45,16 @@ export const BRAND_MAP = {
       ],
     },
     {
+      path: /^apps\/server\/src\/cli\/uninstall\.ts$/,
+      beforeProtection: true,
+      replacements: [
+        {
+          from: "This t3 runs from a Node script, so it was installed by npm or built from source. Remove it the same way (`npm uninstall -g t3`, or delete the checkout).",
+          to: "This Velo runs from a Node script or a source checkout. Delete the checkout to remove it.",
+        },
+      ],
+    },
+    {
       path: /^docs\/user\/cli\.md$/,
       beforeProtection: true,
       replacements: [
@@ -76,6 +86,9 @@ export const BRAND_MAP = {
     // npm package invocations remain upstream package names even when they appear in a CLI hint.
     /\b(?:npx|bunx) t3(?=\s|@|`)/g,
     /\bpnpm dlx t3(?=\s|@|`)/g,
+    /\b(?:npm|pnpm|yarn|bun)\s+(?:install|i|add|uninstall|un|remove|rm)\b[^\n]*?\bt3(?=\s|@|`|$)/gi,
+    // The uninstall implementation still inspects upstream `t3` launchers on disk.
+    /`t3`(?= script| launchers)/g,
     /`t3@\$\{channel\}`/g,
     // T3Code without a space is used by upstream protocol, bundle and native-module identifiers.
     /T3Code[A-Za-z0-9_-]*\b/gi,
