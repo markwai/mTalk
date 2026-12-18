@@ -22,6 +22,7 @@ import {
   IssueInvolvement,
   IssueListSort,
   IssueListState,
+  type PodSortOrder,
   ProjectId,
   type ProviderInstanceId,
   PullRequestMergeMethod,
@@ -212,6 +213,7 @@ export interface Preferences {
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
   readonly workstreamsEnabled?: boolean;
+  readonly podSortOrder?: PodSortOrder;
   readonly workstreamDismissedUpdates?: ReadonlyArray<string>;
   readonly workstreamPendingDraftTags?: ReadonlyArray<{
     readonly environmentId: string;
@@ -342,6 +344,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     workstreamsEnabled?: boolean;
+    podSortOrder?: PodSortOrder;
     workstreamDismissedUpdates?: ReadonlyArray<string>;
     workstreamPendingDraftTags?: ReadonlyArray<{
       readonly environmentId: string;
@@ -568,6 +571,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.workstreamsEnabled === "boolean") {
     preferences.workstreamsEnabled = parsed.workstreamsEnabled;
+  }
+  if (parsed.podSortOrder === "recent_done" || parsed.podSortOrder === "unread_first") {
+    preferences.podSortOrder = parsed.podSortOrder;
   }
   if (Array.isArray(parsed.workstreamDismissedUpdates)) {
     preferences.workstreamDismissedUpdates = parsed.workstreamDismissedUpdates

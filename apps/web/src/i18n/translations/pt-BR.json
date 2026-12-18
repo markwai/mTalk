@@ -23,6 +23,11 @@
   "ece7c59acc26a52f": "Resolvendo deltas",
   "72ff7998c0bc5796": "Fazendo checkout dos arquivos",
   "f999afca00c8768e": "Travado",
+  "dde9414d2ebd6433": [["organization"], " manages Velo updates."],
+  "5e272ac1a2b80b14": [
+    ["organization"],
+    " manages Velo updates. Only stable releases can be installed."
+  ],
   "78f24f0bffc911e5": [["organization"], " limita as threads a Supervisionado."],
   "3d01047596ba4f86": [["organization"], " limita as threads a Aceitar edições automaticamente."],
   "82c17aed007413e9": [["organization"], " limita as threads a Auto."],
@@ -53,7 +58,7 @@
     ["organization"],
     " não permite comandos de layout de worktree de projetos."
   ],
-  "51ba3a8e380cc2f8": [
+  "681c4f1967bec0a6": [
     "Prepare context while the agent works with ",
     ["providers"],
     ". For ",
@@ -67,6 +72,7 @@
   "173fdc5b4643db9d": "Não instalado nesta máquina.",
   "844111bf06abda7b": "Precisa de acesso ao Keychain para ler os cookies.",
   "5200d1e06ba2b6af": "Não há chave de criptografia no seu Keychain. Entre nesse navegador uma vez e tente novamente.",
+  "02fa59b7c6863a2e": "Give Velo Full Disk Access in System Settings → Privacy & Security, then retry.",
   "0014fd338f658c7e": "Feche o navegador primeiro para que o banco de dados de cookies possa ser lido.",
   "a9c9b92f663fa340": "Não é possível importar deste navegador nesta plataforma.",
   "d8429a8868b599d8": "Não foi possível acessar o keyring do sistema. Verifique se o keyring da área de trabalho está em execução e desbloqueado e tente novamente.",
@@ -214,8 +220,8 @@
   "883d489d2c10e9c0": ["Aceito para ", ["machine"]],
   "9438f05ee269d191": "Recusado",
   "d507ee6caf81d7fd": "Fechado",
-  "f317d79210683c5e": "macOS can include local agents and their tools in Velo’s memory total.",
-  "cfe9b8793bc3e450": [
+  "1c8ff62cdb27038b": "macOS can include local agents and their tools in Velo’s memory total.",
+  "b89a8d2c9e3ce37b": [
     "Local agents and their tools use about ",
     ["usage"],
     ". macOS can include this in Velo’s memory total."
@@ -2708,15 +2714,23 @@
     ["host"],
     "."
   ],
+  "d02119f5a74caa55": [
+    "This client requires a newer server. Update Velo on ",
+    ["host"],
+    " to connect."
+  ],
   "061db4286660c980": "Este dispositivo está offline",
   "7ada273df5553bca": "Este dispositivo ainda está carregando o login do T3 Connect",
   "bc1e9f13486ec3a5": [["host"], " está aguardando alguém aprovar este dispositivo"],
+  "b50e00fe5e52bed5": [["host"], " runs an older Velo"],
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
   "7f1fbbeca06af652": [["host"], " não está vinculado à sua conta do T3 Connect"],
   "a74cb03733de05dd": "O T3 Connect retornou um erro",
   "9cb566bb725d2984": ["O túnel de ", ["host"], " ainda está sendo configurado"],
   "57dea97fc7fb406f": ["O T3 Connect não está ativado em ", ["host"]],
   "ec84381209552a7a": ["O túnel de ", ["host"], " está offline"],
+  "f3ab1b39a3cd8d16": ["Tunnel works, but Velo on ", ["host"], " did not answer"],
+  "1411e55cbff4c123": ["Velo on ", ["host"], " sent an unexpected answer"],
   "1eaee247ae41504e": ["O endereço do túnel de ", ["host"], " não foi resolvido"],
   "e10f24b8aaffb6cc": ["A conexão segura com o túnel de ", ["host"], " falhou"],
   "89afd6fd3f7e1da0": ["O túnel de ", ["host"], " recusou a conexão"],
@@ -2731,6 +2745,9 @@
     ["host"],
     ", verifique Configurações > Compartilhamento e acesso ou execute `t3 connect status`."
   ],
+  "923d1510d92f8493": "Connect this device to the internet. Velo reconnects on its own.",
+  "d87f9f4dd7cb2a47": "Wait a moment. Velo retries on its own.",
+  "d07e9f82c3830fa3": "If it keeps waiting, reload or restart Velo on this device.",
   "d8acbd125d2486c5": [
     "Em um dispositivo já conectado a ",
     ["host"],
@@ -2750,6 +2767,7 @@
     ["host"],
     "."
   ],
+  "3b34cc5b3c689c8c": ["Update Velo on ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Ative data e hora automáticas neste dispositivo e em ",
     ["host"],
@@ -2761,13 +2779,18 @@
     ["host"],
     ", abra Configurações > Compartilhamento e acesso e ative o T3 Connect."
   ],
+  "0439b244255f6d7c": "Wait a minute. Velo retries on its own.",
+  "415328111cb258cf": "Wait a few minutes. Velo retries on its own.",
   "e3f82d69d5f4af68": "Se continuar falhando, copie o diagnóstico e relate o problema.",
+  "3436e088bc21758e": ["Make sure ", ["host"], " is awake and Velo is running on it."],
   "39eb7a38b5f05efa": [
     "Uma VPN ou um exit node do Tailscale em ",
     ["host"],
     " pode bloquear o túnel (porta 7844). Desative-o ou libere o túnel."
   ],
+  "57385e09f267ef96": ["Open or restart Velo on ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Verifique se ", ["host"], " está ativo e online."],
+  "aa1016a92434f6d9": "Restart Velo on this device.",
   "a06bdd94d9a766d7": [
     "Se continuar falhando, remova ",
     ["host"],
@@ -2785,9 +2808,11 @@
     ["host"],
     "."
   ],
+  "c2849213e8033647": ["Make sure Velo is running on ", ["host"], "."],
   "908211dc25baaa25": "Tente novamente. Se continuar falhando, copie o diagnóstico.",
   "d794ec1b0592d85a": "Este dispositivo",
   "febd60fc49e52e52": ["Túnel de ", ["host"]],
+  "25dc540a2b6d32dc": ["Velo on ", ["host"]],
   "19525502f7f9d83d": "Causa",
   "142615b813f083e3": "Status HTTP",
   "5097e97ca9105f0b": "Tentativas",
@@ -2801,6 +2826,13 @@
   "1a0b465bc6ae14a6": [["host"], " não respondeu em nenhuma rota salva."],
   "f5ab5f07f6647836": ["O perfil de conexão ", ["connectionId"], " não está disponível."],
   "1b71a62f4551088c": ["A credencial de conexão ", ["connectionId"], " não está disponível."],
+  "9ab550cc2b95c856": [
+    "This address now runs a different Velo install (",
+    ["actual"],
+    ", not ",
+    ["expected"],
+    "). Remove this connection and add it again."
+  ],
   "6a7eefcdebd51956": "A credencial do ambiente é inválida.",
   "0a923bdf389555ac": "A credencial do ambiente não concede o acesso necessário.",
   "b554ce38015db36b": "O ambiente rejeitou a solicitação de autenticação.",
@@ -2822,6 +2854,7 @@
     ],
     ")."
   ],
+  "49cb290eaacdf0b0": ["Velo on ", ["host"], " was too busy to answer."],
   "8abbb805af80b2a5": "Os detalhes de pareamento são inválidos.",
   "f0d1a3ad1f6a872f": [
     "Esse endereço leva a ",
@@ -2831,6 +2864,8 @@
   "9e0bfb0117e752dd": "A URL do ambiente é inválida.",
   "78b74c9039fcde9a": "Só é possível editar ambientes bearer salvos.",
   "3aebd53b885b54da": "A credencial bearer salva não está disponível.",
+  "275e14abd24aa382": ["Update Velo on ", ["host"], " manually; it cannot update itself."],
+  "8593fcd861133dee": [["host"], " did not come back on a compatible Velo version."],
   "967e098b5f1cd486": "Disponível",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Conectando...",
@@ -2976,6 +3011,7 @@
   "95690dfe04bff138": ["O relay encontrou um erro interno (", ["reason"], ")."],
   "451052f59781a678": "O relay atingiu o tempo limite antes de concluir a solicitação (HTTP 504). Tente novamente em alguns minutos. Se continuar falhando, copie o ID de rastreamento ao relatar o problema.",
   "cd1b7f7fe4209f60": ["O relay retornou um HTTP ", ["status"], " inesperado."],
+  "eeb8c22b6d264abd": "Offline for a while, so its T3 Connect tunnel was removed. Start Velo on that computer and update it to the latest version to reconnect.",
   "2047a3b7ca77f365": "Não foi possível carregar a chave de prova DPoP do relay.",
   "9516251633488486": "A troca do token de acesso DPoP do relay atingiu o tempo limite.",
   "1860144bdea16f13": "A listagem de ambientes do relay atingiu o tempo limite.",
@@ -3375,6 +3411,8 @@
   "94e485621988ab44": ["Caminho: ", ["path"]],
   "ff56417bdb195448": ["Ambiente: ", ["environment"]],
   "d4c2ae84e841347e": ["Isto remove ", ["count"], " entradas de projeto agrupadas."],
+  "394ecadc66d53b8d": "Those threads and any archived threads are deleted from Velo. Provider sessions are kept.",
+  "20ecc8925b827990": "Any archived threads are deleted from Velo. Provider sessions are kept.",
   "bebcd316dae945d9": "Isto remove apenas as entradas do projeto, não os arquivos no disco.",
   "35dbd4fa0d95b57e": "As outras entradas deste projeto agrupado não são afetadas.",
   "0e54bead1984a4c7": "Esta ação não pode ser desfeita.",
@@ -3439,7 +3477,7 @@
     "."
   ],
   "bea831d808c58a30": "Falha ao atualizar o servidor:",
-  "c04d872b2e17c218": "Ferramentas do Velo",
+  "d0c73e6d5847fe6b": "Velo tools",
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "1f18ce565b54190e": [
     [
@@ -3633,6 +3671,7 @@
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
+  "9431b5532a72376d": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. Velo can't turn these off, so check the request and approve it if it's what you expect.",
   "1c7d050a23500052": [
     [
       "count",
@@ -5694,7 +5733,15 @@
   "b6696b946a92478c": [["name"], " (setup, ao concluir)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (ao concluir)"],
+  "7885313b2d2b8a81": [
+    "This prompt is longer than ",
+    ["maxLength"],
+    " characters, so Velo did not open it."
+  ],
+  "e3655a1a2535ec0d": "This prompt had only hidden characters, so it may be malicious. Velo did not open it.",
+  "5d28a90fd4f7bb3b": "This link names a pull request Velo cannot read.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
+  "99fe557dad01a701": "This link names a repository Velo cannot read.",
   "f6dd82054d2c8b75": [
     "Depois que você parar, ",
     ["environment"],
@@ -6169,6 +6216,7 @@
   "6d29eb163aa86dc7": ["Expira em ", ["duration"]],
   "33097b99f6ffff3b": "O arquivo não está disponível neste computador.",
   "5e082ee6394012c0": "Não foi possível arrastar o arquivo",
+  "d45a8d6a1467f000": "Version mismatch. Try syncing the client and server to the same Velo version.",
   "5a9071da109c45cb": "Esse arquivo de tema não é um JSON válido.",
   "891e0ec4c7b45484": "Tema do VS Code",
   "a7bcc4ed3e4e3383": "Esse tema do VS Code não tem a cor \"editor.background\", então não há base para criar uma paleta.",
@@ -6243,6 +6291,13 @@
   "71ef516a6e88d519": "Não foi possível carregar a chave de prova DPoP.",
   "3f9563182b529c14": "Não foi possível assinar a prova DPoP.",
   "ff1dd4ea3170126c": "Não foi possível verificar a disponibilidade do cliente do relay.",
+  "366b5674ede55e49": [
+    "Velo cannot install the relay client automatically on ",
+    ["platform"],
+    "-",
+    ["arch"],
+    "."
+  ],
   "d65253205c9f4a93": "Não foi possível confirmar a instalação do cliente do relay.",
   "4a5bb477d80642f2": "A instalação do cliente do relay foi cancelada.",
   "a5f4d16e788288fe": "Não foi possível instalar o cliente do relay.",
@@ -6556,6 +6611,7 @@
   "a3bf0c85c10be78d": "Chats paralelos não podem iniciar chats paralelos.",
   "809d0e3585ae77f9": "Threads de subagentes não podem iniciar chats paralelos.",
   "2bf8fbd744403f7e": "Os chats paralelos ainda não estão prontos. Tente novamente em instantes.",
+  "d1e1a9c67360cce7": "Update this environment's Velo server to use side chats.",
   "7ce4baaec52762dd": "Volte para a janela principal para iniciar um chat paralelo.",
   "04c97ae61f290b83": "Os chats paralelos começam após a primeira mensagem.",
   "48b6684ebd5e0190": "Disponível quando o worktree da thread estiver configurado.",
@@ -6622,6 +6678,7 @@
   "7ad1ff3a368cfe88": "Nova thread em...",
   "571ffaa4bc0b1432": "Nova thread sem projeto",
   "9a9813c9ac981d18": "Fazer a triagem de um problema",
+  "6ee6d8331e90198a": "An agent investigates a Velo problem and helps file an issue",
   "f6386ab1adfc0f0a": "Localizar na thread atual",
   "0a11016604287688": "Localizar na página do navegador",
   "1e4799a24780496c": "Copiar link do prompt",
@@ -6638,6 +6695,7 @@
   "5e80a98bcdfca4b7": "Abrir pasta do WSL",
   "62b66356b58cb841": "Abrir pull requests",
   "6e63446be265174c": "Abrir issues",
+  "9a96d1c32ad9c3bd": "Use Velo in another app (MCP)",
   "c4a57796810f295b": "Abrir workflows",
   "cb786d50180baabf": "Abrir uso",
   "43bf8f748f083289": "Focar a próxima área do workspace",
@@ -6945,6 +7003,7 @@
   "bc426d9d8f686f71": "Nenhum turno concluído ainda.",
   "2c7dd1701c1e4878": "O provedor gravou o conteúdo do arquivo sem um diff.",
   "7af7238975f15a8f": "Carregando código...",
+  "952b61052625e048": "Velo environment",
   "0b9f7b7a24d4faf3": ["Máquina, ", ["label"]],
   "6f06b922ea9c03e7": "Máquina fora deste app",
   "ad68fc61081a248e": "VM na nuvem",
@@ -7277,13 +7336,16 @@
   "809d74fd98dd8b0f": "Fazer checkout do branch de feature e continuar",
   "cfb1a85746fe42a4": "Dando estrela…",
   "567b7f461cf778d0": "Obrigado pela estrela!",
+  "375ab1b9bc57d1ae": "It really helps Velo grow.",
   "3c5be802ccc64b05": "Abrir o GitHub",
+  "1af5633d0884434b": "Enjoying Velo?",
   "99020a2649fd8ba8": "Dê uma estrela no GitHub para nos contar!",
   "0bd1b8f50cb4b363": "Dar estrela no GitHub",
   "a9c009ddc444e832": "Dispensar",
   "6df5a5badc04a75a": "Este computador está desligado",
   "ae659281075cedc6": "Nenhum computador conectado",
   "3ad17519c118edf8": "Ligue-o novamente ou conecte outro computador.",
+  "7dd4fa0bafc8111e": "Your agents run on your computer. Start Velo there first.",
   "0e2f68b7c6915c72": "Abrir Ambientes",
   "83be7aade7ff6360": "Conectado",
   "ec21b232e0eacd4a": "Entrar",
@@ -7612,6 +7674,7 @@
   "d71dae2d1974f886": ["Pressione ", ["shortcut"], " de novo para sair"],
   "95edd468c7119d8f": "Não foi possível reabrir a visualização",
   "158a785cabe10dda": "Painel do workspace",
+  "2fe889ee4a93087a": "Browser previews are only available in the Velo desktop app.",
   "0391227db64b87f9": "Os terminais só estão disponíveis a partir de uma thread de projeto.",
   "102c7f0fb471514a": "Os arquivos só estão disponíveis com um projeto aberto.",
   "f50dec606ae09c8d": "O diff só está disponível para threads do servidor em repositórios Git.",
@@ -7728,6 +7791,11 @@
   "a44c52a5872e5f6a": "Falha ao copiar o comando de atualização para a área de transferência.",
   "d301890d58e8e79d": "A API da área de transferência não está disponível ao copiar o comando de reinicialização.",
   "2bf4d5fc40e2f0fa": "Falha ao copiar o comando de reinicialização para a área de transferência.",
+  "61bbcf0c49ae62b0": [
+    "Update the Velo desktop apps on ",
+    ["servers"],
+    "? They will close and relaunch on those machines."
+  ],
   "4b615738deb70c94": "Atualizar tudo",
   "fcd997c4fbc229c5": "Comando de atualização copiado",
   "8b21f11b7c0996f8": "Comando de reinício copiado",
@@ -7746,6 +7814,11 @@
     "` usando o mesmo subcomando e as mesmas opções. Isso não atualiza um comando t3 instalado."
   ],
   "bb3c0629dd10fa7b": "Não foi possível copiar o comando de atualização",
+  "58babc5401607298": [
+    "Update the Velo desktop app that runs the ",
+    ["serverLabel"],
+    "? It will close and relaunch on that machine."
+  ],
   "791034d8f578b489": "Copiar comando de atualização",
   "e57d9acafee56822": "Copiar comando de reinício",
   "bbcecf4812943489": "Atualizar",
@@ -8459,6 +8532,9 @@
   "d8b012879dd4aea8": ["Imagem anexada, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Contexto indisponível, ", ["label"]],
   "37f1cbba3275d771": "Esta instalação usa a arquitetura correta.",
+  "a50cab89868485ea": "This Mac has Apple Silicon, but Velo is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build.",
+  "d239a3e3446abd7c": "This Mac has Apple Silicon, but Velo is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build.",
+  "84afee476bc6eef2": "This Mac has Apple Silicon, but Velo is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build.",
   "58403ab5a809153d": [
     "A atualização ",
     ["version"],
@@ -8483,6 +8559,12 @@
   "da7dbb06eb0521bc": "Atualizado",
   "1d45e88138b4a837": "Atualização pronta para baixar",
   "f44a122983fb1952": "Atualização pronta para instalar",
+  "245e24dc90aa8650": [
+    "Install update ",
+    ["version"],
+    " and restart Velo?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
+  ],
+  "401fd0fcedb41ef6": "Install update and restart Velo?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing.",
   "592fa6b64e637926": "Atualizações automáticas não estão disponíveis nesta versão.",
   "21f3082feec7a4a3": "Atualizações indisponíveis",
   "785d723afe13e35d": "Verificar atualizações",
@@ -8609,6 +8691,19 @@
     ["label"],
     ", outra máquina. Adicione-a como um ambiente próprio."
   ],
+  "757e5433eeb6b512": [
+    ["label"],
+    " runs Velo ",
+    ["serverVersion"],
+    ", but this desktop is ",
+    ["appVersion"],
+    ", and that server could not accept its pairing. Restart the T3 server on ",
+    ["label"],
+    " so it runs ",
+    ["appVersion"],
+    ", then retry."
+  ],
+  "8edf811e5e6e6049": "Cloud connections are not available in Velo. Pair this environment directly instead.",
   "1ffd2114f5398807": "A sessão do T3 Connect não está disponível.",
   "584160a2f4e6cbc8": ["Não foi possível carregar a credencial principal do desktop: ", ["cause"]],
   "a35015b99f6767d7": "Ambientes SSH só estão disponíveis no app para desktop.",
@@ -8783,6 +8878,7 @@
     ["error"],
     " Ele vai aparecer na barra lateral quando este cliente se atualizar."
   ],
+  "f0bf8a1dc85f5dc4": "Velo could not add the project.",
   "fb68ae7ea4686b5e": "Conecte o ambiente selecionado e tente novamente.",
   "12c17fc60b42a941": ["Conecte ", ["environment"], " e tente novamente."],
   "03a98c96b3759e56": [["title"], " no ambiente atual"],
@@ -8820,6 +8916,7 @@
     ["command"],
     " em um terminal naquela máquina."
   ],
+  "286a4124ca7dc031": "Velo could not open a new thread.",
   "2154e532c4f5d9e7": "Iniciando a triagem…",
   "73a5d7d37a9886ae": "Ações de thread indisponíveis",
   "26510fdbb3f18bcb": "Esta thread ainda não foi carregada.",
@@ -9049,6 +9146,7 @@
     " para alterar as configurações."
   ],
   "886648d451e3a22e": "A pré-visualização é exclusiva do desktop",
+  "3c1797b306e988b6": "Open Velo in the desktop app to use the in-app preview.",
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -9207,6 +9305,16 @@
   ],
   "c54cc9c75db9dc58": "Aprove apenas um login que você acabou de iniciar.",
   "e9f4b93c4ec30453": "Código de login",
+  "cc60e377786c8073": [
+    "Get one from Use Velo in another app (MCP), Settings → Sharing & access, or",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "t3 auth pairing create"
+    },
+    " on this machine."
+  ],
   "49e3cf16b3ac3e5f": "Acesso",
   "9699d255b374e215": "O que ele pode fazer",
   "86f5769278f5fa4d": "Além da leitura, ele pode iniciar, enviar mensagens e parar threads, e nenhuma delas pode rodar com mais do que o modo que você escolher.",
@@ -9948,14 +10056,16 @@
       "v": "v"
     }
   ],
-  "724206d8b81b0055": ["Turn off ", ["server"], " for agents in Velo"],
+  "75bf7eb1b388d5cc": ["Turn off ", ["server"], " for agents in Velo"],
   "247271111f0b1553": ["Entrar em ", ["server"]],
   "44217ed844aab32e": ["Não pedir novamente para entrar em ", ["server"]],
   "7833bb766b06f6d4": "Não perguntar novamente",
   "34866ffe6c166212": "Desativar",
   "f43fa890850a3e27": "Desativado",
   "6e033e6754f40bdd": "Ativar",
+  "35e2dab791e7a7a8": "Servers from your agents' own configs. Adding one copies it to Velo without changing their files.",
   "03266c0790a8be16": ["Você entrou em ", ["server"]],
+  "462782df64aefedc": [["server"], " needs a sign-in in Velo"],
   "40444c5493b45927": "O agente precisa deste login para usar o servidor. Você vai concluí-lo no seu navegador.",
   "8aecbd38f1facf71": "Aprove o acesso no navegador. Depois ele abre uma página que pode não carregar: copie o endereço dessa página e cole aqui.",
   "2281dc87b05d4a4c": "Iniciando o login…",
@@ -10249,10 +10359,13 @@
   "0a390286be34ef82": "Salvando",
   "aa48b4d278b7fae5": "Editando no editor de mensagens",
   "49414ffb9aed57ab": "Remover da fila",
+  "0f7c9322a22bbc07": "Sent by Velo",
   "ded43a280aed9f20": "Abrir thread",
   "7635dd64bbbe10ec": "Abrir automação",
   "6f0e108a57a89d78": "Pull requests indisponíveis",
+  "7d6814cc15745c77": "Update this environment's Velo server to browse pull requests.",
   "9d4dd7d1d3c2c1bf": "Issues indisponíveis",
+  "13435c2c0d0cb8b1": "Update this environment's Velo server to browse issues.",
   "d11234c744676a1e": ["Mostrar ", ["label"]],
   "993dcd04611f9571": "Salvar com segurança",
   "c4e024a0269050de": ["Excluir o chat paralelo \"", ["title"], "\"?"],
@@ -10788,6 +10901,7 @@
   "7ac4455553fe632a": "Continuar",
   "dbdefddd97dbdbac": "Mover thread",
   "2eb5dc55455e0d27": "(resposta vazia)",
+  "c09742e248d62e8e": "Velo",
   "afe99176d9110617": "Criar fork a partir desta resposta",
   "11fc20f20336b19a": "Responder a esta resposta",
   "f6958f38dc87c712": "Criar fork a partir desta resposta",
@@ -10990,6 +11104,7 @@
   "75cdbffdefbbae3a": "Modo Ultrafast ativado",
   "79c3a186139f8c86": "Modo Fast ativado",
   "a772b49a38a3db40": "O que deu errado?",
+  "a0d39e2d6ec0864a": "The agent reads Velo's logs and source here, and asks before it applies a fix or posts anything.",
   "b29e1856c4aab31f": "Esta máquina",
   "275a97b4af3c6482": "Copiar comando para um terminal",
   "e7588632064e0364": "Copiado",
@@ -11547,6 +11662,7 @@
   "491887c4084c9d9a": "Não foi possível desconectar o servidor",
   "edf6969e56e3b571": "Falha ao desconectar.",
   "bc57fdef2cf44507": ["Servidor ", ["environment"]],
+  "017f664310f66525": "server",
   "d64269d2c1506700": "Oculta as threads deste servidor. Ative-o novamente em Ambientes.",
   "b06850d51cab5711": [["environment"], " está aguardando para aprovar este dispositivo"],
   "a6528cf818473317": [["environment"], " está se reconectando"],
@@ -11659,6 +11775,19 @@
   "be40f211fbbc30c2": "Falha no pedido de verificação SSH.",
   "525b4957642458df": "Este pedido de verificação SSH expirou. Tente conectar novamente.",
   "f76ea65218a25f9f": "Verificação SSH necessária",
+  "d2b68208fb1f2133": [
+    "Enter the password or verification code required by",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". Velo passes your response to the local SSH process and keeps it in memory to reuse for this host. Velo does not write it to disk."
+  ],
   "1c26f62937f27d39": "Chaves SSH podem substituir uma senha, mas seu servidor ainda pode exigir um código de verificação.",
   "542ef10ed251b050": "O comando de dobrar atingiu o tempo limite.",
   "f3e4e502366e1243": "Não foi possível mudar a posição da dobra.",
@@ -12063,6 +12192,7 @@
   "b0e67819483ba238": "Falha ao copiar a menção",
   "95acc5776c80a51d": "Abra um chat deste projeto e tente novamente.",
   "da538f16f19de0d3": "Carregando…",
+  "b998addf21dc3711": "Update Velo",
   "4a60f865b23293c1": ["Pesquisar arquivos de ", ["projectName"]],
   "2a318dcf1e4415f9": [["error"], " Clique para tentar novamente."],
   "2610f6db57c5e312": ["Arquivos de ", ["projectName"]],
@@ -12570,6 +12700,7 @@
   "e97ae06dbdd1bb66": "Acesso",
   "11940688ec3a7047": "Conectar",
   "f5ccb1b5c018dcf4": "Conecte-se a um ambiente primeiro.",
+  "d7a47268aadbe90e": "Remote MCP setup is not available in Velo.",
   "3086b6040d9dca6a": "O que o app pode fazer?",
   "b3ef59c48894e675": ["O que ", ["app"], " pode fazer?"],
   "d3be0244005cb3ff": "Executa comandos e edita arquivos sem perguntar",
@@ -12593,6 +12724,7 @@
     ". Cada app ainda precisa da sua aprovação."
   ],
   "0433d09e488ada99": ["Conecte-se a ", ["environment"], " primeiro."],
+  "d78984630bc4c36c": ["Update Velo on ", ["environment"]],
   "77270e69fabec88c": ["Este dispositivo precisa da permissão Ver relay em ", ["environment"], "."],
   "a9698336bd4db2c3": ["Correção: ", ["fix"]],
   "36416b5a3acb3ea3": ["Ativar o T3 Connect em ", ["environment"]],
@@ -12634,6 +12766,14 @@
   "9ec433045537acfc": "Verificar novamente",
   "88f60e3d23ebcdd8": "Verificando o T3 Connect…",
   "5492129175e04f8d": "Sua conta do T3 Connect está sem túneis.",
+  "0886bb8e40f49b9c": [
+    "Restart Velo on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "82b53d699f86a160": "Qual app?",
   "9df5ffc1581d2291": "Outro…",
   "075d29f5f2849178": "Apps que exigem um client ID próprio não conseguem se conectar.",
@@ -12721,6 +12861,7 @@
   "4c55f95d7bf70897": "Não foi possível ler as configurações",
   "a88b5d1676f9a308": "Ainda conectando",
   "a57764994115b134": "Não foi possível carregar suas configurações salvas.",
+  "3a630cb59b4ca997": "Velo could not confirm this workspace.",
   "cc423ba542c74378": "Recarregar",
   "148cf2b3cf1dc68a": "A API da área de transferência não está disponível ao copiar o código de login.",
   "462408c0af7ee994": "Não foi possível copiar o código de login para a área de transferência.",
@@ -12931,6 +13072,14 @@
   "41c978af6006ea19": "Mais agentes no ACP Registry",
   "2e2db5059c528f47": "Navegar",
   "53d6f3510e1d2505": "Traga seus projetos",
+  "b66e94eca907b4e2": [
+    "Velo can read your ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " session history to find the folders you worked in, and their git remotes."
+  ],
   "f38cfff76578bff1": "Encontrar meus projetos",
   "1c90379ba4454864": "Mostrar também minhas estatísticas de uso desses agentes, o que pode ler o login deles para verificar limites",
   "2b05cda909713662": [
@@ -13046,6 +13195,7 @@
   ],
   "ea8745cfdf25286d": "Limpar cookies",
   "2f7b5572591cd41e": "Limpar cache",
+  "4846be29c121217a": "Preview is only available in the Velo desktop app.",
   "4c3c081c81a78125": "Pareie este cliente novamente com acesso à pré-visualização para controlar as pré-visualizações no navegador.",
   "62b5ae473fdf126c": ["Remover ", ["url"], " do histórico"],
   "88520f583bd9918c": "Ocultar detalhes",
@@ -13114,6 +13264,7 @@
   "b0a1af4e89b4e8f3": "Não foi possível capturar o elemento escolhido",
   "41ac21fdaa637d6d": "A anotação foi mantida sem a captura de tela.",
   "9549a160004549ab": "A página não carregou. Escolher elementos fica indisponível até a página renderizar",
+  "76da2c9da9ea93ac": "This tab is open in the Velo desktop app.",
   "f106196e1bc1a00a": "Não foi possível destacar a pré-visualização",
   "0e3e43dd1a4b9723": "Pré-visualização flutuante do navegador",
   "8e68e7854bab1b9f": "Fechar a pré-visualização destacada",
@@ -13144,14 +13295,34 @@
   "38227f5b6b4c543f": "Abrir este prompt",
   "167cf684e9d85641": "Ele abre como rascunho. Nada roda até você pressionar Enviar.",
   "7c0f0bd5e505a698": "Abrir esta thread",
+  "e66c88ee4df5ac3f": "It opens in Velo if you're connected to the machine it runs on.",
   "cbc73ea0c2e9b6cb": "Abre uma das suas threads.",
   "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Repositório ", ["repository"]],
   "cd186c9e57ca07aa": ["Modelo ", ["model"]],
+  "de3ca0e18400dd30": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Velo removed ",
+          ["count"],
+          " hidden character. Read the prompt before you send it."
+        ],
+        "other": [
+          "Velo removed ",
+          ["count"],
+          " hidden characters. Read the prompt before you send it."
+        ]
+      }
+    ]
+  ],
   "0dbc4480080a386e": "Abrir no app",
   "60abb7032bfcfda5": "Abrir no app para desktop",
   "74da45ffb53c3ab1": "Este prompt tinha caracteres ocultos e pode ser malicioso",
   "2053d7c11214c657": "Continuar aqui",
+  "a93258ce6e66827c": "Get Velo",
   "d2e48075c05360e5": "Lembrar minha escolha",
   "f3498c9e655a4498": [
     "O link pediu ",
@@ -13166,6 +13337,7 @@
     " não oferece aqui, então o modelo padrão dele será usado."
   ],
   "4b20f4873b1cf837": "Nenhuma das suas máquinas pode iniciar uma thread sem projeto agora.",
+  "190d9079e2830211": "This machine cannot clone from a link. Update Velo on it, or clone the repository from the command palette.",
   "d15324f768b3e25e": "O clone começou, mas o projeto não apareceu.",
   "59be9c259fa76f57": ["Clonando ", ["repository"]],
   "1fe57bd1a1dcff23": "Abra este link de novo quando o clone terminar.",
@@ -14848,6 +15020,7 @@
   "a29603c0eaad2794": "Pesquise pull requests ou label:bug",
   "15ee8bc75c1646fe": "Selecione um pull request primeiro",
   "73b5306b70c02abc": "Carregando os pull requests…",
+  "bdb325494c603211": "Update your Velo servers to browse pull requests.",
   "afacf4f25b6a2a2a": [["error"], " Mostrando os últimos pull requests carregados."],
   "0dbb6316a2cd3f42": "Atualizando os pull requests",
   "46980a32845968e2": "Carregando mais",
@@ -15650,6 +15823,8 @@
   "cd5e05a529847cb4": "Não foi possível abrir as Configurações do Sistema. Tente Permitir novamente.",
   "47fc369e9a4a7dd4": "Acesso Total ao Disco",
   "a7d90441942c4c42": ["Ler os cookies do ", ["browser"], " para esta importação."],
+  "5e29573c234c13f8": "Access is still required. Quit and reopen Velo if you just allowed it, then retry the import.",
+  "efd7fb805ee92d65": "If access doesn't update after you allow it, quit and reopen Velo, then retry the import.",
   "e4955b221bd7c8ed": "Você atingiu o limite de perfis. Escolha um perfil existente para importar.",
   "85ad4f28189b521f": "De",
   "d61bde17529b8cf1": "Para",
@@ -15726,6 +15901,22 @@
     " está aberto, então os cookies dele ainda não podem ser lidos. Feche-o e continue."
   ],
   "33e46d95a6e43975": "Já fechei",
+  "d1605ea13a02a8b0": [
+    "Let Velo read ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "’s cookies"
+  ],
+  "c99f21ec880693df": [
+    "To import cookies from ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", Velo needs Full Disk Access. Turn it on in System Settings, then come back to finish the import. You can revoke it again once the import is done."
+  ],
   "defcbc970d66a405": [
     "Importar do ",
     {
@@ -15775,6 +15966,7 @@
   "23c1cb8450787fa4": "Preparando as alterações…",
   "e5303c69b96c06dc": "Revisar alterações",
   "c2ab637b0bf64772": "Conectando ao seu desktop…",
+  "22c2bb668a5844b4": "Restart Velo to finish connecting your shortcut.",
   "85474a0da7454f91": "Use o arquivo de configuração de atalhos do seu desktop. Um --config personalizado ou NIRI_CONFIG pode mudar o local dele.",
   "b62fb1454a000d47": "Use o arquivo de configuração de atalhos do seu desktop. No Omarchy, use seu próprio arquivo de bindings, não os padrões dele.",
   "1fea9b88e86bfcea": ["Backup: ", ["path"]],
@@ -15788,8 +15980,10 @@
   "256a718904049152": "Atalho",
   "8e69f303e7e62311": "Pressione seu atalho. Esc cancela.",
   "8ab8ef3dc5c9ccbe": "Só estas alterações serão salvas. Vamos manter um backup.",
+  "80bb5cdcffdd172f": "Allow Velo to read your desktop settings. You'll review any changes here before saving.",
   "0f3ce8b38a3b806f": "Solução de problemas",
   "b472a7b2482b54bf": "Arquivo de configuração",
+  "1d63152f8c875f28": "Velo also reads any files included by this file.",
   "527020f2ae8b43af": [
     "Vinculado a ",
     {
@@ -15802,6 +15996,14 @@
   "e1fcc4b74faaae02": "Remover atalho…",
   "efa55bbb1d3aa45e": "Revisar alterações",
   "3e02b74615e20d82": "Configuração manual",
+  "5afaeee77ea01a07": [
+    "Turn capture off in Velo to stop it. Remove the shortcut from ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to free up the keys."
+  ],
   "4bf700ad94c0c486": "Já adicionei o atalho",
   "cfbbe439fd61d6dd": "Conta do ChatGPT a conectar",
   "b0f535667fb1e651": "Reconectar o ChatGPT",
@@ -15810,6 +16012,7 @@
   "647aa17e2ff223b1": "Remover conexão",
   "182883a609f139c2": "Continuar com o ChatGPT",
   "6b9b6ebc5d641bc1": "Seu plano do ChatGPT está conectado",
+  "d9330ccfb712dd19": "Eligible usage in Velo uses your ChatGPT plan. Manage your shared usage and any credit settings in ChatGPT.",
   "9fab133b45263f32": [
     {
       "i": 1,
@@ -15824,6 +16027,12 @@
   "e2965944edd98775": "Não foi possível instalar o t3",
   "53d25c6a8148e181": "Não foi possível remover o t3",
   "c5e4d388ae5d901d": "Não foi possível adicionar o t3 ao PATH",
+  "a91dfbe71275acce": [
+    "Another t3 at ",
+    ["path"],
+    " runs first in a new terminal. Remove it to use Velo's."
+  ],
+  "4d6b1db8c007491d": "Run Velo's CLI as `t3` from any terminal.",
   "497204e7b2dfae2d": ["Instalado em ", ["path"], ". Abra um novo terminal para usá-lo."],
   "08a21c563e58a6e1": [
     "Instalado em ",
@@ -15933,6 +16142,8 @@
   "2d911c334e9f2a0d": "Verificando o Codex.",
   "cbbe7293960a5d6f": ["Usando o Codex instalado · v", ["version"], "."],
   "ce84e0c74d921247": "Usando o Codex instalado.",
+  "8b0aab3b1d05ca48": "Managed by Velo.",
+  "67fd93350e332262": "Velo downloads and manages Codex for you.",
   "66f98835467ce801": "Concluindo o login...",
   "222f13f4adfb81ed": ["Continue como ", ["email"], " na OpenAI."],
   "ba40572040ee5f0f": "Conclua o login no seu navegador.",
@@ -15953,6 +16164,7 @@
   "06356117a40f80ea": "Reconectar conta",
   "564d9e9e3de4ea8d": "Não foi possível ler o status da configuração do Codex. Reconecte e tente novamente.",
   "9a12ec418f919ea5": "Caminho do binário",
+  "192d9643f5c77e58": "Selected by Velo.",
   "5154ad8f04662671": "Caminho do binário do Codex",
   "3dade534f028d632": "Não foi possível ler o caminho do runtime",
   "9fe8ab688d5a67b8": "Caminho do CODEX_HOME",
@@ -15974,6 +16186,7 @@
     },
     "."
   ],
+  "78ae5bec8c62b981": "If sign-in doesn't return to Velo, paste the URL from the final localhost page.",
   "90f46dbf8782cfde": "Conectar",
   "2c2103f711ffceb5": "Tente entrar pelo navegador",
   "f2400365e53495c3": "Outras formas de conectar",
@@ -16118,6 +16331,7 @@
   "4b3ae2362abf9fda": "Backend do WSL",
   "40054beb65cb31c5": "(padrão)",
   "d239ed7c6e542da6": "Só WSL",
+  "539234fb4688c8d6": "Run only the WSL backend. Velo restarts when this changes.",
   "ba3bf51fa2a6ae22": "Executar só o WSL",
   "6a8d63ab52d247dd": "Usa o Tailscale Serve para expor este backend por uma URL HTTPS do MagicDNS.",
   "98d6a6eacdf5ff2b": "Ativar o Tailscale HTTPS",
@@ -16129,6 +16343,7 @@
   ],
   "366db3049be070cc": "Exposto em todas as interfaces.",
   "e296d3b314d1ec4c": "Limitado a esta máquina.",
+  "f29de0527cb41d7d": "Connected to the Velo background service. Manage sharing with mtalk up --lan.",
   "792ac45bbfe850bd": "Esta conexão não pode ver nem alterar a exposição na rede.",
   "95fdc73f6ac30759": "O acesso remoto já está configurado. Altere a exposição na rede onde o servidor é iniciado.",
   "a85d67300d52c648": "Só esta máquina pode se conectar. Reinicie com um host que não seja loopback para o pareamento remoto.",
@@ -16144,6 +16359,8 @@
   "a353886ba6693ab7": "Clientes autorizados",
   "320abbac2c297ca3": "Ativar o acesso à rede?",
   "e3f8e8aa11137a18": "Desativar o acesso à rede?",
+  "ea1dd322d98b0c15": "Let your other devices connect to Velo over the network. Pair devices to give them access. Velo will restart.",
+  "a6dcba4bc4beeb2e": "Devices connected over your local network will disconnect. Existing Tailscale HTTPS tunnels keep working. Velo will restart.",
   "cbe80eca0e698d0a": "Reiniciar e ativar",
   "2628614d596fcd69": "Reiniciar e desativar",
   "a2d5eb6f5a1d67ea": "Desativar o WSL e voltar para o Windows?",
@@ -16152,7 +16369,12 @@
   "25514bc3306419ab": "Iniciar o backend do WSL",
   "05274816cd0b8669": "Executar só o backend do WSL?",
   "c3e67c8230a47a12": "Reativar o backend do Windows?",
+  "0fd36cdb81d10e11": "Velo will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.",
+  "7fea416e2e27e21f": "The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in Velo until you re-enable WSL.",
+  "d505e8dcca35d002": "Velo will restart the WSL backend on the new distro. Sessions still running on the current distro will be interrupted.",
   "bf5ef5a44a36a059": "Executar o backend do WSL junto com o do Windows ou parar o backend do Windows e usar só o WSL? Você pode mudar isso depois nas Configurações.",
+  "01cfbcc32c856fd7": "Velo will restart and start only the WSL backend. Your Windows-side projects won't be accessible until you turn this off again.",
+  "76f1e23115415f90": "Velo will restart and bring the Windows backend back up alongside WSL.",
   "033c5775e5fb5b00": "Usar só o WSL",
   "c920939b5c6dd8af": "Executar os dois backends",
   "81c78109f4ae0e38": "Mudar para o Windows",
@@ -16182,8 +16404,10 @@
   "5efa21c55ba2ac54": "Esta conexão pode criar links de acesso, mas não pode ver os clientes autorizados.",
   "40335d08877bc746": "Aplicando…",
   "84fc63fcbcce915e": "Desativar o Tailscale HTTPS?",
+  "9b628c43e5720424": "Velo will restart the local backend without Tailscale Serve.",
   "336b538d6e55ed78": "Reiniciando…",
   "cd7ad8d91a063d09": "Configurar o Tailscale HTTPS?",
+  "45dea1404c39c8e4": "Velo will restart the local backend with Tailscale Serve enabled and ask Tailscale to proxy HTTPS traffic to this backend.",
   "2a0148ea9068a814": "Porta HTTPS",
   "7f4f2ba57d3d1c76": "Informe uma porta de 1 a 65535.",
   "82af9c66caf2f40c": "Endpoint HTTPS",
@@ -16215,7 +16439,9 @@
   "60edca873aeab5aa": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico. Execute o comando em cada máquina para recuperá-lo. Isso reinicia o serviço em segundo plano. Feche o app desktop antes se ele hospedar o ambiente.",
   "63e94f9165c2d8be": [["amount"], " em ", ["environment"]],
   "5e566004b35a229c": ["Recuperando ", ["amount"], " em ", ["environment"]],
+  "9b03cc3138c6c923": ["Velo there restarts and is back in about ", ["minutes"], " min."],
   "891e6a0042a5823d": ["Não foi possível recuperar espaço em ", ["environment"]],
+  "a0f898a8168c8a3b": ["Restarts Velo there. It will be offline for about ", ["minutes"], " min."],
   "127d03b4d22e1c7e": ["A última tentativa falhou: ", ["reason"]],
   "2b083cdcf213ce2f": "Recuperar",
   "32441d85d8403ba4": "Copiar comando",
@@ -16231,6 +16457,19 @@
       "v": "v"
     },
     "?"
+  ],
+  "52bcac159c48f036": [
+    "Velo on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " stops, rebuilds its database, and starts again. It will be offline for about ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " min. Running agents stop when it restarts."
   ],
   "c56b618d212bf018": "Reiniciar e recuperar",
   "2f712bd044f73b7d": "Verificando ambientes…",
@@ -16815,6 +17054,9 @@
   "82af8a0e0d14fc69": "URL de pesquisa personalizada",
   "31d7676b713825e4": "Use %s onde entram os termos de pesquisa.",
   "a34a786b38317a5a": "Informe uma URL http ou https que contenha %s. Até lá, as pesquisas usam o DuckDuckGo.",
+  "884aa2d8958a6e2c": "Clicking a pull request link opens it in Velo. Turn off to open pull request links like any other link, on your git host.",
+  "fbe0a9de30c6b643": "Reset open pull requests in Velo to default",
+  "18ef45bd58e3fce8": "Open pull requests in Velo",
   "62017ef7b25bf4cd": "Configurações de dispositivo não salvas em todos os ambientes",
   "1fa14cc049b3d8bc": ["Não foi possível atualizar ", ["environments"], "."],
   "b54d5742ca89d371": "Atualizar",
@@ -17038,6 +17280,7 @@
   "0d1271defa812dae": "Abrir keybindings.json",
   "ba861fd9cbf4595e": "Conecte um ambiente para alterar os atalhos de teclado.",
   "d2579ef5c9a5da83": "Esta conexão pode ver os atalhos de teclado, mas não alterá-los.",
+  "7a9ecab35eb6c06d": "Velo does not recognize this condition yet. It can still be saved, but it may not match unless the runtime provides it.",
   "be1f3ea0fa490562": "O atalho correspondente mais recente vence quando as duas condições se aplicam.",
   "bc73d7a0c9ccc021": "Corrija a expressão acima para continuar editando visualmente.",
   "7189314b73d9fe61": "Não atribuído",
@@ -17060,6 +17303,7 @@
   "76d55f86413808ad": "Fundo com a cor do grupo",
   "0fe6e693462795bc": "beta grupo threads tom cor fundo destaque barra lateral tint colour background",
   "8d64869059ad6f90": "Links de convidado",
+  "026b5d679538f9a5": "Run multi-step workflows from files in the workflows folder of this server's Velo home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.",
   "1c1929d5704758d3": "Ambientes vinculados",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "Quantas execuções ignoradas cada workflow mantém no histórico. Execuções ignoradas mais antigas são excluídas; execuções que fizeram algo são sempre mantidas.",
@@ -17069,8 +17313,10 @@
   "8c876bf61f962449": "Mostra uma próxima mensagem prevista no editor vazio após um turno, nos provedores que oferecem suporte. Tab a usa na web e no desktop, Espaço no celular. Cada uma é uma requisição extra em cache no seu plano. Threads abertas podem precisar ser reiniciadas para aplicar uma mudança.",
   "ab8c13ed56c1c28b": "Sugerir próximo prompt",
   "bfe8496c33b2169d": "Compactação em segundo plano",
+  "1ca312df9e72c47f": "Agents reach HTTP MCP servers through Velo, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
   "889c35cc22f62748": "Gateway MCP",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
+  "f5d42b5cebebb4a5": "On a Mac, clone new worktrees from a checkout cached in the Velo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "eaa192350a5a77de": "Checkout rápido de worktree",
   "c883c4e2a030429c": "As máquinas selecionadas usam modos diferentes de feedback dos agentes.",
   "81db114dcfa23e26": "Feedback dos agentes",
@@ -17083,6 +17329,24 @@
       "c": "Compartilhamento"
     },
     ". Desativar encerra todos os links de convidado."
+  ],
+  "2fe7076c7094e4f2": [
+    "Let the Device panel lease simulators and emulators from your own",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Simlock"
+    },
+    " ",
+    "pool, added in",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Devices"
+    },
+    ". An alpha that may change or break. Velo never installs Simlock."
   ],
   "3836976622328d61": "O que os agentes daqui podem fazer lá",
   "b20c269e7ad96f42": "Um agente nunca recebe lá mais acesso do que o próprio modo dele aqui. Abaixo do acesso total, ele só pode alterar threads iniciadas por este vínculo, não as threads, projetos ou configurações daquela máquina.",
@@ -17169,6 +17433,7 @@
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
   "6ae265d3fb660da8": "Não foi possível carregar os ambientes vinculados",
   "0b6c86f601844b68": "Nenhum ambiente vinculado",
+  "468785ab96e58f98": "Link another machine running Velo, such as a VPS, so agents here can launch and drive threads there.",
   "193ef0f7d070bed2": [["via"], " não conseguiu obter um código de pareamento de ", ["target"]],
   "bd3cdefd7c725f7f": "Informe o endereço e um código de pareamento dessa máquina.",
   "0e731b3862330fb5": "Não foi possível vincular o ambiente",
@@ -17215,19 +17480,25 @@
   "0437f14dc850d81d": ["Preferência de carga de ", ["environment"]],
   "a49a651079f9664d": "Novas threads em projetos compartilhados começam na máquina com mais CPU e memória livres, ponderado pela preferência de cada máquina.",
   "eee9cceb562f819c": "Não foi possível alterar esta configuração.",
+  "a4add0e8a79af58f": "Run agents on this computer. Turn off to use Velo only with remote environments.",
   "6dae9abc78e31699": "Desativado. Os agentes só rodam em ambientes remotos.",
   "c876a52d35e9bda6": "Ambiente local",
   "98f22d2462790e6b": "Desativar o ambiente local?",
   "b0923967c1b81c03": "Ativar o ambiente local?",
+  "fe123c5147a1da5f": "Velo will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
+  "12a11f411bf092fd": "Velo will restart and start running a server on this computer again.",
   "ad4c0dc7cb149010": "Reiniciar e desativar",
   "6cf55bab5d92fa90": "Reiniciar e ativar",
   "46d479d1b152442f": [["server"], " salvo"],
   "d4a54e392cc7b9aa": [["server"], " adicionado"],
   "f59c4eab59b5c8dd": "Adicionar um servidor MCP",
   "d3262164682ff1f5": ["Editar ", ["server"]],
+  "02fed6b51c8ce387": ["Add ", ["server"], " to Velo"],
+  "a7cea177a0b6c034": "How Velo reaches it",
   "b9c4c7d3dfe7987e": "Registro do cliente",
   "e97d4e7821636f8b": "Salvo. Digite para substituir.",
   "29dd981bf838aad1": "Só se o cliente tiver um",
+  "79427d87948ec2ed": ["Velo doesn't keep these settings: ", ["settings"], "."],
   "be21b2f58d2e4c60": "Nome do cabeçalho",
   "1894118c5ac15892": "Nome da variável",
   "3bcdb4aa83c99ebf": "Valor",
@@ -17235,6 +17506,7 @@
   "9d81377ebcc1ad8c": ["Valor de ", ["name"]],
   "305dbd9eab931373": "Remover cabeçalho",
   "a8f1086a51ee475d": "Remover variável",
+  "a1b11b294081ea39": "Every agent gets it from Velo. The agent's own config stays as it is.",
   "c6441dec648218e1": "Todo agente deste ambiente o recebe.",
   "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Argumentos, um por linha",
@@ -17254,12 +17526,15 @@
   "8bc4b2121710b2ea": "Registro do cliente",
   "5f35cdb6701a255d": "Automático",
   "503855211a14e0ae": "Manual",
+  "4f14a8f36bcfefe8": "Use a client you registered with the server, for servers such as Google's that don't let Velo register one.",
+  "60dc2e6d0c0fb2fe": "Velo registers a client itself when the server signs in with OAuth and allows it.",
   "43c1f0f9ff920a00": "ID do cliente",
   "c684ff9c409fc8c0": "Segredo do cliente",
   "2645be659a9140fb": "Emissor, se não for o do servidor",
   "7cdd2d273988c65d": "Endpoint de token, se não estiver no endereço do emissor",
   "ef9d2fa913e924e7": "Este servidor MCP não existe mais.",
   "27b44316eab62b46": "Adicionar servidor",
+  "78c00bb76da4baa4": "Velo already has a server with this name.",
   "d5ae1220fef464ca": "Use letras minúsculas, dígitos, - e _, começando com uma letra.",
   "b8f689eb90bde889": "Digite o comando que inicia o servidor.",
   "5997d8db800cf069": "Digite a URL do servidor.",
@@ -17441,6 +17716,8 @@
   "6d08f0285e2bbf34": "Adicionar pasta",
   "b7820a37d8ff1918": "Os repositórios dentro desta pasta fazem parte do projeto assim que estão lá. Adicione uma pasta para trazer um de outro lugar.",
   "111a44209dc6e701": "Remover",
+  "d562dd8090326e4a": "On iPhone: open Velo → Add environment → tap Sign in with GitHub → Connect all Macs.",
+  "9ae86a85b6cd2d23": "Lost or stolen Mac? Remove it here or from your phone, then revoke the Velo GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "daafb41c2b3c066f": "No arquivo de workspace",
   "2c5c798252f91fdc": "Adicionar",
   "7e4d1ce9725c2327": "Rastreie um repositório ou uma pasta em qualquer lugar da máquina deste projeto.",
@@ -17588,6 +17865,20 @@
   "50c877d9fa8db3ec": "Copiar link de login",
   "663df6ba60de573b": "Abrir documentação",
   "78a1a02732fc74e8": "Sair",
+  "f0d16134f0775896": [
+    "Uses your private",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "repository as your personal fleet directory, with zero Velo servers or accounts."
+  ],
   "cc3ba9e67fbfaf2b": [
     "Digite o código",
     " ",
@@ -17757,6 +18048,7 @@
   "49c842ce00271970": "Caminho do binário da CLI do Kiro.",
   "8c50f508a32ef536": "Caminho do binário do Muse Code neste ambiente. Entre com muse login nesse host.",
   "55c5e772a15a272b": "Caminho do binário do OpenCode.",
+  "638c55de398eb4da": "Leave blank to let Velo spawn the server when needed.",
   "85ed7d87f9d82e97": "Armazenado separadamente no host.",
   "05100e67460b0231": "Caminho do binário do agente de código Pi.",
   "0cd1d572e8d4d0de": "Argumentos de CLI adicionais passados ao pi --mode rpc no início da sessão.",
@@ -17805,6 +18097,7 @@
   "e466d65f3252de93": ["Não foi possível atualizar o ", ["provider"]],
   "f3d22b20bb1626fd": "Não foi possível iniciar o comando de atualização do provedor.",
   "bf8dc75bfb03ff52": "Não foi possível atualizar a instância do provedor",
+  "81966a384369b3dd": "This environment does not support this setting. Update Velo on it.",
   "169deb753849aaea": ["Remover a instância do provedor ", ["provider"], "?"],
   "c7cbf68c5346e288": "Não foi possível excluir a instância do provedor",
   "e2b388715f77b641": "Provedor excluído, mas os arquivos gerenciados permanecem",
@@ -17879,6 +18172,7 @@
   "e91d7f236678f00d": ["Roteamento de pull requests de ", ["environment"]],
   "ae4761ddc038b102": "As máquinas em que você confia aqui podem ler dados de PRs pelo acesso ao controle de versão umas das outras. Ative nas duas máquinas. \"Ler e agir\" pode usar permissões mais amplas que as da máquina dona delas. Isso vale só para este dispositivo.",
   "add9fe899cdbb545": "Conecte-se a este ambiente para renomeá-lo.",
+  "0a8fb68896190f3b": "Update Velo on this environment to rename it.",
   "d9b307729a2ddeaf": "Nome da máquina",
   "7a5b4572ef7aeae7": "Renomear ambiente",
   "5316e9d9a5da0eb9": [["value"], "s"],
@@ -18121,6 +18415,7 @@
   "62af7bbbac72b205": "O T3 Connect está ativado. A acessibilidade ainda não foi verificada.",
   "fecead165d17a845": "O T3 Connect está dessincronizado. Este ambiente está vinculado só para publicar a atividade dos agentes, então outros dispositivos não podem se conectar. Ative o T3 Connect para corrigir.",
   "96c9afd98d0a44c0": "Este ambiente foi removido do T3 Connect. Execute `t3 connect link` no host para vinculá-lo novamente.",
+  "6e9c24c5fa50d3c1": "Run `t3 connect link` on the host, then restart Velo there.",
   "6e2e0ba1e1976ebf": "Entre para enviar a atividade às notificações móveis e às Live Activities.",
   "ca17332d83eb1bd3": "Envia a atividade às notificações móveis e às Live Activities sem o T3 Connect.",
   "d7034d415686736e": "Publicar a atividade dos agentes nos clientes móveis",
@@ -18248,6 +18543,7 @@
   "4f24fa4f183c947d": "Intervalo inválido",
   "20ff7cde5d7004c3": "Informe um intervalo de pelo menos um minuto.",
   "5e234c337a1af33b": "\"Uma vez\" não está disponível aqui",
+  "daf410c36aa1f8a1": "This environment runs an older Velo. Update it to schedule a one-time task, or pick another schedule.",
   "99799e968e7056d2": "O caminho do checkout é obrigatório",
   "cab08d42617e77cc": "Informe o caminho do checkout em que executar.",
   "e9cb2528597b7ea5": "Não foi possível salvar a tarefa agendada",
@@ -18394,6 +18690,14 @@
   "64f4418aeb64d5dc": "Adicione uma conta do 1Password e escolha-a como origem de uma variável de provedor.",
   "89f807b5e63060fe": "Alternar visibilidade da conta",
   "c65abbd37077ac5b": ["Provedor sem suporte (", ["kind"], ")"],
+  "44adafa8f51b0bb6": [
+    "Update Velo on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to manage its secret providers."
+  ],
   "13d4f258e93f1dc1": "Conecte um ambiente para gerenciar os provedores de segredos de onde as variáveis de provedor dele leem.",
   "88466f5a03be2419": "Configuração do ambiente inteiro. Selecione um ambiente para alterá-la.",
   "086f5a6d6476d383": [
@@ -18706,6 +19010,7 @@
   "537b13fd9a0e132a": "Retoma as threads automaticamente quando os limites de uso delas forem redefinidos. Você pode cancelar a retomada automática em cada thread.",
   "a2311e0445c5d648": "Adia as threads até os limites de uso delas serem redefinidos. Ative a retomada automática para continuar o agente após a redefinição.",
   "5a5e2c44e425ed1e": "Automatically switch top-level threads to the next available model from another provider when a provider is overloaded or hits a usage limit.",
+  "3170826a75329ec5": "Automatically retry provider overloads during the hours below. The retry continues on this server while Velo is closed.",
   "c3f360650bc87130": "Concluir automaticamente",
   "228fbe1ed8abbc08": "Conclui uma thread quando o pull request dela é mesclado. Pull requests fechados continuam sendo concluídos automaticamente.",
   "044afcb0ca6a65e0": "Redefinir a conclusão automática no merge para o padrão",
@@ -18739,11 +19044,14 @@
   ],
   "f21837892a7c1322": "Veja seus agentes, importe projetos e configure seu celular.",
   "4caaafb5bd6e5556": "Jurídico",
+  "268f8af9b73d5abf": "Velo sends no telemetry. Read about privacy in the project README.",
   "839480a750be0623": ["Como tratamos seus dados. ", ["telemetryOff"]],
+  "37c45c83c1f934f3": "Notices for dependencies, assets, and optional tools used by Velo.",
   "e39a57514be028e9": "Revisar",
   "7c0512387c3a42ea": "Estável",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Mais recente",
+  "6325ee5dab04b3c8": "While you’re using Velo, show alerts when another thread finishes, fails, or needs input or approval.",
   "83ca942c7163904f": "Combina repositórios correspondentes entre ambientes.",
   "609da998ca13521e": "Ordem dos projetos no seletor da barra lateral e na paleta de comandos.",
   "b4c541137a76b351": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da caixa de entrada quando precisam de você. A barra lateral sem graça do Labs não tem seção Trabalhando.",
@@ -19100,6 +19408,7 @@
   "7c4ba57761477cff": "Não foi possível permitir a captura de texto do app",
   "f39eb68f8fe1edc6": "Não foi possível verificar este atalho.",
   "33de3826e1268c6a": "Pressione seu atalho. Esc cancela.",
+  "419ad501213efb66": ["Velo already uses this for \"", ["command"], "\"."],
   "eb34ce091b425e55": "Verificando atalho…",
   "8babdbdd84de9c84": "Pronto para salvar.",
   "3f6cbae9912730a2": "Tente um atalho como Ctrl+Shift+2.",
@@ -19138,6 +19447,7 @@
   "2d192f49e02b8859": "Acesso",
   "17c269657b2c23a1": "Atalho",
   "1815b62081d354ef": "Instalar a extensão",
+  "b882fe56f9d17dcc": "The Velo GNOME extension lets you capture other windows and bring them into your draft. Sign out once after installing.",
   "08a52827eb121ee5": "Extensão instalada",
   "82803d4b15897dd5": "Salve seu trabalho e depois saia e entre novamente na sessão. Sua configuração estará esperando aqui.",
   "7fa9827113b721e0": "Atualizar a extensão",
@@ -19145,11 +19455,13 @@
   "c0b46f14d6e28750": "Permitir extensões do GNOME",
   "18d968335ebca0e2": "Abra o GNOME Extensions, ative as extensões e verifique novamente.",
   "9f3f07294dea7d56": "Ativar a extensão",
+  "d8cdd42acefe36ca": "Enable Velo SnapShots to start capturing windows.",
   "a89203266254bb69": "A captura está pronta",
   "f9e09253d998c3a3": "Agora, escolha seu atalho.",
   "76a265aaea458a65": "A captura automática não está disponível",
   "a34017c7bb90d72b": "Use Tirar snapshot na paleta de comandos para escolher uma janela.",
   "9368ba432b822921": "Não foi possível configurar a extensão",
+  "865d4f9ee695a908": "Check Velo SnapShots in GNOME Extensions, then try again.",
   "b330a212b79494e3": "Vamos tentar de novo",
   "b2ade4e31e35e148": "Não foi possível verificar os snapshots. Tente novamente para continuar.",
   "40ad1b4baf743921": "Verificar acesso à captura",
@@ -19158,6 +19470,7 @@
   "0cc7fef8947a1735": "Tente reinstalar o assistente de captura e verifique novamente.",
   "09b4a36d585552d2": "Atualizar o assistente de captura",
   "b360e6afc4560223": "Permitir snapshots",
+  "2f6c82df947c751b": "Velo's capture helper lets you capture other apps and return to your draft. It's included with Velo.",
   "1c17416799e52ded": "Escolher uma janela a cada vez",
   "83c414f0c86928ae": "Seu desktop não suporta captura automática. Em vez disso, você escolherá a janela a capturar.",
   "f23678ed61f02362": "Seu desktop pode pedir permissão na primeira captura.",
@@ -19188,6 +19501,7 @@
   "065d4e8c98bf7fd1": "Reinstalar assistente",
   "96f626130ea0ccc5": "A captura precisa de atenção. Volte para verificar o acesso.",
   "435b1ca4e061c17d": "Não foi possível concluir esta etapa. Tente novamente ou veja Avançado para obter ajuda.",
+  "2df998e06d57b17d": "Included with Velo. No download needed.",
   "e67452f247cc5272": "Desativar extensão",
   "199401965e68b97b": "Remover assistente de captura",
   "1da20f6040c60f86": [
@@ -19627,6 +19941,7 @@
   "768b9a26068535b1": "Arquivos rastreados editados",
   "f21adafe634a68ee": "Merge commit",
   "80efb3b748eec039": [["counts"], " em todas as máquinas"],
+  "3ec84e02e096bd16": "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the Velo home folder.",
   "d8db23c37e3b4683": "Redefinir o local dos worktrees para o padrão",
   "06488e13efb35ebc": "Local dos worktrees",
   "95e2dbc011342486": ["Diminuir ", ["label"]],
@@ -20020,6 +20335,7 @@
   "2d5c2ae988aab0e2": "Esse arquivo de tema é inválido.",
   "e0dba26c06830eb7": "Escolher arquivos",
   "7a0519cb192a9918": "Lendo…",
+  "54c77c078ccbaa51": "Drop Velo or VS Code .json files",
   "d9b33fc9ec6e71e5": "Adicionar um tema",
   "bd980445dcea2bc1": "ou importe um arquivo",
   "00980f2deaad3a4c": "JSON do tema",
@@ -20157,10 +20473,10 @@
   "7f29049c25857579": ["Você saiu de ", ["server"]],
   "50c4ca8304c74866": ["Não foi possível remover ", ["server"]],
   "e63d54d19bfab6c5": [["server"], " removido"],
-  "08eea412097c2f43": ["Remove ", ["server"], " from Velo"],
+  "ca5369cecbc789f3": ["Remove ", ["server"], " from Velo"],
   "3945df5ce3096fc9": ["Sair de ", ["server"]],
   "ca1bdac0c5379462": ["Verificar ", ["server"], " de novo"],
-  "be405894106c35d9": ["Turn ", ["server"], " back on for agents in Velo"],
+  "95e62683cf800ad9": ["Turn ", ["server"], " back on for agents in Velo"],
   "68175de4e6df4d1d": ["Remover ", ["server"], "?"],
   "88159ef0732ea254": [
     [
@@ -20176,9 +20492,14 @@
   "30a9a76e5bc07697": ["Falha ao iniciar em ", ["provider"]],
   "ed16b7112186fcee": "Encontrados nos seus agentes",
   "ac0e43322ffe0fa7": "Mostrar servidores de",
+  "557a8c99123a5090": "Already in Velo.",
+  "ff7a4d643eac7205": "Uses SSE, which Velo doesn't support.",
   "62f675cebd956a18": "Desativado",
+  "ef172bd528f330cc": "Turned off in settings. Velo still holds its sign-in.",
   "0462bb0803bc46c8": "Local",
+  "a7fbad6e91ed6c54": "Runs on this machine. Velo still holds its sign-in.",
   "4fb23f60717d69d3": "HTTP simples",
+  "f93d1e87ad2509d7": "Plain HTTP to another machine; Velo won't send it a sign-in. Velo still holds its sign-in.",
   "eb18941d08cbd941": "Inacessível",
   "56f2dbd498ad43c7": "Não foi possível acessá-lo para verificar se pede login.",
   "6e26e63dc5feafca": "Usa cabeçalhos",
@@ -20186,6 +20507,7 @@
   "599789f783e8fee1": "Sem login",
   "9eac33b5dfe37339": "Não precisa de login. Todo agente o recebe.",
   "df44fd2648fe2216": "Roda nesta máquina; os agentes o iniciam por conta própria.",
+  "3ec436785649361d": "Plain HTTP to another machine; Velo won't send it a sign-in.",
   "87f474254f5564fe": "Desativado nas configurações.",
   "d7bf7c4fdd617190": "Verificando seus servidores MCP…",
   "0b5843cf39b250c2": "Não foi possível verificar seus servidores MCP",
@@ -20201,8 +20523,9 @@
   "1513719fec2eab1c": "Conectado",
   "09699211838572a5": "Precisa de login",
   "4cfc9c05b5b568d7": "Outros servidores",
-  "ef5810a183613235": "Agents in Velo will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.",
-  "3dcb58d484334b26": "Velo signs out unless another configuration uses this sign-in.",
+  "0f165a875d82d735": "Agents in Velo will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.",
+  "84001fd3fa289497": "Velo signs out unless another configuration uses this sign-in.",
+  "d68956d7889fd200": "Agents stop getting it from Velo.",
   "ce3e67b64d87bb9c": "Saindo…",
   "7d15dc75ec276b91": "Lendo as configurações dos seus agentes…",
   "14f96c8b70800339": "Não foi possível ler as configurações dos seus agentes",
@@ -20211,7 +20534,9 @@
   "3a47c1420ef44a91": "Todos os agentes",
   "e9f4c03a60bb16e0": "Origem",
   "1c5d25b5c3efcf91": "Transporte SSE",
+  "2bdfd1a4b59e0a41": "Added",
   "3b7f35692d960ae2": "Não suportado",
+  "a49d13b784c21bb5": "Add",
   "885c3f0f158e54e3": "Monoespaçada do sistema",
   "fcb3d30a4941a9ff": "Redefinir a fonte da interface para o padrão",
   "cd06083d34011f56": "Tudo fora dos blocos de código e do terminal.",
@@ -20254,6 +20579,7 @@
   ],
   "203b0c7de6b8a59b": ["Mudar para ", ["label"], "?"],
   "b12bea69716ccd10": "As atualizações deste app estão desativadas aqui, então reinstale-o você mesmo para mudar.",
+  "3b7e598cacc68c43": "If Velo does not reopen after it restarts, open it again.",
   "af1ffbe630449b72": ["Mudar para ", ["label"]],
   "3f2a49a89d19f97d": [
     "Mudar para ",
@@ -20525,6 +20851,7 @@
   "d0e96f3fe761fab8": "Endpoint de API personalizado",
   "8666717172688da8": "Verificando o status do provedor",
   "e855a298a345f695": "Aguardando o servidor informar os detalhes de instalação e autenticação.",
+  "85b0a2e209c04172": "This provider is installed but disabled for new sessions in Velo.",
   "0e32cc7d63961210": "Não encontrado",
   "f07b905ec4f8c3cb": "CLI não detectado no PATH.",
   "08edaeb8f59af541": ["Não autenticado · ", ["method"]],
@@ -20577,7 +20904,7 @@
   "12036a935185b94f": "Conecte um ambiente para salvar esta configuração.",
   "a13bf104e9658b64": "Conecte os checkouts selecionados ou atualize os ambientes deles para redefinir esta substituição.",
   "ccbf9b85953438d9": "Conecte os ambientes para redefinir estas substituições.",
-  "c9135c906073fd34": "This setting no longer exists in the Velo version this environment runs.",
+  "9dfa227aee842cc8": "This setting no longer exists in the Velo version this environment runs.",
   "bb07d11abf370eed": "Detalhes da política de segundo plano",
   "0a8e9faa011e7f80": ["Redefinir ", ["title"], " para o padrão"],
   "c0b6755ebd063022": "Redefinir a substituição para o padrão",
@@ -20889,6 +21216,7 @@
   "5d79960ab601b701": "Escolher atalho",
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
+  "49843041da720807": "Velo home",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -20906,6 +21234,7 @@
   "559c03ba240f117f": "O servidor deste computador ainda não está conectado",
   "4f9941ad8ed5c541": "Tente novamente quando ele se conectar.",
   "9a31dcf7a4717ebd": ["Não foi possível adicionar \"", ["name"], "\""],
+  "11cb6b5207d6c10c": "Velo could not read the folder's path.",
   "975137f883225ea8": "Só pastas podem ser adicionadas como projetos",
   "b1334089f58d4000": "Solte arquivos em uma thread para anexá-los.",
   "ba96aa0a018ba351": "Solte pastas para adicionar projetos",
@@ -20922,6 +21251,10 @@
   "20de429f218cecde": [["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
+  "671a2323ec6d7894": [
+    ["free"],
+    " left where Velo keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
+  ],
   "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
   "a6932d527b6e3772": "O trabalho espera por leituras e gravações no disco a maior parte do tempo, então os agentes ficam lentos.",
   "3bcac46e6636e88c": [
@@ -21102,7 +21435,7 @@
   "f2b9f0ec0a0cdd88": "Não foi possível iniciar o download da atualização",
   "090e7070ddac5217": "Verificando atualizações…",
   "8c7ca771b5379228": "Não foi possível atualizar tudo",
-  "6781d832d0617ed8": ["Update Velo to ", ["version"], " manually on this machine."],
+  "2538484ba3083ec3": ["Update Velo to ", ["version"], " manually on this machine."],
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "27800417c1db21cd": "Notas da versão da atualização",
   "9dd53d8800e2c835": "Build Intel no Apple Silicon",
@@ -21219,9 +21552,11 @@
       }
     }
   ],
+  "c6e5f7b0a78953bd": "Velo",
   "3d9a2f6b9c114039": "Provedores",
   "f4baf8deafbb227d": "Ignorado",
   "f938bb483eb3d189": "reinicia por último",
+  "05f5bcc3b7a677c1": "update Velo on that machine",
   "4a537961b4c9ed6d": "não conectado",
   "b65827a0bb2842d9": "precisa de atualização manual",
   "034c3b83bc55849a": ["no canal ", ["channel"]],
@@ -21493,6 +21828,13 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Não voltou após ", ["minutes"], " minutos"],
   "2d7f09fb99b5c4a9": "A atualização não foi aplicada",
+  "c7ce2c85eeea2336": [
+    "Velo is still on ",
+    ["current"],
+    ". Install ",
+    ["version"],
+    " again from the update button."
+  ],
   "9e415f0ae5ad30e1": "Atualização do provedor interrompida",
   "aed147971ae54e39": "Falha ao copiar",
   "6f1987ad33d55517": ["Saturação e brilho de ", ["label"]],
@@ -21519,11 +21861,13 @@
   "e7bc1ae8c3cc7ad1": [["step"], ", etapa ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", etapa ", ["number"]],
   "8d802467f2a7f93b": "Mostrar o uso dos agentes?",
+  "9f6505740bc10893": "Velo reads these from each agent, system-wide. Pick which agents to allow.",
   "d0eb90f0a42166b7": "Não permitir",
   "c23c1f8ee3808edb": "Permitir",
   "bdce0ad68690fdc1": "Lê o histórico de sessões e o login para associar os limites à sua conta e consultar na Anthropic seus créditos de redefinição.",
   "693a46777fff9c2c": "Lê o banco de dados de uso e a chave do Go para consultar na OpenCode seus limites do Go.",
   "642b2fc0473884a4": "Lê o histórico de conversas e o login para consultar no Google seus limites.",
+  "221e0466db1a36dd": "Asks Grok Build for your account's usage, using the API key you gave Velo.",
   "dd05e52097323d6a": "Lê o histórico de sessões.",
   "7c9ec5cf59c9dbda": "Acima do ritmo: consumindo mais rápido do que a janela passa",
   "5c8b7faca2aff2b3": "No ritmo da janela",
@@ -21594,7 +21938,7 @@
       "v": "v"
     }
   ],
-  "7feab3b8d832372b": "Velo cannot show limits for ChatGPT connections. View your usage in ChatGPT, or use a Codex CLI subscription login to see limits here.",
+  "a1173bc1fcf0eed9": "Velo cannot show limits for ChatGPT connections. View your usage in ChatGPT, or use a Codex CLI subscription login to see limits here.",
   "d57eef71f53204b9": "Custo",
   "794c799ae95f95cd": "Sem preço",
   "f22f04439026c7a9": "Tokens",
@@ -22241,6 +22585,7 @@
   "16f1a3f1b6ae2035": "Esta thread não existe mais.",
   "4963c6955bddfb92": "Carregando a thread…",
   "11dd359b78813cb2": "Trilha de navegação de workflows",
+  "be9f71d814d174be": "Environment",
   "1cc2901cea59419c": "Como mostrar workflows",
   "5a91caa9e89d9378": "Definições",
   "97c2f81dfd3f97c7": "Os workflows estão desativados",
@@ -22273,6 +22618,7 @@
   "eeb1387135b7fac1": "Tempo esgotado aguardando a sessão autenticada após a inicialização.",
   "aee0d3fc14ca731a": "Informe um token de pareamento para continuar.",
   "819c3ca502415a0b": "O ambiente local está desativado.",
+  "1586f6716e6808f4": "Ask Velo",
   "79183ccad52902e4": "Entrada do terminal",
   "44d5235a44eca3e1": "Histórico de rolagem do terminal",
   "b10c32722fb81062": ["Slide ", ["number"]],
@@ -22456,8 +22802,12 @@
   "b71568956ab7ff02": ["Fixar ", ["label"]],
   "4b3c32488aeb6888": ["A sessão deste dispositivo em ", ["host"], " expirou"],
   "4f999b756625e3c9": ["O acesso deste dispositivo a ", ["host"], " foi revogado"],
+  "436c0eefea714b72": ["Velo on ", ["host"], " did not receive this device's sign-in"],
   "96b19540d3b0d48b": "O T3 Connect rejeitou a prova de login deste dispositivo",
+  "315db2ac48b38484": ["Velo on ", ["host"], " rejected this device's sign-in proof"],
   "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
+  "efc321b4f3344488": ["Velo on ", ["host"], " did not accept this device"],
+  "a2eb4983cd1a40e2": ["Velo on ", ["host"], " did not answer"],
   "f121312ffb55e385": [
     "A sessão deste dispositivo em ",
     ["host"],
@@ -22509,11 +22859,17 @@
     ["host"],
     " que conceda as permissões necessárias."
   ],
+  "071af87843fa11a3": [
+    "Velo on ",
+    ["host"],
+    " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
+  ],
   "57b997ea239b01eb": "O ambiente não recebeu credenciais para esta solicitação.",
   "4e35f20768655e8d": "A sessão do ambiente expirou.",
   "3db2fe8775c0c11c": "A sessão do ambiente foi revogada.",
   "dfed99393c514126": "Esta sessão do ambiente expirou. Atualize a página ou pareie este dispositivo novamente.",
   "e86e515f1ecc08b7": "Esta sessão do ambiente foi revogada. Pareie este dispositivo novamente para restaurar o acesso.",
+  "63db6d3e1aa00cd8": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen Velo.",
   "34bb5bc6948a02bf": [
     "Não foi possível carregar a atividade ",
     [
@@ -22660,6 +23016,7 @@
   "a7ed9f047a895afc": "Pular blocos de código ao ler",
   "c4bc14284dfb850e": "Prévia",
   "327315889483ee44": "Reproduz uma amostra curta com o provedor de voz selecionado.",
+  "08d56f61c406e186": "This is Velo. Your agent’s response is ready to read aloud.",
   "95be9183d2878d55": "Parar prévia",
   "92d17671e6a4dff8": "Reproduzir prévia",
   "3b7e02db063aee0c": [
@@ -22697,6 +23054,7 @@
   "1ed563e1ec14a8ef": "Pareie este endereço para que ele continue funcionando sem o T3 Connect. O host lista este dispositivo em Compartilhamento e acesso.",
   "621b9cb6cfa5b290": "Parear diretamente",
   "4d46008614db6682": "Conecte-se a este ambiente pelo T3 Connect antes de parear diretamente.",
+  "1e0d281ed33547d8": "Update Velo on this environment to pair directly.",
   "392aee0f679754d8": "Você saiu do T3 Connect durante o pareamento.",
   "7277ba8fdbec9bf4": "pareado diretamente",
   "cae9a2562d292fb2": "Removido quando você sai do T3 Connect ou troca de conta.",
@@ -22824,8 +23182,8 @@
   "36f90da0385c22bf": ["Conectando a ", ["target"], "…"],
   "a225a064cdcfc41a": [["target"], " ainda não aprovou este dispositivo."],
   "9a0dec0467a9d35e": ["Não foi possível conectar a ", ["target"], "."],
-  "830609da99ee67f4": [["target"], " is not online in Velo."],
-  "9c8293b1148f029a": "Start Velo there, then reconnect to link without a pairing code.",
+  "5761d17571e2cbfc": [["target"], " is not online in Velo."],
+  "aae9391148f45543": "Start Velo there, then reconnect to link without a pairing code.",
   "fa895ba7c209a3e5": [
     "Sua sessão em ",
     {
@@ -22850,6 +23208,7 @@
   "aefb74928bd5de6a": "Concluir",
   "4412f47232ce48f8": "Transferir",
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
+  "13540218591f694b": [["count"], " unread"],
   "41c31c6ea26aba37": "Organizar",
   "cdba86ce40c29852": "Transferir",
   "1957ad8996a70911": [
@@ -22980,24 +23339,8 @@
       }
     ]
   ],
-  "cc17a2a2649a715e": ["Perguntar ao Velo em ", ["machine"]],
   "5a8acf252639e375": "Parar simulador ocioso",
-  "fa244f73a10bc521": "O acesso ainda é necessário. Se você acabou de permitir, feche e reabra o Velo e tente importar novamente.",
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
-  "31b9919ca71f3b3b": [
-    "Informe a senha ou o código de verificação exigido por",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    ". O Velo repassa sua resposta ao processo SSH local e a mantém na memória para reutilizar com este host. O Velo não a grava no disco."
-  ],
-  "5e0ad8c1c9657813": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o Velo.",
   "8541ee7487bb5c9c": ["solicitado ", ["age"]],
   "3a16e63273d7d383": "Projetos",
   "55734b64a986c11e": "Synced via fleet config repo",
@@ -23007,7 +23350,6 @@
   "dc397d668cd2af42": "Reinício mais próximo",
   "7b00a33b128fa34d": [["label"], ": ", ["used"], "% usado, ", ["left"], "% restante"],
   "1642687e3e11a1b4": "Procurando hubs…",
-  "6ec08fc41d6bc29d": "Seus agentes rodam no seu computador. Inicie o Velo nele primeiro.",
   "1ba1efcf8735fb92": [
     "Ficou um vínculo de ",
     ["source"],
@@ -23020,7 +23362,6 @@
   "70403e6595fa2855": "Adicionar conta Claude",
   "d876e63eacd00598": "Restaura o projeto arquivado",
   "7346c1481c1a5bfb": "Mostrar valores completos",
-  "3c2ffee80c8faae7": "O Velo também lê os arquivos incluídos por este arquivo.",
   "db63e2b90bb2849f": "Pouco espaço em disco",
   "e78a4ea2cff413f5": [
     "Update to ",
@@ -23031,30 +23372,9 @@
   ],
   "ce9c5dad1600714e": "Não foi possível salvar a fonte. Verifique o endereço, a chave e as permissões.",
   "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
-  "52ba8023f9efbf20": "Vincule outra máquina que rode o Velo, como uma VPS, para que os agentes daqui possam iniciar e conduzir threads lá.",
-  "b68937536e9a123b": [
-    "Uses your private",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "repository as your personal fleet directory, with zero Velo servers or accounts."
-  ],
   "4495541457033308": "Usar o login do agy deste Mac",
   "59b9abb6d469c1a4": "Parear em Configurações → Ambientes",
-  "d67f55d30bf3aca1": "A configuração de MCP remoto não está disponível no Velo.",
   "c9993ad5531a0129": "Sync local Git projects or add a repository above.",
-  "71dd44c8299978ed": [
-    "Pouco espaço em disco · ",
-    ["free"],
-    " livres onde o Velo mantém seus dados e worktrees."
-  ],
   "aee41b01f98f5640": "Livre",
   "dd0d13afb0d894f2": [["label"], " redefinido às ", ["time"], ", sem leitura desde então"],
   "7a61816c50d6bddc": "O download e a preparação não terminaram em 30 minutos; a atualização pode ainda estar em andamento.",
@@ -23066,18 +23386,14 @@
     " threads locais atualizadas. Os outros Macs sincronizam quando o host de pesquisa estiver conectado."
   ],
   "8cc3033d38703de5": "Apenas a flag opcional 'i' é suportada em padrões /regex/.",
-  "68a0d13bbdf3abd6": "Está gostando do Velo?",
   "b17deb8eb1c52783": "Outros Macs, ferramentas e arquivados",
-  "19403f21a5fe0c78": "Este ambiente roda uma versão antiga do Velo. Atualize-o para agendar uma tarefa única ou escolha outro agendamento.",
   "797f0b2de6252df8": "E/S de disco travada",
   "c9fb0f938044ac99": ["Could not remove ", ["label"]],
   "a212b0c45a2dee7a": "Não foi possível salvar. Cancele, atualize e tente de novo.",
   "7b7f5494eba68934": "Use fleet",
   "0fe550aeda8063da": "Remover da frota",
   "e659e8b5452e8b40": "Escolher outra pasta…",
-  "e5c2b6235b302ff8": "Usar o Velo em outro app (MCP)",
   "24ff6e2760fd26d8": "Sync",
-  "f8d22aefa7627018": "Atualize o servidor do Velo deste ambiente para navegar pelos pull requests.",
   "e03440a26752d7a1": "Desativar conta?",
   "5158186d9a45bf8c": ["Tentar após ", ["time"]],
   "066217798e6896ad": "Agente",
@@ -23110,11 +23426,6 @@
   "a00020804c977c5b": "Gerenciar contas",
   "1fe8a39b16df20f8": "Prioridade e recursos",
   "cff5a7f7d13ccb4d": "Adicione um hub do CLIProxyAPI para gerenciar contas neste Mac.",
-  "5bf1a96faf0228df": [
-    ["organization"],
-    " gerencia as atualizações do Velo. Só é possível instalar versões estáveis."
-  ],
-  "2e1ecd142fba2473": "Conectado ao serviço em segundo plano do Velo. Gerencie o compartilhamento com mtalk up --lan.",
   "db188581fe1e48eb": [
     "Macs em repouso estão espelhados desde ",
     ["since"],
@@ -23140,9 +23451,7 @@
   "97da374696a1e070": ["Não conectado aqui · sincronizado ", ["syncedAgo"]],
   "d46302eae0e76514": "Estável",
   "6d67eab33f77bd0e": ["Mensagem na fila que move esta conversa para ", ["machine"]],
-  "aa7acd79d6f60a93": ["O Velo em ", ["host"], " estava ocupado demais para responder."],
   "dbf0faeddd3e689b": "Ainda não há limites. Entre em um provedor compatível no Mac selecionado, permita o acesso aos dados de uso quando solicitado e atualize. Alguns planos só mostram os limites no site do provedor.",
-  "95f89e4aa8d2986b": "Adicionado",
   "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
   "712c3bfc26feaee1": [
     "Espelhado em ",
@@ -23165,31 +23474,10 @@
   "6f2c1a9b83a45c41": "Não foi possível carregar as configurações da frota.",
   "ecea0195303bda42": "Testando…",
   "b6d9696d5f155d10": "Endpoint do provedor",
-  "7a6d8583ef46648e": [
-    "Permite que o painel Dispositivo reserve simuladores e emuladores do seu próprio pool",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Simlock"
-    },
-    ",",
-    " ",
-    "adicionado em",
-    " ",
-    {
-      "t": "Link",
-      "i": 2,
-      "c": "Dispositivos"
-    },
-    ". Recurso alfa que pode mudar ou quebrar. O Velo nunca instala o Simlock."
-  ],
   "e0252ce3f9d8228e": "Waiting for first pass",
-  "723a5d1775e4f13d": "O Velo vai reiniciar o backend local sem o Tailscale Serve.",
   "730a15668681ebb5": "Restaura o projeto arquivado ao enviar",
   "b447d6cc43e835b5": "Ativada",
   "cd4e99bc6799e17b": ["Contas · ", ["hub"]],
-  "1f5fa175bcdd9128": "Os agentes também registram por conta própria os problemas que encontram no Velo, como uma ferramenta que falhou.",
   "fcd56eda29ef3caa": "Not available on this Mac",
   "3d2db4ea760e5e8f": ["Differs from fleet (", ["diff"], "). Resolve in the banner above."],
   "b85c33dfd34782d4": "Differs from fleet. Resolve in the banner above.",
@@ -23204,18 +23492,10 @@
   "935f9af15ac9f79d": "Recursos e status",
   "8d5708ef07a132ab": "Acesso remoto com Cloudflare Tunnel",
   "51356117c7ecc633": "Editar Macs",
-  "2b8c433d84bc2d84": [
-    "Quase sem espaço em disco · ",
-    ["free"],
-    " livres onde o Velo mantém seus dados e worktrees."
-  ],
   "b456b4545e1f2e10": "Revert this thread to the app default",
-  "b5c98c89d1c5de5e": ["Abra ou reinicie o Velo em ", ["host"], "."],
   "6aaca7fc1d00da69": "Não foi possível desfazer a alteração",
-  "d4c62f243ca184b8": "Execute `t3 connect link` no host e depois reinicie o Velo lá.",
   "c363e2b0d865dea1": "Atualizações concluídas",
   "a5278f023c9e64c6": "E/S de disco elevada",
-  "e5291e69df854174": "O backend do WSL vai parar. As threads e os projetos abertos no WSL ficam seguros dentro da distro, mas ficam indisponíveis no Velo até você reativar o WSL.",
   "76f3a5f8c66572c5": ["Gerenciar ", ["hub"]],
   "0989fa8a7306545b": "Add tier",
   "88d23ed0f02e0ea1": "Macs da sua frota",
@@ -23242,7 +23522,6 @@
     ["environment"],
     ", in its Settings → Sharing & access or with `mtalk auth pairing create`, and enter it here."
   ],
-  "3fd7bfe21c3a7668": "Alertas do sistema quando uma thread termina, falha ou precisa de uma resposta ou aprovação. Vale para este dispositivo enquanto o Velo está aberto.",
   "eccf9338a7d7c1cb": "provider busy overload retry overnight hours",
   "5b7851c25acdca4e": "This Mac",
   "d26e745366030e58": "Active agent turns are running.",
@@ -23261,10 +23540,8 @@
   "b9ddd1c3d4b99b7a": ["Registered ", ["repository"]],
   "8911a19e1aae434d": "Re-check",
   "0b660b4c9402a2cf": "Nenhum revisor solicitado",
-  "9d25e949b29cc42b": [["organization"], " gerencia as atualizações do Velo."],
   "6cd96f5df77bdddd": "abaixo do ritmo",
   "a7bd3fd9cd31f9eb": [["provider"], " terminal"],
-  "3b0aa8afab0087be": ["O Velo nessa máquina reinicia e volta em cerca de ", ["minutes"], " min."],
   "3adbd99b57008446": [["who"], " pediu alterações"],
   "145da0d85dadaf68": [
     {
@@ -23297,7 +23574,6 @@
       }
     }
   ],
-  "4a907e18515facc7": "Este Mac tem Apple Silicon, mas o Velo ainda está rodando a versão Intel pelo Rosetta. Baixe a atualização disponível para mudar para a versão nativa para Apple Silicon.",
   "b0f38030dd99aa29": [
     [
       "count",
@@ -23310,7 +23586,6 @@
   ],
   "f715ad55960db17d": "Depois de desfazer",
   "478d50438e548ee1": "Reduzir a prioridade das contas Claude em (% usado)",
-  "799ec0bab0fb2700": "Versões incompatíveis. Tente sincronizar o cliente e o servidor na mesma versão do Velo.",
   "6b72592b70158770": "Verificar recursos",
   "cf9990d66f9f32b4": [
     "O host de uso ",
@@ -23340,26 +23615,22 @@
   "c41fb93eabebcdac": "não definido",
   "0e9f5b9020066b13": "Connect with Cloudflare",
   "1f11836b94dee327": "Adicionar repositório",
-  "d16a902dd40555d4": "Redefinir \"Abrir pull requests no Velo\" para o padrão",
-  "1e571a98deeb2c50": "Os dispositivos conectados pela sua rede local serão desconectados. Os túneis Tailscale HTTPS existentes continuam funcionando. O Velo será reiniciado.",
   "0b96bf612968d405": "vincula as duas máquinas com acesso total",
   "9de56438b790ea40": "Configurações do provedor",
-  "f4161f1a7b2e9e60": "HTTP sem criptografia para outra máquina; o Velo não envia login para ele. O Velo ainda mantém o login.",
   "d0b056c21b4ea659": "Alterações feitas por um chat de configurações ou pela CLI do mtalk aparecem aqui por 30 dias, com Desfazer.",
-  "228adcc9f9e0bf5c": "O Velo vai reiniciar o backend do WSL na nova distro. As sessões ainda em execução na distro atual serão interrompidas.",
+  "30ebb3319d6d9c05": ["Ask Velo on ", ["machine"]],
+  "10c136b255a17ba7": "Ask Velo: new Settings chat",
+  "6245e0aec5514264": "Your Velo App",
   "485f3c4ea11dc75a": "Ocioso",
   "4ab1a127afeba0f9": "Gerencie as contas que este hub usa para solicitações.",
   "9e116fcf78caf6e2": [["who"], " pediu alterações ", ["age"]],
-  "06294c14cccfe010": "Pasta onde os novos worktrees são criados, em qualquer unidade, como D:\\worktrees ou ~/worktrees. Os worktrees existentes ficam onde estão. Deixe vazio para usar a pasta Velo home.",
   "76849f77dcd74b79": "Antes",
-  "09d0f306c55489a7": "O Velo lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
   "bceae7e76740f60e": "Deixe vazio para usar \"~/mTalk/\" ao adicionar ou clonar projetos automaticamente.",
   "86a99c2fdac34df7": "Gerenciar",
   "2ee95e7151103ce5": "Usar o horário local do servidor. A opção manual “Tentar novamente agora” continua disponível fora desta janela.",
   "521592ea8af7f6c9": "Configuração da frota",
   "98fb0d473ffd2e97": "Falha ao atualizar",
   "3ce7d56cd4d83618": "não foi possível verificar atualizações",
-  "600ecc3bd68e45e5": "O Velo vai reiniciar sem executar um servidor neste computador. Agentes e terminais em execução aqui vão parar, e outros dispositivos não poderão mais se conectar a este computador. Seus projetos, histórico e ambientes remotos não são afetados.",
   "a469283885449906": "Aguardando a renovação da cota",
   "7745d7534083823d": "Ex.",
   "141127b15fdec915": "Hubs locais",
@@ -23369,7 +23640,6 @@
     "."
   ],
   "182f7913fb8c951c": ["Executar em: ", ["machine"]],
-  "354704e793e6f54c": ["O Velo em ", ["host"], " não recebeu o login deste dispositivo"],
   "0fa25e574de9eca6": "Verificar as portas 8318 e 8317 com os arquivos de chave padrão deste Mac acessíveis apenas ao proprietário.",
   "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
   "8f241a04b4d76b4d": "Presente · offline, último estado conhecido",
@@ -23386,9 +23656,7 @@
       }
     ]
   ],
-  "56cf6879010fdbbf": "Executa só o backend do WSL. O Velo reinicia quando isto muda.",
   "3bccd13defab6f9a": "Nenhum hub encontrado neste Mac",
-  "b1202a3bdf1d67ea": "Perguntar ao Velo: novo chat de configurações",
   "2a49fbde54ffd103": ["Clonando ", ["repo"], " em ", ["machine"], "…"],
   "51136777c0ac6fb1": ["Adicionada ", ["time"]],
   "18daec31dd02f689": [
@@ -23406,7 +23674,6 @@
     " pausou as verificações (bloqueado, na bateria ou ocioso)"
   ],
   "1f2b932725379ad1": ["Nova revisão: ", ["who"]],
-  "e01e3e0aca14c468": "Início do Velo",
   "b4c59b031d777d27": "Fontes de uso",
   "73b73a6abc31a288": "Ler de um arquivo neste Mac",
   "57392b44a3f3b0ae": "Expressão regular inválida.",
@@ -23423,7 +23690,6 @@
   "0f956bf7194daa2f": "Open in right panel (Cmd-click for main view)",
   "f89f73566c048dff": "Pod",
   "0924fa6199f56100": "No member threads yet",
-  "00308b8067e5c76e": "O Velo será reiniciado e vai iniciar só o backend do WSL. Seus projetos do lado do Windows ficarão inacessíveis até você desativar isso.",
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
   "f58914e2f6530ec9": [
     "Signed in as @",
@@ -23445,7 +23711,6 @@
     "repo yet."
   ],
   "c08a4ca87eefacd1": "This Mac's short name",
-  "e747dd80b0dd4898": "Atualizar Velo",
   "8f6fd04403e245a3": "Limite do índice (MB)",
   "e7c3bac31e4dd263": "Waiting for approval… this advances automatically.",
   "7366c4a07c3db8dd": "Follow fleet for all",
@@ -23464,41 +23729,18 @@
   "ea0fce4126ac6931": ["Gerenciado pelo mTalk · v", ["version"], "."],
   "2afdea08d28e3291": "Frota indisponível. Atualize a página para tentar de novo.",
   "a9d0cb0155a0e008": "Selecione um Mac para gerenciar a limpeza dos simuladores.",
-  "686a08e1f640c131": "Abra o Velo no app para desktop para usar a pré-visualização no app.",
-  "129d51996d16d3a1": "Execute o CLI do Velo como `t3` em qualquer terminal.",
   "fef001af6be403b4": ["Este app não tem permissão para mover conversas em ", ["machine"], "."],
   "ccc8bcafa5a08c36": "Parar após",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "b1aab0016113493f": "adicionar parear backend host código ssh config agente túnel salvo mtalk",
-  "9467424631462ad2": "Roda nesta máquina. O Velo ainda mantém o login.",
-  "41822f3eb6f84021": [
-    "Para importar cookies do ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", o Velo precisa de Acesso Total ao Disco. Ative-o nas Configurações do Sistema e volte para concluir a importação. Você pode revogá-lo depois que a importação terminar."
-  ],
   "d3b7b076ae79fe4a": "Width",
   "78b137c473a7fd36": "Esta alteração pode executar código nesta máquina. Leia os valores completos antes de continuar.",
-  "9e5f133c90a22763": "O Velo não conseguiu adicionar o projeto.",
   "0917c826a5fdee5a": "no ritmo",
   "d3ff5da1e09bfa2d": "Reconecte ou escolha outro modelo",
   "0093abe7e68f686e": "Auto uses small first-party plan models. Choosing a specific model may use quota or incur charges for background Pod grouping.",
-  "187460c783c51607": "Aguarde um minuto. O Velo tenta novamente sozinho.",
-  "e909caa4ccfe896d": "Os agentes acessam servidores MCP HTTP pelo Velo, que faz o login neles e mantém o login fora da configuração do agente. Servidores conectados em outro lugar fazem login de novo aqui. Threads abertas mudam quando o agente reinicia.",
-  "a280360b58365037": "Quase sem espaço em disco onde o Velo mantém seus dados e worktrees.",
   "0216072b5fbfe1d7": "Opens Cloudflare in your browser once so you can pick your domain, then creates a free tunnel and DNS record automatically. No API tokens needed.",
-  "a65fe20b8f616c70": [
-    "Atualize o Velo em ",
-    ["host"],
-    " manualmente; ele não consegue se atualizar sozinho."
-  ],
-  "930e210fdb81693b": ["O Velo não mantém estas configurações: ", ["settings"], "."],
   "e07f9354e39abd91": ["Um login do ", ["provider"], " está aguardando em ", ["hub"], "."],
   "f12b1228f909e389": "CPU indisponível",
-  "5b47db01ce37f3cb": "Se o login não voltar ao Velo, cole a URL da página final do localhost.",
-  "10ade1b7e1f2813c": "O Velo não conseguiu abrir uma nova thread.",
   "85b15d9defcf31cc": [
     "O host de pesquisa ",
     {
@@ -23527,7 +23769,6 @@
   "2dc2023f684ecebb": "Disco indisponível",
   "a4c2952c1f53953f": "Tunnel token",
   "ccc619982e48d0ef": "Hub routing is turned off",
-  "9c9d49418a82585d": "O agente lê os logs e o código-fonte do Velo aqui e pergunta antes de aplicar uma correção ou publicar qualquer coisa.",
   "ffa4192a74b509a6": "Memória elevada",
   "9a321543e09c21b8": "Este modelo pede aprovação antes de executar comandos, então uma execução diária pode aguardar você.",
   "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
@@ -23540,8 +23781,6 @@
   "1c6a6c3e03e2b56f": "Ordem crescente",
   "632f695f1c043792": ["Não foi possível verificar recursos para ", ["count"], " conta(s)."],
   "82c52733fc5f40dc": "Somente leitura. Gerenciar contas exige permissão para gerenciar provedores e alterar configurações.",
-  "4c4631aa2c6af198": "On iPhone: open Velo → Add environment → tap Sign in with GitHub → Connect all Macs.",
-  "1f8e8bde2297dcda": "O Velo será reiniciado e vai reativar o backend do Windows junto com o WSL.",
   "d454bb81da5b4a7a": "Create & Connect Tunnel",
   "5be85d9aff5b96cc": ["Alterações recentes em ", ["machineLabel"]],
   "39a5185690f1f6ea": "Use de 1 a 100%, uma reserva abaixo do limite do Claude e pelo menos um padrão de modelo.",
@@ -23558,8 +23797,6 @@
       }
     ]
   ],
-  "1615223ee101d35c": "Usa SSE, que o Velo não suporta.",
-  "14284b8963a71384": "Ative o Velo SnapShots para começar a capturar janelas.",
   "041adec84f59bc32": "Intervalo de sincronização (s)",
   "d7e7855f6e0e9506": "Anexe os arquivos novamente",
   "3b6fcba6437fa03e": [
@@ -23574,11 +23811,9 @@
   ],
   "6250ca4b1a5f8466": "Reservar apenas enquanto outra conta Claude puder atender aos demais modelos.",
   "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
-  "f20828ce56f32176": "As pré-visualizações no navegador só estão disponíveis no app para desktop do Velo.",
   "fde79da281179ed6": "Running local build",
   "9b1681b19080b539": "Memória indisponível",
   "216236e12f4a23e6": "Procurando hubs…",
-  "8545ee44bd121c60": [["server"], " precisa de login no Velo"],
   "1b5741af986bd405": "relatório bug problema local feedback agentes ferramentas automático quando eu pedir",
   "3e81992f93b953ac": "Install in terminal",
   "4540a47da5b1ff41": "Remover conta?",
@@ -23589,39 +23824,10 @@
   "c1721cdac3a360db": "Use API token",
   "51d776d9bfa7e8cd": "Opções da conta",
   "903dd0af9be69c75": ["Nenhum endereço alcança ", ["machine"], "."],
-  "312ce633c66753e1": [
-    "Este prompt tem mais de ",
-    ["maxLength"],
-    " caracteres, então o Velo não o abriu."
-  ],
   "dbf30432626b9014": ["Vai para ", ["machine"], " no próximo envio"],
   "64579675536418bf": "Ocultar registro",
   "0af96ef268de5b56": ["Move ", ["pattern"], " up"],
-  "aeb66fa380aaf86e": [
-    ["label"],
-    " roda o Velo ",
-    ["serverVersion"],
-    ", mas este desktop está na versão ",
-    ["appVersion"],
-    ", e aquele servidor não conseguiu aceitar o pareamento. Reinicie o servidor T3 em ",
-    ["label"],
-    " para que ele rode a ",
-    ["appVersion"],
-    " e tente novamente."
-  ],
-  "10865955ab4f6075": ["Atualize o Velo em ", ["environment"]],
-  "b610dd08413fc1e1": [
-    "Obtenha um em Usar o Velo em outro app (MCP), Configurações → Compartilhamento ou com",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3 auth pairing create"
-    },
-    " nesta máquina."
-  ],
   "32111e0efc4c768e": "Entrar novamente",
-  "75591cfd4e6eb543": "O uso elegível no Velo usa seu plano do ChatGPT. Gerencie o uso compartilhado e as configurações de créditos no ChatGPT.",
   "b7658bb3d4d0a807": [
     "O limite do espelho e o intervalo de sincronização são definidos no host de pesquisa, ",
     {
@@ -23633,32 +23839,7 @@
   "04a93bc395f0984e": "Modelo do organizador",
   "d9f3f5bc1f065d58": "Topic grouping",
   "1fca045d478f6a6d": "Horários de novas tentativas por sobrecarga do provedor",
-  "fb49a0cc91a1046c": [
-    "O Velo ainda está na ",
-    ["current"],
-    ". Instale a ",
-    ["version"],
-    " novamente pelo botão de atualização."
-  ],
   "7d4e474da0494749": "Uso e prioridade",
-  "dcbd9544dba71d67": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "O Velo removeu ",
-          ["count"],
-          " caractere oculto. Leia o prompt antes de enviá-lo."
-        ],
-        "other": [
-          "O Velo removeu ",
-          ["count"],
-          " caracteres ocultos. Leia o prompt antes de enviá-lo."
-        ]
-      }
-    ]
-  ],
   "80dc9f43cb069120": ["Conta em ", ["macs"]],
   "5585bb00ac93ceac": "A conversa não foi movida, então sua mensagem voltou ao editor sem os anexos.",
   "fe219642547fa0bf": "Executar no terminal",
@@ -23667,14 +23848,12 @@
   "7954103554fd7fb1": "Não foi possível carregar os repositórios.",
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
   "923b96c6fecbd16e": "Ver README",
-  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the Velo GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "8619349a112de4e3": "mTalk Desktop",
   "d9804a767d3ca658": "Não conectado deste dispositivo",
   "3cb534349e485086": "barra lateral cabeçalho tema nightly claro escuro fundo arte identificação de ambiente",
   "688065810e3ac0e7": "Editar fonte de uso",
   "6935c2db23e386b8": "Cole o endereço final do navegador",
   "871145a56d744670": "Link de login",
-  "e82c449af76d44ab": "Os relatórios de feedback ficam na máquina host. O Velo não os envia.",
   "66e4509e30eefa4a": "Conexão remota",
   "a6f3759ff204de7a": "Tunnel hostname",
   "a565bb14fc659479": "Removed this Mac from the fleet",
@@ -23683,39 +23862,29 @@
   "59b2126cc3651bcb": "Alterações recentes",
   "da6a2e390176601b": "Conecte um repositório privado da frota para escolher os Macs.",
   "6556a9510af2abd8": ["Parada às ", ["time"]],
-  "7e4b45c28e04b099": "Se o acesso não for atualizado depois que você permitir, feche e reabra o Velo e tente importar novamente.",
   "7545d3b2e504c7ff": "Este hub ainda não tem contas.",
   "7947813cb701607b": ["Failed to clone ", ["repository"]],
-  "e9f7663c742b0b80": "Aguarde um momento. O Velo tenta novamente sozinho.",
-  "d0da19cb9c0a5623": "Dê ao Velo Acesso Total ao Disco em Ajustes do Sistema → Privacidade e Segurança e tente novamente.",
   "1a53c1391b2ee2ed": "Workstreams",
   "dde97865aab5de8a": "Pod color background",
   "424141d98ff17253": "Tint",
   "42c550438a206e01": "Color",
+  "a1dc684db5605ea2": "Pod sort order",
+  "cff39bc1fb609322": "Sort",
+  "9bef99671bbd8384": "Recent done",
+  "4ec1a00b2a5b2282": "Unread first",
   "38b80465b91262be": "Auto-group now",
   "314c051e2e5bc95d": "Nenhum resultado em outros Macs",
   "8acd611f43bb4c55": "A conta solicitada ainda não foi encontrada.",
-  "df4fcc16aeb90d23": "Incluído no Velo. Não é preciso baixar nada.",
   "124c3231405a3d68": "Fleet synced with GitHub",
-  "1a9fa8863a5cbee2": "As conexões na nuvem não estão disponíveis no Velo. Em vez disso, pareie este ambiente diretamente.",
   "a6ef9390819c1e70": "Limpar tempo de espera",
   "380320b1296dc6f1": "A vinculação foi interrompida.",
   "6b5e64af269accac": "As tarefas aguardam leituras e gravações em disco, deixando os agentes lentos.",
-  "03380082d38a3585": ["Atualize o Velo em ", ["host"], "."],
   "c404674ac931b4cd": "Conectando…",
   "3a374723d809ce08": "Ver registro",
   "7ec0b13f9ec978d0": "Os agentes não enviam feedback.",
-  "93bb7568484c19c9": [
-    "Este endereço agora executa outra instalação do Velo (",
-    ["actual"],
-    ", não ",
-    ["expected"],
-    "). Remova esta conexão e adicione-a novamente."
-  ],
-  "80494f0f5d0c3c5c": "O Velo já tem um servidor com este nome.",
+  "4efa65eff7bdeea2": "When you ask, agents show you a short report about Velo for your approval. Reports stay on the host machine.",
+  "edf208c75cccc3ec": "Agents also record Velo problems they hit on their own, such as a tool that failed.",
   "28192f6efe135731": "Tentar novamente sobrecargas do provedor",
-  "8936cf6f5374578d": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O Velo não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
-  "e40aa4387071155f": "Essas threads e as threads arquivadas são excluídas do Velo. As sessões do provedor são mantidas.",
   "a7c73e2d7141807e": [
     "Trocar o host de pesquisa? ",
     ["host"],
@@ -23733,9 +23902,7 @@
   "3d3b1aa26f222114": "Tentar novamente à noite",
   "ceb0a08c84eecda3": ["Vincula e clona em ", ["path"], " ao enviar"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
-  "66f41bf8ecaadc2f": "Permita que seus outros dispositivos se conectem ao Velo pela rede. Pareie os dispositivos para dar acesso a eles. O Velo será reiniciado.",
   "1cfb1c09a5b1898a": "Publique o repositório ou adicione a pasta manualmente na outra máquina.",
-  "23b752d6464ddb91": "No other Macs published yet. Open Velo on another Mac and complete Steps 1–2, or open Velo on iPhone and tap Sign in with GitHub.",
   "462982e2d4a3ab5d": "Mem",
   "97d43e24fdd51945": "Could not start GitHub sign-in",
   "92309ecfbb540479": ["Connected ", ["count"], " of ", ["total"], " Macs"],
@@ -23751,18 +23918,15 @@
     },
     ")"
   ],
+  "dbfd63593bc2d487": "No other Macs published yet. Open Velo on another Mac and complete Steps 1–2, or open Velo on iPhone and tap Sign in with GitHub.",
   "0dc9300f04d93351": "Auto · apenas modelos pequenos do plano",
   "46c54b8ebaa61357": "Manual · no automatic topic grouping",
-  "761b55058582ae46": ["Verifique se ", ["host"], " está ativo e com o Velo em execução."],
-  "2647dcfe9ba03e6e": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta Velo home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
-  "c0f3b7744b8c261b": "Ambiente",
   "88d02e52a3df70b1": [
     "Conecte-o em Configurações → Ambientes para abrir este tópico. ",
     ["title"],
     ": ",
     ["snippet"]
   ],
-  "53b145325f3598ae": "atualize o Velo nessa máquina",
   "3621e29e5308e393": ["Online (", ["count"], " edge connections)"],
   "1be91bf8fec4baf0": "CPU elevada",
   "b34690262b697323": "Could not connect to any Mac in your fleet",
@@ -23777,13 +23941,8 @@
   "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "a638ea15c994de6e": "Atualizado",
   "4c0fe26a3113568e": "Restart now",
-  "3713e5a2373720ce": "Fast app-code update: restarts the local server without replacing mTalk.app. Refuses to restart while agent turns or background commands are active unless overridden; open terminals will be interrupted.",
+  "493b18f50aa8b2ec": "Fast app-code update: restarts the local server without replacing Velo.app. Refuses to restart while agent turns or background commands are active unless overridden; open terminals will be interrupted.",
   "6978ab80f6061671": "Tente novamente manualmente ou programe uma nova tentativa durante a noite.",
-  "8c7d2b4fb89f62eb": [
-    "Restam ",
-    ["free"],
-    " onde o Velo guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
-  ],
   "d303b914d0d35758": "Tentar novamente manualmente.",
   "5b652117b7e13d51": [["name"], ": ", ["summary"]],
   "9d8661ea115638b2": ["Roda em ", ["machine"]],
@@ -23796,7 +23955,6 @@
   "874bd524abaa85ed": "Adicionar à frota",
   "8d833728048acd45": "Adicionar conta Codex",
   "2d5829a7008b8312": ["Em repouso · sincronizado ", ["syncedAgo"]],
-  "1437f1b0f4595214": "Executa agentes neste computador. Desative para usar o Velo só com ambientes remotos.",
   "8f34004b1bd34932": "Depois",
   "1a768f5d913fa207": [
     "Indexado em ",
@@ -23811,21 +23969,14 @@
   "376623eb0aa062f3": "Detectado neste Mac",
   "bb7a0958be9b43a3": [["source"], " não tem um endereço para ", ["machine"], "."],
   "7b5105ec7d871876": "Pasta de clone redefinida para o padrão",
-  "3bf830386552f0d4": "Todo agente o recebe do Velo. A configuração do próprio agente continua como está.",
   "c57cd18dd191ee6f": [
     "A conexão foi perdida enquanto ",
     ["machine"],
     " era atualizado. A atualização ainda pode terminar; verifique esse Mac."
   ],
   "c7ad30e3811803a3": "A thread é movida com sua conversa e arquivos temporários. Esta cópia fica somente leitura.",
-  "1e98092f83b79f78": "Este provedor está instalado, mas desativado para novas sessões no Velo.",
   "84bd5d4f0f431476": "Retomar login",
   "e8306ba8d79eacf0": "Cloudflare API Token (used once, never stored)",
-  "ee9a8f572bb097a2": [
-    "O Velo em ",
-    ["host"],
-    " não aceitou o login deste dispositivo. Tente novamente ou saia do T3 Connect e faça login novamente."
-  ],
   "d4f151e4e21046b0": "Differs from fleet",
   "a269aaadfbdcbf96": [
     "Local override on ",
@@ -23843,7 +23994,6 @@
     ]
   ],
   "810afd77f35ef611": "Synced across your fleet. Select a single machine to override.",
-  "7185ebb9e32db090": ["Verifique se o Velo está em execução em ", ["host"], "."],
   "3ce8255d2d9623f2": "Downloading & restarting…",
   "d4c8d6035c7d244a": ["Remover ", ["name"], " de ", ["hub"], "?"],
   "f540ef6cde78e52a": [["machine"], " (Local override)"],
@@ -23856,12 +24006,10 @@
   "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
   "7310e6f79cf32a19": [["environment"], " terminal"],
   "e36e6f5a7af9948d": ["Reconectando a ", ["machine"]],
-  "140d294a5acdf408": "Your Velo App",
   "281424e5873ceb73": "Back to 1-click Cloudflare",
   "533066663574a1fd": "Verificar espaço de trabalho",
   "52157f25f5f28f68": "Definir como host de uso",
   "2161280a7f12b7d0": ["Ocultar detalhes de ", ["account"]],
-  "1c3ce879b22e7817": "Verifique o Velo SnapShots no GNOME Extensions e tente novamente.",
   "b836651426b69cb7": "Custom chat width",
   "a359b6a11370e82b": ["Presente em ", ["machine"]],
   "236ce07462b60377": "Altere o acesso deste dispositivo em Configurações → Compartilhamento e acesso nessa máquina.",
@@ -23873,31 +24021,12 @@
   "6af67a8df6c5e3e2": "Routing",
   "aa66d16f1d063c16": ["Clonar e mover para ", ["machine"]],
   "99dc2bc33b72657d": "Contas",
-  "453e15772afee11d": ["O Velo em ", ["host"], " enviou uma resposta inesperada"],
   "c61b2a37cfab50ee": "Primeiro responda ao pedido do agente para mover esta conversa.",
   "a552ac8a219e430e": "Preço desconhecido · pode haver cobrança",
   "32cc83ddca58ceb7": "Desfazer esta alteração?",
-  "2ac54f22ad72c8eb": [
-    "Permita que o Velo leia os cookies do ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "fda2b811c5bef2d3": "Permita que o Velo leia as configurações do seu desktop. Você revisa qualquer alteração aqui antes de salvar.",
-  "e5fc11c531026e43": [["host"], " usa uma versão antiga do Velo"],
-  "fb84b7bbf385b51d": "Avisos de dependências, recursos e ferramentas opcionais usados pelo Velo.",
   "6ab60cf4035ec710": "Grant app access",
   "3fb9fd19e6c72d3d": "Em repouso · em cache",
   "cfab4492c4e1d9a2": "Sync failed",
-  "60a70dd16905e5f0": [
-    "Este cliente exige um servidor mais recente. Atualize o Velo em ",
-    ["host"],
-    " para se conectar."
-  ],
-  "3dd8680b717c1202": "O Velo vai reiniciar e voltar a executar um servidor neste computador.",
-  "99076abc746af596": "Este link aponta para um repositório que o Velo não consegue ler.",
-  "bebc0710ddc9c720": "Atualize o Velo neste ambiente para renomeá-lo.",
   "74a7389c92685c9d": "nunca",
   "01fc9f76f59fca54": "Contas",
   "87730a4651f34645": "Run update command in terminal",
@@ -23905,34 +24034,15 @@
   "6aebf59f533e2194": "Fleet sync failed",
   "494386ba4a7a1ff4": "O agy não está instalado neste Mac.",
   "f217a0897b2fb765": "Parar simuladores ociosos automaticamente",
-  "fbf4f3af25b77655": "Isso ajuda muito o Velo a crescer.",
   "fbc74cf210629550": "Paste Cloudflare API token",
   "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
   "1f784ee8c8a66854": "Overridden on this Mac. Click to follow fleet again.",
-  "3eac7647085de62a": [
-    "Atualizar o app para desktop do Velo que executa ",
-    ["serverLabel"],
-    "? Ele será fechado e reaberto nessa máquina."
-  ],
   "6b477501ca329f35": "e.g. work* or *@example.com",
   "72e9442d66796a9a": "Vincula ao enviar",
   "dddd89e803153226": "Provedor ocupado; tentando novamente",
   "2a7dee8e5c0b7d03": "arquivado",
   "57160f1de7b63347": ["P", ["priority"]],
   "2103c3b9542df592": ["aguardando ", ["count"]],
-  "a8b05e1a06424b1b": [
-    "O Velo em ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " para, recria o banco de dados e inicia novamente. Ele ficará offline por cerca de ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " min. Os agentes em execução param quando ele reiniciar."
-  ],
   "8fd76fb760f07d7b": "Ações",
   "f1824d093fb46598": [
     "Entre em Configurações → Controle de versão em ",
@@ -23953,9 +24063,9 @@
       "c": "Saiba mais"
     }
   ],
+  "89f5115b002cb20f": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while Velo is open.",
   "ce5be1dde602b583": "Linked via fleet",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "ad9aba10a0837534": "Execute workflows de várias etapas a partir de arquivos na pasta workflows da pasta Velo deste servidor. Abra-os pela paleta de comandos. Enquanto estiver desativado, nada dessa pasta é executado; as execuções aguardam até que seja ativado novamente.",
   "cdc5a116c13f0f42": "Ambiente:",
   "0124224f61475edb": ["Em ", ["time"], " · ", ["mac"], " não está conectado"],
   "6858fc2ff8774167": "Desfazer alteração",
@@ -23963,13 +24073,10 @@
   "97993c1f5ee4f580": "Lê a cota diretamente da autenticação local do agy CLI neste Mac.",
   "14b5f5391dc555a1": "Synced with your fleet. Click to override on this Mac only.",
   "1e5e104afcadf8eb": "Synced with your fleet.",
-  "ad28303ff0058ce5": ["O Velo em ", ["host"], " rejeitou a prova de login deste dispositivo"],
-  "3780ed70ada77648": ["O Velo já usa este atalho para \"", ["command"], "\"."],
   "9e490c422f09536f": "Mover conversa",
   "6fe98493d2697fb2": "Erro completo",
   "0ca42c0836aa5bd9": ["última resposta ", ["age"]],
   "2b53541f3703cb39": "Saved locally and applied.",
-  "74def92d148bd26e": "Atualize o Velo neste ambiente para parear diretamente.",
   "37b73eb80e25a63e": "Sincronização diária com o upstream",
   "f7ab993ecac6e2c8": [
     [
@@ -23981,7 +24088,6 @@
       }
     ]
   ],
-  "7019e696d2553d38": "servidor",
   "30830abd37c0a167": "e.g. work*, *@example.com, or /^team\\+[12]/",
   "e05c51931a5460d0": [["provider"], " contas em ", ["hub"]],
   "f8dc068fd3b5508a": [
@@ -23993,19 +24099,14 @@
   "db14a08b474a3692": ["Mover conversa para ", ["machine"]],
   "a860c4345ebe7222": "Esse hub já foi adicionado",
   "9d5e1d0c4b4b9289": ["Memória ", ["percent"], "%"],
-  "38c7149d0eca8bcf": "Obter o Velo",
   "6dea47dfc4931e64": "App slug (optional)",
   "f0bf23ae5b327044": "Adicionar a esta máquina…",
   "65b6f949099a9c6e": "Ela respondia a uma mensagem; o editor mantém a resposta que já tinha.",
   "b7ab751b843ff425": "Redefinir ordem",
   "e5c19108b5fbb34b": "Conexões da frota neste Mac",
   "069652bc1fe584b3": ["Last run ", ["time"]],
-  "8e9a6f77a4c7a507": "A pré-visualização só está disponível no app para desktop do Velo.",
   "3e533c31233cd121": "phone tablet iPhone iPad iOS Android TestFlight QR",
-  "2ee3dc1257b6edd6": "O Velo será reiniciado no backend do Windows. As threads e os projetos abertos no WSL ficam seguros dentro da distro e voltam a ficar disponíveis quando você reativar o WSL.",
   "7baf3eda5d3a25cb": ["Recursos verificados em ", ["checked"], " conta(s)."],
-  "a44cec27c80bb929": "Se continuar aguardando, recarregue ou reinicie o Velo neste dispositivo.",
-  "1f94e4162ed24e34": "As threads arquivadas são excluídas do Velo. As sessões do provedor são mantidas.",
   "83c6252963eeaae2": [
     "Cloudflare is already authorized for",
     " ",
@@ -24021,25 +24122,24 @@
   ],
   "f214744b8172554a": "Outro login pendente",
   "e4069c27c3532b77": "Verificações em andamento",
-  "27a7a3673418f3a2": ["Atualize o Velo em ", ["machine"]],
-  "7f81b06a9c613aa7": ["O Velo em ", ["host"], " não aceitou este dispositivo"],
   "2d4cbcfc669f3fc1": "Could not open the terminal.",
   "0b1ccb46083434d3": "CLI do mtalk",
   "b2fa95657153aa6a": [["count"], " modelos"],
   "7de6cc7b1fe0d9e6": "Threads",
   "c0164e9a23e8cdf4": "Pods",
   "d2e68dd87f8c2bd6": "Tint each Pod and its member rows with the Pod's icon color.",
+  "af1c56a6202b5a16": "Choose whether Pods sort strictly by most recent finished work or pin unread and needs-you Pods above read ones.",
   "439e14834c5fab7c": "Run deterministic PR/branch rules and topic clustering across ungrouped threads right now.",
   "49a3108d60b17635": "Grouping…",
   "ed5e720f5652d369": "Automatic grouping",
   "42a71f45d66a6545": ["Topic grouping · ", ["machine"], " (Active)"],
   "2be59c864f69381b": ["Topic grouping · ", ["machine"]],
   "0462f655f1027a66": "Pause routing on this Mac",
+  "78eaa8c31e1b72e6": "Stops Velo from updating priorities here and releases any Fable reservations on local hubs.",
   "84b3ce0c4b15fd18": "Not enabled",
-  "ae8257f5b9e04adb": "Aguarde alguns minutos. O Velo tenta novamente sozinho.",
+  "5f3e8226fef20900": "Your Velo fleet",
   "5864eb588a942030": "Feche padrões /regex/ com uma barra final.",
   "075224867510eac0": "Não foi possível aplicar a alteração",
-  "b02ba220554392b2": "Como o Velo o acessa",
   "582c4c89a7d439c4": "Adicionadas recentemente",
   "73be143d5107a033": "Nenhum hub com uma chave de gerenciamento em um local padrão foi encontrado nessa porta.",
   "6ad6f7dd3e14c9ce": "Evite quantificadores aninhados, lookarounds e referências retroativas.",
@@ -24054,23 +24154,25 @@
   "ec070b9a60527df5": "Sincronização diária com o upstream",
   "f7d2b442af8877ab": "Entre com a nova conta. Se o navegador já estiver usando uma conta deste hub, use uma janela privada.",
   "f5bd437b03b566dd": "As tarefas aguardam uma CPU livre, deixando os agentes lentos.",
+  "74491cef462a2ba9": [
+    "Almost out of disk space · ",
+    ["free"],
+    " free where Velo keeps its data and worktrees."
+  ],
+  "521334c427a9ace4": "Almost out of disk space where Velo keeps its data and worktrees.",
+  "fe0ea819406b6c95": [
+    "Running low on disk space · ",
+    ["free"],
+    " free where Velo keeps its data and worktrees."
+  ],
+  "a70c69009433037c": "Running low on disk space where Velo keeps its data and worktrees.",
   "e9d174ffaee753e6": "ios simulador limpeza ocioso pressão memória",
   "7682ac78ecd597bc": "Carregando registro de atualização…",
-  "79ec2d49e8333dd7": "Deixe em branco para o Velo iniciar o servidor quando necessário.",
   "209fb5669836cdbb": "Ver em quais máquinas está cada projeto",
-  "f236d91ee7bb2190": "Abrir pull requests no Velo",
   "7454166abdfd4558": "Remote access enabled",
   "de7d61eac62ac0f4": "offline",
-  "2b9ce6ec75393d5c": [
-    "Reinicia o Velo nessa máquina. Ele ficará offline por cerca de ",
-    ["minutes"],
-    " min."
-  ],
   "95595aaab8b40aad": "Use uma URL exclusiva sem credenciais ou parâmetros de consulta. As chaves exigem HTTPS ou loopback. Troque a chave ao alterar a URL.",
   "aa254ab8271c161b": "Ela é movida com sua conversa e arquivos temporários. Esta cópia fica somente leitura.",
-  "45edc0bdc94f2bdb": "Um agente investiga um problema do Velo e ajuda a abrir uma issue",
-  "7bccf8cf759b9df4": "Atualize o servidor do Velo deste ambiente para navegar pelas issues.",
-  "63641c88a04cc90e": "O Velo não conseguiu confirmar este workspace.",
   "1129bc2b27f0a75a": "Catálogo de repositórios",
   "3d1aa7cb13dfa072": [
     "Last synced: ",
@@ -24081,15 +24183,11 @@
   ],
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "c40de9e24353c290": ["Remove ", ["pattern"]],
-  "d4afb49b24c8fd5c": "Stops Velo from updating priorities here and releases any Fable reservations on local hubs.",
-  "a5f36b2a5670caa2": "O Velo não envia telemetria. Leia sobre privacidade no README do projeto.",
   "eb2762ced90b31fa": "Desfeito",
   "9c3a1614eb20c7b5": "Antecipar a limpeza quando faltar memória",
   "9766cbd1f2a73d25": ["Tente de novo quando reconectar. ", ["title"], ": ", ["snippet"]],
   "d5a57aa645485471": "Manter em execução",
   "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
-  "2097298e3f5eb740": "Reinicie o Velo neste dispositivo.",
-  "5102971acb257fe8": "Selecionado pelo Velo.",
   "6e8cd32cebbde641": "Claude tiers",
   "19db23eb23c397fd": "Ordem manual",
   "c499319d40d90101": "Conecte-se a um Mac atualizado com acesso aos ajustes para editar os cartões.",
@@ -24104,20 +24202,12 @@
   "3d799f1cb8173d21": [["minutes"], " min"],
   "d33ab425ff18035f": ["Em espera até ", ["time"]],
   "12fe2e1e946de12f": "Não foi possível enviar a mensagem.",
-  "ecfc3ffb56f66cd6": "Clicar em um link de pull request o abre no Velo. Desative para abrir links de pull request como qualquer outro link, no seu host git.",
   "2e143877e60f4f41": "Programar nova tentativa",
   "2397bb67f038befd": "owner/repo",
   "c18895a15ac8a37f": "Outros",
   "b0fa7077d63b1b71": "Abrir terminal",
-  "5388d53d5ea572fe": [
-    "Outro t3 em ",
-    ["path"],
-    " roda primeiro em um novo terminal. Remova-o para usar o do Velo."
-  ],
   "81a272f676d2482d": "Not configured yet",
   "61ed2e9b4fafb5e5": "Ausente · offline, último estado conhecido",
-  "cf3577f3ad5c7deb": "Ao usar o Velo, receba avisos quando outra conversa terminar, falhar ou precisar de uma resposta ou aprovação.",
-  "c829b9353f7915f1": "Ambiente do Velo",
   "cd1eb92d29c07d63": "Sua mensagem voltou ao editor",
   "26da66da93d4efce": [
     ["machine"],
@@ -24127,6 +24217,7 @@
     ["machine"],
     "."
   ],
+  "7091af9ef873bb03": ["Update Velo on ", ["machine"]],
   "698943f7f0244c20": ["Cloning ", ["repository"], "…"],
   "45d7da3c3cd7b7bd": "Host de pesquisa",
   "ab7863a179641f86": ["Também aberto em ", ["thread"], "."],
@@ -24134,18 +24225,8 @@
   "0c8fa8ff336ddbcf": "Reservar contas Claude para o Fable",
   "9688e05bb0bb7906": ["verificações aprovadas ", ["age"]],
   "688a3cf33db119af": "Aprovar esta alteração?",
-  "65bca7f5711f7eed": "Perguntar ao Velo",
   "ca0801059c6c9172": "Joining…",
   "a780192787ba0339": "Desativar",
-  "951b81676e3fceba": [
-    "O Velo pode ler seu histórico de sessões do ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " para encontrar as pastas em que você trabalhou e seus remotos git."
-  ],
-  "a6f9248e6ac2529a": "O Velo ainda não reconhece esta condição. Ela pode ser salva, mas talvez não corresponda a menos que o runtime a forneça.",
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "ce06666d9510bde4": "Somente conversa",
   "1b2146f6e61d72ec": "Close terminal",
@@ -24189,18 +24270,13 @@
   "95ffed6a289d0928": "Config",
   "01fc9b053ea83a67": "Host de uso",
   "c85c68e8c84c1572": "Revisar este relatório de feedback?",
+  "dbdc54b1f2cfae62": "Feedback reports stay on the host machine. Velo does not send them.",
   "94029ca38f69e196": "Sign in in terminal",
-  "c7510ed33425de2d": "Tentar novamente automaticamente as sobrecargas do provedor nos horários abaixo. A nova tentativa continua neste servidor enquanto o Velo está fechado.",
-  "e2ea8c01b1fc20b7": "O assistente de captura do Velo permite capturar outros apps e voltar ao seu rascunho. Ele vem incluído no Velo.",
-  "c5d358e886522b51": "Atualize o servidor do Velo deste ambiente para usar chats paralelos.",
   "0a81a5575e7d097c": "Parar após 5 minutos de inatividade com pouca memória ou assim que o uso terminar se o nível for crítico.",
   "fb5ee977586e11e4": ["Disco ", ["free"], " livres de ", ["total"]],
-  "394551be5adad32d": "Quando você pede, os agentes mostram um breve relatório sobre o Velo para sua aprovação. Os relatórios ficam na máquina host.",
   "69edf46f7754d190": ["Ações para ", ["account"]],
-  "f23293d01355608c": "Enviado pelo Velo",
   "745e372f93a4c823": "Create token (Tunnel:Edit + DNS:Edit)",
   "7e51a54378e7433b": "Não foi possível salvar. Verifique a conexão e as permissões.",
-  "1266d18b5c0a8392": "O Velo não conseguiu ler o caminho da pasta.",
   "e30dad470993226d": [["machine"], " está em repouso (sincronizado ", ["syncedAgo"], ")"],
   "0e36da0aa64af528": [["balance"], " créditos"],
   "c73f68315a2aab5b": "Modelos a excluir durante a reserva (separados por vírgulas)",
@@ -24227,7 +24303,6 @@
     }
   ],
   "9033baaf8b679754": ["Nenhum projeto em ", ["machine"], " tem este repositório."],
-  "1ade54df890f19f0": "Reinicie o Velo para concluir a conexão do seu atalho.",
   "897bd183292fee75": "Clone here",
   "fd3efa53e1612a1a": [
     "Não há ",
@@ -24236,10 +24311,8 @@
     ["machine"],
     ". Troque de modelo primeiro."
   ],
-  "64513325f49330c6": "Conecte este dispositivo à internet. O Velo se reconecta sozinho.",
   "d319d23e67468719": "Não foi possível vincular estas máquinas. Tente novamente.",
   "e8f579df424e4e63": "Join fleet",
-  "1db4a52828c32f44": "Pouco espaço em disco onde o Velo mantém seus dados e worktrees.",
   "19f4e16502adb991": "Manter chave salva",
   "6a2fc01e2da20953": [
     "Remove ",
@@ -24253,34 +24326,19 @@
   "27fc97477b4bfe07": "Ainda não há contas do Codex.",
   "20a8b2334440245d": ["Substituir ", ["machine"]],
   "361101d3e17e336c": "Somente quem pode executar agentes nesta máquina pode aprovar ou recusar o relatório.",
-  "bb6b4b4e5bc39a69": ["Adicionar ", ["server"], " ao Velo"],
   "db9e8fb24ef23c0c": "Pasta (opcional)",
   "f922ff76358c424b": "Este dispositivo não pode vincular estas máquinas.",
   "13f8011a2d5c0d0c": "Gerencie hubs CLIProxyAPI, prioridades de contas, verificação de recursos e limites em Uso.",
   "f8ed63026feaa650": "Clone from Fleet Repo Catalog",
-  "0a4bd5d6426358b3": [["host"], " não voltou em uma versão compatível do Velo."],
   "f10249027e25d81c": ["Contas em ", ["hub"]],
-  "e80782aea095d131": "O Velo baixa e gerencia o Codex para você.",
   "83de9b2ccc8fe5dd": "Esta thread não pode ser movida para outra máquina agora.",
-  "7ec7430b6a26e316": [
-    "Turn capture off in Velo to stop it. Remove the shortcut from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to free up the keys."
-  ],
   "d82bf8f661432ebd": "Not routed here (remote hub)",
   "438699a7e0ef251b": "Entrar com o GitHub",
   "f5c507ea234ef6c0": "Acesse este ambiente pelo Tailscale ou pelo seu próprio proxy para obter uma URL que possa ser chamada.",
   "b294dea06bacbabe": "Fleet settings saved",
-  "8afbd8b38fa4ef96": "Este é o Velo. A resposta do seu agente está pronta para ser lida em voz alta.",
   "35deec95da214069": "Opening terminal…",
-  "1b7881bf85259d38": "A extensão Velo para GNOME permite capturar outras janelas e trazê-las para o seu rascunho. Saia da sessão uma vez após instalar.",
   "3bb403727623f546": ["Usar ", ["machine"]],
   "ec6962c7e9684625": "Could not add repository",
-  "b236dc6eb0bb7c44": "Ficou offline por um tempo, então o túnel do T3 Connect foi removido. Inicie o Velo naquele computador e atualize-o para a versão mais recente para reconectar.",
-  "6acf43c2dba644cb": "Gerenciado pelo Velo.",
   "2ec9d29bb9e01c96": [
     "Estimativa por milhão de tokens: $",
     ["input"],
@@ -24297,9 +24355,7 @@
   "ee3d9784f6643e1d": "Sem remoto Git",
   "0b39b09508cdb4a0": "Detalhes da alteração",
   "8f761dd2e82d6d3d": "Syncing…",
-  "fa43cf15cd65b074": "Solte arquivos .json do Velo ou do VS Code",
   "5d59e82a712dd572": "Reduzir a prioridade das contas Codex em (% usado)",
-  "f50c2857c37a04b0": "Esta máquina não pode clonar a partir de um link. Atualize o Velo nela ou clone o repositório pela paleta de comandos.",
   "792c8682c9b615f9": ["O host de pesquisa ", ["host"], " não está conectado"],
   "7a5f9cc176777aef": "Pouca memória",
   "7a67f52543f8a7df": [["machine"], " · reconectando"],
@@ -24307,14 +24363,6 @@
   "3162b2b29cd0da1b": "Your Cloudflare domain",
   "5308d3cf4c5374ac": "Advanced: paste tunnel or API token",
   "89c133b9421d4e2d": "Use automatic",
-  "bc089b268210e6ca": [
-    "Reinicie o Velo em ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "9dc87ec3d47d9ad1": "Skipped in dev server",
   "ed3d33ec5b19a162": ["+", ["percent"], "% em ", ["duration"]],
   "724bb29fab3af2be": [["name"], ": ", ["status"]],
@@ -24353,11 +24401,9 @@
     ]
   ],
   "36b1875738e342d4": ["Não pareados com este dispositivo: ", ["machines"], ". "],
-  "09d9361547e010b0": "Adicionar",
   "7a49448bd3c10713": "O hub mudou. Feche esta tela e atualize a lista de contas.",
   "ed9036bba5a2e75b": "Abrir Uso",
   "0e3704b7ee16275b": "Conectado, ainda sem leituras.",
-  "090111bba780f25c": "Esta aba está aberta no app para desktop do Velo.",
   "19d84d8cf067e007": [
     {
       "i": 1,
@@ -24374,20 +24420,11 @@
   "946bbc4ea3a0fc28": "Routing pass completed.",
   "36baa30e2cdee77f": "compilação desconhecida",
   "a94421d64918cab0": "wide full custom slider width column layout messages composer monitor",
-  "ac3b8a02bca84fba": "Este Mac tem Apple Silicon, mas o Velo ainda está rodando a versão Intel pelo Rosetta. Reinicie para instalar a versão para Apple Silicon baixada.",
   "d6613591bafa760a": ["Disco ", ["percent"], "%, ", ["free"], " livres"],
   "e2e2877158a7ac41": "Disco",
   "8d083ecc75082ac8": "Not cloned on any indexed Mac yet",
   "474d37bc805bc9b3": "Creating tunnel…",
-  "2255d706dda2e092": "Este Mac tem Apple Silicon, mas o Velo ainda está rodando a versão Intel pelo Rosetta. A próxima atualização do app vai substituí-la pela versão nativa para Apple Silicon.",
   "f602cd741f434ff1": "Não foi possível carregar o registro de atualização.",
-  "59b08a2fac1962d2": [
-    "O Velo não consegue instalar o cliente do relay automaticamente em ",
-    ["platform"],
-    "-",
-    ["arch"],
-    "."
-  ],
   "04df83d8760cb4e0": "Desfazer",
   "1b576837e9e6a5fa": "Copiando arquivos…",
   "1555f434c773c5f8": "CPU sobrecarregada",
@@ -24395,15 +24432,11 @@
   "1200991b25505a2a": "Não foi possível enviar a mensagem da fila",
   "ea9332c4741b2afe": "Sincronizar agora",
   "b71aa143fc14a001": "Conta encontrada",
-  "20b695870f427555": "Este link aponta para um pull request que o Velo não consegue ler.",
   "806e2b5eac3166ab": "Nenhuma conta Codex ou Claude ativa para verificar.",
-  "d894186cad774f71": "Atualize seus servidores do Velo para navegar pelos pull requests.",
   "9f443f35ddf045f2": "Não foi possível alterar a nova tentativa por sobrecarga.",
   "0cb531dca89fc4ab": ["Cloned ", ["repository"]],
   "8a073e167b58607e": ["Modelos: ", ["list"]],
-  "bcfa24bff9715599": "Consulta no Grok Build o uso da sua conta com a chave de API que você deu ao Velo.",
   "7b1523bb154e91b7": "Connect GitHub on this Mac to edit the fleet routing policy.",
-  "4c7640640881e563": "Os agentes deixam de recebê-lo do Velo.",
   "b48aa8a68df0035e": "Mostrar a arte do tema no cabeçalho da barra lateral e no botão de enviar.",
   "95a5ffff149d2095": "Sem host de pesquisa. A pesquisa da frota mostra apenas o que cada Mac indexou.",
   "0595626ed7442664": [
@@ -24415,12 +24448,6 @@
   "4a60f0faf05b4ef1": "Máquina",
   "2be0af512170c8a8": "Busca na frota",
   "5b58fa3c0a4a729c": ["Ausentes em uma máquina ", ["count"]],
-  "e6dc4677cccee83a": "O Velo registra um cliente sozinho quando o servidor faz login com OAuth e permite isso.",
-  "b2c527c76670bf8d": [
-    "Atualizar os apps para desktop do Velo em ",
-    ["servers"],
-    "? Eles serão fechados e reabertos nessas máquinas."
-  ],
   "d84506957044dd87": "Escolha um host de uso nas Configurações para salvar a ordem das contas.",
   "4bb8a2f9b2196e8e": "Connect this Mac once and every other Mac and iPhone discovers it automatically.",
   "41c6d3ee349648fe": "Search host (automatic)",
@@ -24431,7 +24458,6 @@
   "77466fb3e83edd26": ["Matches: ", ["accounts"]],
   "b5041d59905ba988": "Escolher hub",
   "3e8dee447ebf69c9": "Reservar em (% usado)",
-  "dae9d3d648b1a9a3": ["O Velo em ", ["host"], " não respondeu"],
   "ac59e601ac8ed113": "provider busy overload retry overnight backoff",
   "2c85087e081fedbe": "Porta de loopback",
   "4d9da1b6102b3ddf": [["host"], " (automatic)"],
@@ -24451,7 +24477,6 @@
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
   "ed8c75397c2faebb": "Nenhum hub ou fonte de uso configurado.",
   "82a4150fcce91c7c": "Tornar host de pesquisa",
-  "327e842222917233": "O Velo vai reiniciar o backend local com o Tailscale Serve ativado e pedir ao Tailscale para encaminhar o tráfego HTTPS para este backend.",
   "3090dd8224411d70": "O padrão regex não pode estar vazio.",
   "b6108ef0525def17": [["machine"], ": Fleet settings sync issue (", ["error"], ")."],
   "2c8cee1ea2e04fdf": "Iv23...",
@@ -24494,8 +24519,6 @@
   "72c26bdca02da5c8": "Parado. Retome para movê-lo.",
   "a10ef529146e1acf": "Not routed (hub process ownership unverified)",
   "a49b4013066ddbec": [["who"], " comentou"],
-  "d8055870a3e8b1cd": "Use um cliente que você registrou no servidor, para servidores como os do Google que não deixam o Velo registrar um.",
-  "96f35b9d2b244873": "Se o Velo não abrir novamente depois de reiniciar, abra-o de novo.",
   "5fbca0b0fec9bdc8": [
     [
       "count",
@@ -24510,7 +24533,6 @@
   "c14ffd4164cc8070": "Cloned here",
   "b864aa7d6f1c8f49": "As atualizações reiniciam o aplicativo e qualquer serviço em segundo plano instalado, interrompendo tarefas e terminais em execução.",
   "42ae98f8767504b9": [["machine"], ": Saved locally; waiting to sync to fleet (", ["error"], ")."],
-  "26dc4a4d768a051a": ["Velo em ", ["host"]],
   "858dcecbe8550cec": "Iniciando login…",
   "146520b52fc8d0d7": "Sem leitura",
   "6a335babf7baff90": "Keep this Mac's as overrides",
@@ -24531,19 +24553,10 @@
     ["label"],
     ", turn on Fleet links on this Mac in Settings → Environments."
   ],
-  "591e07fbb5283867": "Instalar a atualização e reiniciar o Velo?\n\nAs tarefas em execução serão interrompidas. Verifique se está tudo pronto antes de continuar.",
   "ba669606ba62f471": "não iniciada porque atualizações anteriores falharam",
   "542ee93c34590ecc": "Não está nesta máquina",
-  "e324792618bcb052": "Este prompt tinha apenas caracteres ocultos e pode ser malicioso. O Velo não o abriu.",
-  "aa8fa41e016fd213": ["O túnel funciona, mas o Velo em ", ["host"], " não respondeu"],
   "5c6552ed91f683b8": "Não há projetos ausentes nas máquinas exibidas.",
-  "f2554912c6be654e": [
-    "Instalar a atualização ",
-    ["version"],
-    " e reiniciar o Velo?\n\nAs tarefas em execução serão interrompidas. Verifique se está tudo pronto antes de continuar."
-  ],
   "bba2028df2049381": "Nenhuma fonte de uso configurada",
-  "4108f88417597529": "Sua frota do Velo",
   "5fbd933792864a50": "Remover da fila e manter a conversa aqui",
   "a4865eb9cdfdeced": [
     "Host de uso preferido: ",
@@ -24552,7 +24565,6 @@
       "v": "v"
     }
   ],
-  "e696074e88cd5318": "Desativado nas configurações. O Velo ainda mantém o login.",
   "a5a194329ff11ad4": [["requests"], " solicitações"],
   "37666f923f5c0a7b": ["Em ", ["time"]],
   "6451b3b90800ff98": "Use custom GitHub App",
@@ -24584,8 +24596,6 @@
   "e778dff4aa4239fa": ["reconectou com ", ["tag"], " em vez de ", ["expected"]],
   "f451c4907478e562": "Clonar e mover",
   "9b18eb341dd0ce83": "As atualizações reiniciam o aplicativo e qualquer serviço em segundo plano instalado, interrompendo tarefas e terminais em execução.",
-  "f671354e858a2aef": "HTTP sem criptografia para outra máquina; o Velo não envia login para ele.",
-  "b4919816fb5cebe5": "Ela abre no Velo se você estiver conectado à máquina em que ela roda.",
   "8a2bea1df682031d": "Limite de uso",
   "9faa38068bd4ee58": "Ordem decrescente",
   "809d555061380068": "Remove this Mac from fleet",
@@ -24595,14 +24605,12 @@
   "5e11ff0d5ef8c6e4": "As barras mostram o que resta.",
   "4acc76422fb61660": ["Também aberto em ", ["thread"], " (em execução)."],
   "3556b6d56b30ffe7": "Cloudflare Tunnel setup failed",
-  "5e51fc3cc658f597": "Este ambiente não suporta esta configuração. Atualize o Velo nele.",
   "9d70fca19b71e7c2": [
     "Turn on \"Fleet links on this Mac\" in ",
     ["via"],
     "'s Settings → Environments to read threads on the machines it links to."
   ],
   "326b6374b14171ef": "Rejoined the fleet",
-  "69c838fb7526e721": "Servidores das configurações dos seus agentes. Adicionar um copia para o Velo sem alterar os arquivos deles.",
   "ad0bd1137897497a": ["Desativar ", ["name"], " em ", ["hub"], "?"],
   "b0e84e35de44a0c3": "Terminal",
   "e9f37ac3272f33db": ["Ir para ", ["machine"], " no próximo envio"],
@@ -24622,15 +24630,6 @@
   "7e9756c206a36d27": "Local only",
   "4b50c3c02cf4ac78": "Check git credentials and destination path.",
   "2692cb4cd2e746cf": "Editar Macs",
-  "5639044695f7539a": [
-    "Atualize o Velo em ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " para gerenciar os provedores de segredos dele."
-  ],
-  "791521d90439c25b": "Já está no Velo.",
   "32aa0ba4dc0e8384": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window chat width",
   "12be78f00db1b0ab": "Ainda não há registro de atualização neste Mac.",
   "bee1dc08640d11db": "Signed in with GitHub",
@@ -24714,7 +24713,7 @@
     ]
   ],
   "c9dfe145a351c5d0": "Widget da Tela de Início",
-  "2d74b45477f047a5": "Widgets da Tela de Início não são compatíveis com esta plataforma. A próxima versão do app Velo para celular poderá adicionar este widget.",
+  "45eeb4481a2eab8d": "Home Screen widgets aren't supported on this platform. The next version of the Velo phone app can add this widget.",
   "a0a40e4f3b7652dd": ["Entradas do ", ["label"]],
   "6bfbb7478e35f0f6": "dicionário",
   "08af79b31299d04c": [

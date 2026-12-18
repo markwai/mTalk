@@ -163,6 +163,7 @@
       }
     ]
   ],
+  "187ea7ee35ac62d2": "Agent activity is not available in Velo",
   "46031a631d8ffd36": "에이전트 불러오는 중…",
   "715f10c75e69c6df": "계정",
   "018f9e5edf0f7b0a": ["새로 고치려면 ", ["app"], "을(를) 여세요"],
@@ -247,8 +248,13 @@
   "82bcca755b3375da": "그곳에서 미리보기 터널이 꺼져 있어 로컬 서버는 스트리밍 브라우저에서만 열립니다.",
   "02149a5e94cf92b9": "이 기기에서는 localhost 페이지를 열 수 없습니다",
   "01e9eeba94f16e47": [["reason"], " 이 탭에서는 스트리밍 브라우저를 계속 사용할 수 있습니다."],
+  "d78984630bc4c36c": ["Update Velo on ", ["environment"]],
   "75468727bc97f171": [["environment"], "에 연결되지 않음"],
   "ef0966762e0bc8a2": [["host"], "에 연결할 수 없음"],
+  "0e9e5c4f0486466c": [
+    ["environment"],
+    " runs a version of Velo that can't open its localhost pages on this device. Update it there, then try again."
+  ],
   "e0024a2eaf9b5531": [
     ["environment"],
     "의 localhost 페이지는 해당 연결을 통해 로드됩니다. 다시 연결되면 다시 시도하세요."
@@ -299,6 +305,36 @@
       }
     ],
     "에 새 기기가 로그인했습니다"
+  ],
+  "4392f6d10e5a9e1c": [
+    ["device"],
+    " connected. If this was not you, remove it in Settings → Access in Velo on that computer."
+  ],
+  "8baa6fd6271d9ea4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " device"],
+        "other": [["count"], " devices"]
+      }
+    ],
+    " connected. If this was not you, remove them in Settings → Access in Velo on that computer."
+  ],
+  "4295d36bbf14f145": [
+    ["device"],
+    " connected. If this was not you, remove it in Settings → Access in Velo on each computer."
+  ],
+  "7a876cb71248311a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " device"],
+        "other": [["count"], " devices"]
+      }
+    ],
+    " connected. If this was not you, remove them in Settings → Access in Velo on each computer."
   ],
   "1b724aa461039271": "거부",
   "24cb27df6ff1c9fc": "승인",
@@ -355,6 +391,7 @@
   "537ec701af9e7cd6": "내용 복사",
   "434e56cd74e98446": "일시 중지",
   "da538f16f19de0d3": "불러오는 중…",
+  "b998addf21dc3711": "Update Velo",
   "c8f628c10dd40f1c": "재생",
   "8d035762fcba998e": "표는 처음 100행 30열로 제한됩니다. 나머지는 소스에서 볼 수 있습니다.",
   "a7723be8b02333ac": "이 파일은 미리 볼 수 없습니다",
@@ -543,6 +580,10 @@
   "20de429f218cecde": [["name"], " 과부하"],
   "cc68f10e6c5a1150": "시스템이 메모리를 확보하는 동안 에이전트가 계속 기다리므로 응답하지 않을 수 있습니다. 가장 큰 에이전트를 중지하면 나머지에 도움이 됩니다.",
   "86bfd4007360f1b2": "디스크가 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요.",
+  "671a2323ec6d7894": [
+    ["free"],
+    " left where Velo keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
+  ],
   "79c1175191d93fb9": "작업이 대부분의 시간 동안 여유 CPU를 기다리고 있어 에이전트와 빌드가 느리게 실행됩니다.",
   "a6932d527b6e3772": "작업이 대부분의 시간 동안 디스크 읽기와 쓰기를 기다리고 있어 에이전트가 느리게 실행됩니다.",
   "8331636ba4228be0": [["agent"], " (공유됨)"],
@@ -763,6 +804,7 @@
   "ae0851d12d2bdf5d": "환경에 있는 프로젝트의 이슈가 여기에 표시됩니다.",
   "06f372b474ad4cc7": "환경 오프라인",
   "d499607681259951": "이슈를 불러오려면 다시 연결하세요.",
+  "393d11e64eb1f4f3": "Update the environment's Velo server to browse issues.",
   "9d4dd7d1d3c2c1bf": "이슈를 사용할 수 없음",
   "a20baba0c6f9c47f": "환경 연결",
   "6302509a41c43566": "이슈를 탐색하려면 설정에서 환경을 추가하세요.",
@@ -1913,6 +1955,11 @@
   "f1717c61ed32a017": "페이지를 불러올 수 없습니다.",
   "0b069aa27d11360d": "다시 시도",
   "ca49803f0ea85df9": "연결 진단",
+  "5ab3528e1755be6b": [
+    "When the app connects to a computer through ",
+    ["product"],
+    ", it sends the Velo team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
+  ],
   "ae81653f020635c8": "연결 트레이스 보내기",
   "16f7045d6e848fd9": "시작 시 충돌",
   "02a6498aa557646c": "시작 시 충돌 없음",
@@ -2108,6 +2155,7 @@
   "4679260d9418bfce": ["탭 ", ["position"]],
   "f60ebe9531017bac": "설정에 표시",
   "efc1c9bd6297535c": "탭 재설정",
+  "f9153aa1dcb99278": "Notifications are not available in Velo.",
   "5489739014bd2a51": [
     "릴레이가 이 기기에 업데이트를 전달하려면 실시간 활동 업데이트에 ",
     ["product"],
@@ -2624,6 +2672,7 @@
   "7ad97e99a67c320a": "복원",
   "dbe4d4294fc7cffa": "보관 해제",
   "776b57ff6b80a04d": "설정 검색",
+  "6245e0aec5514264": "Your Velo App",
   "a2e7c3bdcb180f43": ["‘", ["query"], "’에 해당하는 설정이 없습니다."],
   "92d06a062c5b5236": "환경 추가",
   "fe315230bfb476ef": "받아쓰기 모델",
@@ -3103,7 +3152,7 @@
   "08ace06c89b1257e": "로그인 완료",
   "702686f194689cec": "다시 묻지 않기",
   "688280f8a1e75025": "끄기",
-  "724206d8b81b0055": ["Turn off ", ["server"], " for agents in Velo"],
+  "75bf7eb1b388d5cc": ["Turn off ", ["server"], " for agents in Velo"],
   "2f534072153fe558": "꺼짐",
   "a10f79215faceff5": [["preview"], ", 꺼짐"],
   "9fe86c1eda93d28b": ["이미지를 사용할 수 없습니다. ", ["detail"]],
@@ -3886,6 +3935,11 @@
   "ece7c59acc26a52f": "델타 처리 중",
   "72ff7998c0bc5796": "파일 체크아웃 중",
   "f999afca00c8768e": "멈춤",
+  "dde9414d2ebd6433": [["organization"], " manages Velo updates."],
+  "5e272ac1a2b80b14": [
+    ["organization"],
+    " manages Velo updates. Only stable releases can be installed."
+  ],
   "78f24f0bffc911e5": [["organization"], "에서 스레드를 감독 모드로 제한합니다."],
   "3d01047596ba4f86": [["organization"], "에서 스레드를 편집 자동 수락 모드로 제한합니다."],
   "82c17aed007413e9": [["organization"], "에서 스레드를 자동 모드로 제한합니다."],
@@ -3906,7 +3960,7 @@
     ["organization"],
     "의 정책상 프로젝트의 워크트리 레이아웃 명령을 사용할 수 없습니다."
   ],
-  "51ba3a8e380cc2f8": [
+  "681c4f1967bec0a6": [
     "Prepare context while the agent works with ",
     ["providers"],
     ". For ",
@@ -3920,6 +3974,7 @@
   "173fdc5b4643db9d": "이 머신에 설치되어 있지 않습니다.",
   "844111bf06abda7b": "쿠키를 읽으려면 키체인 액세스 권한이 필요합니다.",
   "5200d1e06ba2b6af": "키체인에 암호화 키가 없습니다. 해당 브라우저에 한 번 로그인한 후 다시 시도하세요.",
+  "02fa59b7c6863a2e": "Give Velo Full Disk Access in System Settings → Privacy & Security, then retry.",
   "0014fd338f658c7e": "쿠키 데이터베이스를 읽을 수 있도록 먼저 브라우저를 종료하세요.",
   "a9c9b92f663fa340": "이 플랫폼에서는 이 브라우저에서 가져올 수 없습니다.",
   "d8429a8868b599d8": "시스템 키링에 액세스할 수 없습니다. 데스크톱 키링이 실행 중이고 잠금 해제되어 있는지 확인한 후 다시 시도하세요.",
@@ -4051,8 +4106,8 @@
   "883d489d2c10e9c0": [["machine"], "(으)로 이동 수락됨"],
   "9438f05ee269d191": "거부됨",
   "d507ee6caf81d7fd": "닫힘",
-  "f317d79210683c5e": "macOS can include local agents and their tools in Velo’s memory total.",
-  "cfe9b8793bc3e450": [
+  "1c8ff62cdb27038b": "macOS can include local agents and their tools in Velo’s memory total.",
+  "b89a8d2c9e3ce37b": [
     "Local agents and their tools use about ",
     ["usage"],
     ". macOS can include this in Velo’s memory total."
@@ -6240,15 +6295,23 @@
     ["host"],
     "에 연결하려면 앱을 업데이트하거나 호환되는 릴리스를 사용하세요."
   ],
+  "d02119f5a74caa55": [
+    "This client requires a newer server. Update Velo on ",
+    ["host"],
+    " to connect."
+  ],
   "061db4286660c980": "이 기기는 오프라인입니다",
   "7ada273df5553bca": "이 기기에서 아직 T3 Connect 로그인을 불러오는 중입니다",
   "bc1e9f13486ec3a5": [["host"], "에서 이 기기의 승인을 기다리는 중입니다"],
+  "b50e00fe5e52bed5": [["host"], " runs an older Velo"],
   "1264a8595d7f54c0": "이 기기의 시계가 맞지 않습니다",
   "7f1fbbeca06af652": [["host"], "이(가) T3 Connect 계정에 연결되어 있지 않습니다"],
   "a74cb03733de05dd": "T3 Connect에서 오류를 반환했습니다",
   "9cb566bb725d2984": [["host"], "의 터널을 아직 설정하는 중입니다"],
   "57dea97fc7fb406f": [["host"], "에서 T3 Connect가 켜져 있지 않습니다"],
   "ec84381209552a7a": [["host"], "의 터널이 오프라인입니다"],
+  "f3ab1b39a3cd8d16": ["Tunnel works, but Velo on ", ["host"], " did not answer"],
+  "1411e55cbff4c123": ["Velo on ", ["host"], " sent an unexpected answer"],
   "1eaee247ae41504e": [["host"], "의 터널 주소를 확인할 수 없습니다"],
   "e10f24b8aaffb6cc": [["host"], "의 터널에 대한 보안 연결에 실패했습니다"],
   "89afd6fd3f7e1da0": [["host"], "의 터널이 연결을 거부했습니다"],
@@ -6262,6 +6325,9 @@
     ["host"],
     "에서 설정 > 공유 및 액세스를 확인하거나 `t3 connect status`를 실행하세요."
   ],
+  "923d1510d92f8493": "Connect this device to the internet. Velo reconnects on its own.",
+  "d87f9f4dd7cb2a47": "Wait a moment. Velo retries on its own.",
+  "d07e9f82c3830fa3": "If it keeps waiting, reload or restart Velo on this device.",
   "d8acbd125d2486c5": [
     ["host"],
     "에 이미 연결된 기기에서 설정 > 공유 및 액세스를 열고 ",
@@ -6279,6 +6345,7 @@
     ["code"],
     "`를 실행하세요."
   ],
+  "3b34cc5b3c689c8c": ["Update Velo on ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "이 기기와 ",
     ["host"],
@@ -6286,12 +6353,17 @@
   ],
   "959db46811a67482": "이 기기가 호스트와 같은 T3 Connect 계정에 로그인되어 있는지 확인하세요.",
   "08623649139481e8": [["host"], "에서 설정 > 공유 및 액세스를 열고 T3 Connect를 켜세요."],
+  "0439b244255f6d7c": "Wait a minute. Velo retries on its own.",
+  "415328111cb258cf": "Wait a few minutes. Velo retries on its own.",
   "e3f82d69d5f4af68": "계속 실패하면 진단 정보를 복사하여 보고하세요.",
+  "3436e088bc21758e": ["Make sure ", ["host"], " is awake and Velo is running on it."],
   "39eb7a38b5f05efa": [
     ["host"],
     "의 VPN 또는 Tailscale 출구 노드가 터널(포트 7844)을 차단할 수 있습니다. 끄거나 터널을 허용하세요."
   ],
+  "57385e09f267ef96": ["Open or restart Velo on ", ["host"], "."],
   "9bf7e48e6694d2cf": [["host"], "이(가) 깨어 있고 온라인인지 확인하세요."],
+  "aa1016a92434f6d9": "Restart Velo on this device.",
   "a06bdd94d9a766d7": ["계속 실패하면 이 기기에서 ", ["host"], "을(를) 제거한 후 다시 추가하세요."],
   "a300aff809415eee": "T3 Connect에서 로그아웃한 후 다시 로그인하세요.",
   "e074b845dd506894": "이 기기의 인터넷 연결을 확인하세요.",
@@ -6305,8 +6377,10 @@
     ["host"],
     "의 새 페어링 링크로 다시 페어링하세요."
   ],
+  "c2849213e8033647": ["Make sure Velo is running on ", ["host"], "."],
   "908211dc25baaa25": "다시 시도하세요. 계속 실패하면 진단 정보를 복사하세요.",
   "febd60fc49e52e52": [["host"], " 터널"],
+  "25dc540a2b6d32dc": ["Velo on ", ["host"]],
   "19525502f7f9d83d": "원인",
   "142615b813f083e3": "HTTP 상태",
   "5097e97ca9105f0b": "시도 횟수",
@@ -6320,6 +6394,13 @@
   "1a0b465bc6ae14a6": [["host"], "이(가) 저장된 경로 중 어디에서도 응답하지 않았습니다."],
   "f5ab5f07f6647836": ["연결 프로필 ", ["connectionId"], "을(를) 사용할 수 없습니다."],
   "1b71a62f4551088c": ["연결 자격 증명 ", ["connectionId"], "을(를) 사용할 수 없습니다."],
+  "9ab550cc2b95c856": [
+    "This address now runs a different Velo install (",
+    ["actual"],
+    ", not ",
+    ["expected"],
+    "). Remove this connection and add it again."
+  ],
   "6a7eefcdebd51956": "환경 자격 증명이 올바르지 않습니다.",
   "0a923bdf389555ac": "환경 자격 증명에 필요한 액세스 권한이 없습니다.",
   "b554ce38015db36b": "환경에서 인증 요청을 거부했습니다.",
@@ -6334,6 +6415,7 @@
     ["load"],
     ")."
   ],
+  "49cb290eaacdf0b0": ["Velo on ", ["host"], " was too busy to answer."],
   "8abbb805af80b2a5": "페어링 정보가 올바르지 않습니다.",
   "f0d1a3ad1f6a872f": [
     "이 주소는 다른 머신인 ",
@@ -6343,6 +6425,8 @@
   "9e0bfb0117e752dd": "환경 URL이 올바르지 않습니다.",
   "78b74c9039fcde9a": "저장된 bearer 환경만 편집할 수 있습니다.",
   "3aebd53b885b54da": "저장된 bearer 자격 증명을 사용할 수 없습니다.",
+  "275e14abd24aa382": ["Update Velo on ", ["host"], " manually; it cannot update itself."],
+  "8593fcd861133dee": [["host"], " did not come back on a compatible Velo version."],
   "967e098b5f1cd486": "사용 가능",
   "e5178e2feb17b236": "연결하는 중...",
   "fc6c336587b4276a": "호스트에서 승인을 기다리는 중",
@@ -6464,6 +6548,7 @@
   "95690dfe04bff138": ["릴레이에서 내부 오류가 발생했습니다(", ["reason"], ")."],
   "451052f59781a678": "릴레이가 요청을 완료하기 전에 시간이 초과되었습니다(HTTP 504). 몇 분 후 다시 시도하세요. 계속 실패하면 보고할 때 추적 ID를 복사하세요.",
   "cd1b7f7fe4209f60": ["릴레이가 예상치 못한 HTTP ", ["status"], "을(를) 반환했습니다."],
+  "eeb8c22b6d264abd": "Offline for a while, so its T3 Connect tunnel was removed. Start Velo on that computer and update it to the latest version to reconnect.",
   "2047a3b7ca77f365": "릴레이 DPoP 증명 키를 불러올 수 없습니다.",
   "9516251633488486": "릴레이 DPoP 액세스 토큰 교환 시간이 초과되었습니다.",
   "1860144bdea16f13": "릴레이 환경 목록 조회 시간이 초과되었습니다.",
@@ -6847,6 +6932,8 @@
   "94e485621988ab44": ["경로: ", ["path"]],
   "ff56417bdb195448": ["환경: ", ["environment"]],
   "d4c2ae84e841347e": ["그룹화된 프로젝트 항목 ", ["count"], "개를 제거합니다."],
+  "394ecadc66d53b8d": "Those threads and any archived threads are deleted from Velo. Provider sessions are kept.",
+  "20ecc8925b827990": "Any archived threads are deleted from Velo. Provider sessions are kept.",
   "bebcd316dae945d9": "디스크의 파일이 아닌 프로젝트 항목만 제거합니다.",
   "35dbd4fa0d95b57e": "이 그룹화된 프로젝트의 다른 항목은 영향을 받지 않습니다.",
   "0e54bead1984a4c7": "이 작업은 되돌릴 수 없습니다.",
@@ -6911,7 +6998,7 @@
     "(으)로 전환을 다시 시도하세요."
   ],
   "bea831d808c58a30": "서버 업데이트에 실패했습니다:",
-  "c04d872b2e17c218": "Velo 도구",
+  "d0c73e6d5847fe6b": "Velo tools",
   "7d58eea9b7b3617b": "환경 데이터를 동기화할 수 없습니다.",
   "1f18ce565b54190e": [
     [
@@ -7082,6 +7169,7 @@
   "86fd5e56fce46f08": "설정된 훅",
   "983f531acc51c3c2": "왜 이 질문을 받나요?",
   "2f74dfe54d8347e3": "전체 액세스는 승인을 건너뛰지만, 에이전트 자체 설정의 ask 규칙이 이 작업과 일치하므로 계속 확인을 요청합니다. 이 메시지를 멈추려면 해당 규칙을 제거하거나 범위를 좁히세요.",
+  "9431b5532a72376d": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. Velo can't turn these off, so check the request and approve it if it's what you expect.",
   "1c7d050a23500052": [
     [
       "count",
@@ -9082,7 +9170,15 @@
   "b6696b946a92478c": [["name"], "(설정, 정리 시)"],
   "28876a1af0f91aaf": [["name"], "(설정)"],
   "88cabe9d3d76aa3c": [["name"], "(정리 시)"],
+  "7885313b2d2b8a81": [
+    "This prompt is longer than ",
+    ["maxLength"],
+    " characters, so Velo did not open it."
+  ],
+  "e3655a1a2535ec0d": "This prompt had only hidden characters, so it may be malicious. Velo did not open it.",
+  "5d28a90fd4f7bb3b": "This link names a pull request Velo cannot read.",
   "7e2a2a42f64ae9aa": "이 링크에는 프롬프트가 없습니다.",
+  "99fe557dad01a701": "This link names a repository Velo cannot read.",
   "f6dd82054d2c8b75": [
     "녹음을 멈추면 ",
     ["environment"],
@@ -9323,7 +9419,9 @@
   "cf063d4a1ffd5c6e": "댓글 때문에 메시지가 너무 길어져 보낼 수 없습니다. 댓글을 줄여야 저장하고 닫을 수 있습니다.",
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "미리 보기",
+  "c6e5f7b0a78953bd": "Velo",
   "72204cfcf2944f48": "실행 중인 코딩 환경을 위한 모바일 제어 화면",
+  "510b68c02e51acbc": "Velo, Threads",
   "fef8fba3d31d6e90": [["name"], " 다시 업로드"],
   "c487d01b5d9e8bf4": [["name"], " 업로드 중, ", ["percent"], "%"],
   "b7fc3c8b11777d62": [["name"], " 열기"],
@@ -9424,6 +9522,7 @@
   "7cbaaa60f257a398": "다시 시도하세요. 계속 발생하면 버그 보고를 위해 세부 정보를 복사하세요.",
   "aa068f21963581f9": ["로컬 연결 카탈로그를 삭제할 수 없습니다: ", ["cause"]],
   "8bac05ba4a2e72e0": ["로컬 연결 카탈로그를 마이그레이션할 수 없습니다: ", ["cause"]],
+  "8edf811e5e6e6049": "Cloud connections are not available in Velo. Pair this environment directly instead.",
   "fae7a198c6fa085d": ["모바일 기기 ID를 불러올 수 없습니다: ", ["cause"]],
   "4a7775ae5fe46d1b": [["feature"], " 환경은 데스크톱 앱에서만 사용할 수 있습니다."],
   "8d312dd412580772": "이 환경에 다시 연결한 후 다시 시도하세요.",
@@ -10059,6 +10158,7 @@
   "dc7bb245682702c3": "충돌 보고서 보내기",
   "93eb8ae0bf209025": "충돌 로그 읽는 중…",
   "4429ccae147b2b2f": "보고서를 GitHub 이슈에 붙여 넣으세요. 앱 버전, JavaScript 오류 메시지, 구성 요소 스택이 포함됩니다. 오류 메시지에 앱의 값이 인용될 수 있으므로 공유하기 전에 읽어 보세요.",
+  "c7303fa559767c5c": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the Velo team. Each launch also sends startup timings. Reports carry a random ID for this install.",
   "1dd993097b000338": "변경 사항을 표시할 수 없습니다",
   "9f5803fbf9c4c9f2": "변경 사항 보기를 다시 불러와 보세요.",
   "6303d25312581389": "변경 사항 다시 시도",
@@ -11447,6 +11547,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " 토큰"],
   "a2195e7a986c1341": "전송 대기 중",
   "c2cd1abeed1da46d": "컨텍스트 압축",
+  "de093eb32a30036a": "Sent by Velo",
   "c37f986818531665": "전송 대기 중인 메시지 편집",
   "de5331276861cb54": "메시지 복사",
   "afe99176d9110617": "이 응답에서 포크",
@@ -11826,6 +11927,7 @@
   ],
   "1f8486f9b5a75976": "사용량 접근 설정을 저장할 수 없습니다",
   "411d9136c9e0dae3": "에이전트 사용량을 표시할까요?",
+  "8d69ef865d5d595b": "Velo reads these from each agent, system-wide. Pick which agents to allow.",
   "16d1331d666983ae": "웹 또는 데스크톱의 설정 → 제공자에서 에이전트별로 변경할 수 있습니다.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "허용",
@@ -11966,6 +12068,7 @@
   "7b24d6356be51736": "받아쓰기 시작",
   "6cd19936ba9f9f89": "받아쓰기 다시 시도",
   "136e886dfbe5951a": "음성 녹음기가 준비되지 않았습니다. 다시 시도하세요.",
+  "46645d285a81c51b": "Update Velo to transcribe on an environment.",
   "60fbd9ca94b40a70": [["title"], "의 이유"],
   "5609160185fd6322": [
     {
@@ -12223,6 +12326,7 @@
   "9d4f6d521e23b390": "컴퓨터를 거부할 수 없습니다:",
   "92ec6fee3f2afee1": "컴퓨터를 추가하거나 거부하기 전에 T3 Connect에 로그인하세요.",
   "305873990baf4738": "사이드바 스레드를 프로젝트 폴더로 묶습니다. 고정된 스레드는 맨 위에, 다시 알림과 정리됨은 폴더 아래에 유지됩니다.",
+  "f5d42b5cebebb4a5": "On a Mac, clone new worktrees from a checkout cached in the Velo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "36cb362e5532a52c": "단순 사이드바 끄기",
   "2538540e3b2f58ed": "단순 사이드바 켜기",
   "ccc1e5c173b087a2": "단순 사이드바(프로젝트별 그룹화)",
@@ -12284,8 +12388,12 @@
   "d026e4c5624bd14c": [["title"], " 고정"],
   "4b3c32488aeb6888": ["이 기기의 ", ["host"], " 세션이 만료되었습니다"],
   "4f999b756625e3c9": ["이 기기의 ", ["host"], " 액세스 권한이 취소되었습니다"],
+  "436c0eefea714b72": ["Velo on ", ["host"], " did not receive this device's sign-in"],
   "96b19540d3b0d48b": "T3 Connect가 이 기기의 로그인 증명을 거부했습니다",
+  "315db2ac48b38484": ["Velo on ", ["host"], " rejected this device's sign-in proof"],
   "99764ff16fb386f2": ["이 기기에는 ", ["host"], "에 액세스할 권한이 없습니다"],
+  "efc321b4f3344488": ["Velo on ", ["host"], " did not accept this device"],
+  "a2eb4983cd1a40e2": ["Velo on ", ["host"], " did not answer"],
   "f121312ffb55e385": [
     "이 기기의 ",
     ["host"],
@@ -12336,11 +12444,17 @@
     ["host"],
     "의 페어링 링크로 다시 페어링하세요."
   ],
+  "071af87843fa11a3": [
+    "Velo on ",
+    ["host"],
+    " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
+  ],
   "57b997ea239b01eb": "환경이 이 요청에 대한 자격 증명을 받지 못했습니다.",
   "4e35f20768655e8d": "환경 세션이 만료되었습니다.",
   "3db2fe8775c0c11c": "환경 세션이 취소되었습니다.",
   "dfed99393c514126": "이 환경 세션이 만료되었습니다. 페이지를 새로 고치거나 이 기기를 다시 페어링하세요.",
   "e86e515f1ecc08b7": "이 환경 세션이 취소되었습니다. 액세스를 복원하려면 이 기기를 다시 페어링하세요.",
+  "63db6d3e1aa00cd8": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen Velo.",
   "efe351f7ec99eea8": "이 응답을 읽을 수 없습니다.",
   "15dd6ee655517763": "읽기를 다시 시작할 수 없습니다.",
   "a64fc1719e73c34e": "여기부터 읽기",
@@ -12409,6 +12523,7 @@
   "06159fe223ae0433": "코드 블록 건너뛰기",
   "95be9183d2878d55": "미리 듣기 중지",
   "92d17671e6a4dff8": "미리 듣기 재생",
+  "08d56f61c406e186": "This is Velo. Your agent’s response is ready to read aloud.",
   "8ed56457c94b3078": "선택한 환경에서 실행되므로 답변이 환경 밖으로 나가지 않고 읽힙니다.",
   "635dac88b4f0e978": [["name"], " 다운로드 취소"],
   "f3df412f1662e110": [["percent"], "% 다운로드됨"],
@@ -12627,6 +12742,7 @@
   "ef47854ab3206640": "페어링 중…",
   "38d7dab5d4d934bd": "직접 페어링",
   "4d46008614db6682": "직접 페어링하기 전에 T3 Connect로 이 환경에 연결하세요.",
+  "1e0d281ed33547d8": "Update Velo on this environment to pair directly.",
   "392aee0f679754d8": "페어링 중에 T3 Connect에서 로그아웃했습니다.",
   "e5b172ccc7d67441": "직접 페어링됨",
   "58e50732a57c3e94": "T3 Connect에서 로그아웃하거나 계정을 전환하면 제거됩니다.",
@@ -12747,8 +12863,8 @@
   "36f90da0385c22bf": [["target"], "에 연결 중…"],
   "a225a064cdcfc41a": [["target"], "에서 아직 이 기기를 승인하지 않았습니다."],
   "9a0dec0467a9d35e": [["target"], "에 연결할 수 없습니다."],
-  "830609da99ee67f4": [["target"], " is not online in Velo."],
-  "9c8293b1148f029a": "Start Velo there, then reconnect to link without a pairing code.",
+  "5761d17571e2cbfc": [["target"], " is not online in Velo."],
+  "aae9391148f45543": "Start Velo there, then reconnect to link without a pairing code.",
   "652e3e4292197762": "스레드에 내 확인이 필요할 때만",
   "c484a6192b725afd": "승인, 질문, 실패만 알립니다. 완료된 턴은 알리지 않습니다.",
   "733b1f24386eec96": "알림을 업데이트할 수 없습니다",
@@ -12876,7 +12992,6 @@
     " stops mirroring the other Macs and drops what it mirrored."
   ],
   "f92be5a9eea7202d": "Parakeet을 불러올 수 없습니다. 다시 시도하세요.",
-  "5e0ad8c1c9657813": "이 환경 세션은 더 이상 유효하지 않습니다(invalid_credential). 페이지를 새로 고치거나 Velo를 종료했다가 다시 여세요.",
   "1a2aab4a118d4507": "브라우저에서 README 열기",
   "d3e8faff7944933a": "재시도 시간 시작",
   "573fc9808abed4c2": [
@@ -12895,7 +13010,6 @@
   "bdc1033113124070": "검사를 사용할 수 없음",
   "99dc2bc33b72657d": "계정",
   "4072ca2a4e08d4f7": ["이 허브에 ", ["provider"], " 계정이 없습니다."],
-  "453e15772afee11d": [["host"], "의 Velo가 예상치 못한 응답을 보냈습니다"],
   "c61b2a37cfab50ee": "먼저 이 스레드를 옮기자는 에이전트의 요청에 답하세요.",
   "59dee2df826e345a": "다른 Claude 계정에서 나머지 모델을 제공할 수 있을 때만 예약합니다.",
   "8c80d344438840fa": "노란색",
@@ -12926,23 +13040,15 @@
   ],
   "d876e63eacd00598": "보관된 프로젝트 복원",
   "d2ab31a194e6bdba": "캐시 적중",
-  "e5fc11c531026e43": [["host"], "에서 이전 버전의 Velo를 실행 중입니다"],
   "dcbd71ce769c33c2": "Run routing now",
   "db63e2b90bb2849f": "디스크 공간 부족",
-  "60a70dd16905e5f0": [
-    "이 클라이언트에는 더 최신 서버가 필요합니다. 연결하려면 ",
-    ["host"],
-    "의 Velo를 업데이트하세요."
-  ],
   "1d1ff1445a04f5c0": [["mac"], "의 ", ["hub"], "에서 관리"],
   "4495541457033308": "이 Mac 자체의 agy 로그인 사용",
   "2b54c039e43778f1": "아이디어",
-  "4e20401674931304": "지정한 시간에 프로바이더 과부하를 자동으로 재시도합니다. Velo가 닫혀 있어도 이 서버에서 재시도를 계속합니다.",
   "876845af7eedf2a0": "계정을 삭제할까요?",
   "6526628c1a28d2a6": "이 메시지를 준비하는 동안 초안이 변경되었습니다. 검토한 후 다시 보내세요.",
   "dd0d13afb0d894f2": [["label"], " ", ["time"], "에 초기화됨, 이후 읽지 않음"],
   "2753a3e4baa36a2a": "이 기기의 방식",
-  "99076abc746af596": "이 링크는 Velo가 읽을 수 없는 저장소를 가리킵니다.",
   "0005094d3280c657": "스레드가 옮겨졌는지 확인할 수 없습니다. 다시 보내기 전에 확인하세요.",
   "1fd36ece520b22eb": "로봇",
   "6c2661df66310cd0": "리뷰 게이트 준비가 완료되었거나 전제 조건으로 차단된 내가 작성한 열린 PR이 여기에 표시됩니다.",
@@ -12981,11 +13087,9 @@
   "0124224f61475edb": [["time"], " 기준", " · ", ["mac"], " 연결 안 됨"],
   "6858fc2ff8774167": "변경 실행 취소",
   "a4a0d41b7b8aefed": "해당 머신에서 프로젝트를 추가하고 하위 폴더를 선택하세요.",
-  "ad28303ff0058ce5": [["host"], "의 Velo가 이 기기의 로그인 증명을 거부했습니다"],
   "8e73b883d41d4102": "꺼짐",
   "d3dea87e98115bb3": "Follow fleet",
   "2b53541f3703cb39": "Saved locally and applied.",
-  "74def92d148bd26e": "직접 페어링하려면 이 환경의 Velo를 업데이트하세요.",
   "a00020804c977c5b": "계정 관리",
   "6e7978865df6e703": "파란색",
   "108b2864fff59596": "구성",
@@ -13000,10 +13104,6 @@
   "58a43b8df06010db": "Overridden on this Mac. Tap to follow fleet again.",
   "06af9bedf6addac8": [["machine"], " · 연결 안 됨 (", ["syncedAgo"], ")"],
   "cff5a7f7d13ccb4d": "이 Mac에서 계정을 관리하려면 CLIProxyAPI 허브를 추가하세요.",
-  "5bf1a96faf0228df": [
-    ["organization"],
-    "에서 Velo 업데이트를 관리합니다. 안정 버전만 설치할 수 있습니다."
-  ],
   "2404b13e5cbcdedf": "되돌리기",
   "927744668789ab1a": "진행 중이거나 모니터링 중인 스레드를 확인이 필요할 때까지 모아 둡니다. 활성 스레드는 시간순으로 정렬되며 이동할 수 없습니다.",
   "30830abd37c0a167": "e.g. work*, *@example.com, or /^team\\+[12]/",
@@ -13039,29 +13139,21 @@
   ],
   "d46302eae0e76514": "안정",
   "a49c674cb3929708": "키보드",
-  "aa7acd79d6f60a93": [["host"], "의 Velo가 너무 바빠서 응답하지 못했습니다."],
   "c08c18635fb77cf6": [["machine"], " · 잠자기 (", ["syncedAgo"], ")"],
   "069652bc1fe584b3": ["Last run ", ["time"]],
   "9df230d51daed0c1": "잠자기 중인 Mac을 포함한 플릿 검색은 이 Mac을 거칩니다.",
-  "d23004d3c6ce7752": "에이전트가 직접 겪은 Velo 문제도 기록합니다.",
   "7baf3eda5d3a25cb": [["checked"], "개 계정의 기능을 확인했습니다."],
-  "a44cec27c80bb929": "계속 대기 중이면 이 기기에서 Velo를 새로 고치거나 다시 시작하세요.",
-  "1f94e4162ed24e34": "보관된 스레드는 Velo에서 삭제됩니다. 제공자 세션은 유지됩니다.",
   "fa91f4009b52b50d": "메시지가 전송되지 않았습니다. 여기에서 이동을 다시 시도하거나 데스크톱 또는 웹의 입력창에서 편집하세요.",
   "f214744b8172554a": "다른 로그인 대기 중",
   "8a9aeb4e2966083e": "README 닫기",
   "d0ce484f794ecea0": ["전체 ", ["count"]],
-  "27a7a3673418f3a2": [["machine"], "의 Velo를 업데이트하세요"],
-  "7f81b06a9c613aa7": [["host"], "의 Velo가 이 기기를 수락하지 않았습니다"],
   "783bc75769839629": "계정 추가",
   "6a59578d19c67cc9": "한동안 진행이 없음",
   "0b1ccb46083434d3": "mtalk CLI",
   "35e426290622feb7": "관리되는 원격 연결입니다. 연결 세부 정보는 자동으로 업데이트됩니다.",
   "cdbc2b213394df54": ["요청 ", ["requests"], "개 · 실패 ", ["failures"], "개"],
-  "4a35b53ac244b6f8": "Velo에서 관리하지 않음",
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "024e8e74fe3b6cd9": "대화 이동",
-  "ae8257f5b9e04adb": "몇 분 기다리세요. Velo가 자동으로 다시 시도합니다.",
   "5864eb588a942030": "/regex/ 패턴은 닫는 슬래시로 끝나야 합니다.",
   "e0252ce3f9d8228e": "Waiting for first pass",
   "6ee7e8115ea3c968": "검색 호스트를 변경할까요?",
@@ -13122,8 +13214,6 @@
     " repo to discover all of your Macs and sync routes automatically across Wi-Fi and cellular."
   ],
   "07002b88ac8fb6b8": "에메랄드색",
-  "459ec6d0ae541511": "Velo에서 보냄",
-  "b5c98c89d1c5de5e": [["host"], "에서 Velo를 열거나 다시 시작하세요."],
   "e9d174ffaee753e6": "ios 시뮬레이터 정리 유휴 메모리 압력",
   "6aaca7fc1d00da69": "변경 사항을 실행 취소하지 못했습니다",
   "3cbbd60df20d4944": "프로젝트 아이콘 선택",
@@ -13131,7 +13221,6 @@
   "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% 남음, ", ["resetsIn"]],
   "a5278f023c9e64c6": "디스크 I/O 높음",
   "76f3a5f8c66572c5": [["hub"], " 관리"],
-  "3c881815f1bd801a": "Velo에서는 알림을 사용할 수 없습니다.",
   "8f3ec02a7e9b8153": "이 기기에서 연결되지 않았습니다. 플릿 검색에는 연결된 Mac의 내용만 표시됩니다.",
   "9cfb277a32dbc4ec": "복원하고 이동",
   "2d5d9e64f883589c": ["계속 해제: ", ["reset"], "까지 다시 대기 상태가 됩니다"],
@@ -13160,7 +13249,6 @@
   "e4d5f2d31d5cf162": "요금제 사용량 차감",
   "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
   "4f4d3d7ca4669e03": "복사하면 Slack 메시지를 준비합니다. 리뷰 게이트를 요청하거나 PR 상태를 변경하지 않습니다. 게이트 처리와 결과는 여기서 추적하지 않습니다.",
-  "a5f36b2a5670caa2": "Velo은 원격 분석 데이터를 전송하지 않습니다. 개인정보 보호에 관한 내용은 프로젝트 README를 확인하세요.",
   "eb2762ced90b31fa": "실행 취소됨",
   "576fc5842c874e67": "준비된 링크 복사",
   "dbac604f9339f484": "보고서는 호스트 컴퓨터에 보관됩니다. 요청한 보고서는 최근 턴의 개요와 함께 먼저 카드로 표시됩니다. 보고서와 관련된 턴의 메시지 본문을 추가하려면 카드에서 '대화 포함'을 켜세요.",
@@ -13174,7 +13262,6 @@
     },
     "까지 거슬러 올라가 미러링되어 있습니다."
   ],
-  "9d25e949b29cc42b": [["organization"], "에서 Velo 업데이트를 관리합니다."],
   "a7d0d6a53a6771ad": [
     [
       "count",
@@ -13187,13 +13274,12 @@
   ],
   "55f0ea2207e185b2": "문어",
   "d5a57aa645485471": "계속 실행",
-  "2097298e3f5eb740": "이 기기에서 Velo를 다시 시작하세요.",
   "9f84e9e4766dd3b5": "허브 설정에서 관리",
+  "6219ed65376b8f68": "Not managed from Velo",
   "fde1a9b6da43775d": "과부하 재시도를 변경하지 못했습니다.",
   "9678dbe1bc0d4cb1": ["복제 중… · ", ["machine"]],
   "6e772cfdc9b0ec3e": "내가 작성한 풀 리퀘스트가 없습니다",
   "f715ad55960db17d": "실행 취소 후",
-  "26cc6ef0742afa22": "Velo는 시스템 전체에서 각 에이전트의 이 정보를 읽습니다. 허용할 에이전트를 선택하세요.",
   "de1ac003fcf0c7ca": ["Other accounts (last): ", ["accounts"]],
   "478d50438e548ee1": "Claude 계정 우선순위를 낮출 사용률(%)",
   "6e8cd32cebbde641": "Claude tiers",
@@ -13215,6 +13301,7 @@
   "ff188f4315664b4a": "CPU –",
   "6979c1e59fade2f9": "사용량 소스",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "70ee85c63235df77": "Lost or stolen Mac? Remove it here, then revoke the Velo GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5398e1b39df634a7": ["Cyber: ", ["programs"]],
   "8089bdd4c3b2fbd5": "No config repo installed",
   "c41fb93eabebcdac": "설정 안 됨",
@@ -13228,6 +13315,7 @@
   "3d799f1cb8173d21": [["minutes"], "분"],
   "d33ab425ff18035f": [["time"], "까지 대기 중"],
   "d0b056c21b4ea659": "설정 채팅이나 mtalk CLI로 변경한 내용은 실행 취소와 함께 30일 동안 여기에 표시됩니다.",
+  "8266e8ebdbeaf7fe": "Connect a machine running a Velo that includes Your Velo App.",
   "107ff5d9c23c6c12": "고정",
   "485f3c4ea11dc75a": "유휴",
   "91bcd101c29a5ce7": "Keep local",
@@ -13253,6 +13341,7 @@
     ["machine"],
     "의 설정 → 연결에서 전체 접근 권한을 부여하세요."
   ],
+  "7091af9ef873bb03": ["Update Velo on ", ["machine"]],
   "45d7da3c3cd7b7bd": "검색 호스트",
   "85003b82bafd73a6": [["age"], " 전에 확인"],
   "fe0de592a034f8ce": "iOS 26 필요",
@@ -13266,7 +13355,6 @@
   "f9a19c64479d4bfe": "Open in New Window",
   "ae6f351d081f2eb1": "톱니바퀴",
   "921e608e5fef7ef6": "오류",
-  "354704e793e6f54c": [["host"], "의 Velo가 이 기기의 로그인 정보를 받지 못했습니다"],
   "ce06666d9510bde4": "대화만",
   "a8d6ec42504ecc21": "아직 한도 정보가 없습니다. 선택한 Mac에서 지원되는 제공업체에 로그인하고 요청 시 사용량 접근을 허용한 다음 새로 고치세요. 일부 요금제는 제공업체 웹사이트에서만 한도를 표시합니다.",
   "5d462a08a1760132": "Use automatic search host?",
@@ -13298,6 +13386,7 @@
     "\"을(를) 읽을 수 있는지 확인할 수 없습니다. 보내려면 제거하세요."
   ],
   "c85c68e8c84c1572": "이 피드백 보고서를 검토할까요?",
+  "dbdc54b1f2cfae62": "Feedback reports stay on the host machine. Velo does not send them.",
   "419309f8a00fca56": ["동기화 ", ["synced"]],
   "6e1e547426706487": "스레드 카드",
   "d5841ca951e154b3": [
@@ -13332,7 +13421,6 @@
   "8969afc542819038": [["environment"], "에서 지금 받아쓸 수 없습니다. 설정 → 음성을 확인하세요."],
   "2ab4b0582d0e6115": ["이 스레드를 열려면 환경에서 연결하세요.\n\n", ["title"], "\n", ["snippet"]],
   "346c97dc569be883": "Save routing policy",
-  "d1d28fd5d1249473": "Velo에 묻기",
   "6e7873c9631c9b20": [
     "검색 호스트: ",
     {
@@ -13340,7 +13428,6 @@
       "v": "v"
     }
   ],
-  "e747dd80b0dd4898": "Velo 업데이트",
   "4bd6d5c945dae995": "테스트",
   "f399a7259d97d27a": "게이트 준비 완료",
   "ac2fb2d63b5f3d84": [
@@ -13374,7 +13461,6 @@
   "aa8a2303603a510f": "여기서는 Apple Speech를 사용할 수 없습니다. 설정 → 음성에서 Parakeet을 다운로드하세요.",
   "b5c550d8f9afe1e3": "리뷰 게이트를 요청하지 않고 Slack 링크를 복사합니다.",
   "fd3efa53e1612a1a": [["machine"], "에 ", ["provider"], "이(가) 없습니다. 먼저 모델을 바꾸세요."],
-  "64513325f49330c6": "이 기기를 인터넷에 연결하세요. Velo가 자동으로 다시 연결합니다.",
   "47037ee1b60a2eaa": "메모리 –",
   "dcccbcef03a19423": [
     "First time? Create ",
@@ -13391,10 +13477,6 @@
   "d57eef71f53204b9": "비용",
   "19f4e16502adb991": "저장된 키 유지",
   "ccc8bcafa5a08c36": "종료 대기 시간",
-  "312d0f810054de55": [
-    ["environment"],
-    "에서 실행 중인 Velo 버전은 이 기기에서 localhost 페이지를 열 수 없습니다. 그곳에서 업데이트한 후 다시 시도하세요."
-  ],
   "3ed9b5909615b2eb": "이모지 하나를 입력하세요.",
   "37c44c4a7d92c39f": "Tailscale이나 자체 프록시처럼 이 환경의 주소에 접근할 수 있는 곳이면 어디서든 작동합니다.",
   "2437518b6c870cbf": [
@@ -13408,17 +13490,6 @@
     " 승인됨"
   ],
   "2ef84085e7a5f114": "설정 채팅",
-  "60851d933b0fd081": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
-      }
-    ],
-    " connected. If this was not you, remove them in Settings → Access in Velo on each computer."
-  ],
   "85c39a6b8c168241": "설치 취소",
   "aaf39180d27ad66d": "기록",
   "92e1506dea6be915": "허브 추가",
@@ -13429,7 +13500,6 @@
   "196f10d90dcf0729": "도구",
   "f922ff76358c424b": "이 기기에서는 이 머신들을 연결할 수 없습니다.",
   "713e62905a105d79": "빠름",
-  "0a4bd5d6426358b3": [["host"], "이(가) 호환되는 Velo 버전으로 돌아오지 않았습니다."],
   "f10249027e25d81c": [["hub"], "의 계정"],
   "226f216d4807b637": "사용자 지정 이모지",
   "83de9b2ccc8fe5dd": "지금은 이 스레드를 다른 머신으로 옮길 수 없습니다.",
@@ -13437,16 +13507,13 @@
   "6f38954318655a14": "프로바이더가 사용 중입니다",
   "d3ff5da1e09bfa2d": "다시 연결하거나 다른 모델을 선택하세요",
   "0093abe7e68f686e": "Auto uses small first-party plan models. Choosing a specific model may use quota or incur charges for background Pod grouping.",
-  "187460c783c51607": "1분 정도 기다리세요. Velo가 자동으로 다시 시도합니다.",
   "d82bf8f661432ebd": "Not routed here (remote hub)",
   "5739aaca3ebea32a": "iOS에 내장되어 있으며 여러 언어를 지원합니다.",
-  "a65fe20b8f616c70": [["host"], "의 Velo는 스스로 업데이트할 수 없으니 직접 업데이트하세요."],
   "438699a7e0ef251b": "Sign in with GitHub",
   "e07f9354e39abd91": [["hub"], "에서 ", ["provider"], " 로그인이 대기 중입니다."],
   "cf6a9d19804b5af2": "Up",
   "45fbb45a285eaaf5": "사용량 소스를 변경하려면 공급자 관리 및 설정 쓰기 권한이 필요합니다.",
   "f5c507ea234ef6c0": "호출 가능한 URL을 얻으려면 Tailscale이나 자체 프록시를 통해 이 환경에 접근하세요.",
-  "8afbd8b38fa4ef96": "Velo입니다. 에이전트의 응답을 소리 내어 읽을 준비가 되었습니다.",
   "0a2c958ecacb3e66": ["Daybreak: ", ["status"]],
   "3bb403727623f546": [["machine"], " 사용"],
   "b7b146396f41e9b9": "Hub source disabled",
@@ -13460,7 +13527,6 @@
       }
     ]
   ],
-  "b236dc6eb0bb7c44": "한동안 오프라인이어서 T3 Connect 터널이 제거되었습니다. 해당 컴퓨터에서 Velo를 시작하고 최신 버전으로 업데이트하면 다시 연결됩니다.",
   "2ec9d29bb9e01c96": ["토큰 100만 개당 예상 입력 $", ["input"], " / 출력 $", ["output"]],
   "29d1d60bb6b7928a": "리뷰 게이트 링크를 복사할 수 없습니다.",
   "fd3cc74b6b900628": "디스크 거의 가득 참",
@@ -13524,6 +13590,10 @@
   "e3fadbd0703dfb6f": "No connected organizer machine.",
   "a88b305242f5c6a6": "Enable Pods",
   "ce230032b3af5098": "Show the Threads / Pods toggle at the top of Chats with automatic topic grouping and a top-level orchestrator chat per Pod.",
+  "a1dc684db5605ea2": "Pod sort order",
+  "469e4687cd8d25ac": "Sort strictly by recent finished work, or pin unread and needs-you Pods above read ones.",
+  "9bef99671bbd8384": "Recent done",
+  "4ec1a00b2a5b2282": "Unread first",
   "38b80465b91262be": "Auto-group now",
   "40e5803218e2e948": "Run PR/branch rules and topic clustering across ungrouped threads.",
   "ed5e720f5652d369": "Automatic grouping",
@@ -13537,17 +13607,6 @@
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "5a2706142f66dcab": [["machine"], "은(는) 더 이상 이 스레드를 받을 수 없습니다."],
   "cb54450eca2eafaa": "웹",
-  "e69925ef0242a75e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " device"],
-        "other": [["count"], " devices"]
-      }
-    ],
-    " connected. If this was not you, remove them in Settings → Access in Velo on that computer."
-  ],
   "39a5185690f1f6ea": "1~100% 사이의 값과 Claude 한도 미만의 예약 기준을 입력하고 모델 패턴을 하나 이상 지정하세요.",
   "ed6ccada01458be7": "이 스레드에 보내지 않은 메시지가 있습니다. 먼저 데스크톱이나 웹에서 되찾으세요.",
   "d4ea04bcfed735c4": [
@@ -13596,19 +13655,16 @@
   "903dd0af9be69c75": [["machine"], "에 연결되는 주소가 없습니다."],
   "b1b54a6ff4cd5d41": "GitHub App Client ID (Iv23...)",
   "946bbc4ea3a0fc28": "Routing pass completed.",
-  "312ce633c66753e1": ["이 프롬프트는 ", ["maxLength"], "자를 넘어 Velo에서 열지 않았습니다."],
   "dbf30432626b9014": ["다음에 보낼 때 ", ["machine"], "(으)로 이동"],
   "9c0488abbe136f07": "Fable용 Claude 계정 예약",
   "53bad3b15b9ab2d6": "Synced with your fleet (saving changes…). Tap to override on this Mac.",
   "dbcec9874945a3ca": "Checking GitHub…",
-  "10865955ab4f6075": [["environment"], "의 Velo를 업데이트하세요"],
   "deac3ea8d60804a3": "비활성화",
   "ab7c875c1e7bc9ee": "CLIProxy Codex 계정",
   "8dc5f9bc5221fb28": "이 기기에서만 제거됩니다.",
   "c5dcf7a5f83a2671": "머신 선택",
   "bc5f2e666a5f8efd": "아이콘이 없습니다.",
   "631c511784f0e632": "다운로드 미완료 · 탭하여 계속",
-  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the Velo GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "04df83d8760cb4e0": "실행 취소",
   "de9996aeadba7dec": "Parakeet에는 더 최신 기기가 필요합니다.",
   "f8d861b1a30a9c26": "모바일",
@@ -13623,7 +13679,6 @@
   "80dc9f43cb069120": ["계정이 있는 Mac: ", ["macs"]],
   "40a5dc7485c8277f": "시안색",
   "b95f8cd60503ad77": ["다시 로그인: ", ["name"]],
-  "20b695870f427555": "이 링크는 Velo가 읽을 수 없는 풀 리퀘스트를 가리킵니다.",
   "36bf294d4a25daf2": "저장된 키 유지",
   "806e2b5eac3166ab": "확인할 활성 Codex 또는 Claude 계정이 없습니다.",
   "825983e2bd68b425": "Apple Speech에는 iOS 26이 필요합니다. 설정 → 음성에서 Parakeet을 선택하세요.",
@@ -13641,13 +13696,11 @@
   "49cacf3a3f47b251": ["변경됨 ", ["changed"]],
   "e48d7205e27641ee": "리베이스 필요",
   "bc689f2d231cc7f8": "README 보기",
+  "268f8af9b73d5abf": "Velo sends no telemetry. Read about privacy in the project README.",
   "5b58fa3c0a4a729c": ["머신에 없음 ", ["count"]],
   "d9804a767d3ca658": "이 기기에서 연결되지 않음",
-  "0683947dbe3ca2b7": "Your Velo App이 포함된 Velo를 실행 중인 컴퓨터를 연결하세요.",
   "ebc24f494f76d897": "선택한 머신에 없음",
-  "3798cb2ae5695656": "Velo에서는 에이전트 활동을 사용할 수 없습니다",
   "6935c2db23e386b8": "브라우저의 최종 주소 붙여넣기",
-  "e82c449af76d44ab": "피드백 보고서는 호스트 컴퓨터에 보관됩니다. Velo는 보고서를 전송하지 않습니다.",
   "66e4509e30eefa4a": "원격 연결",
   "d84506957044dd87": "계정 순서를 저장하려면 설정에서 사용량 호스트를 선택하세요.",
   "57e9fd618c72e663": "하늘색",
@@ -13676,13 +13729,11 @@
   "77dbdb1f4b8a0e94": [["model"], " 삭제"],
   "5c6885854008746e": "이동 다시 시도",
   "ea77fd146f9935f5": "이 컴퓨터의 연결이 끊어졌습니다. 변경 사항을 실행 취소하거나 승인하려면 다시 연결하세요.",
-  "e9f7663c742b0b80": "잠시 기다리세요. Velo가 자동으로 다시 시도합니다.",
+  "b85a3df39397fc42": "Ask Velo",
   "cffef76e7b23740b": "For machines on your local network, tailnet, or personal Cloudflare Tunnel. The machine keeps its own provider credentials.",
   "77466fb3e83edd26": ["Matches: ", ["accounts"]],
   "b5041d59905ba988": "허브 선택",
   "3e8dee447ebf69c9": "예약을 시작할 사용률(%)",
-  "dae9d3d648b1a9a3": [["host"], "의 Velo가 응답하지 않았습니다"],
-  "d0da19cb9c0a5623": "시스템 설정 → 개인정보 보호 및 보안에서 Velo에 전체 디스크 접근 권한을 준 후 다시 시도하세요.",
   "2c85087e081fedbe": "루프백 포트",
   "c23bff417172c50d": [
     "이 머신의 에이전트는 \"",
@@ -13711,7 +13762,6 @@
   "4650289399883fd1": "분홍색",
   "4a28b56ab348075e": "활성화",
   "3090dd8224411d70": "정규식 패턴은 비워 둘 수 없습니다.",
-  "1a9fa8863a5cbee2": "Velo에서는 클라우드 연결을 사용할 수 없습니다. 대신 이 환경을 직접 페어링하세요.",
   "143cfe80090c5c1f": "쇼핑",
   "a6ef9390819c1e70": "대기 시간 해제",
   "380320b1296dc6f1": "연결이 중단되었습니다.",
@@ -13721,20 +13771,12 @@
   "3a269e8718ab037e": "남은 사용량",
   "e3149348ae6d1a75": "로그인 취소",
   "262b629fedc268a3": "청록색",
-  "03380082d38a3585": [["host"], "의 Velo를 업데이트하세요."],
   "0c944a8bfc0a3f71": "실행 취소",
   "193f3869a9bd6057": ["동기화 ", ["synced"], " · ", ["since"], "까지 거슬러 미러링"],
   "7ec0b13f9ec978d0": "에이전트가 피드백을 보내지 않습니다.",
-  "93bb7568484c19c9": [
-    "이 주소에서 이제 다른 Velo 설치가 실행 중입니다(",
-    ["expected"],
-    "이(가) 아닌 ",
-    ["actual"],
-    "). 이 연결을 삭제한 후 다시 추가하세요."
-  ],
   "28192f6efe135731": "프로바이더 과부하 재시도",
+  "fbf4be49525f669e": "Automatically retry overloaded providers during the hours below. The server keeps working while Velo is closed.",
   "c35dbba3b342ab3b": [["machine"], "에 없음"],
-  "8936cf6f5374578d": "전체 액세스는 승인을 건너뛰지만, 에이전트는 경로를 확인할 수 없는 삭제처럼 어떤 설정으로도 건너뛸 수 없는 자체 안전 검사에서는 여전히 멈춥니다. Velo는 이를 끌 수 없으므로 요청을 확인하고 예상한 내용이면 승인하세요.",
   "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
   "26ae99e654c28a70": "이 머신",
   "9e6a8bbcdda1e063": [["machine"], "(으)로의 이동이 이미 대기 중입니다."],
@@ -13743,7 +13785,6 @@
   "2b08b246866e2591": ["재확인 실패 ", ["failed"]],
   "adb2fcd66efeadc6": "확장",
   "26cc7c4b65595117": "작업 중 섹션을 보려면 실험 기능에서 단순 사이드바를 끄세요.",
-  "e40aa4387071155f": "해당 스레드와 보관된 스레드는 Velo에서 삭제됩니다. 제공자 세션은 유지됩니다.",
   "03b14f64e7e3c42c": "재시도 시간 종료",
   "c8736e3e59638471": "시험관",
   "8a69b50605f341b7": "우선 수집 Mac입니다. 사용할 수 없으면 연결된 다른 Mac이 대신합니다.",
@@ -13777,23 +13818,18 @@
   "175948416284284c": "CLI · 로그인하지 않음",
   "fe4d7cc5e6043c9d": "대화만 이동합니다. 이 폴더의 파일은 이 기기에 남습니다. 이 사본은 읽기 전용이 됩니다.",
   "05216c3e89162c2b": "저장소가 있음",
-  "26dc4a4d768a051a": [["host"], "의 Velo"],
   "46030495f4878aad": "Manual or QR pairing",
   "146520b52fc8d0d7": "데이터 없음",
   "c5eeb70175e6c20a": "자동으로 재설정",
   "c4c8b5aab3fd01ec": "Included",
   "65627697e643097f": "Hub routing priority",
   "3a13323fd1a83450": "대기열이 변경되어 링크를 복사하지 않았습니다.",
-  "e324792618bcb052": "이 프롬프트에는 숨겨진 문자만 있어 악성일 수 있습니다. Velo에서 열지 않았습니다.",
   "21d5bc7c0f5169c7": [["percent"], "% 복제 중 · ", ["machine"]],
   "3c4875cc1b78c41b": "Connecting fleet…",
   "0dc9300f04d93351": "자동 · 요금제의 소형 모델만 사용",
   "46c54b8ebaa61357": "Manual · no automatic topic grouping",
   "3e5b6a5e0de96595": "Retry sync",
   "d5f8adfb2413e4cc": [["label"], ": ", ["remaining"], "% 남음, 기간 ", ["timeLeft"], "% 남음"],
-  "761b55058582ae46": [["host"], "이(가) 깨어 있고 Velo가 실행 중인지 확인하세요."],
-  "aa8fa41e016fd213": ["터널은 작동하지만 ", ["host"], "의 Velo가 응답하지 않았습니다"],
-  "2647dcfe9ba03e6e": "Mac에서 모든 파일을 쓰는 대신 Velo 홈 폴더에 캐시된 체크아웃에서 새 워크트리를 복제합니다. 불가능하면 Git의 일반 체크아웃을 사용합니다. 끄면 캐시가 삭제됩니다.",
   "05ca049054aeb614": "라우팅",
   "57d74bc31fa71210": [
     [
@@ -13804,10 +13840,6 @@
         "other": ["다른 스레드 ", ["count"], "개에서도 열려 있음"]
       }
     ]
-  ],
-  "2ded69de47213dc4": [
-    ["device"],
-    " connected. If this was not you, remove it in Settings → Access in Velo on that computer."
   ],
   "4514acf730547a8e": "레이블(선택 사항)",
   "bba2028df2049381": "설정된 사용량 소스 없음",
@@ -13830,17 +13862,11 @@
   "bcec195b968831a6": "mTalk Mobile",
   "b60b1077581bbc65": "Custom GitHub App",
   "86e4610e4992f0fb": "사용량 호스트 없음",
-  "3db4ee7c63081e7e": "앱이 충돌하거나 오류가 발생하면 오류 메시지, 스택 추적, 앱 버전, 기기 모델 및 OS 버전을 Velo 팀에 보냅니다. 실행할 때마다 시작 소요 시간도 보냅니다. 보고서에는 이 설치에 대한 임의 ID가 포함됩니다.",
   "b35f3e01cce70c76": "재설정",
   "7736542f212e609d": [["path"], "에 클론"],
   "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "cef3a9cf24a5aa9a": "뇌",
   "6978ab80f6061671": "수동으로 재시도하거나 야간 재시도를 설정하세요.",
-  "8c7d2b4fb89f62eb": [
-    "Velo가 데이터와 워크트리를 보관하는 곳에 ",
-    ["free"],
-    " 남았습니다. 가득 차면 에이전트가 실패합니다. 더 이상 필요 없는 워크트리를 삭제하세요."
-  ],
   "d303b914d0d35758": "수동으로 재시도",
   "b3b87fb870e58948": "고정 해제",
   "1b81b5020415a27d": [
@@ -13849,15 +13875,10 @@
     "에서 수신 대기 중인 프로세스의 소유자를 확인할 수 없습니다."
   ],
   "5839b31d1ca7957a": [["checked"], "개 계정의 기능을 확인했습니다(", ["failed"], "개 실패)."],
-  "7e1a02407ad13f41": "Velo, 스레드",
   "8a135e63b19b5636": "설정",
   "9d8661ea115638b2": [["machine"], "에서 실행"],
   "1ef3233c9876d899": "이 Mac에서 감지됨",
   "c1b00df2e8be727a": "이 허브에서 선택한 계정으로 로그인하세요.",
-  "0cd9b4b2948de147": [
-    ["device"],
-    " connected. If this was not you, remove it in Settings → Access in Velo on each computer."
-  ],
   "b60b78635bffafaa": [["time"], " 기준 · ", ["mac"], "에 ", ["since"], "부터 연결할 수 없음"],
   "c0bac6d4c016c655": "다음 메시지에서 대화만 이동하여 그곳에서 실행합니다. 이 폴더의 파일은 이 기기에 남습니다. 이 사본은 읽기 전용이 됩니다.",
   "936c9f9cdae5c3b3": "Add tier",
@@ -13903,10 +13924,6 @@
   "f49d6ba6c406a5f7": "빨간색",
   "ad0bd1137897497a": [["hub"], "에서 ", ["name"], "을(를) 끌까요?"],
   "fcd608ad734737d9": "프로젝트 아이콘을 업데이트하지 못했습니다",
-  "ee9a8f572bb097a2": [
-    ["host"],
-    "의 Velo가 이 기기의 로그인을 수락하지 않았습니다. 다시 시도하거나 T3 Connect에서 로그아웃한 후 다시 로그인하세요."
-  ],
   "d4f151e4e21046b0": "Differs from fleet",
   "057cdd8d06fb33e1": [
     [
@@ -13920,11 +13937,9 @@
   ],
   "aac13e88a6b87131": "Fleet",
   "ccc3d1ee721610e0": "100만 토큰당",
-  "7185ebb9e32db090": [["host"], "에서 Velo가 실행 중인지 확인하세요."],
   "98db1f0083009071": "번개",
   "d4c8d6035c7d244a": [["hub"], "에서 ", ["name"], "을(를) 삭제할까요?"],
   "7994d267536a0f7b": "남색",
-  "51224bf39be45c26": "환경에서 받아쓰려면 Velo를 업데이트하세요.",
   "1f2585e46c62f08e": "리뷰 게이트 상태를 사용할 수 없음",
   "612422654aeeb8a6": [["machine"], ": Saved locally; waiting to sync (", ["error"], ")."],
   "176ccb646e34d414": "이 Mac의 파일에서 읽기",
@@ -13939,20 +13954,15 @@
   "5e2b9aa7731e10fc": "Saved on this Mac only",
   "7e9756c206a36d27": "Local only",
   "2871b7d1037431d6": "다운로드됨 · 이 기기에서는 더 느리게 실행됨",
-  "bc2aa0247429f965": [
-    "앱이 ",
-    ["product"],
-    "를 통해 컴퓨터에 연결하면 각 단계에 걸린 시간, 오류 유형, 이 앱 세션의 ID, 앱 버전을 Velo 팀에 보냅니다. 트레이스에는 스레드, 프롬프트, 코드가 포함되지 않습니다."
-  ],
   "96cdfb81feedffda": ["게이트 차단: ", ["reason"]],
   "e107903826a07521": "동기화한 적 없음",
   "4e7bd9c54634315a": "완료되었습니다. 목록이 아직 업데이트되지 않았다면 새로 고침하세요.",
   "2692cb4cd2e746cf": "Mac 편집",
   "879a0292ebec226d": "요청하면 짧은 보고서가 표시되어 승인할 수 있습니다. 보고서는 호스트 컴퓨터에 보관됩니다.",
+  "218b3310204e0d73": "Agents also record Velo problems they hit on their own.",
   "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
   "3536211e16662d06": "더 최신 기기 필요",
   "e36e6f5a7af9948d": [["machine"], "에 다시 연결 중"],
-  "140d294a5acdf408": "Your Velo App",
   "533066663574a1fd": "워크스페이스 확인",
   "3a4f0d38a64957fc": [["machine"], "에 없음 · ", ["offline"], " 오프라인, 마지막으로 확인된 상태"],
   "8a911530c3f27d8c": "아직 프로젝트가 없습니다.",
@@ -13971,7 +13981,6 @@
     ]
   ],
   "9bad67e184936fd6": "일별",
-  "51db523389830c6b": "이슈를 탐색하려면 환경의 Velo 서버를 업데이트하세요.",
   "c3634a39f8c033a6": "취소",
   "fffe0c4762768026": "모두 재설정",
   "87fb3f6be3f8e816": [["tool"], " 승인 취소"],

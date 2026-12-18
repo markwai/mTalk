@@ -108,12 +108,14 @@ import {
   UserAlertFilledIcon,
   UserFilledIcon,
 } from "../Icons";
+import { isPodThreadAttention, isPodThreadWorking } from "@t3tools/client-runtime/mtalk/pods";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
   shouldRecedeThreadListRow,
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
+import { PodNotificationDot } from "../../mtalk/pods/PodNotificationBadge";
 import {
   animateSidebarLayoutChanges,
   resolveSidebarRowAccessibility,
@@ -955,6 +957,8 @@ type SidebarThreadRowProps = {
   onFileDropThreads?: ((threadRef: ScopedThreadRef, files: File[]) => void) | undefined;
   /** A sample row in the layout editor: no live git, pull request or issue lookups, no hover card. */
   preview?: boolean | undefined;
+  /** Enables Pods-tab red unread/needs-you dots and muted working rows. */
+  podsMode?: boolean | undefined;
 };
 
 // Mounted only while renaming, so each rename starts uncommitted.
@@ -1138,6 +1142,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isActive: props.isActive,
     isSelected,
   });
+  const podRowInput = props.podsMode ? { ...thread, lastVisitedAt } : null;
+  const podAttention = podRowInput !== null && isPodThreadAttention(podRowInput);
+  const podWorking = podRowInput !== null && isPodThreadWorking(podRowInput);
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
@@ -1320,9 +1327,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           : shouldRecede
             ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
             : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
-    shouldRecede &&
-      (status === "preparing" || status === "working") &&
-      "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
+    podWorking && !props.isActive && !isSelected
+      ? "opacity-50 transition-opacity hover:opacity-80 focus-within:opacity-85 motion-reduce:transition-none"
+      : shouldRecede &&
+          (status === "preparing" || status === "working") &&
+          "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
@@ -1402,7 +1411,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className={cn(
         "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
-        shouldRecede ? "font-normal" : "font-medium",
+        podAttention ? "font-semibold" : shouldRecede ? "font-normal" : "font-medium",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
           : variant !== "slim"
@@ -1654,8 +1663,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // The status takes the time's place, wherever the layout puts the time.
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
+  ) : podAttention ? (
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-error-foreground">
+      <PodNotificationDot />
+      {status !== "ready" && topStatus ? (
+        topStatus.label
+      ) : (
+        <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
+      )}
+    </span>
   ) : topStatus ? (
-    <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+    <ThreadTopStatusLabel
+      topStatus={podWorking ? { ...topStatus, className: "text-muted-foreground" } : topStatus}
+      status={status}
+      thread={thread}
+    />
   ) : null;
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
@@ -2045,13 +2067,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <AlarmClockIcon aria-hidden className="size-3" />
                       {props.snoozeWakeLabelText}
                     </span>
+                  ) : podAttention ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-error-foreground">
+                      <PodNotificationDot />
+                      {status !== "ready" && topStatus ? (
+                        topStatus.label
+                      ) : (
+                        <span className="sr-only">{gt({ context: "thread status" })`Done`}</span>
+                      )}
+                    </span>
                   ) : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 text-xs font-medium",
-                        topStatus.className,
+                        podWorking ? "text-muted-foreground" : topStatus.className,
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} />

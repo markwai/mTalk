@@ -1,5 +1,9 @@
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { filterThreadsForPodsView } from "@t3tools/shared/mtalk/pods";
+import {
+  collectPodOrchestrators,
+  summarizePodHeadingsBySection,
+} from "@t3tools/client-runtime/mtalk/pods";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -66,7 +70,7 @@ import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-lis
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { FleetSearchSection } from "../../mtalk/FleetSearchSection";
 import { PodSegmentedSwitch } from "../../mtalk/pods/PodSegmentedSwitch";
-import { mobileChatsViewAtom, podsEnabledAtom } from "../../mtalk/pods/state";
+import { mobileChatsViewAtom, podsEnabledAtom, podSortOrderAtom } from "../../mtalk/pods/state";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
 import {
@@ -481,8 +485,16 @@ export function HomeScreen(props: HomeScreenProps) {
   const showMoreSettled = () =>
     setSettledVisibleCount((count) => count + THREAD_LIST_SETTLED_PAGE_COUNT);
   const podsEnabled = useAtomValue(podsEnabledAtom);
+  const podSortOrder = useAtomValue(podSortOrderAtom);
   const chatsView = useAtomValue(mobileChatsViewAtom);
   const inPodsView = podsEnabled && chatsView === "pods";
+  const podOrchestratorsByGroupId = useMemo(
+    () =>
+      inPodsView
+        ? collectPodOrchestrators(props.threads)
+        : new Map<string, EnvironmentThreadShell>(),
+    [inPodsView, props.threads],
+  );
   const rawThreadByKey = useMemo(
     () =>
       new Map(
@@ -515,6 +527,7 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
   const effectiveBoringSidebarEnabled = !inPodsView && boringSidebarEnabled;
+  const effectiveWorkingShelfEnabled = !inPodsView && workingShelfEnabled;
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(props.threads);
   const {
@@ -532,6 +545,18 @@ export function HomeScreen(props: HomeScreenProps) {
     selectedThreadKey,
   });
   const now = useThreadListNow(props.threads);
+  const podSummaryBySectionGroup = useMemo(
+    () =>
+      inPodsView
+        ? summarizePodHeadingsBySection({
+            threads: displayThreads,
+            orchestratorsByGroupId: podOrchestratorsByGroupId,
+            now,
+            queuedThreadKeys,
+          })
+        : new Map<string, { readonly attentionCount: number; readonly allWorking: boolean }>(),
+    [displayThreads, inPodsView, now, podOrchestratorsByGroupId, queuedThreadKeys],
+  );
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
     providersByEnvironmentId,
@@ -576,9 +601,10 @@ export function HomeScreen(props: HomeScreenProps) {
     now,
     pendingOrder,
     shelfPreferencesLoaded,
-    workingShelfEnabled,
+    workingShelfEnabled: effectiveWorkingShelfEnabled,
     workingShelfExpanded,
     projectFolders,
+    ...(inPodsView ? { podSortOrder, podOrchestratorsByGroupId } : {}),
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
@@ -750,6 +776,8 @@ export function HomeScreen(props: HomeScreenProps) {
               ? (heading) => props.onOpenPodOrchestrator!(heading.group.id)
               : undefined
           }
+          podsMode={inPodsView}
+          podSummary={inPodsView ? podSummaryBySectionGroup.get(item.heading.key) : undefined}
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );
@@ -811,6 +839,7 @@ export function HomeScreen(props: HomeScreenProps) {
         threadSwipes={threadSwipes}
         rowLayout={rowLayout}
         pane={sidebarSurface ? "sidebar" : "screen"}
+        podsMode={inPodsView}
         selected={threadKey === selectedThreadKey}
         selectionMode={selectionMode}
         multiSelected={selectedThreadKeys.has(threadKey)}
@@ -926,6 +955,7 @@ export function HomeScreen(props: HomeScreenProps) {
     rowLayout,
     threadSwipes,
     inPodsView,
+    podSummaryBySectionGroup,
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.

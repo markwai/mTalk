@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { podOrganizerOptions } from "@t3tools/client-runtime/mtalk/pods";
-import type { EnvironmentId, PodOrganizerStatus } from "@t3tools/contracts";
+import {
+  DEFAULT_POD_SORT_ORDER,
+  type EnvironmentId,
+  type PodOrganizerStatus,
+  type PodSortOrder,
+} from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
@@ -34,6 +39,7 @@ export function SettingsPodsRouteScreen() {
   const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
   const preferences = AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value : null;
   const enabled = preferences?.workstreamsEnabled !== false;
+  const podSortOrder: PodSortOrder = preferences?.podSortOrder ?? DEFAULT_POD_SORT_ORDER;
 
   const statuses = useAtomValue(mobilePodStatusesAtom);
   const organizing = useAtomValue(mobilePodsOrganizingAtom);
@@ -83,6 +89,46 @@ export function SettingsPodsRouteScreen() {
               void savePreferences({ workstreamsEnabled: value });
             }}
           />
+          {enabled ? (
+            <View className="flex-row items-center justify-between gap-3 px-4 py-3">
+              <View className="flex-1">
+                <Text className="text-base font-t3-medium text-foreground">
+                  {gt`Pod sort order`}
+                </Text>
+                <Text className="text-xs text-foreground-muted">
+                  {gt`Sort strictly by recent finished work, or pin unread and needs-you Pods above read ones.`}
+                </Text>
+              </View>
+              <Menu
+                actions={[
+                  {
+                    id: "recent_done",
+                    title: gt`Recent done`,
+                    state: podSortOrder === "recent_done" ? "on" : "off",
+                  },
+                  {
+                    id: "unread_first",
+                    title: gt`Unread first`,
+                    state: podSortOrder === "unread_first" ? "on" : "off",
+                  },
+                ]}
+                onPressAction={({ nativeEvent }) => {
+                  if (nativeEvent.event === "recent_done" || nativeEvent.event === "unread_first") {
+                    void savePreferences({ podSortOrder: nativeEvent.event });
+                  }
+                }}
+              >
+                <Pressable
+                  disabled={!preferencesReady}
+                  className="rounded-lg border border-border bg-surface-subtle px-3 py-1.5"
+                >
+                  <Text className="text-xs font-t3-medium text-foreground">
+                    {podSortOrder === "unread_first" ? gt`Unread first` : gt`Recent done`}
+                  </Text>
+                </Pressable>
+              </Menu>
+            </View>
+          ) : null}
           {enabled && organizerId ? (
             <Pressable
               disabled={organizing}

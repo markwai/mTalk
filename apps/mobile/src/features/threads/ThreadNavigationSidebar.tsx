@@ -117,9 +117,13 @@ import { useThreadSearchHistory } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
 import { filterThreadsForPodsView, findPodOrchestrator } from "@t3tools/shared/mtalk/pods";
+import {
+  collectPodOrchestrators,
+  summarizePodHeadingsBySection,
+} from "@t3tools/client-runtime/mtalk/pods";
 import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
 import { PodSegmentedSwitch } from "../../mtalk/pods/PodSegmentedSwitch";
-import { mobileChatsViewAtom, podsEnabledAtom } from "../../mtalk/pods/state";
+import { mobileChatsViewAtom, podsEnabledAtom, podSortOrderAtom } from "../../mtalk/pods/state";
 
 type SidebarListItem =
   | ThreadListRowItem
@@ -184,6 +188,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   // list is off screen and catches up meanwhile.
   useThreadListOnScreen(tabActive && props.visible && !searching);
   const podsEnabled = useAtomValue(podsEnabledAtom);
+  const podSortOrder = useAtomValue(podSortOrderAtom);
   const chatsView = useAtomValue(mobileChatsViewAtom);
   const inPodsView = podsEnabled && chatsView === "pods";
   const rawThreads = useAtomValueWhileVisible(
@@ -343,9 +348,17 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
   const effectiveBoringSidebarEnabled = !inPodsView && boringSidebarEnabled;
+  const effectiveWorkingShelfEnabled = !inPodsView && workingShelfEnabled;
   const rawThreadByKey = useMemo(
     () => new Map(launchingThreads.map((t) => [scopedThreadKey(t.environmentId, t.id), t])),
     [launchingThreads],
+  );
+  const podOrchestratorsByGroupId = useMemo(
+    () =>
+      inPodsView
+        ? collectPodOrchestrators(launchingThreads)
+        : new Map<string, EnvironmentThreadShell>(),
+    [inPodsView, launchingThreads],
   );
   const displayLaunchingThreads = useMemo(
     () =>
@@ -371,6 +384,18 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     selectedThreadKey,
   });
   const now = useThreadListNow(threads);
+  const podSummaryBySectionGroup = useMemo(
+    () =>
+      inPodsView
+        ? summarizePodHeadingsBySection({
+            threads: displayLaunchingThreads,
+            orchestratorsByGroupId: podOrchestratorsByGroupId,
+            now,
+            queuedThreadKeys,
+          })
+        : new Map<string, { readonly attentionCount: number; readonly allWorking: boolean }>(),
+    [displayLaunchingThreads, inPodsView, now, podOrchestratorsByGroupId, queuedThreadKeys],
+  );
   const {
     providersByEnvironmentId,
     machineByEnvironmentId,
@@ -414,9 +439,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     now,
     pendingOrder,
     shelfPreferencesLoaded,
-    workingShelfEnabled,
+    workingShelfEnabled: effectiveWorkingShelfEnabled,
     workingShelfExpanded,
     projectFolders,
+    ...(inPodsView ? { podSortOrder, podOrchestratorsByGroupId } : {}),
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
@@ -557,6 +583,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     threadSwipes,
     listedThreadGroups,
     inPodsView,
+    podSummaryBySectionGroup,
   };
   useThreadJumpShortcuts(threadListItems, handleSelectThread, props.onOpenPendingTask);
   const sidebarItemsAreEqual = (previous: SidebarListItem, item: SidebarListItem): boolean => {
@@ -621,6 +648,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           <ThreadListRow
             threadSwipes={threadSwipes}
             rowLayout={rowLayout}
+            podsMode={inPodsView}
             selectionMode={selectionMode}
             multiSelected={selectedThreadKeys.has(threadKey)}
             onStartMultiSelect={startSelection}
@@ -739,6 +767,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                   }
                 : undefined
             }
+            podsMode={inPodsView}
+            podSummary={inPodsView ? podSummaryBySectionGroup.get(item.heading.key) : undefined}
             pane="sidebar"
           />
         );

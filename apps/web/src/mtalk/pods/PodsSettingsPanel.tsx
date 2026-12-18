@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { podOrganizerOptions } from "@t3tools/client-runtime/mtalk/pods";
-import type { EnvironmentId, PodOrganizerStatus } from "@t3tools/contracts";
+import {
+  DEFAULT_POD_SORT_ORDER,
+  type EnvironmentId,
+  type PodOrganizerStatus,
+  type PodSortOrder,
+} from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { LayersIcon, Loader2Icon } from "lucide-react";
@@ -97,6 +102,34 @@ export function PodsSettingsPanel() {
               }
               aria-label={gt`Pod color background`}
             />
+          }
+        />
+
+        <SettingsRow
+          {...setting("pods-sort-order")}
+          devicePreference
+          description={gt`Choose whether Pods sort strictly by most recent finished work or pin unread and needs-you Pods above read ones.`}
+          control={
+            <Select
+              value={settings.podSortOrder ?? DEFAULT_POD_SORT_ORDER}
+              onValueChange={(value) => {
+                if (value === "recent_done" || value === "unread_first") {
+                  updateSettings({ podSortOrder: value as PodSortOrder });
+                }
+              }}
+            >
+              <SelectTrigger className="w-44" aria-label={gt`Pod sort order`}>
+                <SelectValue>
+                  {(settings.podSortOrder ?? DEFAULT_POD_SORT_ORDER) === "unread_first"
+                    ? gt`Unread first`
+                    : gt`Recent done`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                <SelectItem value="recent_done">{gt`Recent done`}</SelectItem>
+                <SelectItem value="unread_first">{gt`Unread first`}</SelectItem>
+              </SelectPopup>
+            </Select>
           }
         />
 

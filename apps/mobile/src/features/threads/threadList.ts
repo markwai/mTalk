@@ -61,7 +61,8 @@ import {
   resolveThreadActivityTimestamp,
   sortPinnedThreadsByOrderKey,
 } from "@t3tools/client-runtime/state/thread-sort";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { sortPodsActiveThreads } from "@t3tools/client-runtime/mtalk/pods";
+import type { EnvironmentId, PodSortOrder, ProjectId } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
@@ -719,6 +720,9 @@ export function buildThreadListItems(input: {
   readonly unloadedSettledCount?: number;
   /** Groups toggled away from how their section starts (see threadGroupCollapseKey). */
   readonly toggledGroupKeys?: ReadonlySet<string>;
+  /** Set in Pods view: disables Working shelf and sorts Pods by recent done / unread first. */
+  readonly podSortOrder?: PodSortOrder;
+  readonly podOrchestratorsByGroupId?: ReadonlyMap<string, EnvironmentThreadShell>;
 }): ThreadListLayout {
   const now = input.now;
   const pending =
@@ -736,7 +740,10 @@ export function buildThreadListItems(input: {
     ? new Set(input.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`))
     : null;
   const projectFolders = input.projectFolders ?? null;
-  const workingShelfEnabled = input.workingShelfEnabled === true && projectFolders === null;
+  const workingShelfEnabled =
+    input.workingShelfEnabled === true &&
+    projectFolders === null &&
+    input.podSortOrder === undefined;
   const partition = partitionThreadList({
     threads: input.threads,
     now,
@@ -746,6 +753,14 @@ export function buildThreadListItems(input: {
     queuedThreadKeys: input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined,
     workingShelfEnabled,
     sortActiveBySend: projectFolders !== null,
+    sortActive: input.podSortOrder
+      ? (active) =>
+          sortPodsActiveThreads({
+            threads: active,
+            sortOrder: input.podSortOrder!,
+            orchestratorsByGroupId: input.podOrchestratorsByGroupId,
+          })
+      : undefined,
     isWorking: input.isWorking,
     inboxReturnAt: input.inboxReturnAt,
     sortSettled: sortSettledThreadsReusingLast,
@@ -812,7 +827,7 @@ export function buildThreadListItems(input: {
     applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending),
   );
   const orderedActive =
-    projectFolders !== null || workingShelfEnabled
+    projectFolders !== null || workingShelfEnabled || input.podSortOrder !== undefined
       ? partition.activeThreads
       : adjacentGroupMembers(
           applyPendingThreadOrder(partition.activeThreads, "active", pending),

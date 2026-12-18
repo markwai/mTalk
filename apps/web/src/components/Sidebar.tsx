@@ -1,5 +1,6 @@
 import { PodSwitch } from "../mtalk/pods/PodSwitch";
 import { recordPodOptOut } from "../mtalk/pods/state";
+import { collectPodOrchestrators, sortPodsActiveThreads } from "@t3tools/client-runtime/mtalk/pods";
 import {
   filterThreadsForPodsView,
   findPodOrchestrator,
@@ -79,7 +80,9 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
+  DEFAULT_POD_SORT_ORDER,
   type ContextMenuSource,
+  type PodSortOrder,
   type ScopedThreadRef,
   type ThreadGroup,
   type ThreadId,
@@ -236,6 +239,7 @@ import {
   resolveSidebarReorderableThreadKeys,
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
+  resolveThreadLastVisitedAt,
   shouldNavigateAfterThreadPark,
   sidebarListItemId,
   sidebarThreadKeyAtY,
@@ -458,6 +462,10 @@ interface SidebarThreadPartitionInput {
   readonly workingShelfEnabled: boolean;
   /** Boring mode: folders list active threads by the user's latest message. */
   readonly sortActiveBySend: boolean;
+  readonly showingPods: boolean;
+  readonly podSortOrder: PodSortOrder;
+  readonly podOrchestratorsByGroupId: ReadonlyMap<string, EnvironmentThreadShell>;
+  readonly localLastVisitedAtById: Readonly<Record<string, string>> | null;
   // Snooze wakes, the queued-turn grace and the Working shelf's exit grace depend
   // on the clock, so the minute tick, the precise snooze-wake tick and the inbox
   // tracker's expiry version are inputs: a new key repartitions.
@@ -510,6 +518,10 @@ function useSidebarThreads(input: {
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
+  readonly showingPods: boolean;
+  readonly podSortOrder: PodSortOrder;
+  readonly podOrchestratorsByGroupId: ReadonlyMap<string, EnvironmentThreadShell>;
+  readonly localLastVisitedAtById: Readonly<Record<string, string>> | null;
 }) {
   const {
     projectScopeKey,
@@ -523,11 +535,15 @@ function useSidebarThreads(input: {
     departingThreadKey,
     folderGroups,
     keepEmptyFolders: keepEmpty,
+    showingPods,
+    podSortOrder,
+    podOrchestratorsByGroupId,
+    localLastVisitedAtById,
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
-  // Folders already separate the work, so boring mode has no Working shelf.
+  // Folders and the Pods tab disable the Working shelf even when enabled in Settings.
   const workingShelfEnabled =
-    useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
+    useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null && !showingPods;
   const inboxReturnsVersion = useSyncExternalStore(
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
@@ -575,6 +591,10 @@ function useSidebarThreads(input: {
     optimisticDrop,
     workingShelfEnabled,
     sortActiveBySend: folderGroups !== null,
+    showingPods,
+    podSortOrder,
+    podOrchestratorsByGroupId,
+    localLastVisitedAtById,
     clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
@@ -731,6 +751,10 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     optimisticDrop,
     workingShelfEnabled,
     sortActiveBySend,
+    showingPods,
+    podSortOrder,
+    podOrchestratorsByGroupId,
+    localLastVisitedAtById,
   } = input;
   const preciseNow = new Date().toISOString();
   const inboxObservation = inboxReturns.observe(workingShelfEnabled ? threads : null);
@@ -742,6 +766,19 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     delegatedUnderParent,
     workingShelfEnabled,
     sortActiveBySend,
+    sortActive: showingPods
+      ? (active) =>
+          sortPodsActiveThreads({
+            threads: active,
+            sortOrder: podSortOrder,
+            orchestratorsByGroupId: podOrchestratorsByGroupId,
+            resolveLastVisitedAt: (thread) =>
+              resolveThreadLastVisitedAt(
+                thread.lastVisitedAt,
+                localLastVisitedAtById?.[threadShellKey(thread)],
+              ),
+          })
+      : undefined,
     isWorking: inboxObservation.isWorking,
     inboxReturnAt: inboxObservation.returnedAt,
     overrideThread:
@@ -1108,6 +1145,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   const folderRowsMultiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
   const groupTintEnabled = useClientSettings((settings) => settings.sidebarThreadGroupTint);
+  const podSortOrder = useClientSettings(
+    (settings) => settings.podSortOrder ?? DEFAULT_POD_SORT_ORDER,
+  );
+  const localLastVisitedAtById = useUiStateStore((store) =>
+    showingPods ? store.threadLastVisitedAtById : null,
+  );
   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
   const newThreadContext = useHandleNewThread();
   // Row callbacks capture only the handler; the rest of the context changes with the route.
@@ -1243,6 +1286,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const listedThreads = showingPods
     ? filterThreadsForPodsView(rawListedThreads, true)
     : rawListedThreads.map((t) => (t.group ? { ...t, group: undefined } : t));
+  const podOrchestratorsByGroupId = showingPods
+    ? collectPodOrchestrators(rawListedThreads)
+    : new Map<string, EnvironmentThreadShell>();
   const rawThreadByKey = new Map(
     rawListedThreads.map((thread) => [threadShellKey(thread), thread] as const),
   );
@@ -1481,6 +1527,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : null,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+    showingPods,
+    podSortOrder,
+    podOrchestratorsByGroupId,
+    localLastVisitedAtById,
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -4114,6 +4164,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           onUnpin={attemptUnpin}
                           onAcknowledgeWoke={acknowledgeWoke}
                           onFileDropThreads={handleFileDrop}
+                          podsMode={showingPods}
                         />
                       );
                     };
@@ -4146,6 +4197,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             key={outline.id}
                             outline={outline}
                             tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
+                            podsMode={showingPods}
+                            orchestrator={
+                              showingPods
+                                ? (podOrchestratorsByGroupId.get(outline.group.id) ?? null)
+                                : null
+                            }
                             canEdit={canOperateThreads(outline.members)}
                             canSettle={canOperateThreads(outline.members, true)}
                             canPin={

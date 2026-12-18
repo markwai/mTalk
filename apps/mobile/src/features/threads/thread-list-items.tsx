@@ -41,7 +41,12 @@ import {
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import { isPodThreadAttention, isPodThreadWorking } from "@t3tools/client-runtime/mtalk/pods";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
+import {
+  PodNotificationCountBadge,
+  PodNotificationDot,
+} from "../../mtalk/pods/PodNotificationBadge";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
 import { StackActions, useNavigation } from "@react-navigation/native";
@@ -766,6 +771,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   readonly selected?: boolean;
   readonly onToggle: (heading: ThreadListGroupHeading) => void;
   readonly onOpenOrchestrator?: (heading: ThreadListGroupHeading) => void;
+  readonly podsMode?: boolean;
+  readonly podSummary?: { readonly attentionCount: number; readonly allWorking: boolean };
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -832,6 +839,12 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     ...(props.sharedWakeLabelText ? [props.sharedWakeLabelText] : []),
     ...(heading.pullRequestCount > 0 ? [gt`Pull requests: ${{ count: pullRequestLabel }}`] : []),
   ].join(", ");
+  const podAllWorking =
+    props.podsMode === true &&
+    props.podSummary?.allWorking === true &&
+    !heading.active &&
+    !props.selected;
+  const podAttentionCount = props.podsMode === true ? (props.podSummary?.attentionCount ?? 0) : 0;
   return (
     <View
       className={cn(
@@ -842,6 +855,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       style={{
         marginLeft: THREAD_LIST_GROUP_INSETS.marginLeft,
         ...(sidebarPane ? { paddingLeft: THREAD_LIST_SIDEBAR_ROW_STYLE.paddingHorizontal } : {}),
+        ...(podAllWorking ? { opacity: 0.55 } : {}),
       }}
     >
       {props.onOpenOrchestrator ? (
@@ -914,7 +928,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
           >
             {heading.group.name}
           </Text>
-          {heading.dot ? (
+          {!props.podsMode && heading.dot ? (
             <View className={cn("h-1.5 w-1.5 rounded-full", FOLDER_DOT_CLASS_NAME[heading.dot])} />
           ) : null}
           {props.sharedWakeLabelText ? (
@@ -940,9 +954,13 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
               <Text className={cn("text-xs tabular-nums", mutedText)}>{pullRequestLabel}</Text>
             </View>
           ) : null}
-          <Text className={cn("min-w-3 text-center text-xs tabular-nums", mutedText)}>
-            {countLabel}
-          </Text>
+          {podAttentionCount > 0 ? (
+            <PodNotificationCountBadge count={podAttentionCount} />
+          ) : (
+            <Text className={cn("min-w-3 text-center text-xs tabular-nums", mutedText)}>
+              {countLabel}
+            </Text>
+          )}
         </Pressable>
       </Menu>
       <Menu
@@ -1427,6 +1445,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
   /** A sample row in the layout editor: no swipe actions, context menu, or live lookups. */
   readonly preview?: boolean;
+  /** Enables Pods-tab red unread/needs-you badges and muted working rows. */
+  readonly podsMode?: boolean;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useThreadRowMetrics();
@@ -1517,6 +1537,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     ...statusEntry,
     label: statusEntry.label === null ? null : m(statusEntry.label),
   };
+  const podAttention = props.podsMode === true && !syncing && isPodThreadAttention(thread);
+  const podWorking = props.podsMode === true && isPodThreadWorking(thread);
   const recede = shouldRecedeThreadListRow({
     status,
     isUnread,
@@ -2247,7 +2269,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     title: thread.title,
     titleClassName: cn(
       "text-base",
-      !recede && "font-t3-medium",
+      podAttention ? "font-t3-semibold" : !recede && "font-t3-medium",
       titleColor,
       isRegeneratingTitle && "opacity-55",
     ),
@@ -2297,6 +2319,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const hasTopTrailing = Boolean(props.hasQueuedMessages || pinnedRow || hostPressure);
   const statusNode = pendingSync ? (
     <Text className={cn("text-xs", rowItemContent.tone.time)}>{pendingLabel}</Text>
+  ) : podAttention ? (
+    <View className="flex-row items-center gap-1.5">
+      <PodNotificationDot />
+      <Text className="text-xs font-t3-semibold tabular-nums" style={{ color: "#E61C17" }}>
+        {status !== "ready" && statusLabel?.label ? statusLabel.label : timeLabel}
+      </Text>
+    </View>
   ) : showsWoke ? (
     <ThreadRowStatus
       environmentId={thread.environmentId}
@@ -2309,7 +2338,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       selected={selected}
       value={{
         kind: "run",
-        label: statusEntry,
+        label: podWorking
+          ? {
+              ...statusEntry,
+              className: "text-foreground-muted",
+              iconTintClassName: "accent-foreground-muted",
+            }
+          : statusEntry,
         timerStartedAt:
           status === "preparing" || status === "working"
             ? resolveThreadWorkingStartedAt(thread)

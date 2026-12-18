@@ -553,6 +553,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("Tint"), msg("Color"), msg("Groups"), msg("Sidebar")],
   },
   {
+    id: "pods-sort-order",
+    title: msg("Pod sort order"),
+    to: "/settings/pods",
+    searchTerms: [msg("Sort"), msg("Recent done"), msg("Unread first"), msg("Pods")],
+  },
+  {
     id: "pods-auto-group-now",
     title: msg("Auto-group now"),
     to: "/settings/pods",
