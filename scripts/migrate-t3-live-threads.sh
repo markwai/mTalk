@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SRC_DIR="${MTALK_T3_SOURCE_DIR:-$HOME/.t3/userdata}"
-DST_DIR="${MTALK_HOME:-$HOME/.mtalk}/userdata"
+SRC_DIR="${VELO_T3_SOURCE_DIR:-${MTALK_T3_SOURCE_DIR:-$HOME/.t3/userdata}}"
+DST_HOME="${VELO_HOME:-${MTALK_HOME:-}}"
+if [ -z "$DST_HOME" ]; then
+  # The same rule the app uses: an install from before the rename keeps its data folder.
+  DST_HOME="$HOME/.velo"
+  if [ -e "$HOME/.mtalk" ] && [ ! -d "$HOME/.velo/userdata" ]; then DST_HOME="$HOME/.mtalk"; fi
+fi
+DST_DIR="$DST_HOME/userdata"
 DRY_RUN=0
-RELAUNCH="${MTALK_RELAUNCH:-1}"
+RELAUNCH="${VELO_RELAUNCH:-${MTALK_RELAUNCH:-1}}"
 
 for arg in "$@"; do
   case "$arg" in
@@ -32,7 +38,7 @@ fi
 
 WAS_RUNNING=0
 app_pid() {
-  lsappinfo info -only pid -app com.markwai.mtalk 2>/dev/null |
+  lsappinfo info -only pid -app com.markwai.velo 2>/dev/null |
     sed -n 's/.*pid[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1
 }
 if [ "$DRY_RUN" -eq 0 ]; then
@@ -40,7 +46,7 @@ if [ "$DRY_RUN" -eq 0 ]; then
   if [ -n "$RUNNING_PID" ] && kill -0 "$RUNNING_PID" 2>/dev/null; then
     WAS_RUNNING=1
     echo "==> Quitting running Velo before writing database..."
-    osascript -e 'tell application id "com.markwai.mtalk" to quit' >/dev/null 2>&1 || true
+    osascript -e 'tell application id "com.markwai.velo" to quit' >/dev/null 2>&1 || true
     for _ in $(seq 1 20); do
       kill -0 "$RUNNING_PID" 2>/dev/null || break
       sleep 0.25
@@ -380,5 +386,5 @@ PY
 echo "==> Live T3 thread migration into Velo complete."
 if [ "$DRY_RUN" -eq 0 ] && { [ "$WAS_RUNNING" -eq 1 ] || [ "$RELAUNCH" = "1" ]; }; then
   echo "==> Launching Velo..."
-  open -b com.markwai.mtalk
+  open -b com.markwai.velo
 fi

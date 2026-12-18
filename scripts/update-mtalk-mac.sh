@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ -d /Applications/mTalk.app ] && [ ! -e /Applications/Velo.app ]; then
-  echo "mTalk.app is installed. Run the one-time migration first:" >&2
+# The app from before it became Velo has another bundle identifier, so macOS treats this build as a
+# different app. Swapping it in would strand that install's service and launchers; the one-time
+# migration moves them across.
+legacy_bundle_installed() {
+  [ -d /Applications/mTalk.app ] && return 0
+  [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /Applications/Velo.app/Contents/Info.plist 2>/dev/null || true)" = com.markwai.mtalk ]
+}
+if legacy_bundle_installed; then
+  echo "This Mac has the app from before it became Velo. Run the one-time migration instead:" >&2
   echo "curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/migrate-to-velo.sh | bash" >&2
   exit 1
 fi
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ARCH="${MTALK_ARCH:-$(uname -m)}"
+ARCH="${VELO_ARCH:-${MTALK_ARCH:-$(uname -m)}}"
 case "$ARCH" in
   arm64|aarch64) ARCH="arm64" ;;
   x86_64|x64) ARCH="x64" ;;
@@ -20,12 +27,15 @@ if [ -f "$HOME/.config/vite-plus/env" ]; then
   . "$HOME/.config/vite-plus/env"
 fi
 
-if [ -f "$REPO_ROOT/.env.mtalk.local" ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . "$REPO_ROOT/.env.mtalk.local"
-  set +a
-fi
+# .env.mtalk.local is the name this file had before the rename; it is still read.
+for env_file in "$REPO_ROOT/.env.mtalk.local" "$REPO_ROOT/.env.velo.local"; do
+  if [ -f "$env_file" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "$env_file"
+    set +a
+  fi
+done
 
 cd "$REPO_ROOT"
 
@@ -41,13 +51,18 @@ done
 SHORT_SHA="$(git rev-parse --short HEAD)"
 ORIGIN_URL="$(git remote get-url origin 2>/dev/null || true)"
 DEFAULT_REPO="$(printf '%s' "$ORIGIN_URL" | sed -E 's#^https?://github\.com/##; s#^git@github\.com:##; s#\.git$##')"
-RELEASE_REPO="${MTALK_RELEASE_REPO:-${DEFAULT_REPO:-markwai/mTalk}}"
-BUILD_TAG="${MTALK_BUILD_TAG:-local-${SHORT_SHA}}"
-MTALK_HOME_DIR="${MTALK_HOME:-${T3CODE_HOME:-$HOME/.mtalk}}"
+RELEASE_REPO="${VELO_RELEASE_REPO:-${MTALK_RELEASE_REPO:-${DEFAULT_REPO:-markwai/mTalk}}}"
+BUILD_TAG="${VELO_BUILD_TAG:-${MTALK_BUILD_TAG:-local-${SHORT_SHA}}}"
+MTALK_HOME_DIR="${VELO_HOME:-${MTALK_HOME:-${T3CODE_HOME:-}}}"
+if [ -z "$MTALK_HOME_DIR" ]; then
+  # The same rule the app uses: an install from before the rename keeps its data folder.
+  MTALK_HOME_DIR="$HOME/.velo"
+  if [ -e "$HOME/.mtalk" ] && [ ! -d "$HOME/.velo/userdata" ]; then MTALK_HOME_DIR="$HOME/.mtalk"; fi
+fi
 INSTALLED_STAMP="/Applications/Velo.app/Contents/Resources/mtalk-build-info.json"
-CLI_BIN="$MTALK_HOME_DIR/bin/mtalk"
+CLI_BIN="$MTALK_HOME_DIR/bin/velo"
 
-SERVICE_PLIST="$HOME/Library/LaunchAgents/com.markwai.mtalk.service.plist"
+SERVICE_PLIST="$HOME/Library/LaunchAgents/com.markwai.velo.service.plist"
 SERVICE_MANAGED=0
 if [ -f "$SERVICE_PLIST" ]; then
   MTALK_HOME_REAL="$(cd "$MTALK_HOME_DIR" 2>/dev/null && pwd -P || printf '%s' "$MTALK_HOME_DIR")"
@@ -123,7 +138,7 @@ SOURCE_APP="$BUILT_APP"
 APP_PATH=/Applications/Velo.app
 UPDATE_TMP_DIR=""
 REOPEN=always
-if [ "${MTALK_RELAUNCH:-1}" != "1" ]; then REOPEN=never; fi
+if [ "${VELO_RELAUNCH:-${MTALK_RELAUNCH:-1}}" != "1" ]; then REOPEN=never; fi
 # --- Velo app swap (from MtalkUpdateService.ts APP_SWAP_SCRIPT; keep identical) ---
 WAS_RUNNING=0
 INSTALLED=0
@@ -143,7 +158,12 @@ STDIO_REDIRECTED=0
 EXPECTED_LABEL=""
 mtalk_redirect_broken_stdio() {
   [ "$STDIO_REDIRECTED" -eq 0 ] || return 0
-  base_dir="${MTALK_HOME:-${T3CODE_HOME:-$HOME/.mtalk}}"
+  base_dir="${VELO_HOME:-${MTALK_HOME:-${T3CODE_HOME:-}}}"
+  if [ -z "$base_dir" ]; then
+    # An install from before the rename keeps its data folder.
+    base_dir="$HOME/.velo"
+    if [ -e "$HOME/.mtalk" ] && [ ! -d "$HOME/.velo/userdata" ]; then base_dir="$HOME/.mtalk"; fi
+  fi
   log_dir="$base_dir/userdata/logs"
   if mkdir -p "$log_dir" 2>/dev/null; then
     fallback_log="$log_dir/mtalk-update.log"
@@ -193,13 +213,13 @@ mtalk_expected_label() {
   app_ino="$(mtalk_inode "$1")"
   exec_ino="$(mtalk_inode "$1/Contents/MacOS/Velo")"
   if [ -n "$app_ino" ] && [ -n "$exec_ino" ]; then
-    printf 'application.com.markwai.mtalk.%s.%s' "$app_ino" "$exec_ino"
+    printf 'application.com.markwai.velo.%s.%s' "$app_ino" "$exec_ino"
   fi
 }
 mtalk_launchctl_apps() {
-  # Match production com.markwai.mtalk.<app_ino>.<exec_ino>[.<open -n uuid>] (never com.markwai.mtalk.dev.*)
+  # Match production com.markwai.velo.<app_ino>.<exec_ino>[.<open -n uuid>] (never com.markwai.velo.dev.*)
   # and normalize away the optional open -n 8-4-4-4-12 UUID suffix without relying on awk interval regexes.
-  launchctl list 2>/dev/null | awk '$1 ~ /^[1-9][0-9]*$/ && $3 ~ /^application\.com\.markwai\.mtalk\.[0-9]+\.[0-9]+(\.[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+)?$/ { n = split($3, p, "."); if (n == 6) { print $1, $3 } else if (n == 7 && split(p[7], u, "-") == 5 && length(u[1]) == 8 && length(u[2]) == 4 && length(u[3]) == 4 && length(u[4]) == 4 && length(u[5]) == 12) { print $1, p[1] "." p[2] "." p[3] "." p[4] "." p[5] "." p[6] } }'
+  launchctl list 2>/dev/null | awk '$1 ~ /^[1-9][0-9]*$/ && $3 ~ /^application\.com\.markwai\.velo\.[0-9]+\.[0-9]+(\.[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+)?$/ { n = split($3, p, "."); if (n == 6) { print $1, $3 } else if (n == 7 && split(p[7], u, "-") == 5 && length(u[1]) == 8 && length(u[2]) == 4 && length(u[3]) == 4 && length(u[4]) == 4 && length(u[5]) == 12) { print $1, p[1] "." p[2] "." p[3] "." p[4] "." p[5] "." p[6] } }'
 }
 mtalk_pid_label() {
   mtalk_launchctl_apps | awk -v p="$1" '$1 == p { print $2; exit }'
@@ -210,7 +230,7 @@ mtalk_pid_for_label() {
 }
 mtalk_live_gui_pids() {
   {
-    ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+    ls_pid="$(mtalk_gui_pid com.markwai.velo)"
     if [ -n "$ls_pid" ] && [ "$ls_pid" != 0 ] && kill -0 "$ls_pid" 2>/dev/null; then
       printf '%s\n' "$ls_pid"
     fi
@@ -235,7 +255,7 @@ mtalk_quit_pid() {
   if [ "$direct_term" -eq 1 ]; then
     kill -TERM "$target_pid" 2>/dev/null || true
   else
-    osascript -e 'ignoring application responses' -e 'tell application id "com.markwai.mtalk" to quit' -e 'end ignoring' >/dev/null 2>&1 || true
+    osascript -e 'ignoring application responses' -e 'tell application id "com.markwai.velo" to quit' -e 'end ignoring' >/dev/null 2>&1 || true
   fi
   i=0
   while kill -0 "$target_pid" 2>/dev/null && [ "$i" -lt 80 ]; do
@@ -295,7 +315,7 @@ mtalk_quit_stale_instances() {
       fi
     fi
   done
-  ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+  ls_pid="$(mtalk_gui_pid com.markwai.velo)"
   if [ -n "$ls_pid" ] && [ "$ls_pid" != 0 ] && kill -0 "$ls_pid" 2>/dev/null; then
     ls_label=""
     l_try=0
@@ -363,7 +383,7 @@ mtalk_verify_tracked_pids() {
   done
 }
 mtalk_acquire_reclaim_flock() {
-  # Flock the installation directory itself so all callers share one lock regardless of HOME or MTALK_HOME.
+  # Flock the installation directory itself so all callers share one lock regardless of HOME or VELO_HOME.
   exec 9<"$(dirname "$APP_PATH")"
   if command -v flock >/dev/null 2>&1; then
     if ! flock -w 10 9; then
@@ -396,7 +416,7 @@ mtalk_release_lock() {
   fi
 }
 mtalk_acquire_lock() {
-  LOCK_DIR="$(dirname "$APP_PATH")/.mtalk-app-swap.lock"
+  LOCK_DIR="$(dirname "$APP_PATH")/.velo-app-swap.lock"
   # Serialize every lock acquisition and stale-lock check with a kernel flock so reclamation is always exclusive.
   if ! mtalk_acquire_reclaim_flock; then
     mtalk_err "Could not acquire update lock ($LOCK_DIR)."
@@ -464,7 +484,7 @@ mtalk_reopen() {
   fi
   attempt=1
   while [ "$attempt" -le 4 ]; do
-    stale_ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+    stale_ls_pid="$(mtalk_gui_pid com.markwai.velo)"
     if [ -n "$stale_ls_pid" ] && [ "$stale_ls_pid" != 0 ] && kill -0 "$stale_ls_pid" 2>/dev/null; then
       mtalk_record_unverified_pid "$stale_ls_pid"
     fi
@@ -491,7 +511,7 @@ mtalk_reopen() {
         mtalk_log "==> Velo relaunched (pid $label_pid)."
         return 0
       fi
-      new_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+      new_pid="$(mtalk_gui_pid com.markwai.velo)"
       if [ -n "$new_pid" ] && [ "$new_pid" != 0 ] && [ "$new_pid" != "$old_pid" ] && kill -0 "$new_pid" 2>/dev/null; then
         actual_label="$(mtalk_pid_label "$new_pid")"
         if [ "$actual_label" = "$expected_label" ]; then
@@ -567,14 +587,14 @@ trap mtalk_swap_cleanup EXIT
 trap 'exit 1' INT TERM HUP
 # Outside the desktop session (such as over SSH) the running app is invisible, so it can't be quit.
 if [ -z "$(mtalk_gui_pid com.apple.dock)" ]; then
-  if [ "${MTALK_ALLOW_NO_DESKTOP_SESSION:-0}" != 1 ]; then
-    mtalk_err "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether Velo is open. Run it on the Mac itself, or quit Velo there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1."
+  if [ "${VELO_ALLOW_NO_DESKTOP_SESSION:-${MTALK_ALLOW_NO_DESKTOP_SESSION:-0}}" != 1 ]; then
+    mtalk_err "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether Velo is open. Run it on the Mac itself, or quit Velo there and rerun with VELO_ALLOW_NO_DESKTOP_SESSION=1."
     exit 1
   fi
   DESKTOP_VISIBLE=0
 fi
 mtalk_acquire_lock
-STAGE_DIR="$(mktemp -d "$(dirname "$APP_PATH")/.mtalk-update.XXXXXX")"
+STAGE_DIR="$(mktemp -d "$(dirname "$APP_PATH")/.velo-update.XXXXXX")"
 # Avoid .app names inside /Applications so LaunchServices never registers transient copies.
 STAGED_APP="$STAGE_DIR/staged"
 OLD_APP="$STAGE_DIR/previous"
@@ -602,7 +622,7 @@ fi
 # Refresh LaunchServices synchronously so open launches the new bundle inode rather than a stale deleted one.
 mtalk_refresh_ls "$APP_PATH"
 SERVICE_RESTART_FAILED=0
-SERVICE="gui/$(id -u)/com.markwai.mtalk.service"
+SERVICE="gui/$(id -u)/com.markwai.velo.service"
 if launchctl print "$SERVICE" >/dev/null 2>&1; then
   mtalk_log "==> Restarting the background service..."
   launchctl kickstart -k "$SERVICE" || SERVICE_RESTART_FAILED=1

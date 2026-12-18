@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/global-fetch -- This boundary intentionally uses fetch outside the Effect runtime.
 // oxlint-disable effecttsgo/global-fetch-in-effect -- This boundary intentionally uses fetch at a cross-runtime adapter boundary.
+import { configuredProductHome, defaultProductHome, productEnv } from "@t3tools/shared/productHome";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Spawning detached macOS app-bundle swap helper and tar extraction.
 import * as NodeChildProcess from "node:child_process";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- SHA-256 verification of downloaded GitHub Release archive.
@@ -62,7 +63,7 @@ const MAX_TAIL_READ_BYTES = 64 * 1024;
 const MAX_READ_LOG_LINES = 150;
 const MAX_READ_LOG_BYTES = 16 * 1024;
 const NO_DESKTOP_SESSION_MESSAGE =
-  "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether Velo is open. Run it on the Mac itself, or quit Velo there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1.";
+  "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether Velo is open. Run it on the Mac itself, or quit Velo there and rerun with VELO_ALLOW_NO_DESKTOP_SESSION=1.";
 
 export interface BundledMtalkBuildInfo extends MtalkBuildInfo {
   readonly githubClientId: string | null;
@@ -82,7 +83,13 @@ interface RawBuildInfoFile {
 }
 
 const decodeOverlayManifest = Schema.decodeUnknownOption(MtalkOverlayManifest);
-const MTALK_RELEASE_MANIFEST_FILENAME = "mtalk-release-manifest.json";
+const MTALK_RELEASE_MANIFEST_FILENAME = "velo-release-manifest.json";
+/**
+ * The release asset this build installs. Builds from before the bundle identifier changed look for
+ * a `-darwin-` asset, so they see no update here rather than installing an app macOS treats as a
+ * different one; `scripts/mtalk/migrate-to-velo.sh` moves those Macs across.
+ */
+export const macArchiveName = (arch: string) => `Velo-macos-${arch}.tar.gz`;
 const OVERLAY_WAIT_TIMEOUT_MS = 35 * 60 * 1000;
 const OVERLAY_WAIT_POLL_MS = 250;
 
@@ -96,9 +103,7 @@ function readActiveOverlayMetaFromEnv(): MtalkOverlayGenerationMeta | null {
 
 function defaultMtalkBaseDir(): string {
   return (
-    process.env.MTALK_HOME?.trim() ||
-    process.env.T3CODE_HOME?.trim() ||
-    NodePath.join(NodeOS.homedir(), ".mtalk")
+    configuredProductHome(process.env) || process.env.T3CODE_HOME?.trim() || defaultProductHome()
   );
 }
 
@@ -218,7 +223,7 @@ export function readBundledBuildInfo(
     typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 
   const releaseRepo = DEFAULT_MTALK_RELEASE_REPO;
-  const githubClientId = process.env.MTALK_GITHUB_CLIENT_ID?.trim() || str(raw?.githubClientId);
+  const githubClientId = productEnv(process.env, "GITHUB_CLIENT_ID") || str(raw?.githubClientId);
 
   const shellReleaseTag = str(raw?.releaseTag);
   const shellCommit = str(raw?.commit);
@@ -470,7 +475,7 @@ function buildUpdateCheckResult(
     readonly activeTurnCount?: number;
   },
 ): MtalkUpdateCheckResult {
-  const archiveName = `Velo-darwin-${current.arch}.tar.gz`;
+  const archiveName = macArchiveName(current.arch);
   const assets = release.assets ?? [];
   const archiveAsset = assets.find((a) => a.name === archiveName);
   const checksumsAsset = assets.find((a) => a.name === "SHA256SUMS");
@@ -542,9 +547,7 @@ function buildUpdateCheckResult(
 export function defaultSwapLogPath(logsDir?: string): string {
   if (logsDir) return NodePath.join(logsDir, "mtalk-update.log");
   const baseDir =
-    process.env.MTALK_HOME?.trim() ||
-    process.env.T3CODE_HOME?.trim() ||
-    NodePath.join(NodeOS.homedir(), ".mtalk");
+    configuredProductHome(process.env) || process.env.T3CODE_HOME?.trim() || defaultProductHome();
   return NodePath.join(baseDir, "userdata", "logs", "mtalk-update.log");
 }
 
@@ -675,7 +678,7 @@ export function readSwapLogSnapshot(
 }
 
 function checkMacDesktopSession(signal?: AbortSignal): Promise<boolean> {
-  if (process.env.MTALK_ALLOW_NO_DESKTOP_SESSION === "1") return Promise.resolve(true);
+  if (productEnv(process.env, "ALLOW_NO_DESKTOP_SESSION") === "1") return Promise.resolve(true);
   return new Promise((resolve) => {
     NodeChildProcess.execFile(
       "lsappinfo",
@@ -725,7 +728,12 @@ STDIO_REDIRECTED=0
 EXPECTED_LABEL=""
 mtalk_redirect_broken_stdio() {
   [ "$STDIO_REDIRECTED" -eq 0 ] || return 0
-  base_dir="$\{MTALK_HOME:-$\{T3CODE_HOME:-$HOME/.mtalk}}"
+  base_dir="$\{VELO_HOME:-$\{MTALK_HOME:-$\{T3CODE_HOME:-}}}"
+  if [ -z "$base_dir" ]; then
+    # An install from before the rename keeps its data folder.
+    base_dir="$HOME/.velo"
+    if [ -e "$HOME/.mtalk" ] && [ ! -d "$HOME/.velo/userdata" ]; then base_dir="$HOME/.mtalk"; fi
+  fi
   log_dir="$base_dir/userdata/logs"
   if mkdir -p "$log_dir" 2>/dev/null; then
     fallback_log="$log_dir/mtalk-update.log"
@@ -775,13 +783,13 @@ mtalk_expected_label() {
   app_ino="$(mtalk_inode "$1")"
   exec_ino="$(mtalk_inode "$1/Contents/MacOS/Velo")"
   if [ -n "$app_ino" ] && [ -n "$exec_ino" ]; then
-    printf 'application.com.markwai.mtalk.%s.%s' "$app_ino" "$exec_ino"
+    printf 'application.com.markwai.velo.%s.%s' "$app_ino" "$exec_ino"
   fi
 }
 mtalk_launchctl_apps() {
-  # Match production com.markwai.mtalk.<app_ino>.<exec_ino>[.<open -n uuid>] (never com.markwai.mtalk.dev.*)
+  # Match production com.markwai.velo.<app_ino>.<exec_ino>[.<open -n uuid>] (never com.markwai.velo.dev.*)
   # and normalize away the optional open -n 8-4-4-4-12 UUID suffix without relying on awk interval regexes.
-  launchctl list 2>/dev/null | awk '$1 ~ /^[1-9][0-9]*$/ && $3 ~ /^application\.com\.markwai\.mtalk\.[0-9]+\.[0-9]+(\.[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+)?$/ { n = split($3, p, "."); if (n == 6) { print $1, $3 } else if (n == 7 && split(p[7], u, "-") == 5 && length(u[1]) == 8 && length(u[2]) == 4 && length(u[3]) == 4 && length(u[4]) == 4 && length(u[5]) == 12) { print $1, p[1] "." p[2] "." p[3] "." p[4] "." p[5] "." p[6] } }'
+  launchctl list 2>/dev/null | awk '$1 ~ /^[1-9][0-9]*$/ && $3 ~ /^application\.com\.markwai\.velo\.[0-9]+\.[0-9]+(\.[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+)?$/ { n = split($3, p, "."); if (n == 6) { print $1, $3 } else if (n == 7 && split(p[7], u, "-") == 5 && length(u[1]) == 8 && length(u[2]) == 4 && length(u[3]) == 4 && length(u[4]) == 4 && length(u[5]) == 12) { print $1, p[1] "." p[2] "." p[3] "." p[4] "." p[5] "." p[6] } }'
 }
 mtalk_pid_label() {
   mtalk_launchctl_apps | awk -v p="$1" '$1 == p { print $2; exit }'
@@ -792,7 +800,7 @@ mtalk_pid_for_label() {
 }
 mtalk_live_gui_pids() {
   {
-    ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+    ls_pid="$(mtalk_gui_pid com.markwai.velo)"
     if [ -n "$ls_pid" ] && [ "$ls_pid" != 0 ] && kill -0 "$ls_pid" 2>/dev/null; then
       printf '%s\n' "$ls_pid"
     fi
@@ -817,7 +825,7 @@ mtalk_quit_pid() {
   if [ "$direct_term" -eq 1 ]; then
     kill -TERM "$target_pid" 2>/dev/null || true
   else
-    osascript -e 'ignoring application responses' -e 'tell application id "com.markwai.mtalk" to quit' -e 'end ignoring' >/dev/null 2>&1 || true
+    osascript -e 'ignoring application responses' -e 'tell application id "com.markwai.velo" to quit' -e 'end ignoring' >/dev/null 2>&1 || true
   fi
   i=0
   while kill -0 "$target_pid" 2>/dev/null && [ "$i" -lt 80 ]; do
@@ -877,7 +885,7 @@ mtalk_quit_stale_instances() {
       fi
     fi
   done
-  ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+  ls_pid="$(mtalk_gui_pid com.markwai.velo)"
   if [ -n "$ls_pid" ] && [ "$ls_pid" != 0 ] && kill -0 "$ls_pid" 2>/dev/null; then
     ls_label=""
     l_try=0
@@ -945,7 +953,7 @@ mtalk_verify_tracked_pids() {
   done
 }
 mtalk_acquire_reclaim_flock() {
-  # Flock the installation directory itself so all callers share one lock regardless of HOME or MTALK_HOME.
+  # Flock the installation directory itself so all callers share one lock regardless of HOME or VELO_HOME.
   exec 9<"$(dirname "$APP_PATH")"
   if command -v flock >/dev/null 2>&1; then
     if ! flock -w 10 9; then
@@ -978,7 +986,7 @@ mtalk_release_lock() {
   fi
 }
 mtalk_acquire_lock() {
-  LOCK_DIR="$(dirname "$APP_PATH")/.mtalk-app-swap.lock"
+  LOCK_DIR="$(dirname "$APP_PATH")/.velo-app-swap.lock"
   # Serialize every lock acquisition and stale-lock check with a kernel flock so reclamation is always exclusive.
   if ! mtalk_acquire_reclaim_flock; then
     mtalk_err "Could not acquire update lock ($LOCK_DIR)."
@@ -1046,7 +1054,7 @@ mtalk_reopen() {
   fi
   attempt=1
   while [ "$attempt" -le 4 ]; do
-    stale_ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+    stale_ls_pid="$(mtalk_gui_pid com.markwai.velo)"
     if [ -n "$stale_ls_pid" ] && [ "$stale_ls_pid" != 0 ] && kill -0 "$stale_ls_pid" 2>/dev/null; then
       mtalk_record_unverified_pid "$stale_ls_pid"
     fi
@@ -1073,7 +1081,7 @@ mtalk_reopen() {
         mtalk_log "==> Velo relaunched (pid $label_pid)."
         return 0
       fi
-      new_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+      new_pid="$(mtalk_gui_pid com.markwai.velo)"
       if [ -n "$new_pid" ] && [ "$new_pid" != 0 ] && [ "$new_pid" != "$old_pid" ] && kill -0 "$new_pid" 2>/dev/null; then
         actual_label="$(mtalk_pid_label "$new_pid")"
         if [ "$actual_label" = "$expected_label" ]; then
@@ -1149,14 +1157,14 @@ trap mtalk_swap_cleanup EXIT
 trap 'exit 1' INT TERM HUP
 # Outside the desktop session (such as over SSH) the running app is invisible, so it can't be quit.
 if [ -z "$(mtalk_gui_pid com.apple.dock)" ]; then
-  if [ "$\{MTALK_ALLOW_NO_DESKTOP_SESSION:-0}" != 1 ]; then
-    mtalk_err "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether Velo is open. Run it on the Mac itself, or quit Velo there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1."
+  if [ "$\{VELO_ALLOW_NO_DESKTOP_SESSION:-$\{MTALK_ALLOW_NO_DESKTOP_SESSION:-0}}" != 1 ]; then
+    mtalk_err "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether Velo is open. Run it on the Mac itself, or quit Velo there and rerun with VELO_ALLOW_NO_DESKTOP_SESSION=1."
     exit 1
   fi
   DESKTOP_VISIBLE=0
 fi
 mtalk_acquire_lock
-STAGE_DIR="$(mktemp -d "$(dirname "$APP_PATH")/.mtalk-update.XXXXXX")"
+STAGE_DIR="$(mktemp -d "$(dirname "$APP_PATH")/.velo-update.XXXXXX")"
 # Avoid .app names inside /Applications so LaunchServices never registers transient copies.
 STAGED_APP="$STAGE_DIR/staged"
 OLD_APP="$STAGE_DIR/previous"
@@ -1184,7 +1192,7 @@ fi
 # Refresh LaunchServices synchronously so open launches the new bundle inode rather than a stale deleted one.
 mtalk_refresh_ls "$APP_PATH"
 SERVICE_RESTART_FAILED=0
-SERVICE="gui/$(id -u)/com.markwai.mtalk.service"
+SERVICE="gui/$(id -u)/com.markwai.velo.service"
 if launchctl print "$SERVICE" >/dev/null 2>&1; then
   mtalk_log "==> Restarting the background service..."
   launchctl kickstart -k "$SERVICE" || SERVICE_RESTART_FAILED=1
@@ -1518,7 +1526,7 @@ function make(options?: {
         });
         if (!checkResult.latestTag || !checkResult.assetUrl || !checkResult.checksumsUrl) {
           return yield* new MtalkRemoteError({
-            message: `Release does not contain Velo-darwin-${current.arch}.tar.gz and SHA256SUMS.`,
+            message: `Release does not contain ${macArchiveName(current.arch)} and SHA256SUMS.`,
           });
         }
 
@@ -1760,7 +1768,7 @@ function make(options?: {
           return yield* new MtalkRemoteError({ message: NO_DESKTOP_SESSION_MESSAGE });
         }
 
-        const archiveName = `Velo-darwin-${current.arch}.tar.gz`;
+        const archiveName = macArchiveName(current.arch);
         const prepared = yield* Effect.tryPromise({
           try: async (signal) => {
             const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-update-"));

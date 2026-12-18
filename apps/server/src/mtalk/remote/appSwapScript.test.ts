@@ -17,7 +17,7 @@ const STUBS: Record<string, string> = {
   lsappinfo: `if [ "$STUB_DESKTOP" != 1 ]; then exit 0; fi
 case "$*" in
   *com.apple.dock*) echo ' pid = 652 !cgsConnection' ;;
-  *com.markwai.mtalk*)
+  *com.markwai.velo*)
     if [ -f "$STUB_NEW_PID_FILE" ]; then
       new_pid="$(cat "$STUB_NEW_PID_FILE")"
       if [ -n "$new_pid" ] && kill -0 "$new_pid" 2>/dev/null; then
@@ -86,7 +86,7 @@ exit 0`,
 fi
 echo "launchctl $1" >>"$STUB_LOG"; [ "$1" = print ] && exit "$STUB_SERVICE_PRINT"; exit 0`,
   lsregister: `echo "lsregister $1" >>"$STUB_LOG"
-for candidate in "$(dirname "$2")"/.mtalk-update.*/*.app; do
+for candidate in "$(dirname "$2")"/.velo-update.*/*.app; do
   if [ -e "$candidate" ]; then echo "transient-app-bundle" >>"$STUB_LOG"; fi
 done
 if [ -n "$STUB_TMP_DIR" ] && [ -e "$STUB_TMP_DIR" ]; then echo "tmp-still-present" >>"$STUB_LOG"; fi
@@ -103,7 +103,7 @@ if [ "$count" -gt "$STUB_OPEN_NOOP_COUNT" ]; then
   launched=$!
   echo "$launched" >"$STUB_NEW_PID_FILE"
   if [ "$STUB_STALE_OPEN_ONCE" = 1 ] && [ "$count" -eq 1 ]; then
-    printf '%s\t0\tapplication.com.markwai.mtalk.1.2\n' "$launched" >>"$STUB_LAUNCHCTL_LIST_FILE"
+    printf '%s\t0\tapplication.com.markwai.velo.1.2\n' "$launched" >>"$STUB_LAUNCHCTL_LIST_FILE"
   elif [ "$STUB_OMIT_LAUNCHCTL_ON_OPEN" = 1 ]; then
     :
   elif [ -f "$target/Contents/MacOS/Velo" ]; then
@@ -116,32 +116,32 @@ if [ "$count" -gt "$STUB_OPEN_NOOP_COUNT" ]; then
     fi
     if [ "$1" = "-n" ]; then
       # macOS LaunchServices appends a .<UUID> instance suffix when launching via open -n.
-      printf '%s\t0\tapplication.com.markwai.mtalk.%s.%s.DAC15EEA-75E2-4F52-968E-090A4908C103\n' "$launched" "$app_ino" "$exec_ino" >>"$STUB_LAUNCHCTL_LIST_FILE"
+      printf '%s\t0\tapplication.com.markwai.velo.%s.%s.DAC15EEA-75E2-4F52-968E-090A4908C103\n' "$launched" "$app_ino" "$exec_ino" >>"$STUB_LAUNCHCTL_LIST_FILE"
     else
-      printf '%s\t0\tapplication.com.markwai.mtalk.%s.%s\n' "$launched" "$app_ino" "$exec_ino" >>"$STUB_LAUNCHCTL_LIST_FILE"
+      printf '%s\t0\tapplication.com.markwai.velo.%s.%s\n' "$launched" "$app_ino" "$exec_ino" >>"$STUB_LAUNCHCTL_LIST_FILE"
     fi
   fi
 fi
 exit 0`,
   xattr: "exit 0",
-  ditto: `case "$2" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
+  ditto: `case "$2" in */.velo-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
 [ "\${STUB_SLOW_DITTO:-0}" = 1 ] && /bin/sleep 0.6
 cp -R "$1" "$2"`,
   // Fails moving the new bundle into place, and optionally fails the rollback too.
-  mv: `case "$1" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
-case "$2" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
-case "$1" in */.mtalk-update.*/staged)
+  mv: `case "$1" in */.velo-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
+case "$2" in */.velo-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
+case "$1" in */.velo-update.*/staged)
   [ "$STUB_FAIL_INSTALL" = 1 ] && exit 1
   if [ "$STUB_SPAWN_STALE_ON_INSTALL" = 1 ]; then
     /bin/sleep 60 >/dev/null 2>&1 &
     stale_pid=$!
     echo "$stale_pid" >"$STUB_STALE_PID_FILE"
-    printf '%s\t0\tapplication.com.markwai.mtalk.1.2\n' "$stale_pid" >>"$STUB_LAUNCHCTL_LIST_FILE"
+    printf '%s\t0\tapplication.com.markwai.velo.1.2\n' "$stale_pid" >>"$STUB_LAUNCHCTL_LIST_FILE"
     echo stale-spawned-on-install >>"$STUB_LOG"
   fi
   ;;
 esac
-case "$1" in */.mtalk-update.*/previous) [ "$STUB_FAIL_ROLLBACK" = 1 ] && exit 1 ;; esac
+case "$1" in */.velo-update.*/previous) [ "$STUB_FAIL_ROLLBACK" = 1 ] && exit 1 ;; esac
 exec /bin/mv "$@"`,
 };
 
@@ -212,11 +212,11 @@ function runSwap(options: {
       extraPids.push(devBuildPid);
       NodeFS.appendFileSync(
         launchctlListFile,
-        `${devBuildPid}\t0\tapplication.com.markwai.mtalk.dev.worktree.123.456\n`,
+        `${devBuildPid}\t0\tapplication.com.markwai.velo.dev.worktree.123.456\n`,
       );
     }
     if (options.existingLockHolder) {
-      const lockDir = NodePath.join(NodePath.dirname(appPath), ".mtalk-app-swap.lock");
+      const lockDir = NodePath.join(NodePath.dirname(appPath), ".velo-app-swap.lock");
       NodeFS.mkdirSync(lockDir, { recursive: true });
       if (options.existingLockHolder === "live") {
         const holderPid = spawnOrphanSleep(false);
@@ -300,7 +300,7 @@ function runSwap(options: {
               ? "1"
               : "0",
           STUB_DESKTOP: options.desktop === false ? "0" : "1",
-          ...(options.allowNoDesktopSession ? { MTALK_ALLOW_NO_DESKTOP_SESSION: "1" } : {}),
+          ...(options.allowNoDesktopSession ? { VELO_ALLOW_NO_DESKTOP_SESSION: "1" } : {}),
           STUB_SERVICE_PRINT: "0",
           STUB_FAIL_INSTALL: options.failInstall ? "1" : "0",
           STUB_FAIL_ROLLBACK: options.failRollback ? "1" : "0",
@@ -492,7 +492,7 @@ it("refuses a concurrent swap when another live swap holds the lock", () => {
   expect(run.output).toContain("Another Velo update is already in progress");
   expect(run.calls).toEqual([]);
   // Must not remove the other swap's lock directory.
-  expect(run.leftovers).toContain(".mtalk-app-swap.lock");
+  expect(run.leftovers).toContain(".velo-app-swap.lock");
 });
 
 it("clears a stale swap lock left by an exited process and finishes normally", () => {
@@ -577,7 +577,7 @@ it("writes recovery diagnostics to the durable log when stderr is closed", () =>
         },
       );
       expect(result.status).not.toBe(0);
-      const fallbackLog = NodePath.join(root, ".mtalk", "userdata", "logs", "mtalk-update.log");
+      const fallbackLog = NodePath.join(root, ".velo", "userdata", "logs", "mtalk-update.log");
       expect(NodeFS.existsSync(fallbackLog), `${shell} did not create fallback log`).toBe(true);
       expect(NodeFS.readFileSync(fallbackLog, "utf8")).toContain("desktop session");
     } finally {
@@ -662,7 +662,7 @@ it("ignores malformed open -n UUID suffixes in launchctl labels", () => {
       `#!/bin/sh
 case "$*" in
   *com.apple.dock*) echo " pid = 1 !cgsConnection" ;;
-  *com.markwai.mtalk*)
+  *com.markwai.velo*)
     if [ -f "${openCountFile}" ]; then echo " pid = ${badUuidPid} !cgsConnection"; fi
     ;;
 esac
@@ -682,9 +682,9 @@ if [ "$1" = list ]; then
       a="$(stat -c '%i' "${appPath}")"
       e="$(stat -c '%i' "${appPath}/Contents/MacOS/Velo")"
     fi
-    printf '${badUuidPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s.a-b-c-d-e\\n' "$a" "$e"
+    printf '${badUuidPid}\\t0\\tapplication.com.markwai.velo.%s.%s.a-b-c-d-e\\n' "$a" "$e"
   else
-    printf '${badUuidPid}\\t0\\tapplication.com.markwai.mtalk.1.2.DAC15EEA-75E2-4F52-968E-090A4908C10\\n'
+    printf '${badUuidPid}\\t0\\tapplication.com.markwai.velo.1.2.DAC15EEA-75E2-4F52-968E-090A4908C10\\n'
   fi
   exit 0
 fi
@@ -755,7 +755,7 @@ it("serializes concurrent stale-lock reclamation so only one updater proceeds", 
     NodeFS.writeFileSync(NodePath.join(sourceApp, "Contents", "MacOS", "Velo"), "bin", {
       mode: 0o755,
     });
-    const lockDir = NodePath.join(NodePath.dirname(appPath), ".mtalk-app-swap.lock");
+    const lockDir = NodePath.join(NodePath.dirname(appPath), ".velo-app-swap.lock");
     NodeFS.mkdirSync(lockDir, { recursive: true });
     NodeFS.writeFileSync(NodePath.join(lockDir, "pid"), "999999\n");
     NodeFS.writeFileSync(launchctlListFile, "");
@@ -779,7 +779,7 @@ it("serializes concurrent stale-lock reclamation so only one updater proceeds", 
             env: {
               PATH: `${bin}:/usr/bin:/bin`,
               HOME: callerHome,
-              MTALK_HOME: callerMtalkHome,
+              VELO_HOME: callerMtalkHome,
               STUB_LOG: log,
               STUB_GUI_PID: "",
               STUB_NEW_PID_FILE: newPidFile,
@@ -831,7 +831,7 @@ it("preserves the backup and reports post-install failure on SIGTERM right after
     NodeFS.writeFileSync(NodePath.join(bin, "osascript"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(
       NodePath.join(bin, "mv"),
-      '#!/bin/sh\n/bin/mv "$@"\nrc=$?\ncase "$1" in */.mtalk-update.*/staged) kill -TERM "$SWAP_PID"; /bin/sleep 0.1 ;; esac\nexit $rc\n',
+      '#!/bin/sh\n/bin/mv "$@"\nrc=$?\ncase "$1" in */.velo-update.*/staged) kill -TERM "$SWAP_PID"; /bin/sleep 0.1 ;; esac\nexit $rc\n',
       { mode: 0o755 },
     );
     const appPath = NodePath.join(root, "Applications", "Velo.app");
@@ -883,7 +883,7 @@ it("preserves the backup unconditionally when an unkillable stale pid vanishes f
       `#!/bin/sh
 case "$*" in
   *com.apple.dock*) echo " pid = 1 !cgsConnection" ;;
-  *com.markwai.mtalk*)
+  *com.markwai.velo*)
     if [ -f "${stateFile}" ] && [ "$(cat "${stateFile}")" = "shown" ]; then
       echo " pid = ${stalePid} !cgsConnection"
     fi
@@ -897,7 +897,7 @@ esac
       `#!/bin/sh
 if [ "$1" = list ]; then
   if [ -f "${stateFile}" ] && [ "$(cat "${stateFile}")" = "shown" ]; then
-    printf '${stalePid}\\t0\\tapplication.com.markwai.mtalk.1.2\\n'
+    printf '${stalePid}\\t0\\tapplication.com.markwai.velo.1.2\\n'
   fi
   exit 0
 fi
@@ -988,7 +988,7 @@ it("retains the backup and refuses success when an unverified live pid appears b
       `#!/bin/sh
 case "$*" in
   *com.apple.dock*) echo " pid = 1 !cgsConnection" ;;
-  *com.markwai.mtalk*)
+  *com.markwai.velo*)
     if [ -f "${openCountFile}" ] && [ "$(cat "${openCountFile}")" = "1" ]; then
       c=0
       [ -f "${lsCountFile}" ] && c="$(cat "${lsCountFile}")"
@@ -1013,7 +1013,7 @@ if [ "$1" = list ]; then
       a="$(stat -c '%i' "${appPath}")"
       e="$(stat -c '%i' "${appPath}/Contents/MacOS/Velo")"
     fi
-    printf '${verifiedPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s\\n' "$a" "$e"
+    printf '${verifiedPid}\\t0\\tapplication.com.markwai.velo.%s.%s\\n' "$a" "$e"
   fi
   exit 0
 fi
@@ -1096,7 +1096,7 @@ it("tracks a live unverified pid observed on the pre-open query and preserves th
         `#!/bin/sh
 case "$*" in
   *com.apple.dock*) echo " pid = 1 !cgsConnection" ;;
-  *com.markwai.mtalk*)
+  *com.markwai.velo*)
     if [ -f "${openCountFile}" ]; then
       c=0
       [ -f "${lsCountFile}" ] && c="$(cat "${lsCountFile}")"
@@ -1121,7 +1121,7 @@ if [ "$1" = list ]; then
       a="$(stat -c '%i' "${appPath}")"
       e="$(stat -c '%i' "${appPath}/Contents/MacOS/Velo")"
     fi
-    printf '${verifiedPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s\\n' "$a" "$e"
+    printf '${verifiedPid}\\t0\\tapplication.com.markwai.velo.%s.%s\\n' "$a" "$e"
   fi
   exit 0
 fi
@@ -1227,16 +1227,16 @@ if [ "$1" = list ]; then
     fi
     if [ "$c" -eq 1 ]; then
       if kill -0 "${stalePid}" 2>/dev/null; then
-        printf '${stalePid}\\t0\\tapplication.com.markwai.mtalk.1.2\\n'
+        printf '${stalePid}\\t0\\tapplication.com.markwai.velo.1.2\\n'
       elif [ ! -f "${firstKilledFile}" ]; then
         echo 1 >"${firstKilledFile}"
         kill -KILL "${firstNewPid}" 2>/dev/null || true
       fi
       if kill -0 "${firstNewPid}" 2>/dev/null; then
-        printf '${firstNewPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s\\n' "$a" "$e"
+        printf '${firstNewPid}\\t0\\tapplication.com.markwai.velo.%s.%s\\n' "$a" "$e"
       fi
     elif kill -0 "${secondNewPid}" 2>/dev/null; then
-      printf '${secondNewPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s\\n' "$a" "$e"
+      printf '${secondNewPid}\\t0\\tapplication.com.markwai.velo.%s.%s\\n' "$a" "$e"
     fi
   fi
   exit 0
@@ -1364,7 +1364,7 @@ sys.exit(p.returncode)`,
         : pythonProbe.status;
       expect(status, `${shell} failed: ${pythonProbe.stderr ?? ""}`).toBe(0);
       expect(NodeFS.readFileSync(NodePath.join(appPath, "version"), "utf8")).toBe("new");
-      const fallbackLog = NodePath.join(root, ".mtalk", "userdata", "logs", "mtalk-update.log");
+      const fallbackLog = NodePath.join(root, ".velo", "userdata", "logs", "mtalk-update.log");
       expect(NodeFS.existsSync(fallbackLog)).toBe(true);
       expect(NodeFS.readFileSync(fallbackLog, "utf8")).toContain("Updated");
     } finally {
@@ -1383,7 +1383,7 @@ sys.exit(p.returncode)`,
   }
 });
 
-it("does a single unverified open when MTALK_ALLOW_NO_DESKTOP_SESSION=1 hides the desktop session", () => {
+it("does a single unverified open when VELO_ALLOW_NO_DESKTOP_SESSION=1 hides the desktop session", () => {
   const run = runSwap({
     running: false,
     reopen: "always",

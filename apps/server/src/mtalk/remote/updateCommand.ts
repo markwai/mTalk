@@ -1,6 +1,6 @@
+import { configuredProductHome, defaultProductHome } from "@t3tools/shared/productHome";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Checking active overlay trial file before local staging.
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Path joins for local overlay staging CLI.
 import * as NodePath from "node:path";
 
@@ -27,7 +27,7 @@ import { stageOverlayFromDirectory } from "../overlay/extract.ts";
 import * as MtalkUpdateService from "./MtalkUpdateService.ts";
 
 const installationRefusal =
-  "mtalk update replaces /Applications/Velo.app from markwai/mTalk releases; it only runs on a Mac with Velo in /Applications.";
+  "velo update replaces /Applications/Velo.app from markwai/mTalk releases; it only runs on a Mac with Velo in /Applications.";
 
 class MtalkUpdateCommandError extends Schema.TaggedError<MtalkUpdateCommandError>()(
   "MtalkUpdateCommandError",
@@ -80,7 +80,7 @@ export function decideMtalkUpdate(input: {
     return {
       kind: "refuse",
       message:
-        "mtalk update needs confirmation. Without a TTY, pass --yes to replace the app and restart the installed background service.",
+        "velo update needs confirmation. Without a TTY, pass --yes to replace the app and restart the installed background service.",
     } as const;
   }
   return { kind: input.assumeYes ? "apply" : "confirm" } as const;
@@ -101,9 +101,9 @@ export const updateCommand = Command.make("update", {
     Effect.gen(function* () {
       const environment = yield* HostProcess.Environment;
       const baseDir =
-        environment.MTALK_HOME?.trim() ||
+        configuredProductHome(environment) ||
         environment.T3CODE_HOME?.trim() ||
-        NodePath.join(NodeOS.homedir(), ".mtalk");
+        defaultProductHome();
       const current = MtalkUpdateService.readBundledBuildInfo(baseDir);
 
       const fromDirValue = Option.getOrUndefined(flags.fromDir);
@@ -254,7 +254,7 @@ export const updateCommand = Command.make("update", {
       }
       if (!target.assetUrl || !target.checksumsUrl) {
         return yield* new MtalkUpdateCommandError({
-          reason: `Release does not contain Velo-darwin-${current.arch}.tar.gz and SHA256SUMS.`,
+          reason: `Release does not contain ${MtalkUpdateService.macArchiveName(current.arch)} and SHA256SUMS.`,
         });
       }
       yield* Console.log(

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // oxlint-disable effecttsgo/node-builtin-import -- Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
 
+import { LEGACY_URL_SCHEME } from "@t3tools/shared/legacyIdentity";
+import { CLI_NAME, MAC_BUNDLE_ID, PRODUCT_NAME, URL_SCHEME } from "@t3tools/shared/productIdentity";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
@@ -64,7 +66,14 @@ import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
-const DESKTOP_APP_ID = "com.markwai.mtalk";
+const DESKTOP_APP_ID = MAC_BUNDLE_ID;
+// Links handed out before the rename use the former scheme, so the app keeps claiming it.
+const APP_LINK_SCHEMES = [
+  URL_SCHEME,
+  `${URL_SCHEME}-dev`,
+  LEGACY_URL_SCHEME,
+  `${LEGACY_URL_SCHEME}-dev`,
+];
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
 
 const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
@@ -2991,8 +3000,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       },
       protocols: [
         {
-          name: "mTalk",
-          schemes: ["mtalk", "mtalk-dev"],
+          name: PRODUCT_NAME,
+          schemes: APP_LINK_SCHEMES,
         },
         {
           name: "Web site URL",
@@ -3037,21 +3046,21 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.afterPack = path.join(repoRoot, "scripts/linux-after-pack.ts");
     buildConfig.linux = {
       target: target === "AppImage" ? [target, "deb"] : [target],
-      executableName: "mtalk",
+      executableName: CLI_NAME,
       icon: "icons",
       category: "Development",
       synopsis: "Desktop GUI for coding agents",
       maintainer: "Mark Wai",
       protocols: [
         {
-          name: "mTalk",
-          schemes: ["mtalk", "mtalk-dev"],
+          name: PRODUCT_NAME,
+          schemes: APP_LINK_SCHEMES,
         },
       ],
       desktop: {
         entry: {
           // Match Electron's WM_CLASS from setDesktopName so docks use this launcher.
-          StartupWMClass: "com.markwai.mTalk",
+          StartupWMClass: MAC_BUNDLE_ID,
         },
       },
     };
@@ -4158,7 +4167,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
       : undefined;
   const stagePackageJson: StagePackageJson = {
-    // Keep this package name stable. It anchors the `mtalk Safe Storage` Keychain item.
+    // Keep this package name stable. Electron names its safe-storage Keychain item after it
+    // ("mtalk Safe Storage"), and that item holds the key every saved secret is encrypted with.
     name: "mtalk",
     version: appVersion,
     buildVersion: appVersion,

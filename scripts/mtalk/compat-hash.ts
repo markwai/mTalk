@@ -224,7 +224,10 @@ if (import.meta.main) {
       commit,
       releaseRepo,
       arch,
-      githubClientId: process.env.MTALK_GITHUB_CLIENT_ID?.trim() || null,
+      githubClientId:
+        process.env.VELO_GITHUB_CLIENT_ID?.trim() ||
+        process.env.MTALK_GITHUB_CLIENT_ID?.trim() ||
+        null,
     });
     process.stdout.write(`${JSON.stringify(stamped)}\n`);
   } else {

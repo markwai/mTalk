@@ -91,7 +91,7 @@ it.effect("keeps the installed release's update status on a source server", () =
             tag_name: installed.releaseTag,
             assets: [
               {
-                name: "Velo-darwin-arm64.tar.gz",
+                name: "Velo-macos-arm64.tar.gz",
                 browser_download_url: "https://example.test/app.tar.gz",
               },
               { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
@@ -214,7 +214,7 @@ it.effect(
               tag_name: "fleet-new",
               assets: [
                 {
-                  name: "Velo-darwin-arm64.tar.gz",
+                  name: "Velo-macos-arm64.tar.gz",
                   browser_download_url: "https://example.test/app.tar.gz",
                 },
                 { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
@@ -262,7 +262,7 @@ it.effect("does not advertise or auto-apply an older fleet release over a newer 
             published_at: "2026-12-12T22:36:12Z",
             assets: [
               {
-                name: "Velo-darwin-arm64.tar.gz",
+                name: "Velo-macos-arm64.tar.gz",
                 browser_download_url: "https://example.test/app.tar.gz",
               },
               { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
@@ -292,7 +292,7 @@ it.effect("does not advertise or auto-apply an older fleet release over a newer 
               published_at: "not-a-date",
               assets: [
                 {
-                  name: "Velo-darwin-arm64.tar.gz",
+                  name: "Velo-macos-arm64.tar.gz",
                   browser_download_url: "https://example.test/app.tar.gz",
                 },
                 { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
@@ -312,7 +312,7 @@ it.effect("does not advertise or auto-apply an older fleet release over a newer 
               published_at: "2026-12-13T08:01:00Z",
               assets: [
                 {
-                  name: "Velo-darwin-arm64.tar.gz",
+                  name: "Velo-macos-arm64.tar.gz",
                   browser_download_url: "https://example.test/app.tar.gz",
                 },
                 { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
@@ -394,13 +394,13 @@ it.effect(
           tag_name: "fleet-new",
           assets: [
             {
-              name: "Velo-darwin-arm64.tar.gz",
+              name: "Velo-macos-arm64.tar.gz",
               browser_download_url: "https://example.test/app.tar.gz",
             },
             { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
           ],
         });
-        const checksumsText = `${archiveSha}  Velo-darwin-arm64.tar.gz\n`;
+        const checksumsText = `${archiveSha}  Velo-macos-arm64.tar.gz\n`;
 
         const downloadGate = Promise.withResolvers<Response>();
         let downloadSignal: AbortSignal | undefined;
@@ -585,7 +585,7 @@ it("trims oversized durable swap logs on a line boundary and reads large files f
   }
 });
 
-it.effect("rejects app-code overlay apply when SHA256SUMS omits mtalk-release-manifest.json", () =>
+it.effect("rejects app-code overlay apply when SHA256SUMS omits velo-release-manifest.json", () =>
   Effect.gen(function* () {
     const realFs = yield* Effect.promise(() =>
       vi.importActual<typeof import("node:fs")>("node:fs"),
@@ -627,7 +627,7 @@ it.effect("rejects app-code overlay apply when SHA256SUMS omits mtalk-release-ma
           buildId: "build-2222",
         },
         fullApp: {
-          assetName: "Velo-darwin-arm64.tar.gz",
+          assetName: "Velo-macos-arm64.tar.gz",
           sha256: "b".repeat(64),
           sizeBytes: 456,
         },
@@ -636,7 +636,7 @@ it.effect("rejects app-code overlay apply when SHA256SUMS omits mtalk-release-ma
         tag_name: "fleet-20261216-020000",
         assets: [
           {
-            name: "Velo-darwin-arm64.tar.gz",
+            name: "Velo-macos-arm64.tar.gz",
             browser_download_url: "https://example.test/full.tar.gz",
           },
           {
@@ -644,13 +644,13 @@ it.effect("rejects app-code overlay apply when SHA256SUMS omits mtalk-release-ma
             browser_download_url: "https://example.test/appcode.tar.gz",
           },
           {
-            name: "mtalk-release-manifest.json",
-            browser_download_url: "https://example.test/mtalk-release-manifest.json",
+            name: "velo-release-manifest.json",
+            browser_download_url: "https://example.test/velo-release-manifest.json",
           },
           { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
         ],
       });
-      // Deliberately omit `mtalk-release-manifest.json` from SHA256SUMS.
+      // Deliberately omit `velo-release-manifest.json` from SHA256SUMS.
       const checksumsText = `${"a".repeat(64)}  Velo-appcode-arm64.tar.gz\n`;
 
       using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
@@ -658,7 +658,7 @@ it.effect("rejects app-code overlay apply when SHA256SUMS omits mtalk-release-ma
         if (href.includes("/releases/")) {
           return Promise.resolve(new Response(releaseJson, { status: 200 }));
         }
-        if (href.endsWith("/mtalk-release-manifest.json")) {
+        if (href.endsWith("/velo-release-manifest.json")) {
           return Promise.resolve(new Response(manifestJson, { status: 200 }));
         }
         if (href.endsWith("/SHA256SUMS")) {
@@ -672,7 +672,7 @@ it.effect("rejects app-code overlay apply when SHA256SUMS omits mtalk-release-ma
         return yield* updater.apply({ tag: "fleet-20261216-020000" }).pipe(Effect.flip);
       }).pipe(Effect.provide(MtalkUpdateService.layer));
 
-      expect(err.message).toContain("SHA256SUMS did not list mtalk-release-manifest.json");
+      expect(err.message).toContain("SHA256SUMS did not list velo-release-manifest.json");
     } finally {
       vi.mocked(NodeFS.existsSync).mockReset();
       vi.mocked(NodeFS.accessSync).mockReset();

@@ -11,14 +11,14 @@ if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
   exit 1
 fi
 
-if [ "${MTALK_SKIP_MAC_SIGN:-0}" = "1" ]; then
-  echo "==> Skipping macOS code signing (MTALK_SKIP_MAC_SIGN=1)."
+if [ "${VELO_SKIP_MAC_SIGN:-${MTALK_SKIP_MAC_SIGN:-0}}" = "1" ]; then
+  echo "==> Skipping macOS code signing (VELO_SKIP_MAC_SIGN=1)."
   exit 0
 fi
 
 resolve_identity() {
-  if [ -n "${MTALK_MAC_SIGN_IDENTITY:-}" ]; then
-    printf '%s' "$MTALK_MAC_SIGN_IDENTITY"
+  if [ -n "${VELO_MAC_SIGN_IDENTITY:-${MTALK_MAC_SIGN_IDENTITY:-}}" ]; then
+    printf '%s' "${VELO_MAC_SIGN_IDENTITY:-$MTALK_MAC_SIGN_IDENTITY}"
     return 0
   fi
 
