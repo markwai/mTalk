@@ -311,9 +311,16 @@ it.layer(Layer.fresh(layerTest))("reserved Velo project", (it) => {
       yield* service.create({
         projectId: MTALK_APP_PROJECT_ID,
         commandId: CommandId.make("reserved:create"),
-        title: "Your Velo App",
+        title: "Older App",
         workspaceRoot: "/work/reserved-app",
       });
+      const reconciled = yield* service.update({
+        projectId: MTALK_APP_PROJECT_ID,
+        commandId: CommandId.make("reserved:reconcile-title"),
+        title: "Your Velo App",
+        allowReservedTitleUpdate: true,
+      });
+      assert.equal(reconciled.title, "Your Velo App");
       yield* service.update({
         projectId: MTALK_APP_PROJECT_ID,
         commandId: CommandId.make("reserved:unchanged"),

@@ -37,13 +37,23 @@ export const ensureReservedProject = Effect.fn("MtalkConfigService.ensureReserve
         title: MTALK_APP_PROJECT_TITLE,
         workspaceRoot: info.workspaceRoot,
       });
-    else if (existing.value.workspaceRoot !== info.workspaceRoot)
+    else {
+      const titleChanged = existing.value.title !== MTALK_APP_PROJECT_TITLE;
+      const workspaceRootChanged = existing.value.workspaceRoot !== info.workspaceRoot;
+      if (!titleChanged && !workspaceRootChanged) return info;
       yield* projects.update({
-        commandId: CommandId.make(`mtalk:app:reconcile:${info.workspaceRoot}`),
+        commandId: CommandId.make(
+          titleChanged
+            ? `mtalk:app:reconcile-title:${info.workspaceRoot}`
+            : `mtalk:app:reconcile:${info.workspaceRoot}`,
+        ),
         projectId: MTALK_APP_PROJECT_ID,
-        workspaceRoot: info.workspaceRoot,
-        allowReservedWorkspaceRoot: true,
+        ...(titleChanged ? { title: MTALK_APP_PROJECT_TITLE, allowReservedTitleUpdate: true } : {}),
+        ...(workspaceRootChanged
+          ? { workspaceRoot: info.workspaceRoot, allowReservedWorkspaceRoot: true }
+          : {}),
       });
+    }
     return info;
   },
 );
