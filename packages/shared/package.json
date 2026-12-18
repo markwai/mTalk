@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./cliShim": {
+      "types": "./src/cliShim.ts",
+      "import": "./src/cliShim.ts"
+    },
     "./directoryEntries": "./src/directoryEntries.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./formatBytes": {

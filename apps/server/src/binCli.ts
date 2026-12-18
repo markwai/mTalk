@@ -14,6 +14,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import packageJson from "../package.json" with { type: "json" };
 import type { acpMcpBridgeCommand, acpMcpCallCommand } from "./cli/acpMcpBridge.ts";
+import type { adoptAppCommand } from "./cli/adoptApp.ts";
 import type { appCommand } from "./cli/app.ts";
 import type { authCommand } from "./cli/auth.ts";
 import type { browserCommand } from "./cli/browser.ts";
@@ -115,6 +116,7 @@ function makeSubcommandStub(
 
 type LoadedCliSubcommand =
   | typeof helpCommand
+  | typeof adoptAppCommand
   | typeof acpMcpBridgeCommand
   | typeof acpMcpCallCommand
   | typeof startCommand
@@ -279,6 +281,11 @@ function makeSubcommandEntries(
       load: () => import("./cli/uninstall.ts").then((m) => m.uninstallCommand),
     },
     serviceLauncherCommand,
+    {
+      name: "__adopt-app",
+      unlisted: true,
+      load: () => import("./cli/adoptApp.ts").then((m) => m.adoptAppCommand),
+    },
     {
       name: "__claude-history",
       unlisted: true,

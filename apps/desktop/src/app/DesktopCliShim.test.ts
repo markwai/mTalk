@@ -7,6 +7,7 @@ import * as NodePath from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { type CliShimTarget, renderCliShim } from "./DesktopCliShim.ts";
+import { renderPosixCliShim } from "@t3tools/shared/cliShim";
 
 const directories: Array<string> = [];
 afterEach(() => {
@@ -168,6 +169,34 @@ describe("renderCliShim", () => {
       "setup",
       "",
     ]);
+  });
+
+  it("quotes a missing-app message so command substitution cannot run", () => {
+    const root = tempRoot();
+    const marker = NodePath.join(root, "marker");
+    const fakeMtalk = NodePath.join(root, "bin", "mtalk");
+    writeExecutable(fakeMtalk, `#!/bin/sh\necho called > '${marker}'\n`);
+    const missingApp = NodePath.join(root, "missing-app");
+    const shim = NodePath.join(root, "bin", "rendered");
+    writeExecutable(
+      shim,
+      renderPosixCliShim({
+        executable: missingApp,
+        entry: NodePath.join(root, "entry"),
+        shimPath: shim,
+        t3Home: NodePath.join(root, "home"),
+        movedMessage: "Run `mtalk service install` to repair this command.",
+      }),
+    );
+    for (const path of [root, marker, fakeMtalk, missingApp, shim]) {
+      expect(path.startsWith(root)).toBe(true);
+    }
+    const result = NodeChildProcess.spawnSync(shim, [], {
+      encoding: "utf8",
+      env: { PATH: NodePath.join(root, "bin") },
+    });
+    expect(result.status).toBe(127);
+    expect(NodeFS.existsSync(marker)).toBe(false);
   });
 
   it("writes a Windows launcher that keeps cmd from reinterpreting paths", () => {

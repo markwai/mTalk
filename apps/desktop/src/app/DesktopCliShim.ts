@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Random from "effect/Random";
+import { CLI_SHIM_MARKER, renderPosixCliShim } from "@t3tools/shared/cliShim";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
@@ -11,7 +12,7 @@ import * as DesktopOverlay from "../mtalk/DesktopOverlay.ts";
 // AppImage mounts change each run; the launcher must mount the image itself.
 const { logInfo, logWarning } = makeComponentLogger("desktop-cli-shim");
 
-export const MARKER = "Written by mTalk: runs the desktop app's bundled mtalk CLI.";
+export const MARKER = CLI_SHIM_MARKER;
 
 const SERVER_ENTRY = "apps/server/dist/bin.mjs";
 
@@ -87,7 +88,7 @@ export const renderCliShim = (input: {
     "export ELECTRON_RUN_AS_NODE=1",
     `app=${shellWord(target.kind === "appimage" ? target.appImage : target.executable)}`,
     'if [ ! -x "$app" ]; then',
-    `  echo "${MOVED}" >&2`,
+    `  echo ${shellWord(MOVED)} >&2`,
     "  exit 127",
     "fi",
   ];
@@ -128,7 +129,13 @@ export const renderCliShim = (input: {
         "",
       ].join("\n");
     }
-    return [...header, `exec "$app" ${shellWord(target.entry)} "$@"`, ""].join("\n");
+    return renderPosixCliShim({
+      executable: target.executable,
+      entry: target.entry,
+      shimPath: input.shimPath,
+      t3Home: input.t3Home,
+      movedMessage: MOVED,
+    });
   }
   const run = (root: string) =>
     `"${root}/${target.executableName}" "${root}/resources/app.asar/${SERVER_ENTRY}" "$@"`;

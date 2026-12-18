@@ -73,7 +73,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   managerXdgConfigHome = xdgConfigHome,
   installerPwd?: string,
   serviceInstallBinDir?: string | null,
-  appExecPath = "/Applications/mTalk.app/Contents/MacOS/mTalk",
+  appExecPath = "/Applications/mTalk.app/Contents/MacOS/Velo",
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -100,6 +100,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   const timeouts = new Map<string, unknown>();
   const control: {
     failCommand: string | undefined;
+    failVersion: boolean;
     interruptCommand?: string;
     stateAfterStop?: string;
     /** `undefined` makes `loginctl show-user` fail, as when logind does not know the user. */
@@ -114,6 +115,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
     task?: { xml: string; enabled: boolean };
   } = {
     failCommand: undefined,
+    failVersion: false,
     linger: "yes",
     managerReachable: true,
     lingerStartsManager: true,
@@ -145,7 +147,8 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       if (command === control.interruptCommand) return yield* Effect.interrupt;
       invocations.push(input);
       timeouts.set(command, input.timeout);
-      const failed = command === control.failCommand;
+      const failed =
+        command === control.failCommand || (control.failVersion && input.args[0] === "--version");
       if (!failed && command.startsWith("loginctl enable-linger --no-ask-password ")) {
         control.linger = "yes";
         control.managerReachable ||= control.lingerStartsManager;
@@ -965,7 +968,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         const error = yield* service.install().pipe(Effect.flip);
         expect(error).toMatchObject({
           _tag: "BootServiceCommandError",
-          step: "locating mTalk.app",
+          step: "locating Velo.app",
         });
         expect(yield* fs.exists(runtime.entryPath)).toBe(false);
         expect(
@@ -1036,6 +1039,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       );
       expect(yield* fs.readFileString(plan.unitPath)).toContain("<key>KeepAlive</key>\n  <true/>");
       expect(shim).toContain('if [ ! -x "$app" ]; then');
+      expect(shim).toContain("Written by mTalk: runs the desktop app's bundled mtalk CLI.");
+      expect(shim).toContain("Run the one-time Velo migration command or mtalk service install.");
       expect(shim).toContain("sleep 60");
       expect(
         plan.unitPath.endsWith(
@@ -1238,6 +1243,21 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         `${SCHTASKS} /Change /TN t3code-PC-theo /ENABLE`,
         `${SCHTASKS} /Run /TN t3code-PC-theo`,
       ]);
+    }),
+  );
+
+  it.effect("keeps runtime markers when the macOS bundle version check fails", () =>
+    Effect.gen(function* () {
+      const { service, fs, runtime, control } = yield* makeHarness("darwin");
+      const beforeEntry = yield* fs.readFileString(runtime.entryPath);
+      const beforeSentinel = yield* fs.readFileString(runtime.sentinelPath);
+      control.failVersion = true;
+
+      expect(yield* service.install().pipe(Effect.flip)).toMatchObject({
+        _tag: "BootServiceCommandError",
+      });
+      expect(yield* fs.readFileString(runtime.entryPath)).toBe(beforeEntry);
+      expect(yield* fs.readFileString(runtime.sentinelPath)).toBe(beforeSentinel);
     }),
   );
 
