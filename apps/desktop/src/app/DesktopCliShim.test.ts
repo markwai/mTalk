@@ -150,6 +150,16 @@ describe("renderCliShim", () => {
     });
     expect(run(shim, []).stdout).toContain(`home=${root}/home`);
     expect(run(shim, [], { T3CODE_HOME: "/elsewhere" }).stdout).toContain("home=/elsewhere");
+    expect(run(shim, [], { MTALK_HOME: "/mtalk", T3CODE_HOME: "/t3" }).stdout).toContain(
+      "home=/mtalk",
+    );
+    expect(
+      run(shim, [], {
+        VELO_HOME: "/velo",
+        MTALK_HOME: "/mtalk",
+        T3CODE_HOME: "/t3",
+      }).stdout,
+    ).toContain("home=/velo");
     const relative = NodeChildProcess.spawnSync("./bin/t3", [], { cwd: root, encoding: "utf8" });
     expect(relative.stdout).toContain(`cli=${shim}`);
   });

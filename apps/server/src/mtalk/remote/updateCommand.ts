@@ -100,10 +100,7 @@ export const updateCommand = Command.make("update", {
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const environment = yield* HostProcess.Environment;
-      const baseDir =
-        configuredProductHome(environment) ||
-        environment.T3CODE_HOME?.trim() ||
-        defaultProductHome();
+      const baseDir = configuredProductHome(environment) || defaultProductHome();
       const current = MtalkUpdateService.readBundledBuildInfo(baseDir);
 
       const fromDirValue = Option.getOrUndefined(flags.fromDir);

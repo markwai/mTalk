@@ -1,4 +1,4 @@
-import { defaultProductHome } from "@t3tools/shared/productHome";
+import { configuredProductHome, defaultProductHome } from "@t3tools/shared/productHome";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Local state dir resolution and atomic JSON persistence in ~/.velo/userdata/.
 import * as NodeFS from "node:fs";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Path helpers for local state dir and state file.
@@ -87,7 +87,7 @@ interface PersistedFleetSettingsState {
 }
 
 function defaultStateDir(): string {
-  return NodePath.resolve(defaultProductHome(), "userdata");
+  return NodePath.resolve(configuredProductHome(process.env) ?? defaultProductHome(), "userdata");
 }
 
 export function isFleetSettingsDevIsolatedServer(

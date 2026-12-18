@@ -1,5 +1,4 @@
-import { HOME_ENV } from "@t3tools/shared/productIdentity";
-import { LEGACY_HOME_ENV } from "@t3tools/shared/legacyIdentity";
+import { productHomeConfig } from "@t3tools/shared/productHome";
 import * as NetService from "@t3tools/shared/Net";
 import { isWildcardHost, normalizeHostname } from "@t3tools/shared/hostClassification";
 import {
@@ -78,12 +77,7 @@ const EnvServerConfig = Config.all({
   ),
   port: Config.Port("T3CODE_PORT").pipe(Config.option, Config.map(Option.getOrUndefined)),
   host: Config.String("T3CODE_HOST").pipe(Config.option, Config.map(Option.getOrUndefined)),
-  t3Home: Config.String(HOME_ENV).pipe(
-    Config.orElse(() => Config.String(LEGACY_HOME_ENV)),
-    Config.orElse(() => Config.String("T3CODE_HOME")),
-    Config.option,
-    Config.map(Option.getOrUndefined),
-  ),
+  t3Home: productHomeConfig,
   devUrl: Config.URL("VITE_DEV_SERVER_URL").pipe(Config.option, Config.map(Option.getOrUndefined)),
   devAllowedOrigins: Config.String("T3CODE_DEV_ALLOWED_ORIGINS").pipe(
     Config.withDefault(""),

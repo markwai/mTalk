@@ -1,4 +1,4 @@
-import { defaultProductHome } from "@t3tools/shared/productHome";
+import { configuredProductHome, defaultProductHome } from "@t3tools/shared/productHome";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Keep login identifiers out of the local ownership file.
 import * as NodeCrypto from "node:crypto";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Reads non-secret excluded_models and writes ownership marker in ~/.velo/userdata/.
@@ -134,7 +134,7 @@ function loginIdentity(file: AuthFile, allowMissing = false) {
 }
 
 function defaultStateDir(): string {
-  return NodePath.resolve(defaultProductHome(), "userdata");
+  return NodePath.resolve(configuredProductHome(process.env) ?? defaultProductHome(), "userdata");
 }
 
 function hubApiErrorDetail(error: { readonly detail?: string; readonly message?: string }): string {

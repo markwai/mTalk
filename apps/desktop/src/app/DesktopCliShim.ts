@@ -64,7 +64,11 @@ export const renderCliShim = (input: {
           ]
         : []),
       `set "T3CODE_CLI_PATH=${cmdText(input.shimPath)}"`,
-      `if not defined T3CODE_HOME set "T3CODE_HOME=${cmdText(input.t3Home)}"`,
+      `if not defined VELO_HOME if defined MTALK_HOME set "VELO_HOME=%MTALK_HOME%"`,
+      `if not defined VELO_HOME if defined T3CODE_HOME set "VELO_HOME=%T3CODE_HOME%"`,
+      `if not defined VELO_HOME set "VELO_HOME=${cmdText(input.t3Home)}"`,
+      'set "MTALK_HOME=%VELO_HOME%"',
+      'set "T3CODE_HOME=%VELO_HOME%"',
       'set "ELECTRON_RUN_AS_NODE=1"',
       // Electron's Windows executable starts without stdin; this tells the CLI to reopen the console.
       'set "T3CODE_DESKTOP_CLI_LAUNCHER=1"',
@@ -86,7 +90,9 @@ export const renderCliShim = (input: {
     `# ${MARKER}`,
     `export T3CODE_CLI_PATH=${shellWord(input.shimPath)}`,
     `home=${shellWord(input.t3Home)}`,
-    'export T3CODE_HOME="${T3CODE_HOME:-$home}"',
+    'export VELO_HOME="${VELO_HOME:-${MTALK_HOME:-${T3CODE_HOME:-$home}}}"',
+    'export MTALK_HOME="$VELO_HOME"',
+    'export T3CODE_HOME="$VELO_HOME"',
     "export ELECTRON_RUN_AS_NODE=1",
     `app=${shellWord(target.kind === "appimage" ? target.appImage : target.executable)}`,
     'if [ ! -x "$app" ]; then',

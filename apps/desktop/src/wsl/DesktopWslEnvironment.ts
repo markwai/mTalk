@@ -12,6 +12,8 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { LEGACY_HOME_DIRNAME } from "@t3tools/shared/legacyIdentity";
+import { HOME_DIRNAME } from "@t3tools/shared/productIdentity";
 import { buildRemoteNodeEnvScript } from "@t3tools/ssh/tunnel";
 import { satisfiesSemverRange } from "@t3tools/shared/semver";
 
@@ -106,7 +108,7 @@ export class DesktopWslEnvironment extends Context.Service<
     readonly getUserHome: (distro: string | null) => Effect.Effect<Option.Option<string>>;
     // Use the distro IP to avoid unreliable wslhost localhost forwarding.
     readonly getDistroIp: (distro: string | null) => Effect.Effect<Option.Option<string>>;
-    // A null t3Home means the distro's login shell has no absolute T3CODE_HOME, so ~/.t3 applies.
+    // A null t3Home means the distro's login shell has no absolute data folder, so the default applies.
     readonly prepareRuntime: (
       distro: string | null,
       archive: WslRuntimeArchive,
@@ -271,9 +273,14 @@ const WSL_RUNTIME_SELECTION_GRACE_MINUTES = 5;
 
 const sanitizeWslRuntimeId = (value: string): string => value.replace(/[^A-Za-z0-9._-]/g, "_");
 
+// With no data folder named, use the one the server picks (`pickHomeDirname`). ~/.t3 belongs to a
+// separate T3 Code install.
 const runtimeParentAssignment = (t3Home: string | null): string =>
   t3Home === null
-    ? 'runtime_parent="$HOME/.t3/wsl-runtime"'
+    ? [
+        `runtime_parent="$HOME/${HOME_DIRNAME}/wsl-runtime"`,
+        `if [ -e "$HOME/${LEGACY_HOME_DIRNAME}" ] && [ ! -e "$HOME/${HOME_DIRNAME}/userdata" ]; then runtime_parent="$HOME/${LEGACY_HOME_DIRNAME}/wsl-runtime"; fi`,
+      ].join("\n")
     : `runtime_parent=${shellQuote(`${t3Home}/wsl-runtime`)}`;
 
 // A null archive path asks for a staging directory to copy the archive into, unless the cache is ready.
@@ -452,8 +459,8 @@ const formatNodePtyProbeFailureReason = (exitCode: number): string | null =>
 
 // Capture login-shell PATH because the server launches provider CLIs by name.
 const RESOLVED_PATH_LINE = `printf 'resolvedPath:%s\\n' "$PATH"`;
-// wsl.exe --exec skips the profile, so the server only sees a profile-exported T3CODE_HOME if passed on.
-const T3_HOME_LINE = `printf 't3Home:%s\\n' "\${T3CODE_HOME:-}"`;
+// wsl.exe --exec skips the profile, so the server only sees a profile-exported data folder if passed on.
+const T3_HOME_LINE = `printf 't3Home:%s\\n' "\${VELO_HOME:-\${MTALK_HOME:-\${T3CODE_HOME:-}}}"`;
 
 const NODE_PTY_PROBE_SCRIPT = (
   linuxServerDir: string,

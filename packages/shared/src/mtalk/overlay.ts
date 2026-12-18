@@ -7,6 +7,7 @@ import * as NodePath from "node:path";
 
 import { LEGACY_LAUNCHD_LABEL } from "../legacyIdentity.ts";
 import { LAUNCHD_LABEL } from "../productIdentity.ts";
+import { PRODUCT_HOME_ENV_NAMES } from "../productHome.ts";
 
 export const MTALK_OVERLAY_ROOT_DIRNAME = "overlays";
 export const MTALK_OVERLAY_CURRENT_LINK = "current";
@@ -180,10 +181,6 @@ const servicePlistBaseDirMatches = (plistPath: string, baseDir: string): boolean
   if (!NodeFS.existsSync(plistPath)) return false;
   try {
     const plistText = NodeFS.readFileSync(plistPath, "utf8");
-    const match = /<key>(?:T3CODE_HOME|MTALK_HOME)<\/key>\s*<string>([^<]+)<\/string>/m.exec(
-      plistText,
-    );
-    if (!match?.[1]) return true;
     const resolveReal = (target: string) => {
       try {
         return NodeFS.realpathSync(target);
@@ -191,7 +188,14 @@ const servicePlistBaseDirMatches = (plistPath: string, baseDir: string): boolean
         return NodePath.resolve(target);
       }
     };
-    return resolveReal(unescapeXmlEntities(match[1].trim())) === resolveReal(baseDir);
+    // The first of these the plist sets is the folder the service serves, as the server reads them.
+    for (const name of PRODUCT_HOME_ENV_NAMES) {
+      const match = new RegExp(`<key>${name}</key>\\s*<string>([^<]+)</string>`).exec(plistText);
+      if (match?.[1]) {
+        return resolveReal(unescapeXmlEntities(match[1].trim())) === resolveReal(baseDir);
+      }
+    }
+    return true;
   } catch {
     return false;
   }

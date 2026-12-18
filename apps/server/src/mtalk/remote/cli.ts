@@ -1,4 +1,4 @@
-import { defaultProductHome, productEnv } from "@t3tools/shared/productHome";
+import { configuredProductHome, defaultProductHome, productEnv } from "@t3tools/shared/productHome";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- CLI writes tunnel/profile metadata directly to ~/.velo/userdata/.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -112,7 +112,7 @@ const resolveStateDirFromFlag = (baseDirOpt: Option.Option<string>) =>
     const raw = Option.isSome(baseDirOpt) ? baseDirOpt.value.trim() : "";
     const baseDir =
       raw.length === 0
-        ? defaultProductHome()
+        ? (configuredProductHome(process.env) ?? defaultProductHome())
         : raw.startsWith("~/")
           ? NodePath.join(NodeOS.homedir(), raw.slice(2))
           : NodePath.resolve(raw);

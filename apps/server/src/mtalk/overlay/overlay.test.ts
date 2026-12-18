@@ -229,6 +229,30 @@ describe("Velo split-updater overlay core", () => {
     }
   });
 
+  it("uses VELO_HOME before compatibility keys in a launch agent plist", () => {
+    const tmp = makeTempDir("velo-service-managed-");
+    const homeDir = NodePath.join(tmp, "user");
+    const veloHome = NodePath.join(homeDir, ".velo");
+    const legacyHome = NodePath.join(homeDir, ".mtalk");
+    const plistPath = NodePath.join(
+      homeDir,
+      "Library",
+      "LaunchAgents",
+      `${MTALK_LAUNCHD_SERVICE_LABEL}.plist`,
+    );
+    NodeFS.mkdirSync(NodePath.dirname(plistPath), { recursive: true });
+    try {
+      NodeFS.writeFileSync(
+        plistPath,
+        `<plist><dict><key>EnvironmentVariables</key><dict><key>T3CODE_HOME</key><string>${legacyHome}</string><key>VELO_HOME</key><string>${veloHome}</string></dict></dict></plist>`,
+      );
+      expect(isLaunchdServiceManagedHome(veloHome, homeDir)).toBe(true);
+      expect(isLaunchdServiceManagedHome(legacyHome, homeDir)).toBe(false);
+    } finally {
+      NodeFS.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it("stages local overlay dir, strips .map files, hardlinks previous hashed assets, and resolves active overlay", async () => {
     const baseDir = makeTempDir("mtalk-stage-local-");
     const shellStamp = {

@@ -72,4 +72,20 @@ describe("DesktopEnvironment", () => {
       assert.equal(production.stateDir, "/Users/alice/.velo/userdata");
     }),
   );
+
+  it.effect("reads the data folder from VELO_HOME, then MTALK_HOME, then T3CODE_HOME", () =>
+    Effect.gen(function* () {
+      const baseDir = (env: Record<string, string>) =>
+        makeEnvironment({}, env).pipe(Effect.map((environment) => environment.baseDir));
+
+      assert.equal(
+        yield* baseDir({ VELO_HOME: "/velo", MTALK_HOME: "/mtalk", T3CODE_HOME: "/t3" }),
+        "/velo",
+      );
+      assert.equal(yield* baseDir({ MTALK_HOME: "/mtalk", T3CODE_HOME: "/t3" }), "/mtalk");
+      // Only upstream's name set must still choose that folder, not the default live one.
+      assert.equal(yield* baseDir({ T3CODE_HOME: "/t3" }), "/t3");
+      assert.equal(yield* baseDir({ VELO_HOME: " ", T3CODE_HOME: "/t3" }), "/t3");
+    }),
+  );
 });
