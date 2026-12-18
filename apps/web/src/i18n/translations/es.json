@@ -151,7 +151,9 @@
     " en el servidor."
   ],
   "a279312cbf1d834e": "En espera en el hilo original",
+  "ba8d5d38bac36bdf": "Enviado",
   "d9fb5f81e4193e31": "No enviado",
+  "f41c35d5ff8f3efe": "Cerrado sin enviar",
   "d71f604a01deec35": "Error",
   "000365af57580164": "Confuso",
   "a76918a50ac00025": "Función ausente",
@@ -1364,6 +1366,26 @@
       {
         "one": ["Intentó enviar ", ["count"], " mensaje"],
         "other": ["Intentó enviar ", ["count"], " mensajes"]
+      }
+    ]
+  ],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Redactó ", ["count"], " informe de comentarios de T3"],
+        "other": ["Redactó ", ["count"], " informes de comentarios de T3"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó redactar ", ["count"], " informe de comentarios de T3"],
+        "other": ["Intentó redactar ", ["count"], " informes de comentarios de T3"]
       }
     ]
   ],
@@ -5614,6 +5636,20 @@
       }
     ]
   ],
+  "99d5c1ebf7b55fa5": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Redactó comentarios de T3",
+        "declined": "Se rechazó redactar comentarios de T3",
+        "failed": "No se pudieron redactar comentarios de T3",
+        "inProgress": "Redactando comentarios de T3",
+        "other": "Redactando comentarios de T3",
+        "stopped": "Se dejó de redactar comentarios de T3"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "Pensando",
   "e9425ec49c42b470": "Razonamiento",
   "547f96861c267f10": "Archivo leído",
@@ -5633,7 +5669,7 @@
   "dd4c9171aa1932db": "Contexto traspasado",
   "93518930036bf744": "Hilo bifurcado",
   "680804065f42e3a9": "Hilo creado",
-  "9a2be6faf8cd85c9": "Informe de comentarios",
+  "40a7e6fe2f6fce24": "Comentarios para el equipo de T3",
   "fd895c390f33d87d": "Mover este hilo",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Llamada a herramienta",
@@ -21105,7 +21141,7 @@
   "d503b7b5c884e329": "títulos de hilos generados prompt estilo personalizado nombres renombrar regenerar",
   "4a586e2689f2d497": "acerca de buscar actualizaciones descargar instalar actualizar versión",
   "44d8a71d6a8af6ff": "canal de versiones estable latest nightly preliminar",
-  "57e546f4a6e5972e": "Comando t3",
+  "105c9f09c0290123": "comando de Velo",
   "53950e7deed2d40e": "cli terminal shell ruta instalar línea de comandos",
   "91b2507cf21becbe": "App móvil",
   "85f5f7c3376675f8": "Página de bienvenida",
@@ -23343,40 +23379,6 @@
   "f98a3eced4876b0c": "Ocio y vida",
   "99787fcc8906b220": "Emoji",
   "9f218771174cc38d": "Monograma",
-  "0ab48cf62c188906": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Wrote ", ["count"], " feedback report"],
-        "other": ["Wrote ", ["count"], " feedback reports"]
-      }
-    ]
-  ],
-  "3ebe18f50c6faea1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to write ", ["count"], " feedback report"],
-        "other": ["Tried to write ", ["count"], " feedback reports"]
-      }
-    ]
-  ],
-  "e8796eb4b22f8eff": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Wrote a feedback report",
-        "declined": "Declined to write a feedback report",
-        "failed": "Failed to write a feedback report",
-        "inProgress": "Writing a feedback report",
-        "other": "Writing a feedback report",
-        "stopped": "Stopped writing a feedback report"
-      }
-    ]
-  ],
   "7691b8f075264bbf": [
     [
       "count",
@@ -24783,7 +24785,5 @@
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
   "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
-  "1c8c9e70a08b4a49": "Saved on this machine",
-  "58f04cd10c2f65f4": "Not saved",
-  "306fb262b8700014": "From Sharing & access there, or velo pair"
+  "306fb262b8700014": "Desde Compartir y acceso allí, o `velo pair`"
 }

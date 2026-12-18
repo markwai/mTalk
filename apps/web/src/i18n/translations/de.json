@@ -160,7 +160,9 @@
     " auf dem Server."
   ],
   "a279312cbf1d834e": "Wartet im ursprünglichen Thread",
+  "ba8d5d38bac36bdf": "Gesendet",
   "d9fb5f81e4193e31": "Nicht gesendet",
+  "f41c35d5ff8f3efe": "Ohne Senden geschlossen",
   "d71f604a01deec35": "Fehler",
   "000365af57580164": "Unverständlich",
   "a76918a50ac00025": "Fehlende Funktion",
@@ -1369,6 +1371,26 @@
       {
         "one": ["Versucht, ", ["count"], " Nachricht zu senden"],
         "other": ["Versucht, ", ["count"], " Nachrichten zu senden"]
+      }
+    ]
+  ],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " T3-Feedbackbericht verfasst"],
+        "other": [["count"], " T3-Feedbackberichte verfasst"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " T3-Feedbackbericht zu verfassen"],
+        "other": ["Versucht, ", ["count"], " T3-Feedbackberichte zu verfassen"]
       }
     ]
   ],
@@ -5676,6 +5698,20 @@
       }
     ]
   ],
+  "99d5c1ebf7b55fa5": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "T3-Feedback verfasst",
+        "declined": "Verfassen von T3-Feedback abgelehnt",
+        "failed": "T3-Feedback konnte nicht verfasst werden",
+        "inProgress": "T3-Feedback wird verfasst",
+        "other": "T3-Feedback wird verfasst",
+        "stopped": "Verfassen von T3-Feedback abgebrochen"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "Denkt nach",
   "e9425ec49c42b470": "Gedanke",
   "547f96861c267f10": "Datei gelesen",
@@ -5695,7 +5731,7 @@
   "dd4c9171aa1932db": "Kontext übergeben",
   "93518930036bf744": "Thread geforkt",
   "680804065f42e3a9": "Thread erstellt",
-  "9a2be6faf8cd85c9": "Feedbackbericht",
+  "40a7e6fe2f6fce24": "Feedback für das T3-Team",
   "fd895c390f33d87d": "Diesen Thread verschieben",
   "804788512db53b4b": [["target"], " verknüpfen"],
   "3731506899160dae": "Tool-Aufruf",
@@ -21196,7 +21232,7 @@
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
   "4a586e2689f2d497": "info nach updates suchen herunterladen installieren upgrade version",
   "44d8a71d6a8af6ff": "release-kanal stabil latest nightly vorabversion",
-  "57e546f4a6e5972e": "t3-Befehl",
+  "105c9f09c0290123": "Velo-Befehl",
   "53950e7deed2d40e": "cli terminal shell pfad installieren kommandozeile",
   "91b2507cf21becbe": "Mobile App",
   "85f5f7c3376675f8": "Willkommensseite",
@@ -23416,40 +23452,6 @@
   "f98a3eced4876b0c": "Freizeit und Leben",
   "99787fcc8906b220": "Emoji",
   "9f218771174cc38d": "Monogramm",
-  "0ab48cf62c188906": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Wrote ", ["count"], " feedback report"],
-        "other": ["Wrote ", ["count"], " feedback reports"]
-      }
-    ]
-  ],
-  "3ebe18f50c6faea1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to write ", ["count"], " feedback report"],
-        "other": ["Tried to write ", ["count"], " feedback reports"]
-      }
-    ]
-  ],
-  "e8796eb4b22f8eff": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Wrote a feedback report",
-        "declined": "Declined to write a feedback report",
-        "failed": "Failed to write a feedback report",
-        "inProgress": "Writing a feedback report",
-        "other": "Writing a feedback report",
-        "stopped": "Stopped writing a feedback report"
-      }
-    ]
-  ],
   "7691b8f075264bbf": [
     [
       "count",
@@ -24866,7 +24868,5 @@
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
   "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
-  "1c8c9e70a08b4a49": "Saved on this machine",
-  "58f04cd10c2f65f4": "Not saved",
-  "306fb262b8700014": "From Sharing & access there, or velo pair"
+  "306fb262b8700014": "Dort unter Freigabe & Zugriff oder `velo pair`"
 }

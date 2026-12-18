@@ -3057,7 +3057,6 @@
   "22aa380db6f12f31": "안전하게 저장",
   "3dc0cbed875782b8": "값",
   "11635de46626cc0f": "거절",
-  "9a2be6faf8cd85c9": "피드백 보고서",
   "840a2c62208b6191": "대화 포함",
   "acb2dde56f6e0bf1": "숨기기",
   "ed0e83be5c4c238b": "표시",
@@ -4061,6 +4060,9 @@
     "을(를) 설정하세요."
   ],
   "a279312cbf1d834e": "원래 스레드에서 대기 중",
+  "ba8d5d38bac36bdf": "보냄",
+  "d9fb5f81e4193e31": "보내지 않음",
+  "f41c35d5ff8f3efe": "보내지 않고 닫음",
   "d71f604a01deec35": "버그",
   "000365af57580164": "이해하기 어려움",
   "a76918a50ac00025": "기능 부족",
@@ -5149,6 +5151,24 @@
       "plural",
       {
         "other": ["메시지 ", ["count"], "개 보내기 시도함"]
+      }
+    ]
+  ],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건을 작성함"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건 작성 시도"]
       }
     ]
   ],
@@ -9087,6 +9107,20 @@
       }
     ]
   ],
+  "99d5c1ebf7b55fa5": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "T3 피드백 작성 완료",
+        "declined": "T3 피드백 작성 거부됨",
+        "failed": "T3 피드백 작성 실패",
+        "inProgress": "T3 피드백 작성 중",
+        "other": "T3 피드백 작성 중",
+        "stopped": "T3 피드백 작성 중지됨"
+      }
+    ]
+  ],
   "e9425ec49c42b470": "생각",
   "547f96861c267f10": "파일 읽음",
   "7e2c9d593ebbeb07": [["path"], " 외 ", ["count"], "개"],
@@ -9104,6 +9138,7 @@
   "dd4c9171aa1932db": "컨텍스트 넘겨줌",
   "93518930036bf744": "스레드 포크됨",
   "680804065f42e3a9": "스레드 생성됨",
+  "40a7e6fe2f6fce24": "T3 팀에 보내는 피드백",
   "804788512db53b4b": [["target"], " 연결"],
   "3731506899160dae": "도구 호출",
   "91fd96002f12aebc": "계획 업데이트됨",
@@ -12943,40 +12978,6 @@
   "025dcc42eb22e58a": "마지막 메시지에서 스레드 열기",
   "3b2d9ef9d4799c03": "스레드 열기",
   "a4b4399b75cd2179": "끝으로 이동하는 대신 마지막으로 보낸 메시지를 맨 위에, 답변을 그 아래에 표시합니다.",
-  "0ab48cf62c188906": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Wrote ", ["count"], " feedback report"],
-        "other": ["Wrote ", ["count"], " feedback reports"]
-      }
-    ]
-  ],
-  "3ebe18f50c6faea1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to write ", ["count"], " feedback report"],
-        "other": ["Tried to write ", ["count"], " feedback reports"]
-      }
-    ]
-  ],
-  "e8796eb4b22f8eff": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Wrote a feedback report",
-        "declined": "Declined to write a feedback report",
-        "failed": "Failed to write a feedback report",
-        "inProgress": "Writing a feedback report",
-        "other": "Writing a feedback report",
-        "stopped": "Stopped writing a feedback report"
-      }
-    ]
-  ],
   "7691b8f075264bbf": [
     [
       "count",
@@ -14068,7 +14069,5 @@
   "c9dfe145a351c5d0": "홈 화면 위젯",
   "2c8c9a369371dbc7": "이 앱에서는 홈 화면 위젯을 지원하지 않습니다.",
   "1d39176684bf17b3": "스킬 지침을 삽입하지 못했습니다. 완전하고 읽을 수 있는 로컬 스킬 파일을 선택하세요.",
-  "184a922d82984a2b": "이 스킬 지침을 넣으면 메시지가 너무 길어 보낼 수 없습니다. 초안을 줄이거나 더 짧은 스킬을 선택하세요.",
-  "1c8c9e70a08b4a49": "Saved on this machine",
-  "58f04cd10c2f65f4": "Not saved"
+  "184a922d82984a2b": "이 스킬 지침을 넣으면 메시지가 너무 길어 보낼 수 없습니다. 초안을 줄이거나 더 짧은 스킬을 선택하세요."
 }
