@@ -6,6 +6,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { NavigationRow } from "../../components/ui/NavigationRow";
 import { AppBar } from "../../components/ui/AppBar";
 import {
+  CommonActions,
   StackActions,
   useFocusEffect,
   useIsFocused,
@@ -289,6 +290,17 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     const threadRoute = rootState?.routes[rootState.index - 1];
     if (routeDraftId === undefined && isDraftThreadRoute(threadRoute)) {
       setProject(project);
+      if (routeAutoStartVoice && threadRoute) {
+        const currentDraft = (
+          threadRoute.params as { readonly draft?: Record<string, unknown> } | undefined
+        )?.draft;
+        root?.dispatch({
+          ...CommonActions.setParams({
+            draft: { ...currentDraft, autoStartVoice: routeAutoStartVoice },
+          }),
+          source: threadRoute.key,
+        });
+      }
       root?.goBack();
       return;
     }

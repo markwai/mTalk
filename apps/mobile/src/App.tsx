@@ -53,6 +53,7 @@ import {
   VOICE_TASK_SHORTCUT_HREF,
 } from "./features/shortcuts/appShortcuts";
 import {
+  clearPendingShortcutWorkspaceAction,
   dispatchShortcutNewTask,
   dispatchShortcutSearch,
 } from "./features/shortcuts/shortcutRequests";
@@ -261,13 +262,12 @@ let cancelPendingNewTaskShortcut: (() => void) | null = null;
 function openNewTaskFromShortcut(options: { readonly autoStartVoice: boolean }): void {
   cancelPendingNewTaskShortcut?.();
   cancelPendingNewTaskShortcut = null;
+  clearPendingShortcutWorkspaceAction();
 
   const run = () => {
     cancelPendingNewTaskShortcut = null;
     whenRootNavigationReady(() => {
-      if (!dispatchShortcutNewTask(options)) {
-        linkToAppPath(NEW_TASK_SHORTCUT_HREF);
-      }
+      dispatchShortcutNewTask(options);
     });
   };
 
@@ -310,6 +310,7 @@ function handleAppShortcut(href: string): void {
   if (href === SEARCH_SHORTCUT_HREF) {
     cancelPendingNewTaskShortcut?.();
     cancelPendingNewTaskShortcut = null;
+    clearPendingShortcutWorkspaceAction();
     whenRootNavigationReady(() => {
       dispatchShortcutSearch();
     });
@@ -325,6 +326,7 @@ function handleAppShortcut(href: string): void {
   }
   cancelPendingNewTaskShortcut?.();
   cancelPendingNewTaskShortcut = null;
+  clearPendingShortcutWorkspaceAction();
   linkToAppPath(href);
 }
 
@@ -445,7 +447,10 @@ const appServiceDisposers = [
   startIncomingShareInbox(),
   installAgentNotificationNavigation(linkToAppPath),
   installAppShortcuts(handleAppShortcut),
-  () => cancelPendingNewTaskShortcut?.(),
+  () => {
+    cancelPendingNewTaskShortcut?.();
+    clearPendingShortcutWorkspaceAction();
+  },
   installAppUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),
   subscribeAppWindows(handleNavigationStateChange),
