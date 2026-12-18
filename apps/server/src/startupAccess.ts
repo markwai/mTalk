@@ -359,7 +359,7 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
   return [
     "Velo server is ready.",
     `Connection string: ${yield* resolveServeConnectionString}`,
-    "Run `t3 pair` on this machine to connect a device.",
+    "Run `velo pair` on this machine to connect a device.",
     "",
   ].join("\n");
 });
