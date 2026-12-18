@@ -18,7 +18,7 @@ export const BRAND_MAP = {
   ],
   pathReplacements: [
     {
-      path: /^(?:apps\/server\/src\/cli\/(?!.*\.test\.ts$)|apps\/server\/src\/binCli\.ts$)/,
+      path: /^(?:apps\/server\/src\/cli\/(?!.*\.test\.ts$)|apps\/server\/src\/binCli\.ts$|apps\/desktop\/src\/app\/DesktopCliCommand\.ts$)/,
       replacements: [
         // Lowercase t3 is the upstream CLI spelling in prose and command examples. Keep
         // identifiers, URLs and ~/.t3 paths unchanged by requiring command punctuation after it.
@@ -100,7 +100,8 @@ const CLI_PROTECTED_PATTERNS = [
 function isCliSourcePath(relativePath: string | undefined): boolean {
   return (
     relativePath !== undefined &&
-    (/^apps\/server\/src\/cli\//.test(relativePath) || relativePath === "apps/server/src/binCli.ts")
+    (/^apps\/server\/src\/cli\//.test(relativePath) || relativePath === "apps/server/src/binCli.ts" ||
+      relativePath === "apps/desktop/src/app/DesktopCliCommand.ts")
   );
 }
 
