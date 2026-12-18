@@ -2656,6 +2656,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const outline = groupOutlines.get(activeKey);
     if (outline) {
       const pinned = target.section === "pinned";
+      if (showingPods && !pinned) return null;
       const order = pinned ? target.pinnedOrder : target.activeOrder;
       const current = pinned ? pinnedKeys : activeKeys;
       if (order.every((key, index) => key === current[index])) return null;
@@ -2722,6 +2723,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       !readEnvironmentThreadGroupsEnabled(thread.environmentId)
         ? undefined
         : { from, to };
+    if (showingPods && target.section === "active") {
+      if (plan.kind === "move-active") {
+        const hasSectionChange = plan.unpin || plan.unsettle || plan.unsnooze;
+        if (!hasSectionChange && group === undefined) return null;
+        return {
+          target,
+          thread,
+          source,
+          group,
+          plan: { ...plan, assignments: [] },
+        };
+      }
+      if (plan.kind === "none") {
+        return group === undefined ? null : { target, thread, source, group, plan };
+      }
+    }
     if (plan.kind === "none") {
       // No plan also means the order could not be written. Only a drop that keeps the order and
       // leaves the group's first place alone can change the group with no key write.
@@ -2785,7 +2802,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         plan.kind === "settle" ||
         (plan.kind === "move-active" && plan.unsnooze),
       order:
-        plan.kind === "settle"
+        plan.kind === "settle" || (showingPods && target.section === "active")
           ? null
           : plan.kind !== "none"
             ? plan.order
@@ -4215,7 +4232,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             onPin={pinThreadGroup}
                             contextDrag={isContextDrag}
                             draggable={
-                              (item.section === "pinned" || item.section === "active") &&
+                              (item.section === "pinned" ||
+                                (!showingPods && item.section === "active")) &&
                               optimisticDrop === null
                             }
                             timestampFormat={timestampFormat}

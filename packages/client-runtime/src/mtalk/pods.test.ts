@@ -1,12 +1,14 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { beforeEach, describe, expect, it } from "@effect/vitest";
 
+import type { EnvironmentThreadShell } from "../state/models.ts";
 import {
   __resetObservedPodDoneTimestampsForTests,
   isPodThreadAttention,
   isPodThreadWorking,
   sortPodsActiveThreads,
   summarizePodHeading,
+  summarizePodHeadingsBySection,
   type PodSortableThread,
 } from "./pods.ts";
 
@@ -178,6 +180,69 @@ describe("Pods sorting and attention rules", () => {
       allWorking: true,
     });
     expect(summarizePodHeading([w1, w2], attentionOrch)).toEqual({
+      attentionCount: 1,
+      allWorking: false,
+    });
+  });
+
+  it("includes hidden orchestrator attention on snoozed and settled Pod headings", () => {
+    const settledMember = {
+      ...makeThread("m-settled", {
+        group: { id: "g-settled", name: "Settled Pod" },
+        latestRun: completedRun("2026-12-17T08:00:00.000Z"),
+        lastVisitedAt: "2026-12-17T08:05:00.000Z",
+      }),
+      archivedAt: null,
+      pinnedAt: null,
+      settledOverride: "settled",
+      snoozedAt: null,
+      snoozedUntil: null,
+    } as unknown as EnvironmentThreadShell;
+
+    const snoozedMember = {
+      ...makeThread("m-snoozed", {
+        group: { id: "g-snoozed", name: "Snoozed Pod" },
+        latestRun: completedRun("2026-12-17T08:00:00.000Z"),
+        lastVisitedAt: "2026-12-17T08:05:00.000Z",
+      }),
+      archivedAt: null,
+      pinnedAt: null,
+      settledOverride: null,
+      snoozedAt: "2026-12-17T09:00:00.000Z",
+      snoozedUntil: "2026-12-17T18:00:00.000Z",
+    } as unknown as EnvironmentThreadShell;
+
+    const orchSettled = {
+      ...makeThread("pod-orch:g-settled:1", {
+        group: { id: "g-settled", name: "Settled Pod" },
+        latestRun: completedRun("2026-12-17T12:00:00.000Z"),
+        lastVisitedAt: "2026-12-17T11:00:00.000Z",
+      }),
+      archivedAt: null,
+    } as unknown as EnvironmentThreadShell;
+
+    const orchSnoozed = {
+      ...makeThread("pod-orch:g-snoozed:1", {
+        group: { id: "g-snoozed", name: "Snoozed Pod" },
+        hasPendingApprovals: true,
+      }),
+      archivedAt: null,
+    } as unknown as EnvironmentThreadShell;
+
+    const summaries = summarizePodHeadingsBySection({
+      threads: [settledMember, snoozedMember],
+      orchestratorsByGroupId: new Map([
+        ["g-settled", orchSettled],
+        ["g-snoozed", orchSnoozed],
+      ]),
+      now: "2026-12-17T12:00:00.000Z",
+    });
+
+    expect(summaries.get("group:settled:g-settled")).toEqual({
+      attentionCount: 1,
+      allWorking: false,
+    });
+    expect(summaries.get("group:snoozed:g-snoozed")).toEqual({
       attentionCount: 1,
       allWorking: false,
     });

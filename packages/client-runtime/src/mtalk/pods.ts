@@ -268,10 +268,7 @@ export function summarizePodHeadingsBySection(input: {
   const map = new Map<string, { readonly attentionCount: number; readonly allWorking: boolean }>();
   for (const [headingKey, members] of bySectionGroup) {
     const groupId = members[0]?.group?.id;
-    const includeOrch =
-      headingKey.startsWith("group:active:") || headingKey.startsWith("group:pinned:");
-    const orch =
-      includeOrch && groupId ? (input.orchestratorsByGroupId.get(groupId) ?? null) : null;
+    const orch = groupId ? (input.orchestratorsByGroupId.get(groupId) ?? null) : null;
     map.set(headingKey, summarizePodHeading(members, orch));
   }
   return map;
