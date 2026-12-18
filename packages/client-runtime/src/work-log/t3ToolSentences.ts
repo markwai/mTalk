@@ -1992,18 +1992,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Write\nWriting\nWrote\nfeedback report",
+    "Write\nWriting\nWrote\nT3 feedback",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Writing a feedback report",
-            completed: "Wrote a feedback report",
-            failed: "Failed to write a feedback report",
-            declined: "Declined to write a feedback report",
-            stopped: "Stopped writing a feedback report",
-            other: "Writing a feedback report",
+            inProgress: "Writing T3 feedback",
+            completed: "Wrote T3 feedback",
+            failed: "Failed to write T3 feedback",
+            declined: "Declined to write T3 feedback",
+            stopped: "Stopped writing T3 feedback",
+            other: "Writing T3 feedback",
           },
         )}`,
     },

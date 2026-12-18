@@ -240,7 +240,7 @@ function makeSubcommandEntries(
     {
       name: "feedback",
       description:
-        "Save a feedback report about Velo on this machine. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
+        "Send feedback about Velo to the T3 team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {
