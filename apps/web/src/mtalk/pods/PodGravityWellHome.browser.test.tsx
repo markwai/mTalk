@@ -1,11 +1,12 @@
 import {
   buildPodBrief,
   computePodGravityLayout,
-  podGravityThreadKey,
+  podMemberKey,
   predictPodComposerRoute,
 } from "@t3tools/client-runtime/mtalk/podGravity";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId, ThreadId, type PodThreadDigest } from "@t3tools/contracts";
+import { mSource } from "gt-react";
 import { useState } from "react";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -81,7 +82,7 @@ function Harness({ draftId }: { readonly draftId: DraftId }) {
   const members = [tf, ios];
   const digestsByKey = new Map<string, PodThreadDigest>([
     [
-      podGravityThreadKey(tf),
+      podMemberKey(tf),
       {
         environmentId: envA,
         threadId: tf.id,
@@ -97,7 +98,7 @@ function Harness({ draftId }: { readonly draftId: DraftId }) {
       },
     ],
     [
-      podGravityThreadKey(ios),
+      podMemberKey(ios),
       {
         environmentId: envB,
         threadId: ios.id,
@@ -116,7 +117,12 @@ function Harness({ draftId }: { readonly draftId: DraftId }) {
 
   const [selectedThreadKey, setSelectedThreadKey] = useState<string | null>(null);
   const layout = computePodGravityLayout(members);
-  const brief = buildPodBrief({ groupName: "Velo Beta Readiness", layout, digestsByKey });
+  const brief = buildPodBrief({
+    groupName: "Velo Beta Readiness",
+    layout,
+    digestsByKey,
+    resolve: mSource,
+  });
 
   const controller: PodGravityController = {
     group: { id: "pod-beta", name: "Velo Beta Readiness" },
@@ -141,9 +147,8 @@ function Harness({ draftId }: { readonly draftId: DraftId }) {
     startNewThreadInPod: () => {},
     predictForPrompt: (prompt) =>
       predictPodComposerRoute({ text: prompt, selectedThreadKey, members, digestsByKey }),
-    shouldInterceptSend: () => true,
-    resolveInterceptEnvironmentId: () => envA,
-    handleInterceptSend: async () => true,
+    resolveRedirectSend: () => null,
+    onBeforeNativeSend: () => {},
   };
 
   return (

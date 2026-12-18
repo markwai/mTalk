@@ -1,16 +1,22 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 import {
   buildPodBrief,
   computePodGravityLayout,
-  podGravityThreadKey,
   podGravityTier,
+  podMemberKey,
   predictPodComposerRoute,
   type PodBriefData,
   type PodComposerRoutePrediction,
   type PodGravityLayout,
 } from "@t3tools/client-runtime/mtalk/podGravity";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { resolvePodFallbackModel } from "@t3tools/client-runtime/mtalk/pods";
+import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import {
   AuthOrchestrationOperateScope,
   CommandId,
@@ -24,26 +30,25 @@ import {
   type PodThreadDigest,
   type RuntimeMode,
   type ScopedThreadRef,
+  type ServerConfig,
   type ServerProvider,
   type ThreadGroup,
 } from "@t3tools/contracts";
 import { isPodOrchestratorThread } from "@t3tools/shared/mtalk/pods";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { Atom } from "effect/reactivity";
+import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
+import { resolveThreadLastVisitedAt } from "../../components/Sidebar.logic";
 import { toastManager } from "../../components/ui/toast";
 import { useComposerDraftStore, type ComposerThreadTarget } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { randomUUID } from "../../lib/utils";
 import { useRightPanelStore } from "../../rightPanelStore";
-import { useProjects } from "../../state/entities";
-import {
-  useConnectedEnvironmentIds,
-  useEnvironmentProviders,
-  useEnvironments,
-} from "../../state/environments";
+import { environmentProjects } from "../../state/projects";
+import { environmentPresentations, environmentSummaries } from "../../state/presentation";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
@@ -68,6 +73,12 @@ export interface PodRedirectSendMessage {
   readonly runtimeMode: RuntimeMode;
 }
 
+export interface PodResolvedRedirect {
+  readonly environmentId: EnvironmentId;
+  readonly allowUnavailableLocalProvider?: boolean;
+  readonly send: (message: PodRedirectSendMessage) => Promise<boolean>;
+}
+
 export interface PodGravityController {
   readonly group: ThreadGroup;
   readonly members: readonly EnvironmentThreadShell[];
@@ -90,54 +101,61 @@ export interface PodGravityController {
   readonly markMemberRead: (member: EnvironmentThreadShell) => void;
   readonly startNewThreadInPod: () => void;
   readonly predictForPrompt: (prompt: string) => PodComposerRoutePrediction;
-  readonly shouldInterceptSend: (prompt: string) => boolean;
-  readonly resolveInterceptEnvironmentId: (prompt: string) => EnvironmentId | null;
-  readonly handleInterceptSend: (message: PodRedirectSendMessage) => Promise<boolean>;
+  readonly resolveRedirectSend: (prompt: string) => PodResolvedRedirect | null;
+  readonly onBeforeNativeSend: () => void;
 }
 
-function resolveFallbackModelForEnvironment(
-  environmentId: EnvironmentId,
-  fallbackSelection: ModelSelection,
-  serverConfigs: ReadonlyMap<EnvironmentId, { readonly settings: typeof DEFAULT_SERVER_SETTINGS }>,
-  providersByEnv: ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>,
-): ModelSelection {
-  const settings = serverConfigs.get(environmentId)?.settings;
-  if (settings?.defaultModelSelection) return settings.defaultModelSelection;
-  const providers = providersByEnv.get(environmentId) ?? [];
-  for (const provider of providers) {
-    if (!provider.enabled || !provider.installed || provider.status === "disabled") continue;
-    const first = provider.models.find((model) => !model.isLegacy);
-    if (first) return { instanceId: provider.instanceId, model: first.slug };
-  }
-  return fallbackSelection;
-}
+const EMPTY_SHELLS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]);
+const EMPTY_PROJECTS_ATOM = Atom.make<ReadonlyArray<EnvironmentProject>>([]);
+const EMPTY_ENV_IDS_ATOM = Atom.make<ReadonlyArray<EnvironmentId>>([]);
+const EMPTY_CONFIGS_ATOM = Atom.make<ReadonlyMap<EnvironmentId, ServerConfig>>(new Map());
+const EMPTY_PROVIDERS_ATOM = Atom.make<ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>>(
+  new Map(),
+);
+const EMPTY_LAST_VISITED: Record<string, string> = {};
+const EMPTY_MEMBERS: readonly EnvironmentThreadShell[] = [];
 
 export function usePodGravityController(input: {
   readonly enabled: boolean;
   readonly group: ThreadGroup | null;
   readonly orchestratorRef: ScopedThreadRef | null;
   readonly activeEnvironmentId: EnvironmentId;
+  readonly envLabelById: ReadonlyMap<EnvironmentId, string>;
   readonly composerDraftTarget: ComposerThreadTarget;
   readonly onFocusComposer: () => void;
 }): PodGravityController | null {
   const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const handleNewThread = useNewThreadHandler();
   const { openScratchProject } = useScratchProject();
-  const threads = useAtomValue(environmentThreadShells.quietThreadShellsAtom);
-  const projects = useProjects();
-  const connectedIds = useConnectedEnvironmentIds();
+
+  // Only subscribe to global shell/project/config atoms on Pod orchestrator views so normal
+  // ChatView instances pay zero subscription overhead.
+  const active = input.enabled && input.group !== null;
+  const threads = useAtomValue(
+    active ? environmentThreadShells.quietThreadShellsAtom : EMPTY_SHELLS_ATOM,
+  );
+  const projects = useAtomValue(active ? environmentProjects.projectsAtom : EMPTY_PROJECTS_ATOM);
+  const connectedIds = useAtomValue(
+    active ? environmentSummaries.connectedEnvironmentIdsAtom : EMPTY_ENV_IDS_ATOM,
+  );
   const operableIds = useEnvironmentsWithScope(
-    connectedIds.map((environmentId) => ({ environmentId })),
+    active ? connectedIds.map((environmentId) => ({ environmentId })) : [],
     AuthOrchestrationOperateScope,
   );
-  const { environments } = useEnvironments();
-  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
-  const providersByEnv = useEnvironmentProviders();
+  const serverConfigs = useAtomValue(active ? environmentServerConfigsAtom : EMPTY_CONFIGS_ATOM);
+  const providersByEnv = useAtomValue(
+    active ? environmentPresentations.providersByEnvironmentAtom : EMPTY_PROVIDERS_ATOM,
+  );
+  const threadLastVisitedAtById = useUiStateStore((state) =>
+    active ? state.threadLastVisitedAtById : EMPTY_LAST_VISITED,
+  );
+
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const visitThread = useOrchestrationCommand(threadEnvironment.visit, { reportFailure: false });
 
-  const groupId = input.enabled && input.group ? input.group.id : null;
+  const groupId = active && input.group ? input.group.id : null;
   const [selectedState, setSelectedState] = useState<{
     readonly groupId: string | null;
     readonly key: string | null;
@@ -162,34 +180,40 @@ export function usePodGravityController(input: {
   const receipt = receiptState.groupId === groupId ? receiptState.receipt : null;
 
   const members: readonly EnvironmentThreadShell[] = groupId
-    ? threads.filter(
-        (thread) =>
-          thread.archivedAt === null &&
-          thread.group?.id === groupId &&
-          !isPodOrchestratorThread(thread) &&
-          !(
-            input.orchestratorRef &&
-            thread.environmentId === input.orchestratorRef.environmentId &&
-            thread.id === input.orchestratorRef.threadId
-          ),
-      )
-    : [];
+    ? threads
+        .filter(
+          (thread) =>
+            thread.archivedAt === null &&
+            thread.group?.id === groupId &&
+            !isPodOrchestratorThread(thread) &&
+            !(
+              input.orchestratorRef &&
+              thread.environmentId === input.orchestratorRef.environmentId &&
+              thread.id === input.orchestratorRef.threadId
+            ),
+        )
+        .map((thread) => {
+          const localVisited = threadLastVisitedAtById[podMemberKey(thread)];
+          const mergedVisited =
+            resolveThreadLastVisitedAt(thread.lastVisitedAt, localVisited) ?? null;
+          return mergedVisited === thread.lastVisitedAt
+            ? thread
+            : { ...thread, lastVisitedAt: mergedVisited };
+        })
+    : EMPTY_MEMBERS;
 
   const digestsByKey = usePodMemberDigests(members);
+
+  if (!active || !input.group || !groupId) return null;
+  const activeGroup = input.group;
+
   const layout = computePodGravityLayout(members);
   const brief = buildPodBrief({
-    groupName: input.group?.name ?? gt`Pod`,
+    groupName: activeGroup.name,
     layout,
     digestsByKey,
+    resolve: messages,
   });
-
-  const envLabelById = new Map<EnvironmentId, string>();
-  for (const env of environments) {
-    envLabelById.set(env.environmentId, env.entry.target.label);
-  }
-
-  if (!input.enabled || !input.group || !groupId) return null;
-  const activeGroup = input.group;
 
   const selectThread = (key: string, focusComposer = false) => {
     setSelectedState({ groupId, key });
@@ -202,6 +226,9 @@ export function usePodGravityController(input: {
 
   const setViewMode = (mode: PodHomeViewMode) => {
     setViewModeState({ groupId, mode });
+    if (mode === "chat") {
+      setSelectedState({ groupId, key: null });
+    }
   };
 
   const dismissReceipt = () => {
@@ -210,7 +237,7 @@ export function usePodGravityController(input: {
 
   const recordGhostForThread = (thread: EnvironmentThreadShell) => {
     if (podGravityTier(thread) !== "near") return;
-    const node = layout.nodes.find((n) => n.key === podGravityThreadKey(thread));
+    const node = layout.nodes.find((n) => n.key === podMemberKey(thread));
     if (!node) return;
     setGhostState((prev) => {
       const next = new Set(prev.groupId === groupId ? prev.spokes : []);
@@ -245,12 +272,12 @@ export function usePodGravityController(input: {
   const markMemberRead = (member: EnvironmentThreadShell) => {
     const visitedAt = new Date().toISOString();
     const ref = scopeThreadRef(member.environmentId, member.id);
-    useUiStateStore.getState().markThreadVisited(`${member.environmentId}:${member.id}`, visitedAt);
+    useUiStateStore.getState().markThreadVisited(podMemberKey(member), visitedAt);
     void visitThread({
       environmentId: member.environmentId,
       input: { threadId: member.id, visitedAt },
     });
-    if (selectedThreadKey === podGravityThreadKey(member)) {
+    if (selectedThreadKey === podMemberKey(member)) {
       clearSelection();
     }
     setReceiptState({
@@ -259,198 +286,238 @@ export function usePodGravityController(input: {
     });
   };
 
-  const resolveNewMemberTargetProject = () => {
+  const connectedSet = new Set(connectedIds);
+  const isOperableProject = (project: EnvironmentProject): boolean =>
+    connectedSet.has(project.environmentId) &&
+    operableIds.has(project.environmentId) &&
+    project.archivedAt == null &&
+    !project.isScratch &&
+    !isMtalkAppProject(project);
+
+  const resolveNewMemberTargetProject = (): EnvironmentProject | null => {
     const orderedMembers = members.slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     for (const member of orderedMembers) {
-      if (!operableIds.has(member.environmentId)) continue;
       const project = projects.find(
         (p) =>
-          p.environmentId === member.environmentId && p.id === member.projectId && !p.isScratch,
+          p.environmentId === member.environmentId &&
+          p.id === member.projectId &&
+          isOperableProject(p),
       );
       if (project) return project;
     }
-    const preferred = projects.find(
-      (p) =>
-        p.environmentId === input.activeEnvironmentId &&
-        operableIds.has(p.environmentId) &&
-        !p.isScratch &&
-        p.archivedAt == null,
+    return (
+      projects.find((p) => p.environmentId === input.activeEnvironmentId && isOperableProject(p)) ??
+      projects.find(isOperableProject) ??
+      null
     );
-    return preferred ?? null;
   };
 
   const startNewThreadInPod = () => {
-    const targetProject = resolveNewMemberTargetProject() ?? projects[0];
-    if (!targetProject) return;
-    void handleNewThread(scopeProjectRef(targetProject.environmentId, targetProject.id), {
-      group: activeGroup,
-    });
+    const targetProject = resolveNewMemberTargetProject();
+    if (targetProject) {
+      void handleNewThread(scopeProjectRef(targetProject.environmentId, targetProject.id), {
+        group: activeGroup,
+      });
+      return;
+    }
+    if (!operableIds.has(input.activeEnvironmentId)) {
+      toastManager.add({
+        type: "error",
+        title: gt`No operable machine connected`,
+      });
+      return;
+    }
+    void openScratchProject(input.activeEnvironmentId, gt`Could not open Pod workspace`).then(
+      (scratch) => {
+        if (!scratch) return;
+        void handleNewThread(scopeProjectRef(input.activeEnvironmentId, scratch.id), {
+          group: activeGroup,
+        });
+      },
+    );
   };
 
-  const predictForPrompt = (prompt: string): PodComposerRoutePrediction =>
-    predictPodComposerRoute({
+  const predictForPrompt = (prompt: string): PodComposerRoutePrediction => {
+    if (viewMode === "chat" && !selectedThreadKey) {
+      return { kind: "pod" };
+    }
+    return predictPodComposerRoute({
       text: prompt,
       selectedThreadKey,
       members,
       digestsByKey,
     });
-
-  const shouldInterceptSend = (prompt: string): boolean => {
-    // Only intercept when we have a clear target child thread or new-thread route in Gravity Well mode.
-    if (viewMode === "chat" && !selectedThreadKey) return false;
-    const prediction = predictForPrompt(prompt);
-    if (prediction.kind === "pod" || prediction.kind === "auto") {
-      setViewModeState({ groupId, mode: "chat" });
-      return false;
-    }
-    return true;
   };
 
-  const resolveInterceptEnvironmentId = (prompt: string): EnvironmentId | null => {
+  const resolveRedirectSend = (prompt: string): PodResolvedRedirect | null => {
     const prediction = predictForPrompt(prompt);
-    if (prediction.kind === "thread") return prediction.thread.environmentId;
-    if (prediction.kind === "new") {
-      return resolveNewMemberTargetProject()?.environmentId ?? input.activeEnvironmentId;
-    }
-    return null;
-  };
+    if (prediction.kind === "pod" || prediction.kind === "auto") return null;
 
-  const handleInterceptSend = async (message: PodRedirectSendMessage): Promise<boolean> => {
-    const prediction = predictForPrompt(message.composerText || message.text);
     if (prediction.kind === "thread") {
       const target = prediction.thread;
-      if (!operableIds.has(target.environmentId)) {
-        toastManager.add({
-          type: "error",
-          title: gt`Cannot send to ${{ title: target.title }}`,
-          description: gt`You do not have operate access on that machine.`,
-        });
-        return false;
-      }
-      const result = await startTurn({
+      return {
         environmentId: target.environmentId,
-        input: {
-          commandId: CommandId.make(randomUUID()),
-          threadId: target.id,
-          creationSource: "web",
-          runtimeMode: target.runtimeMode,
-          interactionMode: target.interactionMode,
-          modelSelection: target.modelSelection,
-          message: {
-            messageId: MessageId.make(randomUUID()),
-            role: "user",
-            text: message.text,
-            attachments: [...message.attachments],
-            ...(message.context ? { context: message.context } : {}),
-          },
+        allowUnavailableLocalProvider: true,
+        send: async (message) => {
+          if (!operableIds.has(target.environmentId)) {
+            toastManager.add({
+              type: "error",
+              title: gt`Cannot send to ${{ title: target.title }}`,
+              description: gt`You do not have operate access on that machine.`,
+            });
+            return false;
+          }
+          const result = await startTurn({
+            environmentId: target.environmentId,
+            input: {
+              commandId: CommandId.make(randomUUID()),
+              threadId: target.id,
+              creationSource: "web",
+              runtimeMode: target.runtimeMode,
+              interactionMode: target.interactionMode,
+              modelSelection: target.modelSelection,
+              message: {
+                messageId: MessageId.make(randomUUID()),
+                role: "user",
+                text: message.text,
+                attachments: [...message.attachments],
+                ...(message.context ? { context: message.context } : {}),
+              },
+            },
+          });
+          if (result._tag !== "Success") {
+            toastManager.add({
+              type: "error",
+              title: gt`Could not send to ${{ title: target.title }}`,
+            });
+            return false;
+          }
+          recordGhostForThread(target);
+          clearSelection();
+          const hostLabel = input.envLabelById.get(target.environmentId);
+          setReceiptState({
+            groupId,
+            receipt: {
+              label: hostLabel
+                ? gt`Sent to ${{ title: target.title }} [${{ host: hostLabel }}]`
+                : gt`Sent to ${{ title: target.title }}`,
+              targetRef: scopeThreadRef(target.environmentId, target.id),
+            },
+          });
+          return true;
         },
-      });
-      if (result._tag !== "Success") {
-        toastManager.add({
-          type: "error",
-          title: gt`Could not send to ${{ title: target.title }}`,
-        });
-        return false;
-      }
-      recordGhostForThread(target);
-      clearSelection();
-      const hostLabel = envLabelById.get(target.environmentId);
-      setReceiptState({
-        groupId,
-        receipt: {
-          label: hostLabel
-            ? gt`Sent to ${{ title: target.title }} [${{ host: hostLabel }}]`
-            : gt`Sent to ${{ title: target.title }}`,
-          targetRef: scopeThreadRef(target.environmentId, target.id),
-        },
-      });
-      return true;
+      };
     }
 
-    if (prediction.kind === "new") {
-      const targetProject = resolveNewMemberTargetProject();
-      const targetEnvId = targetProject?.environmentId ?? input.activeEnvironmentId;
-      if (!operableIds.has(targetEnvId)) {
-        toastManager.add({
-          type: "error",
-          title: gt`Cannot start new thread in Pod`,
-          description: gt`No operable machine is connected.`,
-        });
-        return false;
-      }
-      let projectId = targetProject?.id ?? null;
-      if (!projectId) {
-        const scratch = await openScratchProject(targetEnvId, gt`Could not start new Pod thread`);
-        if (!scratch) return false;
-        projectId = scratch.id;
-      }
-      const newId = ThreadId.make(randomUUID());
-      const modelSelection =
-        targetEnvId === input.activeEnvironmentId
-          ? message.modelSelection
-          : resolveFallbackModelForEnvironment(
-              targetEnvId,
-              message.modelSelection,
-              serverConfigs,
-              providersByEnv,
-            );
-      const settings = serverConfigs.get(targetEnvId)?.settings ?? DEFAULT_SERVER_SETTINGS;
-      const result = await startTurn({
-        environmentId: targetEnvId,
-        input: {
-          commandId: CommandId.make(randomUUID()),
-          threadId: newId,
-          creationSource: "web",
-          runtimeMode:
-            targetEnvId === input.activeEnvironmentId
-              ? message.runtimeMode
-              : settings.defaultRuntimeMode,
-          interactionMode: "default",
-          modelSelection,
-          bootstrap: {
-            createThread: {
-              projectId,
-              title: message.composerText.trim().slice(0, 60) || activeGroup.name,
-              modelSelection,
-              runtimeMode:
-                targetEnvId === input.activeEnvironmentId
-                  ? message.runtimeMode
-                  : settings.defaultRuntimeMode,
-              interactionMode: "default",
-              branch: null,
-              worktreePath: null,
-              createdAt: new Date().toISOString(),
-              group: activeGroup,
+    // prediction.kind === "new"
+    const targetProject = resolveNewMemberTargetProject();
+    const targetEnvId = targetProject?.environmentId ?? input.activeEnvironmentId;
+    return {
+      environmentId: targetEnvId,
+      allowUnavailableLocalProvider: targetEnvId !== input.activeEnvironmentId,
+      send: async (message) => {
+        if (!operableIds.has(targetEnvId)) {
+          toastManager.add({
+            type: "error",
+            title: gt`Cannot start new thread in Pod`,
+            description: gt`No operable machine is connected.`,
+          });
+          return false;
+        }
+        let projectId = targetProject?.id ?? null;
+        let projectCwd = targetProject?.workspaceRoot ?? null;
+        if (!projectId) {
+          const scratch = await openScratchProject(targetEnvId, gt`Could not start new Pod thread`);
+          if (!scratch) return false;
+          projectId = scratch.id;
+          projectCwd = scratch.workspaceRoot;
+        }
+        const newId = ThreadId.make(randomUUID());
+        const settings = serverConfigs.get(targetEnvId)?.settings ?? DEFAULT_SERVER_SETTINGS;
+        const modelSelection =
+          targetEnvId === input.activeEnvironmentId
+            ? message.modelSelection
+            : (resolvePodFallbackModel(
+                settings,
+                providersByEnv.get(targetEnvId) ?? [],
+                message.modelSelection,
+              ) ?? message.modelSelection);
+        const title = deriveThreadTitleSeed(
+          { text: message.composerText || message.text, attachments: message.attachments },
+          messages,
+        );
+        const useWorktree =
+          targetProject !== null &&
+          projectCwd !== null &&
+          settings.defaultThreadEnvMode === "worktree";
+        const effectiveRuntimeMode =
+          targetEnvId === input.activeEnvironmentId
+            ? message.runtimeMode
+            : settings.defaultRuntimeMode;
+        const result = await startTurn({
+          environmentId: targetEnvId,
+          input: {
+            commandId: CommandId.make(randomUUID()),
+            threadId: newId,
+            creationSource: "web",
+            runtimeMode: effectiveRuntimeMode,
+            interactionMode: "default",
+            modelSelection,
+            titleSeed: title,
+            bootstrap: {
+              createThread: {
+                projectId,
+                title,
+                modelSelection,
+                runtimeMode: effectiveRuntimeMode,
+                interactionMode: "default",
+                branch: null,
+                worktreePath: null,
+                createdAt: new Date().toISOString(),
+                group: activeGroup,
+              },
+              ...(useWorktree && projectCwd
+                ? {
+                    prepareWorktree: {
+                      projectCwd,
+                      baseBranch: "HEAD",
+                    },
+                    runSetupScript: true,
+                  }
+                : {}),
+            },
+            message: {
+              messageId: MessageId.make(randomUUID()),
+              role: "user",
+              text: message.text,
+              attachments: [...message.attachments],
+              ...(message.context ? { context: message.context } : {}),
             },
           },
-          message: {
-            messageId: MessageId.make(randomUUID()),
-            role: "user",
-            text: message.text,
-            attachments: [...message.attachments],
-            ...(message.context ? { context: message.context } : {}),
-          },
-        },
-      });
-      if (result._tag !== "Success") {
-        toastManager.add({
-          type: "error",
-          title: gt`Could not start new thread in Pod`,
         });
-        return false;
-      }
-      clearSelection();
-      setReceiptState({
-        groupId,
-        receipt: {
-          label: gt`Started new thread in ${{ pod: activeGroup.name }}`,
-          targetRef: scopeThreadRef(targetEnvId, newId),
-        },
-      });
-      return true;
-    }
+        if (result._tag !== "Success") {
+          toastManager.add({
+            type: "error",
+            title: gt`Could not start new thread in Pod`,
+          });
+          return false;
+        }
+        clearSelection();
+        setReceiptState({
+          groupId,
+          receipt: {
+            label: gt`Started new thread in ${{ pod: activeGroup.name }}`,
+            targetRef: scopeThreadRef(targetEnvId, newId),
+          },
+        });
+        return true;
+      },
+    };
+  };
 
-    return false;
+  const onBeforeNativeSend = () => {
+    setViewModeState({ groupId, mode: "chat" });
+    setSelectedState({ groupId, key: null });
   };
 
   return {
@@ -459,7 +526,7 @@ export function usePodGravityController(input: {
     layout,
     brief,
     digestsByKey,
-    envLabelById,
+    envLabelById: input.envLabelById,
     selectedThreadKey,
     viewMode,
     setViewMode,
@@ -472,9 +539,8 @@ export function usePodGravityController(input: {
     markMemberRead,
     startNewThreadInPod,
     predictForPrompt,
-    shouldInterceptSend,
-    resolveInterceptEnvironmentId,
-    handleInterceptSend,
+    resolveRedirectSend,
+    onBeforeNativeSend,
   };
 }
 

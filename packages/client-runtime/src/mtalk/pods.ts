@@ -1,7 +1,9 @@
 import type {
   EnvironmentId,
+  ModelSelection,
   PodOrganizerStatus,
   PodSortOrder,
+  ServerProvider,
   ServerSettings,
 } from "@t3tools/contracts";
 import { msg, type M } from "gt-i18n";
@@ -142,6 +144,20 @@ export function pickPodOrchestratorEnvironment(input: {
     return input.primaryEnvironmentId;
   }
   return [...input.operableEnvironmentIds][0] ?? null;
+}
+
+export function resolvePodFallbackModel(
+  settings: ServerSettings | null | undefined,
+  providers: ReadonlyArray<ServerProvider>,
+  fallback?: ModelSelection | null,
+): ModelSelection | null {
+  if (settings?.defaultModelSelection) return settings.defaultModelSelection;
+  for (const provider of providers) {
+    if (!provider.enabled || !provider.installed || provider.status === "disabled") continue;
+    const first = provider.models.find((model) => !model.isLegacy);
+    if (first) return { instanceId: provider.instanceId, model: first.slug };
+  }
+  return fallback ?? null;
 }
 
 const POD_ATTENTION_STATUSES = new Set<ThreadListStatus>([

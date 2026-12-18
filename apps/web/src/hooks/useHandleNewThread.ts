@@ -283,17 +283,22 @@ export function createNewThreadHandler(router: AnyRouter) {
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
       : null;
     const wantsPodOrchestrator = isPodOrchestratorThread({ id: options?.threadId });
+    const storedDraftThreadExistsOnServer =
+      storedDraftThreadRef !== null && readThreadShell(storedDraftThreadRef) !== null;
+    if (
+      storedDraftThread !== null &&
+      storedDraftThreadRef !== null &&
+      (storedDraftThread.promotedTo != null || storedDraftThreadExistsOnServer)
+    ) {
+      markPromotedDraftThreadByRef(storedDraftThreadRef);
+    }
     const reusableStoredDraftThread =
       storedDraftThread !== null &&
       storedDraftThread.promotedTo == null &&
-      isPodOrchestratorThread({ id: storedDraftThread.threadId }) === wantsPodOrchestrator &&
-      storedDraftThreadRef !== null &&
-      readThreadShell(storedDraftThreadRef) === null
+      !storedDraftThreadExistsOnServer &&
+      isPodOrchestratorThread({ id: storedDraftThread.threadId }) === wantsPodOrchestrator
         ? storedDraftThread
         : null;
-    if (storedDraftThreadRef && reusableStoredDraftThread === null) {
-      markPromotedDraftThreadByRef(storedDraftThreadRef);
-    }
     const emptyStoredDraftThread =
       reusableStoredDraftThread &&
       !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))

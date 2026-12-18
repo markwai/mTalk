@@ -2354,6 +2354,9 @@ export default function ChatView(props: ChatViewProps) {
 
   const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
     useComposerFocus(composerRef);
+  const podEnvLabelById = new Map(
+    environments.map((env) => [env.environmentId, env.entry.target.label]),
+  );
   const podGravityController = usePodGravityController({
     enabled: isPodOrchestratorView,
     group: activePodGroup,
@@ -2362,6 +2365,7 @@ export default function ChatView(props: ChatViewProps) {
         ? scopeThreadRef(activeThreadShell.environmentId, activeThreadShell.id)
         : null,
     activeEnvironmentId: environmentId,
+    envLabelById: podEnvLabelById,
     composerDraftTarget,
     onFocusComposer: focusComposerStable,
   });
@@ -3769,13 +3773,11 @@ export default function ChatView(props: ChatViewProps) {
     setKeepFullHistory,
     anchorNewTurn,
     acknowledgeActiveThreadWoke,
-    redirectSend: redirectSend ?? podGravityController?.handleInterceptSend,
+    redirectSend,
     redirectSendDisabled: redirectSendDisabledReason !== null,
     redirectSendPreview: routeKind === "draft" ? props.redirectSendPreview : undefined,
-    shouldRedirectSend: redirectSend ? undefined : podGravityController?.shouldInterceptSend,
-    resolveRedirectEnvironmentId: redirectSend
-      ? undefined
-      : podGravityController?.resolveInterceptEnvironmentId,
+    resolveRedirectSend: redirectSend ? undefined : podGravityController?.resolveRedirectSend,
+    onBeforeNativeSend: redirectSend ? undefined : podGravityController?.onBeforeNativeSend,
     onSideChat: !redirectSend && sideChat.available ? sendSideChatStable : undefined,
     sideChatDisabledReason,
     handleNewThreadInActiveProject,

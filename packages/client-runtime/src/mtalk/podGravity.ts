@@ -1,4 +1,6 @@
-import type { PodThreadDigest } from "@t3tools/contracts";
+import type { EnvironmentId, PodThreadDigest, ThreadId } from "@t3tools/contracts";
+import { podThreadKey } from "@t3tools/shared/mtalk/pods";
+import { msg, type M } from "gt-i18n";
 
 import type { EnvironmentThreadShell } from "../state/models.ts";
 import { resolveThreadListRowStatus, type ThreadListStatus } from "../state/threadStatus.ts";
@@ -33,11 +35,11 @@ const SPOKE_PALETTE = [
   "#64748b",
 ] as const;
 
-export function podGravityThreadKey(thread: {
-  readonly environmentId: string;
-  readonly id: string;
+export function podMemberKey(thread: {
+  readonly environmentId: EnvironmentId;
+  readonly id: ThreadId;
 }): string {
-  return `${thread.environmentId}:${thread.id}`;
+  return podThreadKey({ environmentId: thread.environmentId, threadId: thread.id });
 }
 
 export function podGravityTier(thread: EnvironmentThreadShell): PodGravityTier {
@@ -62,8 +64,8 @@ export function podGravitySpokeAngles(count: number): readonly number[] {
   if (count <= 0) return [];
   if (count === 1) return [90];
   if (count === 2) return [114, 66];
-  const minAngle = count >= 7 ? 60 : 63;
-  const maxAngle = count >= 7 ? 120 : 117;
+  const minAngle = count >= 7 ? 64 : 63;
+  const maxAngle = count >= 7 ? 116 : 117;
   const step = (maxAngle - minAngle) / (count - 1);
   return Array.from({ length: count }, (_, index) => maxAngle - index * step);
 }
@@ -76,8 +78,11 @@ export function podGravityPositionFor(
   const rad = (angleDeg * Math.PI) / 180;
   const baseRadius = POD_GRAVITY_STAGE.radii[tier];
   const radius = tier === "near" && nearStaggerIndex % 2 === 1 ? baseRadius + 42 : baseRadius;
-  const x = POD_GRAVITY_STAGE.cx + Math.cos(rad) * radius * POD_GRAVITY_STAGE.aspect;
-  const y = POD_GRAVITY_STAGE.cy - Math.sin(rad) * radius;
+  const rawX = POD_GRAVITY_STAGE.cx + Math.cos(rad) * radius * POD_GRAVITY_STAGE.aspect;
+  const rawY = POD_GRAVITY_STAGE.cy - Math.sin(rad) * radius;
+  const marginX = tier === "far" ? 76 : tier === "mid" ? 84 : 126;
+  const x = Math.max(marginX, Math.min(POD_GRAVITY_STAGE.width - marginX, rawX));
+  const y = Math.max(36, Math.min(POD_GRAVITY_STAGE.height - 56, rawY));
   return {
     x,
     y,
@@ -106,14 +111,13 @@ export interface PodGravityNode {
 
 export interface PodGravityLayout {
   readonly nodes: readonly PodGravityNode[];
-  readonly overflowFar: readonly EnvironmentThreadShell[];
+  readonly overflowMembers: readonly EnvironmentThreadShell[];
   readonly counts: { readonly near: number; readonly mid: number; readonly far: number };
 }
 
 /**
- * Assigns each member thread a stable spoke across the amphitheater fan.
- * Up to 8 live threads get spokes (prioritizing near/mid threads if more than 8 exist);
- * extra quiet threads collapse into `overflowFar`.
+ * Assigns up to 8 member threads stable spokes across the amphitheater fan (prioritizing near/mid
+ * threads when a Pod exceeds 8 members); remaining threads go into `overflowMembers`.
  */
 export function computePodGravityLayout(
   members: readonly EnvironmentThreadShell[],
@@ -129,9 +133,8 @@ export function computePodGravityLayout(
     return { thread, tier, status: resolveThreadListRowStatus(thread) };
   });
 
-  // Choose which threads get visible spokes when there are more than POD_GRAVITY_MAX_SPOKES.
   let visible = tiered;
-  let overflowFar: EnvironmentThreadShell[] = [];
+  let overflowMembers: EnvironmentThreadShell[] = [];
   if (tiered.length > POD_GRAVITY_MAX_SPOKES) {
     const priority = { near: 0, mid: 1, far: 2 } as const;
     const ranked = tiered
@@ -143,7 +146,7 @@ export function computePodGravityLayout(
           a.thread.id.localeCompare(b.thread.id),
       );
     visible = ranked.slice(0, POD_GRAVITY_MAX_SPOKES);
-    overflowFar = ranked.slice(POD_GRAVITY_MAX_SPOKES).map((item) => item.thread);
+    overflowMembers = ranked.slice(POD_GRAVITY_MAX_SPOKES).map((item) => item.thread);
   }
 
   // Sort visible threads stably by creation time + id so each thread keeps its spoke across flips.
@@ -156,7 +159,6 @@ export function computePodGravityLayout(
         a.thread.environmentId.localeCompare(b.thread.environmentId),
     );
 
-  // Place the two most urgent near threads on outer spokes when <=2 near threads exist so capsules sit wide apart.
   const angles = podGravitySpokeAngles(stableVisible.length);
   const nearTotal = stableVisible.filter((item) => item.tier === "near").length;
   let seenNear = 0;
@@ -168,7 +170,7 @@ export function computePodGravityLayout(
     const nearPos = podGravityPositionFor(angleDeg, "near", 0);
     return {
       thread: item.thread,
-      key: podGravityThreadKey(item.thread),
+      key: podMemberKey(item.thread),
       spokeIndex,
       spokeNumber: spokeIndex + 1,
       angleDeg,
@@ -187,9 +189,80 @@ export function computePodGravityLayout(
 
   return {
     nodes,
-    overflowFar,
+    overflowMembers,
     counts: { near: nearCount, mid: midCount, far: farCount },
   };
+}
+
+/**
+ * Stable digest fetch signature omitting `updatedAt` so streaming ticks never re-query SQLite.
+ */
+export function buildPodDigestFetchSignature(
+  members: readonly EnvironmentThreadShell[],
+  connectedIds: readonly EnvironmentId[],
+): string {
+  const connected = new Set(connectedIds);
+  return members
+    .filter((member) => connected.has(member.environmentId))
+    .map((member) =>
+      JSON.stringify([
+        member.environmentId,
+        member.id,
+        member.latestRun?.runId ?? "",
+        member.latestRun?.status ?? "",
+        member.latestRun?.completedAt ?? "",
+        member.latestRun?.assistantMessageId ?? "",
+      ]),
+    )
+    .slice()
+    .sort()
+    .join("\n");
+}
+
+export function groupPodDigestTargetsFromSignature(
+  signature: string,
+): Map<EnvironmentId, ThreadId[]> {
+  const byEnv = new Map<EnvironmentId, ThreadId[]>();
+  if (!signature) return byEnv;
+  for (const line of signature.split("\n")) {
+    const [environmentId, threadId] = JSON.parse(line) as [EnvironmentId, ThreadId];
+    const list = byEnv.get(environmentId) ?? [];
+    list.push(threadId);
+    byEnv.set(environmentId, list);
+  }
+  return byEnv;
+}
+
+/**
+ * Merges successful host digest batches into the existing cache while preserving digests from
+ * hosts whose batch transiently failed and pruning threads that left the Pod.
+ */
+export function mergePodDigestCache(
+  previous: ReadonlyMap<string, PodThreadDigest>,
+  batches: readonly {
+    readonly environmentId: EnvironmentId;
+    readonly ok: boolean;
+    readonly digests: readonly PodThreadDigest[];
+  }[],
+  activeMemberKeys: ReadonlySet<string>,
+): Map<string, PodThreadDigest> {
+  const next = new Map<string, PodThreadDigest>();
+  const replacedEnvs = new Set(
+    batches.filter((batch) => batch.ok).map((batch) => batch.environmentId),
+  );
+  for (const [key, digest] of previous) {
+    if (!activeMemberKeys.has(key)) continue;
+    if (replacedEnvs.has(digest.environmentId)) continue;
+    next.set(key, digest);
+  }
+  for (const batch of batches) {
+    if (!batch.ok) continue;
+    for (const digest of batch.digests) {
+      const key = podThreadKey(digest);
+      if (activeMemberKeys.has(key)) next.set(key, digest);
+    }
+  }
+  return next;
 }
 
 export type PodComposerRoutePrediction =
@@ -252,6 +325,9 @@ const STOPWORDS = new Set([
 const CROSS_POD_RE =
   /^(?:what(?:'s| is)\s+(?:blocking|left|next|pending|happening|going on|the status)|summarize|summary|status\s+across|across\s+(?:all|the\s+pod)|how\s+are\s+(?:all|the)\s+threads|pod\s+(?:status|summary|overview)|give\s+me\s+(?:a\s+)?(?:status|summary|overview))\b/i;
 
+const SHORT_ACK_RE =
+  /^(?:yes|yeah|yep|no|nope|ok|okay|sure|lgtm|continue|go ahead|thanks|thx)[.!?]*$/i;
+
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
@@ -262,7 +338,7 @@ function tokenize(text: string): string[] {
 
 function extractPrNumbers(text: string): Set<number> {
   const nums = new Set<number>();
-  for (const match of text.matchAll(/(?:#|\bpr\s*#?)(\d{2,7})\b/gi)) {
+  for (const match of text.matchAll(/(?:#|\bpr\s*#?)(\d{1,7})\b/gi)) {
     const parsed = Number(match[1]);
     if (Number.isInteger(parsed)) nums.add(parsed);
   }
@@ -277,7 +353,7 @@ export function predictPodComposerRoute(input: {
 }): PodComposerRoutePrediction {
   if (input.selectedThreadKey) {
     const selected = input.members.find(
-      (member) => podGravityThreadKey(member) === input.selectedThreadKey,
+      (member) => podMemberKey(member) === input.selectedThreadKey,
     );
     if (selected) {
       return { kind: "thread", thread: selected, pinned: true };
@@ -287,6 +363,9 @@ export function predictPodComposerRoute(input: {
   const trimmed = input.text.trim();
   if (!trimmed) return { kind: "auto" };
 
+  // Slash commands belong to the host composer, never auto-routed as a new thread.
+  if (trimmed.startsWith("/")) return { kind: "pod" };
+
   const queryTokens = Array.from(new Set(tokenize(trimmed)));
   const queryPrs = extractPrNumbers(trimmed);
   const lowerQuery = trimmed.toLowerCase();
@@ -295,7 +374,7 @@ export function predictPodComposerRoute(input: {
   let runnerUpScore = 0;
 
   for (const member of input.members) {
-    const key = podGravityThreadKey(member);
+    const key = podMemberKey(member);
     const digest = input.digestsByKey.get(key);
     const isSettled = member.settledAt != null;
     const prs = visibleThreadPullRequests(member.pullRequests);
@@ -309,7 +388,6 @@ export function predictPodComposerRoute(input: {
       }
     }
 
-    // Settled threads don't get auto-routed unless the user explicitly cited their PR number.
     if (isSettled && !exactPrMatch) continue;
 
     if (
@@ -355,7 +433,7 @@ export function predictPodComposerRoute(input: {
     }
   }
 
-  if (CROSS_POD_RE.test(trimmed) && (!best || best.score < 8)) {
+  if ((CROSS_POD_RE.test(trimmed) || SHORT_ACK_RE.test(trimmed)) && (!best || best.score < 8)) {
     return { kind: "pod" };
   }
 
@@ -379,12 +457,31 @@ function cleanSnippet(raw: string | null | undefined, maxLen = 180): string {
   return `${flat.slice(0, maxLen - 1).trimEnd()}…`;
 }
 
+export function formatPodStatusLabel(
+  status: ThreadListStatus,
+  tier: PodGravityTier,
+  settled: boolean,
+  resolve: M,
+): string {
+  if (status === "approval") return resolve(msg`Approval needed`);
+  if (status === "input" || status === "action" || status === "request") {
+    return resolve(msg`Needs input`);
+  }
+  if (status === "failed") return resolve(msg`Failed`);
+  if (status === "limited") return resolve(msg`Usage limited`);
+  if (tier === "near") return resolve(msg`Done · unread`);
+  if (tier === "mid") return resolve(msg`Working`);
+  return settled ? resolve(msg`Settled`) : resolve(msg`Caught up`);
+}
+
 export interface PodThreadBriefData {
   readonly about: string;
   readonly latest: string;
   readonly next: string;
   readonly status: ThreadListStatus;
+  readonly statusLabel: string;
   readonly tier: PodGravityTier;
+  readonly updatedAt: string;
   readonly runningSubagents: ReadonlyArray<{
     readonly id: string;
     readonly label: string;
@@ -394,8 +491,9 @@ export interface PodThreadBriefData {
 export function buildPodThreadBrief(input: {
   readonly thread: EnvironmentThreadShell;
   readonly digest: PodThreadDigest | undefined;
+  readonly resolve: M;
 }): PodThreadBriefData {
-  const { thread, digest } = input;
+  const { thread, digest, resolve } = input;
   const status = resolveThreadListRowStatus(thread);
   const tier = podGravityTier(thread);
   const runningSubagents = thread.pendingBackgroundTasks.map((task, index) => {
@@ -411,9 +509,9 @@ export function buildPodThreadBrief(input: {
   const about =
     firstUser ||
     (prs[0]
-      ? `${thread.title} (PR #${prs[0].number})`
+      ? `${thread.title} (#${prs[0].number})`
       : thread.branch
-        ? `${thread.title} on ${thread.branch}`
+        ? `${thread.title} (${thread.branch})`
         : thread.title);
 
   const lastAssistant = cleanSnippet(digest?.lastAssistant, 200);
@@ -423,37 +521,46 @@ export function buildPodThreadBrief(input: {
       ? lastError
       : lastAssistant ||
         (runningSubagents[0]
-          ? `Running: ${runningSubagents[0].label}`
+          ? resolve(msg`Running: ${{ task: runningSubagents[0].label }}`)
           : cleanSnippet(digest?.lastUser, 160) ||
-            (status === "working" || status === "preparing" || status === "waiting"
-              ? "Working on the current turn…"
+            (tier === "mid"
+              ? resolve(msg`Working on the current turn…`)
               : thread.settledAt != null
-                ? "Marked settled."
-                : "Ready for follow-up."));
+                ? resolve(msg`Marked settled.`)
+                : resolve(msg`Ready for follow-up.`)));
 
   let next: string;
   if (status === "approval") {
-    next = "Approve or deny the pending tool request to resume this thread.";
+    next = resolve(msg`Approve or deny the pending tool request to resume this thread.`);
   } else if (status === "input" || status === "action" || status === "request") {
-    next = "Answer the pending prompt so the agent can continue.";
+    next = resolve(msg`Answer the pending prompt so the agent can continue.`);
   } else if (status === "failed") {
-    next = "Inspect the error and reply or retry.";
+    next = resolve(msg`Inspect the error and reply or retry.`);
   } else if (status === "limited") {
-    next = "Wait for usage limit reset or switch model to continue.";
+    next = resolve(msg`Wait for usage limit reset or switch model to continue.`);
   } else if (tier === "near") {
-    next = "Review the finished update and reply here or mark read.";
+    next = resolve(msg`Review the finished update and reply here or mark read.`);
   } else if (tier === "mid") {
     next =
       runningSubagents.length > 0
-        ? `Waiting on ${runningSubagents.length} running subagent${runningSubagents.length === 1 ? "" : "s"}.`
-        : "Agent is actively working. Steer here anytime.";
+        ? resolve(msg`Waiting on ${{ count: runningSubagents.length }} running subagents.`)
+        : resolve(msg`Agent is actively working. Steer here anytime.`);
   } else if (thread.settledAt != null) {
-    next = "Settled. Stays quiet unless you reply.";
+    next = resolve(msg`Settled. Stays quiet unless you reply.`);
   } else {
-    next = "Caught up. Reply here anytime to continue this thread.";
+    next = resolve(msg`Caught up. Reply here anytime to continue this thread.`);
   }
 
-  return { about, latest, next, status, tier, runningSubagents };
+  return {
+    about,
+    latest,
+    next,
+    status,
+    statusLabel: formatPodStatusLabel(status, tier, thread.settledAt != null, resolve),
+    tier,
+    updatedAt: digest?.lastAssistantAt ?? thread.updatedAt,
+    runningSubagents,
+  };
 }
 
 export interface PodBriefData {
@@ -477,32 +584,63 @@ export function buildPodBrief(input: {
   readonly groupName: string;
   readonly layout: PodGravityLayout;
   readonly digestsByKey: ReadonlyMap<string, PodThreadDigest>;
+  readonly resolve: M;
 }): PodBriefData {
-  const { groupName, layout, digestsByKey } = input;
-  const allNodes = layout.nodes;
-  const totalMembers = allNodes.length + layout.overflowFar.length;
+  const { groupName, layout, digestsByKey, resolve } = input;
+  const totalMembers = layout.nodes.length + layout.overflowMembers.length;
 
   const summary =
     totalMembers === 0
-      ? `${groupName} has no active threads yet. Send a message below to launch the first one.`
-      : `${totalMembers} thread${totalMembers === 1 ? "" : "s"} in ${groupName}: ${layout.counts.near} need${layout.counts.near === 1 ? "s" : ""} you, ${layout.counts.mid} working, ${layout.counts.far} quiet.`;
+      ? resolve(
+          msg`${{ pod: groupName }} has no active threads yet. Send a message below to launch the first one.`,
+        )
+      : resolve(
+          msg`${{ total: totalMembers }} threads in ${{ pod: groupName }}: ${{ near: layout.counts.near }} need you, ${{ mid: layout.counts.mid }} working, ${{ far: layout.counts.far }} quiet.`,
+        );
+
+  const allEntries: ReadonlyArray<{
+    readonly thread: EnvironmentThreadShell;
+    readonly key: string;
+    readonly shortTitle: string;
+    readonly tier: PodGravityTier;
+    readonly status: ThreadListStatus;
+    readonly spokeNumber: number | null;
+  }> = [
+    ...layout.nodes.map((node) => ({
+      thread: node.thread,
+      key: node.key,
+      shortTitle: node.shortTitle,
+      tier: node.tier,
+      status: node.status,
+      spokeNumber: node.spokeNumber,
+    })),
+    ...layout.overflowMembers.map((thread) => ({
+      thread,
+      key: podMemberKey(thread),
+      shortTitle: podGravityShortTitle(thread.title),
+      tier: podGravityTier(thread),
+      status: resolveThreadListRowStatus(thread),
+      spokeNumber: null,
+    })),
+  ];
 
   const priority = { near: 0, mid: 1, far: 2 } as const;
-  const orderedForLatest = allNodes
+  const orderedForLatest = allEntries
     .slice()
     .sort(
       (a, b) =>
         priority[a.tier] - priority[b.tier] || b.thread.updatedAt.localeCompare(a.thread.updatedAt),
     );
 
-  const latestItems = orderedForLatest.slice(0, 3).map((node) => {
+  const latestItems = orderedForLatest.slice(0, 3).map((entry) => {
     const brief = buildPodThreadBrief({
-      thread: node.thread,
-      digest: digestsByKey.get(node.key),
+      thread: entry.thread,
+      digest: digestsByKey.get(entry.key),
+      resolve,
     });
     return {
-      key: node.key,
-      shortTitle: node.shortTitle,
+      key: entry.key,
+      shortTitle: entry.shortTitle,
       snippet: cleanSnippet(brief.latest, 96),
     };
   });
@@ -514,33 +652,26 @@ export function buildPodBrief(input: {
     return 3;
   };
 
-  const nextItems = allNodes
-    .filter((node) => node.tier === "near")
+  const nextItems = allEntries
+    .filter((entry) => entry.tier === "near")
     .sort(
       (a, b) =>
         attentionRank(a.status) - attentionRank(b.status) ||
         b.thread.updatedAt.localeCompare(a.thread.updatedAt),
     )
-    .map((node) => {
-      const actionText =
-        node.status === "approval"
-          ? "Approval needed"
-          : node.status === "input" || node.status === "action" || node.status === "request"
-            ? "Needs input"
-            : node.status === "failed"
-              ? "Failed, inspect"
-              : node.status === "limited"
-                ? "Usage limited"
-                : "Done · unread";
-      return {
-        key: node.key,
-        thread: node.thread,
-        shortTitle: node.shortTitle,
-        spokeNumber: node.spokeNumber,
-        status: node.status,
-        summary: actionText,
-      };
-    });
+    .map((entry) => ({
+      key: entry.key,
+      thread: entry.thread,
+      shortTitle: entry.shortTitle,
+      spokeNumber: entry.spokeNumber,
+      status: entry.status,
+      summary: formatPodStatusLabel(
+        entry.status,
+        entry.tier,
+        entry.thread.settledAt != null,
+        resolve,
+      ),
+    }));
 
   return { summary, latestItems, nextItems };
 }

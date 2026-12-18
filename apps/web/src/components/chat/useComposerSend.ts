@@ -351,8 +351,19 @@ interface ComposerSendInput {
         dispatchMode: ComposerDispatchMode;
       }) => Promise<boolean>)
     | undefined;
-  readonly shouldRedirectSend?: ((prompt: string) => boolean) | undefined;
-  readonly resolveRedirectEnvironmentId?: ((prompt: string) => EnvironmentId | null) | undefined;
+  /**
+   * Optional single-pass send interceptor (used by Pod Gravity Well) that decides once per send
+   * whether to route to a child thread/new thread and which machine owns attachment uploads.
+   */
+  readonly resolveRedirectSend?:
+    | ((prompt: string) => {
+        readonly environmentId: EnvironmentId;
+        readonly allowUnavailableLocalProvider?: boolean;
+        readonly send: NonNullable<Parameters<typeof useComposerSend>[0]["redirectSend"]>;
+      } | null)
+    | undefined;
+  /** Called right before a non-empty message dispatches through the native thread send path. */
+  readonly onBeforeNativeSend?: (() => void) | undefined;
   readonly onSideChat?: ((message: SideChatMessage | undefined) => Promise<boolean>) | undefined;
   /** Refuses `/side` with this reason and keeps the draft. */
   readonly sideChatDisabledReason: string | null;
@@ -458,8 +469,8 @@ export function useComposerSend(input: ComposerSendInput) {
     onSideChat,
     redirectSend,
     redirectSendPreview,
-    shouldRedirectSend,
-    resolveRedirectEnvironmentId,
+    resolveRedirectSend,
+    onBeforeNativeSend,
     sideChatDisabledReason,
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
@@ -689,13 +700,19 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     const startDraftAttachmentUploads = (
       attachments: ReadonlyArray<ComposerImageAttachment | ComposerFileAttachment>,
+      targetEnvironmentId: EnvironmentId = environmentId,
     ) => {
       for (const attachment of attachments) {
+        const existing = readAttachmentUpload(attachment.id);
         const upload =
-          readAttachmentUpload(attachment.id)?.status === "failed"
+          existing?.status === "failed" && existing.environmentId === targetEnvironmentId
             ? retryAttachmentUpload
             : startAttachmentUpload;
-        upload({ environmentId, image: attachment, draftTarget: composerDraftTarget });
+        upload({
+          environmentId: targetEnvironmentId,
+          image: attachment,
+          draftTarget: composerDraftTarget,
+        });
       }
     };
     const warnStrandedThreadContext = (
@@ -732,12 +749,14 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       return true;
     };
-    if (redirectSend && sendCtx && (shouldRedirectSend ? shouldRedirectSend(promptAtSend) : true)) {
-      if (
-        !sendCtx.providerAvailable ||
-        /^\/(?:compact|side|clear)(?:\s|$)/.test(promptAtSend.trim())
-      )
-        return;
+    const resolvedRedirect =
+      sendCtx && !/^\/(?:compact|side|clear)(?:\s|$)/.test(promptAtSend.trim())
+        ? redirectSend
+          ? { environmentId, allowUnavailableLocalProvider: false, send: redirectSend }
+          : (resolveRedirectSend?.(promptAtSend) ?? null)
+        : null;
+    if (resolvedRedirect && sendCtx) {
+      if (!sendCtx.providerAvailable && !resolvedRedirect.allowUnavailableLocalProvider) return;
       const replyTo =
         useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
       const prompt = withReplyReference(promptAtSend, replyTo);
@@ -759,7 +778,7 @@ export function useComposerSend(input: ComposerSendInput) {
         sendableTerminalContexts,
         replyTo,
       });
-      const redirectEnvId = resolveRedirectEnvironmentId?.(promptAtSend) ?? environmentId;
+      const redirectEnvId = resolvedRedirect.environmentId;
       const capabilities = liveAttachmentCapabilities(redirectEnvId, snapshot.files, m);
       if (capabilities.fileBlockReason) {
         setThreadError(activeThread.id, capabilities.fileBlockReason);
@@ -768,20 +787,7 @@ export function useComposerSend(input: ComposerSendInput) {
       const modelSelection = sendCtx.selectedModelSelection;
       sendInFlightRef.current = true;
       if (capabilities.supportsAttachmentUploads) {
-        if (redirectEnvId === environmentId) {
-          startDraftAttachmentUploads(snapshot.attachments);
-        } else {
-          for (const attachment of snapshot.attachments) {
-            if (attachment.file) {
-              startAttachmentUpload({
-                environmentId: redirectEnvId,
-                image: attachment,
-                draftTarget: composerDraftTarget,
-                force: true,
-              });
-            }
-          }
-        }
+        startDraftAttachmentUploads(snapshot.attachments, redirectEnvId);
       }
       // The host persists the unresolved send here, before the draft clears.
       redirectSendPreview?.({
@@ -807,7 +813,7 @@ export function useComposerSend(input: ComposerSendInput) {
           transcribeVoiceClips,
         });
         const attachmentIds = boundAttachmentIds(attachments, snapshot.attachments);
-        return redirectSend({
+        return resolvedRedirect.send({
           ...withMessageContext({
             text: snapshot.messageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
             context: buildMessageContext({
@@ -851,6 +857,13 @@ export function useComposerSend(input: ComposerSendInput) {
         composerRef.current?.resetCursorState({ prompt });
       }
       return;
+    }
+    if (
+      onBeforeNativeSend &&
+      promptAtSend.trim().length > 0 &&
+      !promptAtSend.trim().startsWith("/")
+    ) {
+      onBeforeNativeSend();
     }
     if (onSideChat && sendCtx && sideChatCommand && sideChatDisabledReason === null) {
       const replyTo =

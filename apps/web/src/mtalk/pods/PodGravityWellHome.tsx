@@ -4,7 +4,8 @@ import {
   buildPodThreadBrief,
   POD_GRAVITY_STAGE,
   podGravityShortTitle,
-  podGravityThreadKey,
+  podGravityTier,
+  podMemberKey,
   type PodGravityNode,
 } from "@t3tools/client-runtime/mtalk/podGravity";
 import {
@@ -13,7 +14,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ArrowDownIcon,
   ArrowUpRightIcon,
@@ -23,7 +24,7 @@ import {
   PlusIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ApprovalText } from "../../components/chat/ApprovalText";
 import { ComposerPendingApprovalActions } from "../../components/chat/ComposerPendingApprovalActions";
@@ -36,11 +37,11 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { PodNotificationCountBadge } from "./PodNotificationBadge";
 import { usePodLiveRoutePrediction, type PodGravityController } from "./usePodGravityController";
 
-function formatShortAge(iso: string): string {
+function formatShortAge(iso: string, nowLabel: string): string {
   const diffMs = Math.max(0, Date.now() - Date.parse(iso));
   if (!Number.isFinite(diffMs)) return "";
   const mins = Math.floor(diffMs / 60_000);
-  if (mins < 1) return "now";
+  if (mins < 1) return nowLabel;
   if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h`;
@@ -131,10 +132,11 @@ function ContextualThreadBriefCard({
   readonly controller: PodGravityController;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const digest = controller.digestsByKey.get(node.key);
-  const brief = buildPodThreadBrief({ thread: node.thread, digest });
+  const brief = buildPodThreadBrief({ thread: node.thread, digest, resolve: messages });
   const host = shortHostLabel(controller.envLabelById.get(node.thread.environmentId));
-  const age = node.tier === "mid" ? gt`live` : formatShortAge(node.thread.updatedAt);
+  const age = node.tier === "mid" ? gt`live` : formatShortAge(brief.updatedAt, gt`now`);
   const hasAsk = node.tier === "near";
 
   const cardW = 340;
@@ -145,32 +147,19 @@ function ContextualThreadBriefCard({
   const leftPct = (clampedX / POD_GRAVITY_STAGE.width) * 100;
   const caretX = Math.max(24, Math.min(cardW - 24, node.x - (clampedX - cardW / 2)));
 
+  // Anchor safely inside the 432px stage so buttons never clip off the bottom edge.
   const positionStyle: React.CSSProperties =
     node.tier === "near"
-      ? { left: `${leftPct}%`, bottom: 14 }
+      ? { left: `${leftPct}%`, bottom: 12 }
       : node.tier === "mid"
         ? {
             left: `${leftPct}%`,
-            top: Math.max(18, Math.min(130, Math.round(node.y - 76))),
+            top: Math.max(16, Math.min(82, Math.round(node.y - 84))),
           }
-        : { left: `${leftPct}%`, top: Math.round(node.y + 34) };
-
-  const statusText =
-    node.status === "approval"
-      ? gt`Approval needed`
-      : node.status === "input" || node.status === "action" || node.status === "request"
-        ? gt`Needs input`
-        : node.status === "failed"
-          ? gt`Failed`
-          : node.status === "limited"
-            ? gt`Usage limited`
-            : node.tier === "near"
-              ? gt`Done · unread`
-              : node.tier === "mid"
-                ? gt`Working`
-                : node.thread.settledAt != null
-                  ? gt`Settled`
-                  : gt`Caught up`;
+        : {
+            left: `${leftPct}%`,
+            top: Math.min(118, Math.round(node.y + 32)),
+          };
 
   return (
     <div
@@ -180,7 +169,7 @@ function ContextualThreadBriefCard({
       onClick={(event) => event.stopPropagation()}
     >
       <div
-        className="relative flex w-[340px] max-w-[calc(100vw-3rem)] flex-col gap-2 rounded-2xl border-2 border-primary bg-card p-3 shadow-lg ring-2 ring-primary/20"
+        className="relative flex max-h-[372px] w-[340px] max-w-[calc(100vw-3rem)] flex-col gap-2 overflow-y-auto rounded-2xl border-2 border-primary bg-card p-3 shadow-lg ring-2 ring-primary/20"
         style={{ borderLeftWidth: 3.5, borderLeftColor: node.color }}
       >
         {node.tier === "far" ? (
@@ -222,16 +211,16 @@ function ContextualThreadBriefCard({
         <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
           <span
             className={
-              node.status === "approval" || node.status === "input"
+              node.status === "approval" || node.status === "input" || node.status === "request"
                 ? "font-medium text-warning"
-                : node.status === "failed"
+                : node.status === "failed" || node.status === "limited"
                   ? "font-medium text-destructive"
                   : node.tier === "near"
                     ? "font-medium text-success"
                     : ""
             }
           >
-            {statusText}
+            {brief.statusLabel}
           </span>
           {age ? (
             <>
@@ -336,46 +325,57 @@ export function PodGravityWellHome({
   readonly composerInsetBottom: number;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const prediction = usePodLiveRoutePrediction(controller, composerDraftTarget);
   const [overflowOpen, setOverflowOpen] = useState(false);
 
   const { group, layout, brief, selectedThreadKey, ghostSpokes } = controller;
-  const activeSpokeKey =
-    prediction.kind === "thread" ? podGravityThreadKey(prediction.thread) : null;
+  const activeSpokeKey = prediction.kind === "thread" ? podMemberKey(prediction.thread) : null;
   const isPredictedOnly = prediction.kind === "thread" && !prediction.pinned;
   const selectedNode = selectedThreadKey
     ? (layout.nodes.find((node) => node.key === selectedThreadKey) ?? null)
     : null;
   const nearCount = layout.nodes.filter((node) => node.tier === "near").length;
+  const overflowUrgentCount = layout.overflowMembers.filter(
+    (member) => podGravityTier(member) === "near",
+  ).length;
+
+  const latestControllerRef = useRef(controller);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps stable keydown listener reading latest controller without re-subscribing every render
+  useEffect(() => {
+    latestControllerRef.current = controller;
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- global keys 1..8 select spokes and Escape clears selection when composer is not focused
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const current = latestControllerRef.current;
       const target = event.target as HTMLElement | null;
       const isEditing =
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         target?.isContentEditable === true;
-      if (event.key === "Escape" && selectedThreadKey !== null) {
-        controller.clearSelection();
+      if (event.key === "Escape" && current.selectedThreadKey !== null) {
+        current.clearSelection();
         return;
       }
       if (isEditing || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key >= "1" && event.key <= "8") {
         const index = Number(event.key) - 1;
-        const targetNode = layout.nodes[index];
+        const targetNode = current.layout.nodes[index];
         if (!targetNode) return;
         event.preventDefault();
-        if (selectedThreadKey === targetNode.key) {
-          controller.clearSelection();
+        if (current.selectedThreadKey === targetNode.key) {
+          current.clearSelection();
         } else {
-          controller.selectThread(targetNode.key, false);
+          current.selectThread(targetNode.key, false);
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [controller, layout.nodes, selectedThreadKey]);
+  }, []);
 
   const { width: W, height: H, cx: CX, cy: CY, aspect: ASPECT, radii } = POD_GRAVITY_STAGE;
 
@@ -392,7 +392,7 @@ export function PodGravityWellHome({
         className="mx-auto my-auto flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-xs"
         onClick={(event) => event.stopPropagation()}
       >
-        {/* Pod Header Bar — clicking non-button area clears selection */}
+        {/* Pod Header Bar */}
         <div
           className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-2.5"
           onClick={(event) => {
@@ -503,7 +503,13 @@ export function PodGravityWellHome({
                           type="button"
                           onClick={(event) => {
                             event.stopPropagation();
-                            controller.selectThread(item.key, false);
+                            if (item.spokeNumber !== null) {
+                              controller.selectThread(item.key, false);
+                            } else {
+                              controller.openMember(item.thread, {
+                                inMain: event.metaKey || event.ctrlKey,
+                              });
+                            }
                           }}
                           className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2 py-1 text-left text-2xs transition-colors ${
                             active
@@ -514,21 +520,27 @@ export function PodGravityWellHome({
                           <span className="min-w-0 truncate">
                             <span
                               className={
-                                item.status === "approval" || item.status === "input"
+                                item.status === "approval" ||
+                                item.status === "input" ||
+                                item.status === "request"
                                   ? "mr-1 text-warning"
-                                  : "mr-1 text-success"
+                                  : item.status === "failed" || item.status === "limited"
+                                    ? "mr-1 text-destructive"
+                                    : "mr-1 text-success"
                               }
                             >
-                              {item.status === "approval" || item.status === "input" ? "◆" : "●"}
+                              {item.status === "approval" ||
+                              item.status === "input" ||
+                              item.status === "request"
+                                ? "◆"
+                                : "●"}
                             </span>
                             <strong className="font-semibold">{item.shortTitle}</strong>
                             <span className="text-muted-foreground"> · {item.summary}</span>
                           </span>
-                          {item.spokeNumber !== null ? (
-                            <span className="shrink-0 font-mono text-3xs text-muted-foreground">
-                              #{item.spokeNumber} →
-                            </span>
-                          ) : null}
+                          <span className="shrink-0 font-mono text-3xs text-muted-foreground">
+                            {item.spokeNumber !== null ? `#${item.spokeNumber} →` : "↗"}
+                          </span>
                         </button>
                       );
                     })}
@@ -542,7 +554,7 @@ export function PodGravityWellHome({
         {/* Gravity Well Radar */}
         <div
           data-pod-gravity-stage="true"
-          className={`relative h-[432px] w-full overflow-hidden select-none ${
+          className={`relative h-[432px] w-full select-none ${
             selectedThreadKey ? "cursor-pointer" : "cursor-default"
           }`}
           style={{
@@ -560,79 +572,81 @@ export function PodGravityWellHome({
             }
           }}
         >
-          {/* SVG concentric arcs + permanent spokes converging straight into composer */}
-          <svg
-            aria-hidden
-            className="pointer-events-none absolute inset-0 size-full"
-            viewBox={`0 0 ${W} ${H}`}
-            preserveAspectRatio="none"
-          >
-            <ellipse
-              cx={CX}
-              cy={CY}
-              rx={radii.far * ASPECT}
-              ry={radii.far}
-              fill="none"
-              stroke="var(--muted-foreground)"
-              strokeDasharray="3 5"
-              opacity={0.22}
-            />
-            <ellipse
-              cx={CX}
-              cy={CY}
-              rx={radii.mid * ASPECT}
-              ry={radii.mid}
-              fill="none"
-              stroke="var(--muted-foreground)"
-              strokeDasharray="4 4"
-              opacity={0.28}
-            />
-            <ellipse
-              cx={CX}
-              cy={CY}
-              rx={radii.near * ASPECT}
-              ry={radii.near}
-              fill="none"
-              className="text-destructive"
-              stroke="currentColor"
-              strokeWidth={1.35}
-              opacity={0.45}
-            />
-            {layout.nodes.map((node) => {
-              const isSelected = selectedThreadKey === node.key;
-              const isPred = isPredictedOnly && activeSpokeKey === node.key;
-              const colorClass = isSelected
-                ? "text-primary"
-                : isPred
-                  ? "text-success"
-                  : node.tier === "near"
-                    ? "text-destructive"
-                    : "text-muted-foreground";
-              const strokeWidth = isSelected || isPred ? 2.8 : node.tier === "near" ? 1.5 : 1;
-              const opacity =
-                isSelected || isPred
-                  ? 0.95
-                  : selectedThreadKey
-                    ? 0.14
+          {/* SVG concentric arcs + permanent spokes (clipped inside its own overflow-hidden layer) */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <svg
+              aria-hidden
+              className="size-full"
+              viewBox={`0 0 ${W} ${H}`}
+              preserveAspectRatio="none"
+            >
+              <ellipse
+                cx={CX}
+                cy={CY}
+                rx={radii.far * ASPECT}
+                ry={radii.far}
+                fill="none"
+                stroke="var(--muted-foreground)"
+                strokeDasharray="3 5"
+                opacity={0.22}
+              />
+              <ellipse
+                cx={CX}
+                cy={CY}
+                rx={radii.mid * ASPECT}
+                ry={radii.mid}
+                fill="none"
+                stroke="var(--muted-foreground)"
+                strokeDasharray="4 4"
+                opacity={0.28}
+              />
+              <ellipse
+                cx={CX}
+                cy={CY}
+                rx={radii.near * ASPECT}
+                ry={radii.near}
+                fill="none"
+                className="text-destructive"
+                stroke="currentColor"
+                strokeWidth={1.35}
+                opacity={0.45}
+              />
+              {layout.nodes.map((node) => {
+                const isSelected = selectedThreadKey === node.key;
+                const isPred = isPredictedOnly && activeSpokeKey === node.key;
+                const colorClass = isSelected
+                  ? "text-primary"
+                  : isPred
+                    ? "text-success"
                     : node.tier === "near"
-                      ? 0.38
-                      : 0.2;
-              return (
-                <line
-                  key={node.key}
-                  x1={CX}
-                  y1={CY}
-                  x2={node.x}
-                  y2={node.y}
-                  className={colorClass}
-                  stroke="currentColor"
-                  strokeWidth={strokeWidth}
-                  strokeDasharray={isPred ? "6 4" : undefined}
-                  opacity={opacity}
-                />
-              );
-            })}
-          </svg>
+                      ? "text-destructive"
+                      : "text-muted-foreground";
+                const strokeWidth = isSelected || isPred ? 2.8 : node.tier === "near" ? 1.5 : 1;
+                const opacity =
+                  isSelected || isPred
+                    ? 0.95
+                    : selectedThreadKey
+                      ? 0.14
+                      : node.tier === "near"
+                        ? 0.38
+                        : 0.2;
+                return (
+                  <line
+                    key={node.key}
+                    x1={CX}
+                    y1={CY}
+                    x2={node.x}
+                    y2={node.y}
+                    className={colorClass}
+                    stroke="currentColor"
+                    strokeWidth={strokeWidth}
+                    strokeDasharray={isPred ? "6 4" : undefined}
+                    opacity={opacity}
+                  />
+                );
+              })}
+            </svg>
+          </div>
 
           {/* Tier arc labels */}
           <span className="pointer-events-none absolute top-3 left-3 font-mono text-3xs font-semibold tracking-wider text-muted-foreground/75 uppercase">
@@ -645,11 +659,56 @@ export function PodGravityWellHome({
             <T>Near · Needs you</T>
           </span>
 
-          {selectedThreadKey ? (
-            <span className="pointer-events-none absolute top-2.5 right-3 z-10 rounded-full border border-border bg-card/90 px-2.5 py-0.5 text-3xs text-muted-foreground">
-              <T>Click empty space or Esc to clear</T>
-            </span>
-          ) : null}
+          {/* Top-right utility cluster: clear hint + overflow pill never collide */}
+          <div className="absolute top-2.5 right-3 z-10 flex items-center gap-1.5">
+            {selectedThreadKey ? (
+              <span className="pointer-events-none rounded-full border border-border bg-card/90 px-2.5 py-0.5 text-3xs text-muted-foreground">
+                <T>Click empty space or Esc to clear</T>
+              </span>
+            ) : null}
+
+            {layout.overflowMembers.length > 0 ? (
+              <div data-overflow-pop="true" className="relative">
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setOverflowOpen((open) => !open);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-card/90 px-2.5 py-0.5 text-3xs font-medium text-muted-foreground hover:border-primary hover:text-foreground"
+                >
+                  <span>{gt`+${{ count: layout.overflowMembers.length }} more`}</span>
+                  {overflowUrgentCount > 0 ? (
+                    <PodNotificationCountBadge
+                      count={overflowUrgentCount}
+                      className="h-3.5 min-w-3.5 text-3xs"
+                    />
+                  ) : null}
+                </button>
+                {overflowOpen ? (
+                  <div className="absolute right-0 mt-1 flex max-h-52 w-64 flex-col gap-1 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-lg">
+                    {layout.overflowMembers.map((member) => (
+                      <button
+                        key={podMemberKey(member)}
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setOverflowOpen(false);
+                          controller.openMember(member, {
+                            inMain: event.metaKey || event.ctrlKey,
+                          });
+                        }}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-2xs text-foreground hover:bg-accent"
+                      >
+                        <span className="truncate">{member.title}</span>
+                        <ArrowUpRightIcon className="size-3 shrink-0 text-muted-foreground" />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
 
           {layout.nodes.length === 0 ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-6 text-center">
@@ -666,10 +725,10 @@ export function PodGravityWellHome({
             </div>
           ) : null}
 
-          {/* Ghost slots where a Near thread slid up its spoke to Working */}
+          {/* Ghost slots while a recently answered Near thread is actively working on Mid */}
           {[...ghostSpokes].map((spokeIdx) => {
             const node = layout.nodes.find((n) => n.spokeIndex === spokeIdx);
-            if (!node || node.tier === "near") return null;
+            if (!node || node.tier !== "mid") return null;
             return (
               <div
                 key={`ghost-${spokeIdx}`}
@@ -688,9 +747,8 @@ export function PodGravityWellHome({
             const dimmed = Boolean(selectedThreadKey && !isSelected);
             const host = shortHostLabel(controller.envLabelById.get(node.thread.environmentId));
             const digest = controller.digestsByKey.get(node.key);
-            const brief = buildPodThreadBrief({ thread: node.thread, digest });
+            const brief = buildPodThreadBrief({ thread: node.thread, digest, resolve: messages });
 
-            // Near capsules & Mid orbs expand cleanly in-place into ContextualThreadBriefCard
             if (isSelected && (node.tier === "near" || node.tier === "mid")) {
               return null;
             }
@@ -716,6 +774,7 @@ export function PodGravityWellHome({
                       controller.selectThread(node.key, false);
                     }}
                     onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
                         controller.selectThread(node.key, false);
@@ -740,16 +799,8 @@ export function PodGravityWellHome({
                           {host}
                         </span>
                       ) : null}
-                      <span>
-                        {node.status === "approval"
-                          ? gt`◆ Approval`
-                          : node.status === "input" || node.status === "action"
-                            ? gt`◆ Input`
-                            : node.status === "failed"
-                              ? gt`● Failed`
-                              : gt`● Done`}
-                      </span>
-                      <span>· {formatShortAge(node.thread.updatedAt)}</span>
+                      <span>{brief.statusLabel}</span>
+                      <span>· {formatShortAge(brief.updatedAt, gt`now`)}</span>
                     </div>
                     <p className="line-clamp-2 text-2xs leading-snug text-muted-foreground">
                       {brief.latest}
@@ -833,7 +884,7 @@ export function PodGravityWellHome({
               );
             }
 
-            // FAR quiet pill — generous clickable hit target
+            // FAR quiet pill
             const isSettled = node.thread.settledAt != null;
             return (
               <div
@@ -873,48 +924,13 @@ export function PodGravityWellHome({
                       </span>
                     </span>
                     <span className="truncate text-3xs text-muted-foreground">
-                      {isSettled ? gt`settled` : `✓ ${formatShortAge(node.thread.updatedAt)}`}
+                      {isSettled ? gt`settled` : `✓ ${formatShortAge(brief.updatedAt, gt`now`)}`}
                     </span>
                   </span>
                 </button>
               </div>
             );
           })}
-
-          {/* +N quiet overflow pill when Pod has >8 threads */}
-          {layout.overflowFar.length > 0 ? (
-            <div data-overflow-pop="true" className="absolute top-3 right-3 z-10">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setOverflowOpen((open) => !open);
-                }}
-                className="cursor-pointer rounded-full border border-border bg-card/90 px-2.5 py-0.5 text-3xs font-medium text-muted-foreground hover:border-primary hover:text-foreground"
-              >
-                {gt`+${{ count: layout.overflowFar.length }} quiet`}
-              </button>
-              {overflowOpen ? (
-                <div className="mt-1 flex max-h-52 w-60 flex-col gap-1 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-lg">
-                  {layout.overflowFar.map((member) => (
-                    <button
-                      key={podGravityThreadKey(member)}
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setOverflowOpen(false);
-                        controller.openMember(member, { inMain: event.metaKey || event.ctrlKey });
-                      }}
-                      className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-2xs text-foreground hover:bg-accent"
-                    >
-                      <span className="truncate">{member.title}</span>
-                      <ArrowUpRightIcon className="size-3 shrink-0 text-muted-foreground" />
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
 
           {/* Contextual Thread Brief inside the Gravity Well */}
           {selectedNode ? (

@@ -1,37 +1,45 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 import {
   buildPodBrief,
+  buildPodDigestFetchSignature,
   buildPodThreadBrief,
   computePodGravityLayout,
+  groupPodDigestTargetsFromSignature,
+  mergePodDigestCache,
   podGravityShortTitle,
+  podMemberKey,
   predictPodComposerRoute,
   type PodGravityNode,
 } from "@t3tools/client-runtime/mtalk/podGravity";
-import { pickPodOrchestratorEnvironment } from "@t3tools/client-runtime/mtalk/pods";
 import {
+  pickPodOrchestratorEnvironment,
+  resolvePodFallbackModel,
+} from "@t3tools/client-runtime/mtalk/pods";
+import {
+  isAtomCommandInterrupted,
   runAtomCommand,
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
+  AuthOrchestrationOperateScope,
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_SERVER_SETTINGS,
   MessageId,
+  ProjectId,
   ThreadId,
   resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type ModelSelection,
   type PodThreadDigest,
-  type ServerSettings,
+  type ScopedThreadRef,
   type ThreadGroup,
 } from "@t3tools/contracts";
 import {
   findPodOrchestrator,
   isPodOrchestratorThread,
   podOrchestratorThreadId,
-  podThreadKey,
 } from "@t3tools/shared/mtalk/pods";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { AsyncResult } from "effect/reactivity";
@@ -49,7 +57,12 @@ import { runtimeConnectionErrorText } from "../../features/connection/environmen
 import { useWorkspaceBackNavigation } from "../../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { draftThreadShell } from "../../features/threads/draft-thread-shell";
-import { ThreadScreenBinding, ThreadScreenFallback } from "../../features/threads/ThreadScreenHost";
+import { PendingApprovalCard } from "../../features/threads/PendingApprovalCard";
+import {
+  ThreadScreenBinding,
+  ThreadScreenFallback,
+  ThreadScreenHost,
+} from "../../features/threads/ThreadScreenHost";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { abortComposerDraftOperations } from "../../state/composerDraftOperations";
@@ -57,8 +70,14 @@ import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { projectEnvironment } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
-import { environmentThreadShells } from "../../state/threads";
+import {
+  environmentThreadDetails,
+  environmentThreadShells,
+  threadEnvironment,
+} from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
 import {
   clearComposerDraftContent,
@@ -80,24 +99,51 @@ import {
 } from "./state";
 
 const EMPTY_MOBILE_DIGESTS: ReadonlyMap<string, PodThreadDigest> = new Map();
+const PLACEHOLDER_PROJECT_ID = ProjectId.make("pod-placeholder");
 
 export type PodOrchestratorDraftScreenProps = StaticScreenProps<{
   readonly groupId: string;
 }>;
 
-function resolveFallbackModel(
-  targetEnvId: EnvironmentId,
-  settings: ServerSettings,
-): ModelSelection | null {
-  if (settings.defaultModelSelection) return settings.defaultModelSelection;
-  const providers = appAtomRegistry.get(serverEnvironment.providersValueAtom(targetEnvId)) ?? [];
-  for (const provider of providers) {
-    const first = provider.models.find((m) => !m.isLegacy);
-    if (provider.enabled && provider.installed && first) {
-      return { instanceId: provider.instanceId, model: first.slug };
-    }
-  }
-  return null;
+function MobilePodInlineApproval({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+  const gt = useGT();
+  const canRespond = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
+  const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(threadRef));
+  const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
+  const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const first = pending?.approvals?.[0];
+  if (!first) return null;
+
+  return (
+    <View className="gap-1.5 pt-1">
+      <PendingApprovalCard
+        environmentId={threadRef.environmentId}
+        canOperateThread={canRespond}
+        approval={first}
+        respondingApprovalId={respondingId === first.requestId ? first.requestId : null}
+        onRespond={async (requestId, decision) => {
+          if (!canRespond || respondingId !== null) return;
+          setRespondingId(requestId);
+          setError(null);
+          const result = await respond({
+            environmentId: threadRef.environmentId,
+            input: { threadId: threadRef.threadId, requestId, decision },
+          });
+          if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+            const failure = squashAtomCommandFailure(result);
+            setError(
+              failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`,
+            );
+          }
+          setRespondingId(null);
+          return result;
+        }}
+      />
+      {error ? <Text className="text-xs text-danger-foreground">{error}</Text> : null}
+    </View>
+  );
 }
 
 function MobilePodThreadCard({
@@ -107,6 +153,7 @@ function MobilePodThreadCard({
   selected,
   onSelect,
   onClear,
+  onMarkRead,
   onReplyHere,
   onOpen,
 }: {
@@ -116,11 +163,13 @@ function MobilePodThreadCard({
   readonly selected: boolean;
   readonly onSelect: () => void;
   readonly onClear: () => void;
+  readonly onMarkRead: () => void;
   readonly onReplyHere: () => void;
   readonly onOpen: () => void;
 }) {
   const gt = useGT();
-  const brief = buildPodThreadBrief({ thread: node.thread, digest });
+  const m = useMessages();
+  const brief = buildPodThreadBrief({ thread: node.thread, digest, resolve: m });
   const isNear = node.tier === "near";
   const isMid = node.tier === "mid";
 
@@ -196,17 +245,38 @@ function MobilePodThreadCard({
             </Text>
             <Text className="text-xs text-foreground">{brief.next}</Text>
           </View>
-          <View className="mt-1 flex-row items-center justify-between gap-2">
-            <Pressable
-              accessibilityRole="button"
-              onPress={(event) => {
-                event.stopPropagation();
-                onReplyHere();
-              }}
-              className="rounded-lg bg-accent px-3 py-1.5"
-            >
-              <Text className="text-xs font-t3-medium text-foreground">{gt`Reply here ↓`}</Text>
-            </Pressable>
+
+          {node.thread.hasPendingApprovals ? (
+            <MobilePodInlineApproval
+              threadRef={{ environmentId: node.thread.environmentId, threadId: node.thread.id }}
+            />
+          ) : null}
+
+          <View className="mt-1 flex-row flex-wrap items-center justify-between gap-2">
+            <View className="flex-row items-center gap-1.5">
+              {isNear && !node.thread.hasPendingApprovals ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    onMarkRead();
+                  }}
+                  className="rounded-lg border border-border px-2.5 py-1.5"
+                >
+                  <Text className="text-xs font-t3-medium text-foreground">{gt`Mark read`}</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                onPress={(event) => {
+                  event.stopPropagation();
+                  onReplyHere();
+                }}
+                className="rounded-lg bg-accent px-3 py-1.5"
+              >
+                <Text className="text-xs font-t3-medium text-foreground">{gt`Reply here ↓`}</Text>
+              </Pressable>
+            </View>
             <Pressable
               accessibilityRole="button"
               onPress={(event) => {
@@ -224,18 +294,12 @@ function MobilePodThreadCard({
   );
 }
 
-/**
- * Mobile Pod Home reusing Velo's standard `ThreadScreenBinding` composer (camera, files, voice
- * clips, slash commands, model picker) with the persistent Pod Brief, Near/Mid/Far Gravity Well
- * tiers, inline Contextual Thread Brief, and live Auto-Router.
- */
-export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProps) {
-  const { groupId } = props.route.params;
+function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }) {
   const gt = useGT();
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
   const selectDetail = useSelectWorkspaceDetail();
-  const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
+  const threads = useAtomValue(environmentThreadShells.quietThreadShellsAtom);
   const projects = useProjects();
   const { environments, presentationById } = useEnvironments();
   const connectedIds = useAtomValue(connectedPodEnvironmentIdsAtom);
@@ -243,30 +307,19 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
   const { onReconnectEnvironment } = useRemoteConnections();
 
   const existing = findPodOrchestrator(threads, groupId);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the live orchestrator thread immediately once created
-  useEffect(() => {
-    if (!existing) return;
-    selectDetail({
-      name: "Thread",
-      params: {
-        environmentId: String(existing.environmentId),
-        threadId: String(existing.id),
-      },
-    });
-  }, [existing, selectDetail]);
-
   const members = threads.filter(
     (t) => t.archivedAt === null && t.group?.id === groupId && !isPodOrchestratorThread(t),
   );
-  const group: ThreadGroup | null = members[0]?.group ?? null;
+  const group: ThreadGroup | null = members[0]?.group ?? existing?.group ?? null;
 
   const primaryId = environments[0]?.environmentId ?? null;
-  const targetEnvId = pickPodOrchestratorEnvironment({
-    memberEnvironmentIds: members.map((member) => member.environmentId),
-    operableEnvironmentIds: operable,
-    primaryEnvironmentId: primaryId,
-  });
+  const targetEnvId =
+    (existing && operable.has(existing.environmentId) ? existing.environmentId : null) ??
+    pickPodOrchestratorEnvironment({
+      memberEnvironmentIds: members.map((member) => member.environmentId),
+      operableEnvironmentIds: operable,
+      primaryEnvironmentId: primaryId,
+    });
 
   const serverConfig = useEnvironmentServerConfig(targetEnvId);
   const environmentRuntime = useRemoteEnvironmentRuntime(targetEnvId);
@@ -280,33 +333,16 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
     useState<ReadonlyMap<string, PodThreadDigest>>(EMPTY_MOBILE_DIGESTS);
   const [draftCreatedAt] = useState(() => new Date().toISOString());
 
-  const connectedSet = new Set(connectedIds);
-  const digestSig = members
-    .filter((member) => connectedSet.has(member.environmentId))
-    .map((member) =>
-      JSON.stringify([
-        member.environmentId,
-        member.id,
-        member.latestRun?.runId ?? "",
-        member.latestRun?.status ?? "",
-        member.updatedAt,
-      ]),
-    )
-    .slice()
-    .sort()
-    .join("\n");
+  const digestSig = buildPodDigestFetchSignature(members, connectedIds);
+  const activeMemberKeyList = members.map(podMemberKey).slice().sort().join("\n");
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes Pod member digests when member runs change
   useEffect(() => {
     if (!digestSig) return;
     let cancelled = false;
-    const byEnv = new Map<EnvironmentId, ThreadId[]>();
-    for (const line of digestSig.split("\n")) {
-      const [environmentId, threadId] = JSON.parse(line) as [EnvironmentId, ThreadId];
-      const list = byEnv.get(environmentId) ?? [];
-      list.push(threadId);
-      byEnv.set(environmentId, list);
-    }
+    const byEnv = groupPodDigestTargetsFromSignature(digestSig);
+    const activeKeys = new Set(activeMemberKeyList ? activeMemberKeyList.split("\n") : []);
+
     void Promise.all(
       [...byEnv].map(async ([environmentId, threadIds]) => {
         const res = await runAtomCommand(
@@ -315,22 +351,20 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
           { environmentId, input: { threadIds } },
           { reportFailure: false },
         );
-        return res._tag === "Success" ? res.value : [];
+        return {
+          environmentId,
+          ok: res._tag === "Success",
+          digests: res._tag === "Success" ? res.value : [],
+        };
       }),
     ).then((batches) => {
       if (cancelled) return;
-      const next = new Map<string, PodThreadDigest>();
-      for (const batch of batches) {
-        for (const digest of batch) {
-          next.set(podThreadKey(digest), digest);
-        }
-      }
-      setDigestsByKey(next);
+      setDigestsByKey((prev) => mergePodDigestCache(prev, batches, activeKeys));
     });
     return () => {
       cancelled = true;
     };
-  }, [digestSig]);
+  }, [digestSig, activeMemberKeyList]);
 
   const activeDigestsByKey = digestSig ? digestsByKey : EMPTY_MOBILE_DIGESTS;
 
@@ -340,8 +374,6 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
       serverConfig,
       locked: submitting,
     });
-
-  if (existing) return null;
 
   if (!group || !targetEnvId) {
     return (
@@ -362,11 +394,18 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
 
   const targetSettings =
     presentationById.get(targetEnvId)?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS;
-  const fallbackModel = resolveFallbackModel(targetEnvId, targetSettings);
+  const targetProviders =
+    appAtomRegistry.get(serverEnvironment.providersValueAtom(targetEnvId)) ?? [];
+  const fallbackModel = resolvePodFallbackModel(targetSettings, targetProviders);
   const envLabel = presentationById.get(targetEnvId)?.entry.target.label ?? String(targetEnvId);
   const connectionState = environmentRuntime?.connectionState ?? "offline";
   const layout = computePodGravityLayout(members);
-  const brief = buildPodBrief({ groupName: group.name, layout, digestsByKey: activeDigestsByKey });
+  const brief = buildPodBrief({
+    groupName: group.name,
+    layout,
+    digestsByKey: activeDigestsByKey,
+    resolve: m,
+  });
   const prediction = predictPodComposerRoute({
     text: draft.text,
     selectedThreadKey,
@@ -386,30 +425,57 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
     );
   }
 
+  const connectedSet = new Set(connectedIds);
+  const isOperableProject = (project: (typeof projects)[number]): boolean =>
+    connectedSet.has(project.environmentId) &&
+    operable.has(project.environmentId) &&
+    project.archivedAt == null &&
+    !project.isScratch &&
+    !isMtalkAppProject(project);
+
   const fallbackProject =
     members
+      .slice()
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .map((member) =>
-        projects.find((p) => p.environmentId === member.environmentId && p.id === member.projectId),
+        projects.find(
+          (p) =>
+            p.environmentId === member.environmentId &&
+            p.id === member.projectId &&
+            isOperableProject(p),
+        ),
       )
-      .find((p) => p !== undefined && !p.isScratch && operable.has(p.environmentId)) ??
-    projects.find((p) => p.environmentId === targetEnvId) ??
-    projects[0] ??
+      .find((p) => p !== undefined) ??
+    projects.find((p) => p.environmentId === targetEnvId && isOperableProject(p)) ??
+    projects.find(isOperableProject) ??
     null;
 
   const syntheticThread = draftThreadShell(
     {
       environmentId: targetEnvId,
-      projectId: fallbackProject?.id ?? (projects[0]?.id as never),
-      threadId: ThreadId.make(podOrchestratorThreadId(group.id, "draft")),
-      modelSelection: fallbackModel,
-      runtimeMode: targetSettings.defaultRuntimeMode,
-      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+      projectId: fallbackProject?.id ?? PLACEHOLDER_PROJECT_ID,
+      threadId: existing?.id ?? ThreadId.make(podOrchestratorThreadId(group.id, "draft")),
+      modelSelection: draft.modelSelection ?? fallbackModel,
+      runtimeMode: draft.runtimeMode ?? targetSettings.defaultRuntimeMode,
+      interactionMode: draft.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
       branch: null,
       worktreePath: null,
       createdAt: draftCreatedAt,
     },
     m,
   );
+
+  const markMemberRead = (member: (typeof members)[number]) => {
+    const visitedAt = new Date().toISOString();
+    void runAtomCommand(
+      appAtomRegistry,
+      threadEnvironment.visit,
+      { environmentId: member.environmentId, input: { threadId: member.id, visitedAt } },
+      { reportFailure: false },
+    );
+    if (selectedThreadKey === podMemberKey(member)) setSelectedThreadKey(null);
+    setReceipt(gt`Marked read: ${{ title: member.title }}`);
+  };
 
   const handleSend = async (): Promise<MessageId | null> => {
     const snapshot = getComposerDraftSnapshot(draftKey);
@@ -460,8 +526,13 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
         setSelectedThreadKey(null);
         setReceipt(gt`Sent to ${{ title: target.title }}`);
       } else if (currentPrediction.kind === "new") {
-        let projectId = fallbackProject?.id ?? null;
         const envId = fallbackProject?.environmentId ?? targetEnvId;
+        if (!operable.has(envId)) {
+          Dialog.alert(gt`Cannot start thread`, gt`No operable machine is connected.`);
+          return null;
+        }
+        let projectId = fallbackProject?.id ?? null;
+        let projectCwd = fallbackProject?.workspaceRoot;
         if (!projectId) {
           const scratch = await runAtomCommand(
             appAtomRegistry,
@@ -474,11 +545,20 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
             return null;
           }
           projectId = scratch.value.id;
+          projectCwd = scratch.value.workspaceRoot;
         }
         const newThreadId = ThreadId.make(uuidv4());
         const envSettings =
           presentationById.get(envId)?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS;
-        const envModel = resolveFallbackModel(envId, envSettings) ?? fallbackModel;
+        const envProviders = appAtomRegistry.get(serverEnvironment.providersValueAtom(envId)) ?? [];
+        const envModel =
+          envId === targetEnvId
+            ? (snapshot.modelSelection ?? fallbackModel)
+            : (resolvePodFallbackModel(envSettings, envProviders, fallbackModel) ?? fallbackModel);
+        const workspaceMode =
+          fallbackProject !== null && envSettings.defaultThreadEnvMode === "worktree"
+            ? "worktree"
+            : "local";
         const queued = await settlePromise(() =>
           enqueueThreadOutboxMessage({
             environmentId: envId,
@@ -488,11 +568,18 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
             text: trimmed,
             attachments: snapshot.attachments,
             modelSelection: envModel,
-            runtimeMode: envSettings.defaultRuntimeMode,
-            interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+            runtimeMode:
+              envId === targetEnvId
+                ? (snapshot.runtimeMode ?? envSettings.defaultRuntimeMode)
+                : envSettings.defaultRuntimeMode,
+            interactionMode:
+              envId === targetEnvId
+                ? (snapshot.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE)
+                : DEFAULT_PROVIDER_INTERACTION_MODE,
             creation: {
               projectId,
-              workspaceMode: "local",
+              ...(projectCwd ? { projectCwd } : {}),
+              workspaceMode,
               branch: null,
               worktreePath: null,
               group,
@@ -510,8 +597,45 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
         }
         setSelectedThreadKey(null);
         setReceipt(gt`Started new thread in ${{ pod: group.name }}`);
+      } else if (existing) {
+        // Cross-Pod synthesis routes to the existing Pod orchestrator thread
+        const queued = await settlePromise(() =>
+          enqueueThreadOutboxMessage({
+            environmentId: existing.environmentId,
+            threadId: existing.id,
+            messageId,
+            commandId,
+            text: trimmed,
+            attachments: snapshot.attachments,
+            modelSelection:
+              existing.environmentId === targetEnvId
+                ? (snapshot.modelSelection ?? existing.modelSelection)
+                : existing.modelSelection,
+            runtimeMode:
+              existing.environmentId === targetEnvId
+                ? (snapshot.runtimeMode ?? existing.runtimeMode)
+                : existing.runtimeMode,
+            interactionMode:
+              existing.environmentId === targetEnvId
+                ? (snapshot.interactionMode ?? existing.interactionMode)
+                : existing.interactionMode,
+            createdAt: now,
+          }),
+        );
+        if (AsyncResult.isFailure(queued)) {
+          Dialog.alert(
+            gt`Could not send to Pod chat`,
+            errorDisplayMessage(squashAtomCommandFailure(queued), m) ??
+              gt`Check your connection and try again.`,
+          );
+          return null;
+        }
+        selectDetail({
+          name: "Thread",
+          params: { environmentId: String(existing.environmentId), threadId: String(existing.id) },
+        });
       } else {
-        // Cross-Pod synthesis launches the Pod orchestrator thread
+        // First cross-Pod synthesis launches the Pod orchestrator thread
         const scratch = await runAtomCommand(
           appAtomRegistry,
           projectEnvironment.openScratch,
@@ -531,9 +655,9 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
             commandId,
             text: trimmed,
             attachments: snapshot.attachments,
-            modelSelection: fallbackModel,
-            runtimeMode: targetSettings.defaultRuntimeMode,
-            interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+            modelSelection: snapshot.modelSelection ?? fallbackModel,
+            runtimeMode: snapshot.runtimeMode ?? targetSettings.defaultRuntimeMode,
+            interactionMode: snapshot.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
             creation: {
               projectId: scratch.value.id,
               workspaceMode: "local",
@@ -595,6 +719,7 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
             selected={selectedThreadKey === node.key}
             onSelect={() => setSelectedThreadKey(node.key)}
             onClear={() => setSelectedThreadKey(null)}
+            onMarkRead={() => markMemberRead(node.thread)}
             onReplyHere={() => {
               setSelectedThreadKey(node.key);
               promptInputRef.current?.focus();
@@ -623,18 +748,55 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
         gap: 12,
       }}
     >
-      {/* Always-on Pod Brief */}
+      {/* Always-on Pod Brief (Summary + What's Latest + What's Next) */}
       <Pressable
         onPress={() => setSelectedThreadKey(null)}
         className="gap-2 rounded-2xl border border-border bg-surface p-3"
       >
         <View className="flex-row items-center justify-between gap-2">
-          <Text className="text-[10px] font-t3-medium tracking-wider uppercase text-foreground-muted">
-            {gt`Pod Brief`}
-          </Text>
-          {layout.counts.near > 0 ? <PodNotificationCountBadge count={layout.counts.near} /> : null}
+          <View className="flex-row items-center gap-2">
+            <Text className="text-[10px] font-t3-medium tracking-wider uppercase text-foreground-muted">
+              {gt`Pod Brief`}
+            </Text>
+            {layout.counts.near > 0 ? (
+              <PodNotificationCountBadge count={layout.counts.near} />
+            ) : null}
+          </View>
+          {existing ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={(event) => {
+                event.stopPropagation();
+                selectDetail({
+                  name: "Thread",
+                  params: {
+                    environmentId: String(existing.environmentId),
+                    threadId: String(existing.id),
+                  },
+                });
+              }}
+              className="rounded-lg border border-border bg-screen px-2.5 py-1"
+            >
+              <Text className="text-xs font-t3-medium text-foreground">{gt`Pod chat ↗`}</Text>
+            </Pressable>
+          ) : null}
         </View>
         <Text className="text-xs text-foreground">{brief.summary}</Text>
+
+        {brief.latestItems.length > 0 ? (
+          <View className="gap-1 pt-0.5">
+            <Text className="text-[10px] font-t3-medium tracking-wider uppercase text-foreground-muted">
+              {gt`What's Latest`}
+            </Text>
+            {brief.latestItems.map((item) => (
+              <Text key={item.key} className="text-xs text-foreground-muted" numberOfLines={2}>
+                <Text className="font-t3-medium text-foreground">{item.shortTitle}: </Text>
+                {item.snippet}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+
         {brief.nextItems.length > 0 ? (
           <View className="gap-1.5 pt-1">
             <Text className="text-[10px] font-t3-medium tracking-wider uppercase text-foreground-muted">
@@ -645,7 +807,17 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
                 key={item.key}
                 onPress={(event) => {
                   event.stopPropagation();
-                  setSelectedThreadKey(item.key);
+                  if (item.spokeNumber !== null) {
+                    setSelectedThreadKey(item.key);
+                  } else {
+                    selectDetail({
+                      name: "Thread",
+                      params: {
+                        environmentId: String(item.thread.environmentId),
+                        threadId: String(item.thread.id),
+                      },
+                    });
+                  }
                 }}
                 className={`flex-row items-center justify-between rounded-lg border px-2.5 py-1.5 ${
                   selectedThreadKey === item.key
@@ -656,20 +828,52 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
                 <Text className="min-w-0 flex-1 text-xs text-foreground" numberOfLines={1}>
                   {item.shortTitle} · {item.summary}
                 </Text>
-                {item.spokeNumber !== null ? (
-                  <Text className="text-[10px] text-foreground-muted">#{item.spokeNumber} →</Text>
-                ) : null}
+                <Text className="text-[10px] text-foreground-muted">
+                  {item.spokeNumber !== null ? `#${item.spokeNumber} →` : "↗"}
+                </Text>
               </Pressable>
             ))}
           </View>
         ) : null}
       </Pressable>
 
-      {/* Gravity Well tiers: Near -> Mid -> Far */}
+      {/* Mobile Gravity Well tiers (Near -> Mid -> Far -> Overflow) */}
       <Pressable onPress={() => setSelectedThreadKey(null)} className="gap-3">
         {renderTierSection(gt`Near · Needs you`, nearNodes)}
         {renderTierSection(gt`Mid · Working`, midNodes)}
         {renderTierSection(gt`Far · Quiet`, farNodes)}
+
+        {layout.overflowMembers.length > 0 ? (
+          <View className="gap-1.5">
+            <Text className="text-[10px] font-t3-medium tracking-wider uppercase text-foreground-muted">
+              {gt`More threads (${{ count: layout.overflowMembers.length }})`}
+            </Text>
+            {layout.overflowMembers.map((member) => (
+              <Pressable
+                key={podMemberKey(member)}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  selectDetail({
+                    name: "Thread",
+                    params: {
+                      environmentId: String(member.environmentId),
+                      threadId: String(member.id),
+                    },
+                  });
+                }}
+                className="flex-row items-center justify-between rounded-xl border border-border/70 bg-surface-subtle/50 px-3 py-2"
+              >
+                <Text
+                  className="min-w-0 flex-1 text-xs font-t3-medium text-foreground"
+                  numberOfLines={1}
+                >
+                  {member.title}
+                </Text>
+                <Text className="text-xs text-foreground-muted">↗</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
       </Pressable>
     </ScrollView>
   );
@@ -778,12 +982,24 @@ export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProp
       offersSideChat={false}
       onSendCommand={async () => null}
       onReconnectEnvironment={() => onReconnectEnvironment(targetEnvId)}
-      canSwitchThreadProvider={false}
+      canSwitchThreadProvider
       onRespondToApproval={async () => {}}
       onSelectUserInputOption={() => {}}
       onChangeUserInputCustomAnswer={() => {}}
       onSubmitUserInput={async () => {}}
       onDismissUserInput={async () => {}}
     />
+  );
+}
+
+/**
+ * Mobile Pod Home wrapped in `<ThreadScreenHost>` so `ThreadScreenBinding` / `ThreadScreenFallback`
+ * have a live `ThreadScreenContext` on this standalone stack route.
+ */
+export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProps) {
+  return (
+    <ThreadScreenHost>
+      <PodOrchestratorHomeController groupId={props.route.params.groupId} />
+    </ThreadScreenHost>
   );
 }

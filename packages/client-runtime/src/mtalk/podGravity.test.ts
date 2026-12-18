@@ -1,13 +1,16 @@
 import { EnvironmentId, ProjectId, ThreadId, type PodThreadDigest } from "@t3tools/contracts";
+import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentThreadShell } from "../state/models.ts";
 import {
   buildPodBrief,
+  buildPodDigestFetchSignature,
   buildPodThreadBrief,
   computePodGravityLayout,
-  podGravityThreadKey,
+  mergePodDigestCache,
   podGravityTier,
+  podMemberKey,
   predictPodComposerRoute,
 } from "./podGravity.ts";
 
@@ -96,7 +99,6 @@ describe("podGravity", () => {
     expect(before.counts).toEqual({ near: 2, mid: 1, far: 1 });
     const betaSpokeBefore = before.nodes.find((n) => n.thread.id === beta.id)?.spokeIndex;
 
-    // Flip beta from approval (near) to running (mid) — spoke index stays identical!
     const betaWorking = makeShell("beta", {
       environmentId: envB,
       title: "Beta Readiness",
@@ -109,10 +111,20 @@ describe("podGravity", () => {
     expect(after.counts).toEqual({ near: 1, mid: 2, far: 1 });
   });
 
-  it("auto-routes explicitly pinned threads, matching child threads, cross-Pod synthesis, and new threads", () => {
+  it("auto-routes pinned, matched, 1-digit PR, slash, short ack, cross-Pod, and new threads", () => {
     const tf = makeShell("tf", {
       title: "External TestFlight setup",
       branch: "feat/testflight",
+      pullRequests: [
+        {
+          host: "github.com",
+          repository: "markwai/mTalk",
+          number: 7,
+          url: "https://github.com/markwai/mTalk/pull/7",
+          source: "created",
+          snapshot: null,
+        } as never,
+      ],
     });
     const beta = makeShell("beta", {
       environmentId: envB,
@@ -120,7 +132,7 @@ describe("podGravity", () => {
     });
     const digests = new Map<string, PodThreadDigest>([
       [
-        podGravityThreadKey(tf),
+        podMemberKey(tf),
         {
           environmentId: envA,
           threadId: tf.id,
@@ -137,16 +149,15 @@ describe("podGravity", () => {
       ],
     ]);
 
-    // Pinned thread always wins
-    const pinned = predictPodComposerRoute({
-      text: "What's blocking beta?",
-      selectedThreadKey: podGravityThreadKey(beta),
-      members: [tf, beta],
-      digestsByKey: digests,
-    });
-    expect(pinned).toEqual({ kind: "thread", thread: beta, pinned: true });
+    expect(
+      predictPodComposerRoute({
+        text: "What's blocking beta?",
+        selectedThreadKey: podMemberKey(beta),
+        members: [tf, beta],
+        digestsByKey: digests,
+      }),
+    ).toEqual({ kind: "thread", thread: beta, pinned: true });
 
-    // Empty text in Auto mode
     expect(
       predictPodComposerRoute({
         text: "   ",
@@ -156,16 +167,33 @@ describe("podGravity", () => {
       }),
     ).toEqual({ kind: "auto" });
 
-    // Matching child thread
-    const matched = predictPodComposerRoute({
-      text: "Submit TestFlight build to Apple",
-      selectedThreadKey: null,
-      members: [tf, beta],
-      digestsByKey: digests,
-    });
-    expect(matched).toEqual({ kind: "thread", thread: tf, pinned: false });
+    expect(
+      predictPodComposerRoute({
+        text: "Check PR #7 before merging",
+        selectedThreadKey: null,
+        members: [tf, beta],
+        digestsByKey: digests,
+      }),
+    ).toEqual({ kind: "thread", thread: tf, pinned: false });
 
-    // Cross-Pod synthesis
+    expect(
+      predictPodComposerRoute({
+        text: "/compact",
+        selectedThreadKey: null,
+        members: [tf, beta],
+        digestsByKey: digests,
+      }),
+    ).toEqual({ kind: "pod" });
+
+    expect(
+      predictPodComposerRoute({
+        text: "yes",
+        selectedThreadKey: null,
+        members: [tf, beta],
+        digestsByKey: digests,
+      }),
+    ).toEqual({ kind: "pod" });
+
     expect(
       predictPodComposerRoute({
         text: "What's blocking external release?",
@@ -175,7 +203,6 @@ describe("podGravity", () => {
       }),
     ).toEqual({ kind: "pod" });
 
-    // Unrelated new task spawns a new thread
     expect(
       predictPodComposerRoute({
         text: "Draft an announcement email for invited testers",
@@ -186,46 +213,82 @@ describe("podGravity", () => {
     ).toEqual({ kind: "new" });
   });
 
-  it("builds deterministic Pod Brief and Thread Brief from digests and shell state", () => {
-    const beta = makeShell("beta", {
-      title: "Beta Readiness",
-      hasPendingApprovals: true,
-      pendingBackgroundTasks: [
-        { itemId: "sub-1", kind: "subagent", description: "CLI rename + icons" } as never,
-      ],
-    });
-    const digests = new Map<string, PodThreadDigest>([
-      [
-        podGravityThreadKey(beta),
-        {
-          environmentId: envA,
-          threadId: beta.id,
-          title: beta.title,
-          messageCount: 3,
-          latestMessageId: "m2",
-          firstUser: "Finish CLI rename and icons",
-          lastUser: "Run tests",
-          lastAssistant: "agent-history Velo support done (37/37 pass).",
-          lastAssistantAt: "2026-12-18T10:04:00.000Z",
-          finished: true,
-          scheduled: false,
-        },
-      ],
-    ]);
+  it("preserves urgent overflow threads in Pod Brief and merges partial digest failures safely", () => {
+    const urgentMembers = Array.from({ length: 10 }, (_, idx) =>
+      makeShell(`t${idx}`, {
+        environmentId: idx % 2 === 0 ? envA : envB,
+        title: `Task ${idx}`,
+        createdAt: `2026-12-18T09:${String(idx).padStart(2, "0")}:00.000Z`,
+        hasPendingApprovals: true,
+        pendingBackgroundTasks:
+          idx === 0
+            ? [{ itemId: "sub-1", kind: "subagent", description: "CLI rename + icons" } as never]
+            : [],
+      }),
+    );
 
-    const layout = computePodGravityLayout([beta]);
-    const podBrief = buildPodBrief({
+    const layout = computePodGravityLayout(urgentMembers);
+    expect(layout.nodes).toHaveLength(8);
+    expect(layout.overflowMembers).toHaveLength(2);
+
+    const digest0: PodThreadDigest = {
+      environmentId: envA,
+      threadId: urgentMembers[0]!.id,
+      title: urgentMembers[0]!.title,
+      messageCount: 3,
+      latestMessageId: "m2",
+      firstUser: "Finish CLI rename and icons",
+      lastUser: "Run tests",
+      lastAssistant: "agent-history Velo support done (37/37 pass).",
+      lastAssistantAt: "2026-12-18T10:04:00.000Z",
+      finished: true,
+      scheduled: false,
+    };
+    const digest1: PodThreadDigest = {
+      ...digest0,
+      environmentId: envB,
+      threadId: urgentMembers[1]!.id,
+      title: urgentMembers[1]!.title,
+    };
+
+    // Merging a failed envB batch preserves envB's previous cached digest while updating envA.
+    const prevCache = new Map([
+      [podMemberKey(urgentMembers[0]!), digest0],
+      [podMemberKey(urgentMembers[1]!), digest1],
+    ]);
+    const activeKeys = new Set(urgentMembers.map(podMemberKey));
+    const merged = mergePodDigestCache(
+      prevCache,
+      [
+        { environmentId: envA, ok: true, digests: [{ ...digest0, lastAssistant: "Updated A" }] },
+        { environmentId: envB, ok: false, digests: [] },
+      ],
+      activeKeys,
+    );
+    expect(merged.get(podMemberKey(urgentMembers[0]!))?.lastAssistant).toBe("Updated A");
+    expect(merged.get(podMemberKey(urgentMembers[1]!))?.lastAssistant).toBe(digest1.lastAssistant);
+
+    // Digest signature ignores updatedAt streaming ticks.
+    const sig1 = buildPodDigestFetchSignature(urgentMembers.slice(0, 2), [envA, envB]);
+    const ticked = [
+      { ...urgentMembers[0]!, updatedAt: "2026-12-18T11:00:00.000Z" },
+      urgentMembers[1]!,
+    ];
+    expect(buildPodDigestFetchSignature(ticked, [envA, envB])).toBe(sig1);
+
+    const brief = buildPodBrief({
       groupName: "Velo Beta Readiness",
       layout,
-      digestsByKey: digests,
+      digestsByKey: prevCache,
+      resolve: mSource,
     });
-    expect(podBrief.nextItems).toHaveLength(1);
-    expect(podBrief.nextItems[0]?.summary).toBe("Approval needed");
-    expect(podBrief.latestItems[0]?.snippet).toContain("37/37 pass");
+    // All 10 urgent threads (including the 2 overflow ones) stay reachable in What's Next!
+    expect(brief.nextItems).toHaveLength(10);
 
     const threadBrief = buildPodThreadBrief({
-      thread: beta,
-      digest: digests.get(podGravityThreadKey(beta)),
+      thread: urgentMembers[0]!,
+      digest: digest0,
+      resolve: mSource,
     });
     expect(threadBrief.about).toContain("Finish CLI rename");
     expect(threadBrief.latest).toContain("37/37 pass");

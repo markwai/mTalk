@@ -48,51 +48,59 @@ export function PodOrchestratorDraft({ groupId }: { readonly groupId: string }) 
     primaryEnvironmentId,
   });
 
-  const [failed, setFailed] = useState(false);
-  const launchedGroupRef = useRef<string | null>(null);
+  const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
+  const [retryAttempt, setRetryAttempt] = useState(0);
+  const failed = failedAttempt === retryAttempt;
+  const groupRef = useRef(group);
+  const openScratchRef = useRef(openScratchProject);
+  const handleNewThreadRef = useRef(handleNewThread);
+  const errorTitleRef = useRef(gt`Could not open Pod workspace`);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps latest callbacks/group object readable without restarting the launch effect on shell updates
+  useEffect(() => {
+    groupRef.current = group;
+    openScratchRef.current = openScratchProject;
+    handleNewThreadRef.current = handleNewThread;
+    errorTitleRef.current = gt`Could not open Pod workspace`;
+  });
+
+  const existingEnvId = existingOrchestrator?.environmentId ?? null;
+  const existingThreadId = existingOrchestrator?.id ?? null;
+  const activeGroupId = group?.id ?? null;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- routes `/pod/$groupId` into the Pod's live orchestrator or standard ChatView group draft
   useEffect(() => {
-    if (existingOrchestrator) {
+    if (existingEnvId && existingThreadId) {
       void navigate({
         to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(
-          scopeThreadRef(existingOrchestrator.environmentId, existingOrchestrator.id),
-        ),
+        params: buildThreadRouteParams(scopeThreadRef(existingEnvId, existingThreadId)),
         replace: true,
       });
       return;
     }
-    if (!group || !targetEnvId) return;
-    const launchKey = `${group.id}:${targetEnvId}`;
-    if (launchedGroupRef.current === launchKey) return;
-    launchedGroupRef.current = launchKey;
+    if (!activeGroupId || !targetEnvId) return;
     let cancelled = false;
 
     void (async () => {
-      const scratch = await openScratchProject(targetEnvId, gt`Could not open Pod workspace`);
+      const scratch = await openScratchRef.current(targetEnvId, errorTitleRef.current);
       if (cancelled) return;
-      if (!scratch) {
-        launchedGroupRef.current = null;
-        setFailed(true);
+      const latestGroup = groupRef.current;
+      if (!scratch || !latestGroup) {
+        setFailedAttempt(retryAttempt);
         return;
       }
-      const opened = await handleNewThread(scopeProjectRef(targetEnvId, scratch.id), {
-        group,
-        threadId: ThreadId.make(podOrchestratorThreadId(group.id, randomUUID().slice(0, 8))),
+      const opened = await handleNewThreadRef.current(scopeProjectRef(targetEnvId, scratch.id), {
+        group: latestGroup,
+        threadId: ThreadId.make(podOrchestratorThreadId(latestGroup.id, randomUUID().slice(0, 8))),
         replace: true,
       });
       if (cancelled) return;
-      if (!opened) {
-        launchedGroupRef.current = null;
-        setFailed(true);
-      }
+      if (!opened) setFailedAttempt(retryAttempt);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [existingOrchestrator, group, targetEnvId, navigate, openScratchProject, handleNewThread, gt]);
+  }, [existingEnvId, existingThreadId, activeGroupId, targetEnvId, retryAttempt, navigate]);
 
   if (existingOrchestrator) return null;
 
@@ -126,8 +134,7 @@ export function PodOrchestratorDraft({ groupId }: { readonly groupId: string }) 
             variant="outline"
             size="sm"
             onClick={() => {
-              launchedGroupRef.current = null;
-              setFailed(false);
+              setRetryAttempt((attempt) => attempt + 1);
             }}
           >
             <T>Try again</T>
