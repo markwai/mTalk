@@ -12170,6 +12170,7 @@
   "9b69b797e414b981": [["agent"], " 로그인을 시작할 수 없습니다."],
   "4591b4cd227d043e": "설치됨 · 다음 차례",
   "0275eb1124b6ad4a": "다음 차례",
+  "d0caa7169b51dbf7": "Installed · Needs sign-in",
   "8eacea665a81477b": "설정 안 됨",
   "2fd5c6bab62300f4": "업데이트",
   "c1e424b1544bf550": "세부 정보",
@@ -12197,6 +12198,11 @@
   "e960190b2d7ffefd": [["host"], " 열림"],
   "32f61b4fa30d9d3e": [["host"], "에서 로그인"],
   "f1163af4ee00a757": [["host"], "에서 로그인을 마치세요. 완료되면 이 페이지가 업데이트됩니다."],
+  "726bb4d8644922a6": [
+    "This opens ",
+    ["host"],
+    " in a new tab. Sign in, copy the code it shows, then paste it below."
+  ],
   "2cf71d200399706e": [
     "새 탭에서 ",
     ["host"],

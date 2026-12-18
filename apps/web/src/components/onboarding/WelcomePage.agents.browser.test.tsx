@@ -820,3 +820,31 @@ it("follows the Codex CLI install after Set up moves a signed-out ChatGPT accoun
   );
   expect(pageText()).not.toContain("Installing");
 });
+
+it("shows Installed · Needs sign-in in streamlined mode and guides code-paste sign-ins", async () => {
+  setup([
+    agent("claudeAgent", "Claude Code", signedOut),
+    agent("antigravity", "Antigravity", notInstalled),
+  ]);
+  signInsStartWith({ claudeAgent: claudeBrowser(true) });
+  await using _screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <WelcomePage environmentId={primaryId} veloMode="firstRun" onDone={() => {}} />
+    </RegistryContext.Provider>,
+  );
+
+  expect(pageText()).toContain("Installed · Needs sign-in");
+  expect(pageText()).toContain("Free with a personal Google account");
+  await click("Sign in to Claude Code");
+  await vi.waitFor(() =>
+    expect(pageText()).toContain(
+      "This opens claude.ai in a new tab. Sign in, copy the code it shows, then paste it below.",
+    ),
+  );
+  await click("Open claude.ai");
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(
+      document.querySelector('input[placeholder="Code from claude.ai"]'),
+    ),
+  );
+});

@@ -11903,6 +11903,7 @@
   "9b69b797e414b981": ["无法开始登录 ", ["agent"], "。"],
   "4591b4cd227d043e": "已安装 · 下一个",
   "0275eb1124b6ad4a": "下一个",
+  "d0caa7169b51dbf7": "Installed · Needs sign-in",
   "8eacea665a81477b": "未设置",
   "2fd5c6bab62300f4": "更新",
   "c1e424b1544bf550": "详情",
@@ -11930,6 +11931,11 @@
   "e960190b2d7ffefd": ["已打开 ", ["host"]],
   "32f61b4fa30d9d3e": ["在 ", ["host"], " 登录"],
   "f1163af4ee00a757": ["请在 ", ["host"], " 完成登录。完成后此页面会更新。"],
+  "726bb4d8644922a6": [
+    "This opens ",
+    ["host"],
+    " in a new tab. Sign in, copy the code it shows, then paste it below."
+  ],
   "2cf71d200399706e": ["将在新标签页中打开 ", ["host"], "。用你的账号登录，然后回到这里。"],
   "68cefbce5ffdea09": ["打开 ", ["host"]],
   "d06020f3ae92e53d": ["完成后 ", ["host"], " 会显示一个代码。请粘贴到这里。"],

@@ -12823,6 +12823,7 @@
   "9b69b797e414b981": ["Det gick inte att starta inloggningen till ", ["agent"], "."],
   "4591b4cd227d043e": "Installerad · näst på tur",
   "0275eb1124b6ad4a": "Näst på tur",
+  "d0caa7169b51dbf7": "Installed · Needs sign-in",
   "8eacea665a81477b": "Inte konfigurerad",
   "2fd5c6bab62300f4": "Uppdatera",
   "c1e424b1544bf550": "Detaljer",
@@ -12850,6 +12851,11 @@
   "e960190b2d7ffefd": [["host"], " öppnad"],
   "32f61b4fa30d9d3e": ["Logga in på ", ["host"]],
   "f1163af4ee00a757": ["Slutför inloggningen på ", ["host"], ". Sidan uppdateras när du är klar."],
+  "726bb4d8644922a6": [
+    "This opens ",
+    ["host"],
+    " in a new tab. Sign in, copy the code it shows, then paste it below."
+  ],
   "2cf71d200399706e": [
     "Öppnar ",
     ["host"],

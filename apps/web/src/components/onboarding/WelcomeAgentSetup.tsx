@@ -530,6 +530,7 @@ export function SetupAgentRow({
   onOpenTerminal,
   settingsLink,
   notSetUpHint,
+  streamlined = false,
   onInteract,
 }: {
   readonly environmentId: EnvironmentId;
@@ -549,6 +550,7 @@ export function SetupAgentRow({
   readonly onOpenTerminal: () => void;
   readonly settingsLink: (label: string) => ReactNode;
   readonly notSetUpHint?: ReactNode;
+  readonly streamlined?: boolean;
   readonly onInteract?: (() => void) | undefined;
 }) {
   const gt = useGT();
@@ -578,6 +580,8 @@ export function SetupAgentRow({
 
   if (!open) {
     const installing = isInstallRunning(install);
+    const needsSignInOnly =
+      streamlined && provider.installed && (phase === "signIn" || phase === "terminalSignIn");
     const installedLine =
       phase === "signIn" || phase === "terminalSignIn"
         ? gt`Installed · up next`
@@ -599,6 +603,8 @@ export function SetupAgentRow({
         gt`Checking…`
       ) : waiting ? (
         installedLine
+      ) : needsSignInOnly ? (
+        gt`Installed · Needs sign-in`
       ) : (
         (notSetUpHint ?? gt`Not set up`)
       );
@@ -613,14 +619,16 @@ export function SetupAgentRow({
         <Button
           size="xs"
           variant={primary ? "default" : "outline"}
-          aria-label={gt`Set up ${{ agent: name }}`}
+          aria-label={
+            needsSignInOnly ? gt`Sign in to ${{ agent: name }}` : gt`Set up ${{ agent: name }}`
+          }
           disabled={!canSetUp}
           onClick={() => {
             onInteract?.();
             setup.start([instanceId]);
           }}
         >
-          <T>Set up</T>
+          {needsSignInOnly ? <T>Sign in</T> : <T>Set up</T>}
         </Button>
       );
     return <AgentRowLayout provider={provider} detail={detail} trailing={trailing} />;
@@ -735,6 +743,7 @@ function OpenAgentSetup({
           >
             <StepBody
               step={step}
+              expectsCode={steps[index + 1]?.kind === "pasteCode"}
               status={index < current ? "done" : index === current ? "current" : "todo"}
               environmentId={environmentId}
               provider={provider}
@@ -808,6 +817,7 @@ function StepActions({ children }: { readonly children: ReactNode }) {
 
 function StepBody({
   step,
+  expectsCode = false,
   status,
   environmentId,
   provider,
@@ -824,6 +834,7 @@ function StepBody({
   onOpenTerminal,
 }: {
   readonly step: AgentSetupStep;
+  readonly expectsCode?: boolean;
   readonly status: StepStatus;
   readonly environmentId: EnvironmentId;
   readonly provider: ServerProvider;
@@ -1111,7 +1122,9 @@ function StepBody({
           <StepText>
             {marks.opened
               ? gt`Finish signing in at ${{ host }}. This page updates when you are done.`
-              : gt`This opens ${{ host }} in a new tab. Sign in with your account, then come back here.`}
+              : expectsCode
+                ? gt`This opens ${{ host }} in a new tab. Sign in, copy the code it shows, then paste it below.`
+                : gt`This opens ${{ host }} in a new tab. Sign in with your account, then come back here.`}
           </StepText>
           <StepActions>
             {marks.opened ? (
@@ -1349,6 +1362,7 @@ function CodeForm({
       <Input
         size="sm"
         type="password"
+        autoFocus
         autoComplete="off"
         aria-label={placeholder}
         placeholder={placeholder}
