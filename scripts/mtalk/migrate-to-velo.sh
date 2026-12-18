@@ -109,6 +109,9 @@ esac
 [ -n "${HOME:-}" ] || fail "HOME is required to locate the launch agent plist."
 LEGACY_HOME="$HOME/.mtalk"
 CURRENT_HOME="$HOME/.velo"
+# A --move-home run keeps this in the data folder from just before the rename until the old path
+# links to the new one, so the next run finishes a run stopped in between.
+HOME_MOVE_MARKER=stage/velo-home-move
 if [ -z "$HOME_DIR" ]; then
   # The same rule the app uses: an install from before the rename keeps its data folder.
   HOME_DIR=$CURRENT_HOME
@@ -158,9 +161,14 @@ service_pid() {
   launchctl print "$SERVICE_PREFIX/$1" 2>/dev/null | sed -n 's/.*pid = \([0-9][0-9]*\).*/\1/p' | head -n 1 || true
 }
 service_loaded() { launchctl print "$SERVICE_PREFIX/$1" >/dev/null 2>&1; }
+# After --move-home the old path links to the data folder, and files written before still name it.
+legacy_home_links_here() {
+  [ -L "$LEGACY_HOME" ] && [ "$(cd "$LEGACY_HOME" 2>/dev/null && pwd -P)" = "$HOME_DIR" ]
+}
 plist_serves_home() {
   [ -f "$1" ] || return 1
-  grep -Fq "<string>$HOME_DIR</string>" "$1" 2>/dev/null || grep -Fq "<string>$HOME_DIR_AS_GIVEN</string>" "$1" 2>/dev/null
+  grep -Fq "<string>$HOME_DIR</string>" "$1" 2>/dev/null || grep -Fq "<string>$HOME_DIR_AS_GIVEN</string>" "$1" 2>/dev/null ||
+    { legacy_home_links_here && grep -Fq "<string>$LEGACY_HOME</string>" "$1" 2>/dev/null; }
 }
 if [ -n "${T3_BOOT_SERVICE_UNIT:-}" ] || [ -n "${T3_SERVICE_LAUNCHER_CONTEXT:-}" ] || [ -n "${MTALK_SERVICE_CONTEXT:-}" ]; then
   fail "Run the migration from Terminal.app, not from the app's background service."
@@ -424,13 +432,22 @@ home_owner_pid() {
   esac
   if kill -0 "$owner" 2>/dev/null; then printf '%s\n' "$owner"; fi
 }
+# A starting server takes this lock before it writes server-runtime.json, and holds it while it runs.
+# Probe it as the server does (isServerOwnershipHeld): the owner's exclusive lock turns a read-only
+# open away. A lock that cannot be read counts as held, so the folder is never moved under a server.
+home_owner_locked() {
+  owner_lock="$HOME_DIR/userdata/server-owner.sqlite"
+  [ -f "$owner_lock" ] || return 1
+  ! sqlite3 -readonly "$owner_lock" 'SELECT 1 FROM sqlite_master;' </dev/null >/dev/null 2>&1
+}
+home_in_use() { [ -n "$(home_owner_pid)" ] || home_owner_locked; }
 wait_for_quiet_home() {
   deadline=$(( $(date +%s) + QUIT_WAIT_SECONDS ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
-    [ -n "$(home_owner_pid)" ] || return 0
+    home_in_use || return 0
     sleep 1
   done
-  [ -z "$(home_owner_pid)" ]
+  ! home_in_use
 }
 # Piped from curl, the shell reads this script from stdin, so no child may read it too.
 run_version_check() { run_with_timeout 30 "$1" --version </dev/null >/dev/null 2>&1; }
@@ -504,6 +521,7 @@ undo_home_move() {
   HOME_DIR=$HOME_MOVED_FROM
   HOME_MOVED_FROM=
   set_home_paths
+  rm -f "$HOME_DIR/$HOME_MOVE_MARKER"
 }
 on_exit() {
   status=$?
@@ -543,6 +561,13 @@ trap on_exit EXIT
 trap 'exit 130' INT TERM HUP
 
 # --- 1. What is installed ---
+if [ -f "$CURRENT_HOME/$HOME_MOVE_MARKER" ]; then
+  if [ ! -e "$LEGACY_HOME" ] && [ ! -L "$LEGACY_HOME" ]; then
+    mtalk_log "Linking $LEGACY_HOME to $CURRENT_HOME, which an interrupted --move-home run left out."
+    ln -s "$(basename "$CURRENT_HOME")" "$LEGACY_HOME" || fail "Could not link $LEGACY_HOME to $CURRENT_HOME."
+  fi
+  rm -f "$CURRENT_HOME/$HOME_MOVE_MARKER"
+fi
 pointers_recognised || fail "A launcher in $HOME_DIR names an app this script does not manage. Refusing to migrate."
 VELO_ID=
 if [ -e "$VELO_APP" ]; then VELO_ID=$(bundle_id "$VELO_APP"); fi
@@ -634,7 +659,9 @@ quit_all_live || fail "Could not quit the app before switching."
 stop_service "$OLD_SERVICE_LABEL" || fail "Could not stop the old background service."
 stop_service "$NEW_SERVICE_LABEL" || fail "Could not stop the background service."
 if ! wait_for_quiet_home; then
-  fail "Another server (pid $(home_owner_pid)) is still using $HOME_DIR. Stop it, then re-run."
+  owner=$(home_owner_pid)
+  [ -z "$owner" ] || fail "Another server (pid $owner) is still using $HOME_DIR. Stop it, then re-run."
+  fail "Another server is still starting or using $HOME_DIR (server-owner.sqlite is locked). Stop it, then re-run."
 fi
 if [ "$DATABASE_UPGRADE" -eq 1 ]; then
   snapshot_database || fail "Could not copy the database before the upgrade."
@@ -655,17 +682,24 @@ fi
 POINTERS_CHANGED=1
 if [ "$WANT_HOME_MOVE" -eq 1 ]; then
   mtalk_log "Renaming $LEGACY_HOME to $CURRENT_HOME and leaving a link at the old path."
-  mv "$LEGACY_HOME" "$CURRENT_HOME" || fail "Could not rename the data folder."
+  : >"$LEGACY_HOME/$HOME_MOVE_MARKER" || fail "Could not prepare $LEGACY_HOME for the rename."
+  if ! mv "$LEGACY_HOME" "$CURRENT_HOME"; then
+    rm -f "$LEGACY_HOME/$HOME_MOVE_MARKER"
+    fail "Could not rename the data folder."
+  fi
   HOME_MOVED_FROM=$LEGACY_HOME
   HOME_DIR=$CURRENT_HOME
   set_home_paths
   # Worktrees, Git and scripts recorded the old path; the link keeps every one of them valid.
   ln -s "$(basename "$CURRENT_HOME")" "$LEGACY_HOME" || fail "Could not link $LEGACY_HOME to $CURRENT_HOME."
+  rm -f "$CURRENT_HOME/$HOME_MOVE_MARKER"
 fi
 if [ -f "$OLD_PLIST" ]; then
   # Velo's installer rewrites the launch agent it finds under its own label, so hand it the old
   # one there, already naming the folder it will serve.
-  sed -e "s#$OLD_SERVICE_LABEL#$NEW_SERVICE_LABEL#g" -e "s#<string>${HOME_MOVED_FROM:-$HOME_DIR}#<string>$HOME_DIR#g" "$OLD_PLIST" >"$NEW_PLIST" || fail "Could not write $NEW_PLIST."
+  PLIST_HOME=$HOME_DIR
+  if legacy_home_links_here; then PLIST_HOME=$LEGACY_HOME; fi
+  sed -e "s#$OLD_SERVICE_LABEL#$NEW_SERVICE_LABEL#g" -e "s#<string>$PLIST_HOME#<string>$HOME_DIR#g" "$OLD_PLIST" >"$NEW_PLIST" || fail "Could not write $NEW_PLIST."
   rm -f "$OLD_PLIST" || fail "Could not remove $OLD_PLIST."
 fi
 : >>"$ADOPT_LOG" 2>/dev/null || true

@@ -4,6 +4,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 import { expect, it } from "vite-plus/test";
 
 const scriptPath = NodePath.resolve(import.meta.dirname, "migrate-to-velo.sh");
@@ -238,6 +239,12 @@ if [ "$2" = "__adopt-app" ]; then
   printf '%s\\n' "$app" > "$home/bin/velo"
   plist="$HOME/Library/LaunchAgents/${NEW_LABEL}.plist"
   if [ -f "$plist" ]; then
+    # Like the real command, refuse a launch agent that serves another folder.
+    served=$(sed -n '/<key>T3CODE_HOME<\\/key>/{n;s#.*<string>\\(.*\\)</string>.*#\\1#p;}' "$plist")
+    if [ -n "$served" ] && [ "$served" != "$home" ]; then
+      printf '%s\n' "The service plist belongs to another home, not $home." >&2
+      exit 1
+    fi
     printf '<key>Label</key>\\n<string>${NEW_LABEL}</string>\\n<key>Adopted</key>\\n<string>%s</string>\\n' "$home" > "$plist"
   fi
   if [ "\${MTALK_TEST_ADOPT_FAIL:-0}" = 1 ]; then exit 1; fi
@@ -645,6 +652,27 @@ it("stops and restores when another server still owns the data folder", () => {
   }
 });
 
+it("refuses a server that owns server-owner.sqlite before runtime state is published", () => {
+  const fixture = makeFixture({ service: false });
+  let owner: NodeSqlite.DatabaseSync | undefined;
+  try {
+    makeApp(NodePath.join(fixture.apps, "mTalk.app"), "mTalk", OLD_ID, oldExecutable);
+    prepareRelease(fixture);
+    const ownerLock = NodePath.join(fixture.home, "userdata", "server-owner.sqlite");
+    owner = new NodeSqlite.DatabaseSync(ownerLock);
+    owner.exec("BEGIN EXCLUSIVE;");
+    const result = runMigration(fixture);
+    expect(result.code).not.toBe(0);
+    expect(result.output).toContain("server-owner.sqlite is locked");
+    expect(NodeFS.existsSync(NodePath.join(fixture.apps, "Velo.app"))).toBe(false);
+    expect(commands(fixture)).not.toContain("bootstrap");
+    expect(commands(fixture)).not.toContain("bootout");
+  } finally {
+    owner?.close();
+    cleanupFixture(fixture);
+  }
+});
+
 it("renames the data folder only with --move-home, and leaves a link at the old path", () => {
   const fixture = makeFixture();
   try {
@@ -687,6 +715,68 @@ it("moves the data folder back when a --move-home run fails before Velo starts",
     );
     expect(NodeFS.readdirSync(fixture.apps)).toEqual(["mTalk.app"]);
     expect(commands(fixture)).toContain(`bootstrap ${OLD_LABEL}`);
+  } finally {
+    cleanupFixture(fixture);
+  }
+});
+
+/** Stands in for a crash between renaming the data folder and linking the old path to it. */
+const crashBeforeLink = (fixture: Fixture) =>
+  writeExecutable(
+    NodePath.join(fixture.stubs, "ln"),
+    `#!/bin/sh
+case "$*" in *"/.mtalk") kill -KILL "$PPID"; exit 1 ;; esac
+exec /bin/ln "$@"
+`,
+  );
+
+it("finishes a --move-home run that stopped before linking the old path", () => {
+  const fixture = makeFixture();
+  try {
+    makeApp(NodePath.join(fixture.apps, "mTalk.app"), "mTalk", OLD_ID, oldExecutable);
+    prepareRelease(fixture);
+    const moved = NodePath.join(fixture.userHome, ".velo");
+    crashBeforeLink(fixture);
+    const interrupted = runMigration(fixture, {}, ["--move-home"]);
+    expect(interrupted.code).not.toBe(0);
+    expect(NodeFS.lstatSync(moved).isDirectory()).toBe(true);
+    expect(NodeFS.existsSync(fixture.home)).toBe(false);
+
+    NodeFS.rmSync(NodePath.join(fixture.stubs, "ln"));
+    const resumed = runMigration(fixture, {}, ["--move-home"]);
+    expect(resumed.code, resumed.output).toBe(0);
+    expect(NodeFS.realpathSync(fixture.home)).toBe(moved);
+    expect(NodeFS.existsSync(NodePath.join(moved, "stage", "velo-home-move"))).toBe(false);
+    // The launch agent still named the old path; Velo is handed the folder it serves now.
+    expect(
+      NodeFS.readFileSync(NodePath.join(fixture.agents, `${NEW_LABEL}.plist`), "utf8"),
+    ).toContain(`<key>Adopted</key>\n<string>${moved}</string>`);
+  } finally {
+    cleanupFixture(fixture);
+  }
+});
+
+it("restores the old path's link before reporting a Mac already migrated", () => {
+  const fixture = makeFixture();
+  try {
+    makeApp(NodePath.join(fixture.apps, "Velo.app"), "Velo", NEW_ID, veloExecutable);
+    setPointers(fixture, "Velo");
+    NodeFS.writeFileSync(NodePath.join(fixture.home, "bin", "velo"), `${fixture.apps}/Velo.app\n`);
+    NodeFS.writeFileSync(
+      NodePath.join(fixture.agents, `${NEW_LABEL}.plist`),
+      servicePlist(NEW_LABEL, fixture.home),
+    );
+    NodeFS.rmSync(NodePath.join(fixture.agents, `${OLD_LABEL}.plist`));
+    crashBeforeLink(fixture);
+    const interrupted = runMigration(fixture, {}, ["--move-home"]);
+    expect(interrupted.code).not.toBe(0);
+    expect(NodeFS.existsSync(fixture.home)).toBe(false);
+
+    NodeFS.rmSync(NodePath.join(fixture.stubs, "ln"));
+    const rerun = runMigration(fixture);
+    expect(rerun.code, rerun.output).toBe(0);
+    expect(rerun.output).toContain("already migrated");
+    expect(NodeFS.realpathSync(fixture.home)).toBe(NodePath.join(fixture.userHome, ".velo"));
   } finally {
     cleanupFixture(fixture);
   }
