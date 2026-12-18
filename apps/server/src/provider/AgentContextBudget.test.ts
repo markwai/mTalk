@@ -5,6 +5,7 @@ import { ProviderInstanceId } from "@t3tools/contracts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as SecretResolverCore from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import { currentMcpToolName } from "@t3tools/shared/legacyIdentity";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -364,12 +365,14 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
         mcpToolListJsonBytes: utf8Bytes(
           JSON.stringify(
             mcp.tools
-              // No agent in a thread is offered these, so they cost no agent any context.
-              .filter(({ annotations }) => {
+              // No agent in a thread is offered these, so they cost no agent any context. Nor is a
+              // tool's former name, which no client lists.
+              .filter(({ tool, annotations }) => {
                 const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
                 return (
                   enabledWhen !== McpInvocationContext.hiddenFromThreads &&
-                  enabledWhen !== McpInvocationContext.linkedCallersOnly
+                  enabledWhen !== McpInvocationContext.linkedCallersOnly &&
+                  currentMcpToolName(tool.name) === tool.name
                 );
               })
               .map(({ tool }) => ({

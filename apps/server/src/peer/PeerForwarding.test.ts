@@ -6,10 +6,12 @@ import {
   type AuthMcpClientAccess,
   EnvironmentId,
   EventId,
+  FleetListReposResult,
   managedPolicyDeniedMessage,
   MessageId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
+  OrchestratorMcpFailure,
   ProjectId,
   ProviderInstanceId,
   ProviderTurnId,
@@ -27,7 +29,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
-import { McpSchema, McpServer } from "effect/ai";
+import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
@@ -36,6 +38,7 @@ import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
+import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import { idleThreadProjection, liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -542,6 +545,7 @@ const makeLaptop = Effect.gen(function* () {
     McpHttpServer.layerOrchestratorToolkit,
     McpHttpServer.layerProjectRegistration,
     McpHttpServer.layerThreadToolkit,
+    McpHttpServer.layerMtalkFleetToolkit,
   ).pipe(
     Layer.provide(DocumentText.layer),
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
@@ -1018,6 +1022,40 @@ it.effect("refuses what a linked environment cannot take before anything leaves"
         expect(failureOf(relayed), name).toMatchObject({ code: "capability_denied" });
       }
       expect(yield* Ref.get(b.bearers)).toEqual([]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a renamed tool reaches a linked environment on a build from before the rename", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      // That build knows the tool only by its former name.
+      const OldTools = Toolkit.make(
+        Tool.make("mtalk_fleet_repos", {
+          success: FleetListReposResult,
+          failure: OrchestratorMcpFailure,
+          failureMode: "return",
+        }),
+      );
+      const answer = { defaultCloneRoot: "~/mTalk", repos: [] };
+      const old = yield* servePeer(
+        box,
+        McpHttpServer.toolkitRegistration(
+          OldTools,
+          // Current toolkits never declare a former name, so the types do not offer one.
+          McpToolAccess.toLayer(OldTools, {
+            mtalk_fleet_repos: McpToolAccess.reads(() => Effect.succeed(answer)),
+          } as never),
+        ),
+      );
+      const a = yield* makeLaptop;
+      yield* linkTo(a.links, old, "auto");
+
+      const result = yield* a.call("thread:laptop-full", "velo_fleet_repos", {
+        environmentId: box.environmentId,
+      });
+      expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
+      expect(result.structuredContent).toEqual(answer);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

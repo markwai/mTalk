@@ -34,6 +34,7 @@ import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
 import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/mtalk/fleetSettings";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+import { currentMcpToolName } from "@t3tools/shared/legacyIdentity";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -606,6 +607,18 @@ const PersistedServerSettings = Schema.Struct({
 // Parse first and decode second, so a managed policy can fill its defaults in between.
 const decodeSettingsFileJsonExit = Schema.decodeUnknownExit(fromLenientJson(Schema.Unknown));
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServerSettings);
+
+// An approval saved before the rename names the tool's former name; it reads as the current one.
+const withCurrentMcpToolNames = (settings: ServerSettings): ServerSettings =>
+  settings.codexMcpToolApprovals.some(({ tool }) => currentMcpToolName(tool) !== tool)
+    ? {
+        ...settings,
+        codexMcpToolApprovals: settings.codexMcpToolApprovals.map((approval) => ({
+          ...approval,
+          tool: currentMcpToolName(approval.tool),
+        })),
+      }
+    : settings;
 
 /**
  * The settings on disk with the managed policy laid over them, read without the service: no
@@ -1384,7 +1397,7 @@ const make = Effect.gen(function* () {
         yield* secretStore.remove(move.from).pipe(Effect.ignore);
       }
     }
-    return { settings: normalized, parseFailure };
+    return { settings: withCurrentMcpToolNames(normalized), parseFailure };
   });
 
   const settingsCache = yield* Cache.makeWith((_key: typeof cacheKey) => loadSettingsFromDisk, {

@@ -68,7 +68,18 @@ const docsTool = Tool.make("velo_docs_search", {
   parameters: MtalkDocsSearchInput,
   success: MtalkDocsSearchResult,
 }).annotate(Tool.Readonly, true);
-export const AppToolkit = Toolkit.make(readTool, schemaTool, updateTool, changesTool, docsTool);
+export const AppToolkit = Toolkit.make(
+  readTool,
+  schemaTool,
+  updateTool,
+  changesTool,
+  docsTool,
+  McpToolAccess.legacyAlias(readTool),
+  McpToolAccess.legacyAlias(schemaTool),
+  McpToolAccess.legacyAlias(updateTool),
+  McpToolAccess.legacyAlias(changesTool),
+  McpToolAccess.legacyAlias(docsTool),
+);
 const failure = (error: { readonly message: string }) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message: error.message });
 const service = Effect.serviceOption(MtalkConfigService).pipe(

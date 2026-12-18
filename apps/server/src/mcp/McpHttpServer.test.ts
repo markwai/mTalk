@@ -1803,6 +1803,12 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         failure: OrchestratorMcpFailure,
         failureMode: "return",
       });
+      const docsTool = Tool.make("velo_docs_search", {
+        description: "Searches the bundled guides.",
+        success: Schema.Struct({ ok: Schema.Boolean }),
+        failure: OrchestratorMcpFailure,
+        failureMode: "return",
+      });
       const OptionalToolkit = Toolkit.make(
         tool("delegate_task", "Delegates a task."),
         tool("preview_open", "Opens a browser preview."),
@@ -1810,6 +1816,8 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         oversizedTool,
         smallBudgetTool,
         disabledTool,
+        docsTool,
+        McpToolAccess.legacyAlias(docsTool),
       );
       const reads = McpToolAccess.reads(() => Effect.succeed({ ok: true }));
       const pngBytes = new Uint8Array([
@@ -1865,6 +1873,7 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
               oversized_budget_tool: reads,
               small_budget_tool: reads,
               disabled_secret: reads,
+              velo_docs_search: reads,
             }),
           ),
           McpHttpServer.layerDeviceToolkit,
@@ -1965,11 +1974,19 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         "preview_open",
         "schedule_task",
         "small_budget_tool",
+        "velo_docs_search",
       ]);
       // Unlisted tools stay callable.
       expect((yield* deferring.call("schedule_task", {})).result?.structuredContent).toEqual({
         ok: true,
       });
+      // A tool's former name still answers a peer on an older build, but no listing or search shows it.
+      expect((yield* other.call("mtalk_docs_search", {})).result?.structuredContent).toEqual({
+        ok: true,
+      });
+      expect(
+        (yield* proxying.call("tool_search", { query: "guides" })).result?.structuredContent,
+      ).toEqual({ tools: [expect.objectContaining({ name: "velo_docs_search" })] });
 
       // Dynamic deferred mode (Copilot): omits inputSchema and adds matches to tools/list.
       expect(
@@ -2074,6 +2091,7 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         "preview_open",
         "schedule_task",
         "small_budget_tool",
+        "velo_docs_search",
       ]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),

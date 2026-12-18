@@ -213,6 +213,27 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("reads legacy Codex MCP approval names without rewriting settings", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const legacy = {
+        projectId: ProjectId.make("legacy-project"),
+        instanceId: ProviderInstanceId.make("codex"),
+        server: "t3-code-direct",
+        tool: "mtalk_fleet_search",
+      } as const;
+      const raw = JSON.stringify({ codexMcpToolApprovals: [legacy] });
+      yield* fs.writeFileString(config.settingsPath, raw);
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      assert.equal(
+        (yield* service.getSettings).codexMcpToolApprovals[0]?.tool,
+        "velo_fleet_search",
+      );
+      assert.equal(yield* fs.readFileString(config.settingsPath), raw);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(
       Effect.gen(function* () {

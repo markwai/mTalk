@@ -32,6 +32,8 @@ import {
   callerLinkOrigin,
 } from "./linkOrigin.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
+import { type LEGACY_MCP_TOOL_NAMES, legacyMcpToolName } from "@t3tools/shared/legacyIdentity";
+import { displayLinkLabel } from "@t3tools/shared/productIdentity";
 import { resolveInteractionMode, resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import {
   assertBroadestAccess,
@@ -456,7 +458,7 @@ export const writesLinkedFullAccess = <P, A, E, R>(
         return Effect.fail(
           new OrchestratorMcpFailure({
             code: "capability_denied",
-            message: `Automatic repository setup requires a full-access link; ${scope.client.label} is linked with ${scope.client.access} access.`,
+            message: `Automatic repository setup requires a full-access link; ${displayLinkLabel(scope.client.label)} is linked with ${scope.client.access} access.`,
           }),
         );
       }
@@ -594,13 +596,50 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
   return handlers as Toolkit.HandlersFrom<Tools>;
 });
 
+type LegacyNames = typeof LEGACY_MCP_TOOL_NAMES;
+type LegacyToolName = LegacyNames[keyof LegacyNames];
+
+/**
+ * `tool` under the name it had before the rename, so a peer on an older build can still call it.
+ * `toLayer` gives it the tool's own declaration, and `McpHttpServer` never lists it.
+ */
+export const legacyAlias = <const T extends Tool.Any & { readonly name: keyof LegacyNames }>(
+  tool: T,
+): T extends Tool.Tool<string, infer Config, infer R, infer Mode>
+  ? Tool.Tool<LegacyNames[T["name"]], Config, R, Mode>
+  : never => {
+  const name = legacyMcpToolName(tool.name);
+  // Copied the way Effect's own Tool methods copy one: same prototype and fields, new name.
+  return Object.assign(Object.create(Object.getPrototypeOf(tool)), tool, {
+    name,
+    id: `effect/ai/Tool/${name}`,
+  });
+};
+
+/** Each tool's declaration, and the same again for the tool's `legacyAlias` in the toolkit. */
+const withLegacyAliases = <Tools extends Record<string, Tool.Any>>(
+  toolkit: Toolkit.Toolkit<Tools>,
+  declarations: Handlers<Omit<Tools, LegacyToolName>>,
+): Handlers<Tools> => {
+  const all: Record<string, unknown> = { ...declarations };
+  for (const [name, declaration] of Object.entries(declarations)) {
+    const legacy = legacyMcpToolName(name);
+    if (legacy !== name && toolkit.tools[legacy] !== undefined) all[legacy] = declaration;
+  }
+  return all as Handlers<Tools>;
+};
+
 export const toLayer = <Tools extends Record<string, Tool.Any>, EX = never, RX = never>(
   toolkit: Toolkit.Toolkit<Tools>,
-  build: Handlers<Tools> | Effect.Effect<Handlers<Tools>, EX, RX>,
+  build:
+    | Handlers<Omit<Tools, LegacyToolName>>
+    | Effect.Effect<Handlers<Omit<Tools, LegacyToolName>>, EX, RX>,
 ): HandlersLayer<Tools, EX, Exclude<RX, Scope.Scope>> => {
   // Checked as soon as they are given, so a forged declaration fails here.
-  const withDeclarations = (declarations: Handlers<Tools>) =>
-    routed(toolkit, declarations, checkedHandlers(declarations));
+  const withDeclarations = (given: Handlers<Omit<Tools, LegacyToolName>>) => {
+    const declarations = withLegacyAliases(toolkit, given);
+    return routed(toolkit, declarations, checkedHandlers(declarations));
+  };
   return handlersLayer(
     toolkit.toLayer(
       Effect.isEffect(build) ? Effect.flatMap(build, withDeclarations) : withDeclarations(build),

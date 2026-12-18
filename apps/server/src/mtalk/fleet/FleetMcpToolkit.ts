@@ -142,6 +142,9 @@ export const FleetToolkit = Toolkit.make(
   FleetEnsureRepoTool,
   HandoffPreviewCloneTool,
   HandoffEnsureRepoTool,
+  McpToolAccess.legacyAlias(FleetSearchTool),
+  McpToolAccess.legacyAlias(FleetReposTool),
+  McpToolAccess.legacyAlias(FleetEnsureRepoTool),
 );
 
 export const handlersLayer = McpToolAccess.toLayer(FleetToolkit, {

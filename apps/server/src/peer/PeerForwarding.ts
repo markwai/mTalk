@@ -11,6 +11,7 @@ import {
   type PeerLinkError,
   RuntimeMode,
 } from "@t3tools/contracts";
+import { legacyMcpToolName } from "@t3tools/shared/legacyIdentity";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -275,7 +276,15 @@ const make = Effect.gen(function* () {
     const forwardTool = (
       args: unknown,
     ): Effect.Effect<Tool.Success<typeof tool>, OrchestratorMcpFailure> =>
-      forward(scope, tool.name, tool.parametersSchema, tool.successSchema, environmentId, args);
+      // A renamed tool goes out under its former name, which peers on every build answer to.
+      forward(
+        scope,
+        legacyMcpToolName(tool.name),
+        tool.parametersSchema,
+        tool.successSchema,
+        environmentId,
+        args,
+      );
     const newest = newestPage(tool.name, params);
     const forwarded: Effect.Effect<
       Tool.Success<typeof tool>,
