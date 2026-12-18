@@ -1086,7 +1086,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
   ),
   Layer.provide(Layer.mergeAll(PreviewBrowser.layer, UsageGathering.layer)),
-  // mTalk Fleet cross-machine search index, peer feed sync, repo catalog, remote tunnel/profile sync, updater, and guarded app config.
+  // Velo Fleet cross-machine search index, peer feed sync, repo catalog, remote tunnel/profile sync, updater, and guarded app config.
   Layer.provide(
     MtalkAppConfig.layer.pipe(
       Layer.provide(MtalkAppBackend.layer),

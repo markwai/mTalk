@@ -3,7 +3,11 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-/** The product-facing brand map. Keep identifiers and upstream-owned names out of this map. */
+/**
+ * The product-facing brand map. Keep identifiers and upstream-owned names out of this map. Names
+ * an install from before the rename still uses live in LEGACY_IDENTITY_FILES, which the map skips;
+ * any other "mTalk" is display copy, so protect a pattern only when it is a real identifier.
+ */
 export const BRAND_MAP = {
   productName: "Velo",
   upstreamDisplaySpellings: ["T3 Code", "T3-Code"],
@@ -21,33 +25,12 @@ export const BRAND_MAP = {
     /T3Code[A-Za-z0-9_-]*\b/gi,
     // Antigravity's MCP server identifier is an upstream protocol name, not product copy.
     /\bt3-code\b/g,
-    /\/Applications\/mTalk\.app\b/g,
-    /\bmTalk-darwin-(?:[A-Za-z0-9_.-]+|\$\{[^}]+\})/g,
-    /\bmTalk\.app\b/g,
-    // Linux desktop identity remains stable so existing .desktop entries, URL handlers, and portal grants survive the rename.
-    /com\.markwai\.mTalk\b/g,
-    // These names are compatibility keys and legacy profile locations, not display copy.
-    /mTalk \(Alpha\)/g,
-    /mTalk \(Dev\)/g,
-    /["']mTalk["']/g,
+    // The GitHub repository keeps its name, so release, raw-file and issue URLs stay valid.
+    /\bmarkwai\/mTalk\b/g,
     /\bT3 Code install\b/g,
     /\bfork of \[T3 Code\]/g,
     /\bsource code of T3 Code\b/g,
     /\bT3 Code(?:'s)? trademarks?\b/g,
-    /Written by mTalk:/g,
-    /mTalk Local Desktop \(service attach\)/g,
-    /Could not attach to the mTalk service(?:; the data folder is free, starting the app backend)?/g,
-    /mTalk background service is unavailable/g,
-    /Could not connect to the mTalk background service\./g,
-    /mTalk (?:Desktop|Web)/g,
-    /mTalk (?:Mobile|Fleet(?: (?:Feed|Peer))?)/g,
-    /mTalk\+(?:Desktop|Web|Mobile|Fleet(?:\+(?:Feed|Peer))?)/g,
-    /(?:LEGACY_LINK_CLIENT_NAME_PREFIX\s*=\s*["'])mTalk · /g,
-    /(?:LINK_CLIENT_NAME_PREFIX\s*=\s*["'])mTalk · /g,
-    // Peer session labels remain on the wire for mixed-version revocation.
-    /mTalk · /g,
-    /Written by mTalk/g,
-    /mTalk \\\([^)]*\)/g,
     // These upstream fixtures exercise protocol input or historical user data, rather than copy.
     /T3 Code vs Gemini Token Volume/g,
     /hints:\s*\["\s*T3\s+Code\s*"/g,
@@ -56,11 +39,7 @@ export const BRAND_MAP = {
     /term: "T3 Code", aliases: \[\]/g,
     /Open T3 Code and VSCode\./g,
     /mTalk builds recorded 150's index as 134, then 148, before upstream claimed each id\./g,
-    /~\/mTalk\b/g,
-    /mTalk Scratch/g,
     /upstream T3 Code/g,
-    /mTalk only uses/g,
-    /(?:github\.com\/|markwai\/)mTalk\b/g,
   ],
 } as const;
 
@@ -69,10 +48,19 @@ export const BRAND_MAP = {
 // display-copy renames. Protected patterns keep compatibility fixtures and real identifiers stable.
 const BRAND_PATH_RE =
   /^(?:apps|packages)\/(?!docs\/)[^/]+\/(?!ios\/(?:Pods|build)(?:\/|$)|\.generated(?:\/|$)).+|^docs\/user\/.+/;
-const SOURCE_FILE_RE = /\.(?:json|md|ts|tsx|js|jsx|mjs|cjs|html|css|sh|webmanifest)$/;
+// Native sources and bundle resources carry display copy too: permission prompts, error text,
+// installer artwork and store metadata.
+const SOURCE_FILE_RE =
+  /\.(?:json|md|ts|tsx|mts|js|jsx|mjs|cjs|html|css|sh|webmanifest|swift|kt|podspec|xml|svg|plist|strings)$/;
+
+/** The only brand-surface files that may spell the product's former name. */
+export const LEGACY_IDENTITY_FILES: ReadonlySet<string> = new Set([
+  "packages/shared/src/legacyIdentity.ts",
+]);
 
 export function isBrandPath(relativePath: string): boolean {
   return (
+    !LEGACY_IDENTITY_FILES.has(relativePath) &&
     BRAND_PATH_RE.test(relativePath) &&
     SOURCE_FILE_RE.test(relativePath) &&
     !/(?:\/fixtures\/|\/benchmarks\/|\/testkit\/|\.testkit\.ts$|\/UPSTREAM\.md$|acp-mock-agent\.ts$)/.test(

@@ -64,7 +64,7 @@ import { closeUseInAnotherApp } from "./useInAnotherAppDialogStore";
 export function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
   const { environment, label } = useAccessEnvironment(requested);
   const gt = useGT();
-  const title = `${gt`Use Velo in another app (MCP)`} · ${label ?? "mTalk"}`;
+  const title = `${gt`Use Velo in another app (MCP)`} · ${label ?? "Velo"}`;
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : closeUseInAnotherApp())}>
       <WizardPopup>

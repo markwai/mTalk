@@ -1,3 +1,5 @@
+import { HOME_ENV } from "@t3tools/shared/productIdentity";
+import { LEGACY_HOME_ENV } from "@t3tools/shared/legacyIdentity";
 import { OtlpHeadersFromString, OtlpProtocol } from "@t3tools/shared/observability";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -37,7 +39,12 @@ export const DesktopConfig = Config.all({
   appDataDirectory: trimmedString("APPDATA"),
   xdgConfigHome: trimmedString("XDG_CONFIG_HOME"),
   xdgDataHome: trimmedString("XDG_DATA_HOME"),
-  t3Home: trimmedString("MTALK_HOME").pipe(Config.orElse(() => trimmedString("T3CODE_HOME"))),
+  // An unset variable reads as none rather than failing, so the two names are combined by hand:
+  // the current one wins, and a shell profile from before the rename still works.
+  t3Home: Config.all([trimmedString(HOME_ENV), trimmedString(LEGACY_HOME_ENV)]).pipe(
+    Config.map(([current, legacy]) => Option.orElse(current, () => legacy)),
+    Config.orElse(() => trimmedString("T3CODE_HOME")),
+  ),
   devServerUrl: Config.URL("VITE_DEV_SERVER_URL").pipe(Config.option),
   appUserModelIdOverride: trimmedString("T3CODE_DESKTOP_APP_USER_MODEL_ID"),
   devRemoteT3ServerEntryPath: trimmedString("T3CODE_DEV_REMOTE_T3_SERVER_ENTRY_PATH"),

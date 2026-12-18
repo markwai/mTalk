@@ -1,3 +1,4 @@
+import { MAC_BUNDLE_ID } from "@t3tools/shared/productIdentity";
 import type {
   DesktopAppBranding,
   DesktopAppStageLabel,
@@ -235,7 +236,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
     branding,
     displayName,
     appUserModelId: Option.getOrElse(config.appUserModelIdOverride, () =>
-      isDevelopment ? "com.markwai.mtalk.dev" : "com.markwai.mtalk",
+      isDevelopment ? `${MAC_BUNDLE_ID}.dev` : MAC_BUNDLE_ID,
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
     linuxApplicationsDir,

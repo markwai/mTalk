@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Scratch folders an older build made are found before any are created.
+import * as NodeFS from "node:fs";
 import {
   CommandId,
   GitCommandError,
@@ -6,6 +8,11 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  LEGACY_LINUX_DATA_DIRNAME,
+  LEGACY_MAC_SCRATCH_DIRNAME,
+  LEGACY_SCRATCH_DIRNAME,
+} from "@t3tools/shared/legacyIdentity";
 import { foldLatinDiacritics, newProjectFolderName } from "@t3tools/shared/path";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -50,7 +57,7 @@ export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailab
     const reasons = this.tried.map((candidate) => `• ${candidate.path}: ${candidate.reason}`);
     const advice =
       this.repositoryRoot !== undefined
-        ? "Move that repository's .git out of the way, or point MTALK_HOME (on Linux, XDG_DATA_HOME) outside it and restart Velo."
+        ? "Move that repository's .git out of the way, or point VELO_HOME (on Linux, XDG_DATA_HOME) outside it and restart Velo."
         : "Check that Velo can create these folders.";
     return [
       "Threads without a project are off on this machine. Velo tried:",
@@ -98,6 +105,31 @@ const fnv1a = (text: string) => {
 export const scratchRootName = (baseDir: string, path: Path.Path) =>
   `scratch-${fnv1a(path.resolve(baseDir))}`;
 
+/**
+ * A folder Velo keeps outside its home. One an older build made under the former name stays in
+ * use, because the threads without a project that live in it point at that path.
+ */
+const namedFolder = (
+  parent: string,
+  names: { readonly current: string; readonly legacy: string },
+  path: Path.Path,
+  exists: ((target: string) => boolean) | undefined,
+) =>
+  exists?.(path.join(parent, names.legacy)) === true &&
+  exists(path.join(parent, names.current)) !== true
+    ? path.join(parent, names.legacy)
+    : path.join(parent, names.current);
+
+const DATA_FOLDER = { current: "velo", legacy: LEGACY_LINUX_DATA_DIRNAME };
+const MAC_DATA_FOLDER = { current: "Velo Scratch", legacy: LEGACY_MAC_SCRATCH_DIRNAME };
+const SYSTEM_FOLDER = { current: "Velo", legacy: LEGACY_SCRATCH_DIRNAME };
+
+const systemScratchFolder = (
+  darwinUserDir: string,
+  path: Path.Path,
+  exists?: (target: string) => boolean,
+) => namedFolder(darwinUserDir, SYSTEM_FOLDER, path, exists);
+
 export const scratchRootCandidates = (
   input: {
     readonly baseDir: string;
@@ -105,25 +137,28 @@ export const scratchRootCandidates = (
     readonly platform: NodeJS.Platform;
     readonly env: NodeJS.ProcessEnv;
     readonly darwinUserDir?: string;
+    readonly exists?: (target: string) => boolean;
   },
   path: Path.Path,
 ): ReadonlyArray<string> => {
   const roots = [scratchFolderRoot(input.baseDir, path)];
   const suffix = scratchRootName(input.baseDir, path);
   const xdg = input.env.XDG_DATA_HOME;
+  const named = (parent: string, names: typeof DATA_FOLDER) =>
+    namedFolder(parent, names, path, input.exists);
   const dataDir =
     input.platform === "linux" && xdg && path.isAbsolute(xdg)
-      ? path.join(xdg, "mtalk")
+      ? named(xdg, DATA_FOLDER)
       : input.platform === "darwin"
-        ? path.join(input.home, "Library", "Application Support", "mTalk Scratch")
+        ? named(path.join(input.home, "Library", "Application Support"), MAC_DATA_FOLDER)
         : input.platform === "linux"
-          ? path.join(input.home, ".local", "share", "mtalk")
+          ? named(path.join(input.home, ".local", "share"), DATA_FOLDER)
           : input.platform === "win32" && input.env.LOCALAPPDATA
-            ? path.join(input.env.LOCALAPPDATA, "mTalk")
+            ? named(input.env.LOCALAPPDATA, SYSTEM_FOLDER)
             : undefined;
   if (dataDir !== undefined) roots.push(path.resolve(dataDir, suffix));
   if (input.platform === "darwin" && input.darwinUserDir) {
-    roots.push(path.resolve(input.darwinUserDir, "mTalk", suffix));
+    roots.push(path.resolve(systemScratchFolder(input.darwinUserDir, path, input.exists), suffix));
   }
   return [...new Set(roots)];
 };
@@ -354,7 +389,9 @@ const make = Effect.gen(function* () {
     // Without an answer, a No project already in the system folder still counts, so it can't move.
     const name = scratchRootName(config.baseDir, path);
     const persisted = persistedRoots.find(
-      (root) => path.basename(root) === name && path.basename(path.dirname(root)) === "mTalk",
+      (root) =>
+        path.basename(root) === name &&
+        [SYSTEM_FOLDER.current, SYSTEM_FOLDER.legacy].includes(path.basename(path.dirname(root))),
     );
     const darwinUserDir =
       lookedUp ??
@@ -369,10 +406,13 @@ const make = Effect.gen(function* () {
           platform,
           env,
           ...(darwinUserDir ? { darwinUserDir } : {}),
+          exists: NodeFS.existsSync,
         },
         path,
       ),
-      systemScratchRoot: darwinUserDir ? path.resolve(darwinUserDir, "mTalk", name) : undefined,
+      systemScratchRoot: darwinUserDir
+        ? path.resolve(systemScratchFolder(darwinUserDir, path, NodeFS.existsSync), name)
+        : undefined,
     };
   });
   const rootChanges = yield* PubSub.unbounded<string>();

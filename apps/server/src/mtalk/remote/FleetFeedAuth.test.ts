@@ -84,7 +84,7 @@ const authProbeRoutes = Layer.mergeAll(
     Effect.gen(function* () {
       const auth = yield* EnvironmentAuth.EnvironmentAuth;
       const session = yield* auth.issueMcpClientSession({
-        label: "mTalk · Search Host",
+        label: "Velo · Search Host",
         access: "read-only",
         peerLink: true,
         client: { deviceType: "desktop" },

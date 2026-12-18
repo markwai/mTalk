@@ -46,7 +46,7 @@ export function suggestMachineSlug(hostname: string): string {
     .trim()
     .toLowerCase()
     .replace(/\.local$/i, "")
-    .replace(/^mtalk-/i, "")
+    .replace(/^(?:velo|mtalk)-/i, "")
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 32)
@@ -55,8 +55,9 @@ export function suggestMachineSlug(hostname: string): string {
 }
 
 /**
- * Builds a single-level subdomain (`mtalk-<slug>.<domain>`) so Cloudflare's
+ * Builds a single-level subdomain (`velo-<slug>.<domain>`) so Cloudflare's
  * free Universal SSL certificate covers it automatically without Advanced Cert Manager.
+ * A tunnel provisioned before the rename keeps the hostname saved with it.
  */
 export function buildSingleLevelTunnelHostname(domain: string, slug: string): string {
   const cleanDomain = domain
@@ -71,13 +72,13 @@ export function buildSingleLevelTunnelHostname(domain: string, slug: string): st
   const cleanSlug = slug
     .trim()
     .toLowerCase()
-    .replace(/^mtalk-/, "")
+    .replace(/^(?:velo|mtalk)-/, "")
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "");
   if (!cleanSlug) {
     throw new Error("Machine slug must contain at least one letter or number.");
   }
-  const label = `mtalk-${cleanSlug}`.slice(0, 63).replace(/-+$/, "");
+  const label = `velo-${cleanSlug}`.slice(0, 63).replace(/-+$/, "");
   return `${label}.${cleanDomain}`;
 }
 
@@ -89,7 +90,7 @@ export function normalizeTunnelHostname(rawHostname: string): string {
     .replace(/\/.*$/, "")
     .replace(/^\.+|\.+$/g, "");
   if (!normalized || !normalized.includes(".") || /\s/.test(normalized)) {
-    throw new Error("Tunnel hostname must be a valid domain name (e.g. mtalk-mac.example.com).");
+    throw new Error("Tunnel hostname must be a valid domain name (e.g. velo-mac.example.com).");
   }
   return normalized;
 }

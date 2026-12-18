@@ -98,14 +98,14 @@ describe("Pods sorting and attention rules", () => {
     });
     // Previously finished at 12:20, now running a follow-up turn.
     const mtalkPrevDone = makeThread("mtalk-1", {
-      group: { id: "g-mtalk", name: "mTalk" },
+      group: { id: "g-mtalk", name: "Velo" },
       latestRun: completedRun("2026-12-17T12:20:00.000Z"),
       lastVisitedAt: "2026-12-17T12:21:00.000Z",
     });
     sortPodsActiveThreads({ threads: [duoRead, mtalkPrevDone], sortOrder: "recent_done" });
 
     const mtalkNowWorking = makeThread("mtalk-1", {
-      group: { id: "g-mtalk", name: "mTalk" },
+      group: { id: "g-mtalk", name: "Velo" },
       runtime: workingRuntime("2026-12-17T12:30:00.000Z"),
       latestRun: null,
       updatedAt: "2026-12-17T12:30:00.000Z",

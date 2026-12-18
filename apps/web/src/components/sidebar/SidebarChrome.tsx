@@ -177,7 +177,7 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
           onBackdrop ? "text-white/90" : "text-foreground",
         )}
       >
-        {"mTalk"}
+        {"Velo"}
       </span>
     </span>
   );

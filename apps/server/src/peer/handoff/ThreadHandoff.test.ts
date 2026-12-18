@@ -3217,7 +3217,7 @@ it.live(
           previewCloneDestination: () =>
             Effect.succeed({
               destinationPath: boxRepo,
-              displayPath: "~/mTalk/demo",
+              displayPath: "~/Velo/demo",
             }),
           ensureRepo: (input) =>
             Effect.gen(function* () {
@@ -3294,7 +3294,7 @@ it.live(
         // Authorized client sees autoClone preview and starts non-blockingly.
         const opts = yield* a.handoff.optionsWithContext(threadId, { canAutoClone: true });
         expect(opts.options[0]?.autoClone).toMatchObject({
-          displayPath: "~/mTalk/demo",
+          displayPath: "~/Velo/demo",
           remoteUrl: httpsRemote,
         });
         const started = yield* a.handoff.start(
@@ -3374,7 +3374,7 @@ it.live(
           previewCloneDestination: () =>
             Effect.succeed({
               destinationPath: boxRepo,
-              displayPath: "~/mTalk/joining",
+              displayPath: "~/Velo/joining",
             }),
           ensureRepo: (input) =>
             Effect.gen(function* () {
@@ -3420,7 +3420,7 @@ it.live(
         expect(opts.options[0]?.projectId).toBeNull();
         expect(opts.options[0]?.autoClone).toMatchObject({
           repository: "acme/joining",
-          displayPath: "~/mTalk/joining",
+          displayPath: "~/Velo/joining",
         });
 
         const started = yield* a.handoff.start(
@@ -3464,7 +3464,7 @@ it.live(
           previewCloneDestination: () =>
             Effect.succeed({
               destinationPath: boxRepo,
-              displayPath: "~/mTalk/cancel-retry",
+              displayPath: "~/Velo/cancel-retry",
             }),
           ensureRepo: (input) =>
             Effect.gen(function* () {

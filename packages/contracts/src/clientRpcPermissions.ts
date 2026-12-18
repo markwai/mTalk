@@ -132,7 +132,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkUsageTest]: AuthProvidersManageScope,
   [WS_METHODS.mtalkUsageDetect]: AuthProvidersManageScope,
   [WS_METHODS.mtalkUsageAddDetected]: AuthProvidersManageScope,
-  // mTalk Fleet mutations (config, repo catalog, auto-clone).
+  // Velo Fleet mutations (config, repo catalog, auto-clone).
   [WS_METHODS.mtalkConfigUpdate]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkConfigConfirm]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkConfigRevert]: AuthSettingsWriteScope,

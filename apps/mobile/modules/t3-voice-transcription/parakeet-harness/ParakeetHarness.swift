@@ -69,7 +69,7 @@ struct ParakeetHarness {
         at: repo.appendingPathComponent("\(bundle).mlmodelc"), withIntermediateDirectories: true)
     }
     try Data("{\"0\":\"a\"}".utf8).write(to: repo.appendingPathComponent("parakeet_vocab.json"))
-    fileManager.createFile(atPath: repo.appendingPathComponent(".mtalk-ready").path, contents: nil)
+    fileManager.createFile(atPath: repo.appendingPathComponent(".velo-ready").path, contents: nil)
     let reopened = ParakeetEngine(policy: .neuralEngine, modelsDirectory: damagedRoot)
     check(reopened.snapshot.status == .ready, "a complete-looking cache should read as ready")
     await expect(.damaged) { try await reopened.prepare() }
@@ -87,7 +87,7 @@ struct ParakeetHarness {
     let vocabulary = Dictionary(uniqueKeysWithValues: (0..<8192).map { ("\($0)", "t\($0)") })
     try JSONSerialization.data(withJSONObject: vocabulary)
       .write(to: unloadableRepo.appendingPathComponent("parakeet_vocab.json"))
-    let marker = unloadableRepo.appendingPathComponent(".mtalk-ready")
+    let marker = unloadableRepo.appendingPathComponent(".velo-ready")
     fileManager.createFile(atPath: marker.path, contents: nil)
     let unloadable = ParakeetEngine(policy: .neuralEngine, modelsDirectory: unloadableRoot)
     check(unloadable.snapshot.status == .ready, "an unloadable cache should read as ready")

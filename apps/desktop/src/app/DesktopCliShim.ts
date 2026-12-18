@@ -3,7 +3,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Random from "effect/Random";
-import { CLI_SHIM_MARKER, renderPosixCliShim } from "@t3tools/shared/cliShim";
+import { CLI_SHIM_MARKER, isOwnCliShim, renderPosixCliShim } from "@t3tools/shared/cliShim";
+import { LEGACY_CLI_NAME, LEGACY_LAUNCHD_LABEL } from "@t3tools/shared/legacyIdentity";
+import { CLI_NAME, LAUNCHD_LABEL } from "@t3tools/shared/productIdentity";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
@@ -97,13 +99,15 @@ export const renderCliShim = (input: {
       return [
         ...header,
         `_ov_use=1`,
-        `_ov_plist="$HOME/Library/LaunchAgents/com.markwai.mtalk.service.plist"`,
-        `if [ -f "$_ov_plist" ]; then`,
-        `  _ov_home_real="$(cd "$T3CODE_HOME" 2>/dev/null && pwd -P || printf '%s' "$T3CODE_HOME")"`,
+        `_ov_home_real="$(cd "$T3CODE_HOME" 2>/dev/null && pwd -P || printf '%s' "$T3CODE_HOME")"`,
+        // A launch agent left under the former label still owns its home until it is re-registered.
+        `for _ov_label in ${LAUNCHD_LABEL} ${LEGACY_LAUNCHD_LABEL}; do`,
+        `  _ov_plist="$HOME/Library/LaunchAgents/$_ov_label.plist"`,
+        `  [ -f "$_ov_plist" ] || continue`,
         `  if grep -Fq "<string>$T3CODE_HOME</string>" "$_ov_plist" 2>/dev/null || grep -Fq "<string>$_ov_home_real</string>" "$_ov_plist" 2>/dev/null; then`,
         `    _ov_use=0`,
         `  fi`,
-        `fi`,
+        `done`,
         `if [ "$_ov_use" = "1" ]; then`,
         `  for _ov_arg in "$@"; do`,
         `    case "$_ov_arg" in`,
@@ -213,12 +217,17 @@ export const renderCliShim = (input: {
   ].join("\n");
 };
 
-export const launcherPath = (environment: DesktopEnvironment.DesktopEnvironment["Service"]) =>
-  environment.path.join(
-    environment.baseDir,
-    "bin",
-    environment.platform === "win32" ? "mtalk.cmd" : "mtalk",
-  );
+const launcherNamed =
+  (name: string) => (environment: DesktopEnvironment.DesktopEnvironment["Service"]) =>
+    environment.path.join(
+      environment.baseDir,
+      "bin",
+      environment.platform === "win32" ? `${name}.cmd` : name,
+    );
+
+export const launcherPath = launcherNamed(CLI_NAME);
+/** The command's former name. It is refreshed where an older build left it, never created. */
+export const legacyLauncherPath = launcherNamed(LEGACY_CLI_NAME);
 
 export const install = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
@@ -252,21 +261,39 @@ export const install = Effect.gen(function* () {
           ...(directOverlay ? { overlay: directOverlay } : {}),
         }),
       });
-  const content = renderCliShim({ target, shimPath, t3Home: environment.baseDir });
+  const write = Effect.fn("desktop.cliShim.write")(function* (
+    shimPath: string,
+    existing: Option.Option<string>,
+  ) {
+    const content = renderCliShim({ target, shimPath, t3Home: environment.baseDir });
+    if (Option.getOrUndefined(existing) === content) return;
+    yield* fs.makeDirectory(path.dirname(shimPath), { recursive: true });
+    // Unique per call: backend startup and the first-launch command install can race here.
+    const staging = `${shimPath}.${process.pid}.${yield* Random.nextIntBetween(0, 0xffffff)}.tmp`;
+    yield* fs.writeFileString(staging, content, { mode: 0o755 });
+    yield* fs.rename(staging, shimPath);
+    yield* logInfo("installed t3 launcher", { shimPath });
+  });
 
   return yield* Effect.gen(function* () {
     const existing = yield* fs.readFileString(shimPath).pipe(Effect.option);
-    if (Option.isSome(existing) && !existing.value.includes(MARKER)) {
+    if (Option.isSome(existing) && !isOwnCliShim(existing.value)) {
       yield* logWarning("leaving a t3 launcher the app did not write", { shimPath });
       return Option.none<string>();
     }
-    if (Option.getOrUndefined(existing) !== content) {
-      yield* fs.makeDirectory(path.dirname(shimPath), { recursive: true });
-      // Unique per call: backend startup and the first-launch command install can race here.
-      const staging = `${shimPath}.${process.pid}.${yield* Random.nextIntBetween(0, 0xffffff)}.tmp`;
-      yield* fs.writeFileString(staging, content, { mode: 0o755 });
-      yield* fs.rename(staging, shimPath);
-      yield* logInfo("installed t3 launcher", { shimPath });
+    yield* write(shimPath, existing);
+    // Scripts and links made before the rename still call the old name, so keep it pointing here.
+    const legacyPath = legacyLauncherPath(environment);
+    const legacy = yield* fs.readFileString(legacyPath).pipe(Effect.option);
+    if (Option.isSome(legacy) && isOwnCliShim(legacy.value)) {
+      yield* write(legacyPath, legacy).pipe(
+        Effect.catchCause((cause) =>
+          logWarning("could not refresh the former launcher", {
+            legacyPath,
+            cause: Cause.pretty(cause),
+          }),
+        ),
+      );
     }
     return Option.some(shimPath);
   }).pipe(

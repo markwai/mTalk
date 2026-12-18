@@ -1,3 +1,4 @@
+import { LEGACY_CLONE_ROOT } from "@t3tools/shared/legacyIdentity";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Local git clone test fixture.
 import * as NodeChildProcess from "node:child_process";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Local git clone test fixture.
@@ -71,7 +72,7 @@ const timestamp = (n: number) =>
   DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(2026, 11, 1, 0, 0, n)));
 
 it("keeps the legacy clone root when it already exists", () => {
-  expect(resolveDefaultCloneRoot(true)).toBe("~/mTalk");
+  expect(resolveDefaultCloneRoot(true)).toBe(LEGACY_CLONE_ROOT);
   expect(resolveDefaultCloneRoot(false)).toBe("~/Velo");
 });
 const thread = (id: number, updatedAt = timestamp(id)): FleetFeedThread => ({
@@ -1292,18 +1293,18 @@ describe("Velo FleetIndexDb & Mirror Sync", () => {
           ('local', 'This Mac', 1, 1, '2026-12-07T00:00:00.000Z', NULL, '2026-12-07T00:00:00.000Z'),
           ('peer', 'Other Mac', 1, 0, '2026-12-07T00:00:00.000Z', NULL, '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_repos VALUES
-          ('pingdotgg/t3code', 'https://github.com/pingdotgg/t3code.git', 'mTalk', 'main', NULL, NULL, 0, '2026-12-07T00:00:00.000Z'),
+          ('pingdotgg/t3code', 'https://github.com/pingdotgg/t3code.git', 'Velo', 'main', NULL, NULL, 0, '2026-12-07T00:00:00.000Z'),
           ('acme/manual', 'https://github.com/acme/manual.git', 'Manual', 'main', 'custom-dir', NULL, 0, '2026-12-07T00:00:00.000Z'),
           ('example/name-only-saved', NULL, 'Name Only', NULL, NULL, NULL, 0, '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_repo_presence VALUES
           ('pingdotgg/t3code', 'local', 'proj-mtalk', '/Users/dev/Velo', '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_threads VALUES
-          ('local', 'thread-1', 'proj-mtalk', 'mTalk', 'pingdotgg/t3code', 'Fork work', 'main', 0, 0, '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
+          ('local', 'thread-1', 'proj-mtalk', 'Velo', 'pingdotgg/t3code', 'Fork work', 'main', 0, 0, '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_items VALUES
           ('local', 'item-1', 'thread-1', 'assistant', 'unique fork reconcile payload', '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_items_fts (rowid, title, text, project_title, repository, machine_label, environment_id, thread_id, item_id, source) VALUES
-          (1, 'Fork work', 'Fork work main', 'mTalk', 'pingdotgg/t3code', 'This Mac', 'local', 'thread-1', 'title:thread-1', 'title'),
-          (2, 'Fork work', 'unique fork reconcile payload', 'mTalk', 'pingdotgg/t3code', 'This Mac', 'local', 'thread-1', 'item-1', 'assistant');
+          (1, 'Fork work', 'Fork work main', 'Velo', 'pingdotgg/t3code', 'This Mac', 'local', 'thread-1', 'title:thread-1', 'title'),
+          (2, 'Fork work', 'unique fork reconcile payload', 'Velo', 'pingdotgg/t3code', 'This Mac', 'local', 'thread-1', 'item-1', 'assistant');
         INSERT INTO fleet_fts_map VALUES
           ('local', 'title:thread-1', 1),
           ('local', 'item-1', 2);
@@ -1336,7 +1337,7 @@ describe("Velo FleetIndexDb & Mirror Sync", () => {
             {
               repository: "markwai/mtalk",
               remoteUrl: "https://github.com/markwai/mtalk.git",
-              title: "mTalk",
+              title: "Velo",
               defaultBranch: "main",
               dir: null,
               path: null,
@@ -2984,7 +2985,7 @@ it.effect(
 );
 
 it.effect(
-  "defaults clone root to ~/Velo when ~/mTalk is absent, honors ghqCloneLayout, and restores a single archived usable checkout",
+  "defaults clone root to ~/Velo when the legacy root is absent, honors ghqCloneLayout, and restores a single archived usable checkout",
   () =>
     withServices(
       Effect.gen(function* () {
@@ -3042,7 +3043,7 @@ it.effect(
           deletedAt: null,
         };
 
-        // Default clone root is ~/Velo when the legacy ~/mTalk root is absent, and honors ghqCloneLayout.
+        // Default clone root is ~/Velo when the legacy root is absent, and honors ghqCloneLayout.
         yield* Effect.gen(function* () {
           const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false });
           expect((yield* fleet.status()).config.defaultCloneRoot).toBe("~/Velo");

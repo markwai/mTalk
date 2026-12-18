@@ -722,7 +722,7 @@ describe("a held pick as the machines answer it", () => {
       repository: "acme/app",
       remoteUrl: "https://github.com/acme/app.git",
       destinationPath: "/Users/me/Velo/app",
-      displayPath: "~/mTalk/app",
+      displayPath: "~/Velo/app",
       title: "app",
     };
     const rows = machinePickRows({

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 
-import * as NodeOS from "node:os";
+import { LEGACY_HOME_DIRNAME, LEGACY_HOME_ENV } from "@t3tools/shared/legacyIdentity";
+import { HOME_DIRNAME, HOME_ENV } from "@t3tools/shared/productIdentity";
+import { defaultProductHome } from "@t3tools/shared/productHome";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -74,9 +76,10 @@ function backendLoopbackHost(host: string | undefined): string {
   return normalized === "::1" || normalized === "::" ? "[::1]" : "127.0.0.1";
 }
 
-export const DEFAULT_T3_HOME = Effect.map(Effect.service(Path.Path), (path) =>
-  path.join(NodeOS.homedir(), ".mtalk"),
-);
+/** Folders in the user's home that hold a live install: ours, ours before the rename, and upstream's. */
+const LIVE_HOME_DIRNAMES = [HOME_DIRNAME, LEGACY_HOME_DIRNAME, ".t3"];
+
+export const DEFAULT_T3_HOME = Effect.sync(() => defaultProductHome());
 
 const MODE_ARGS = {
   dev: [
@@ -362,12 +365,12 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   };
 
   const path = yield* Path.Path;
-  // The server stores an explicit home's state in <home>/userdata, which for ~/.mtalk is Velo's
-  // live install and for ~/.t3 the separate upstream install. Guard the folder the server writes,
-  // not the name given: a home or its userdata can be another spelling of, or a link to, a live one.
-  // Left implicit, dev state goes to ~/.mtalk/dev.
+  // The server stores an explicit home's state in <home>/userdata, which for ~/.velo (or the
+  // ~/.mtalk an older install keeps) is Velo's live install and for ~/.t3 the separate upstream
+  // install. Guard the folder the server writes, not the name given: a home or its userdata can be
+  // another spelling of, or a link to, a live one. Left implicit, dev state goes to <home>/dev.
   const userHome = yield* HostProcess.HomeDirectory;
-  const liveHomeMatches = yield* Effect.forEach([".mtalk", ".t3"], (dir) => {
+  const liveHomeMatches = yield* Effect.forEach(LIVE_HOME_DIRNAMES, (dir) => {
     const liveHome = path.join(userHome, dir);
     return Effect.all([
       isSameDirectory(resolvedBaseDir, liveHome),
@@ -380,18 +383,18 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   } else {
     if (configuredBaseDir !== undefined) {
       yield* Effect.logWarning(
-        `Ignoring home ${configuredBaseDir}: it is a live install. Dev state goes to ~/.mtalk/dev.`,
+        `Ignoring home ${configuredBaseDir}: it is a live install. Dev state goes to ${path.join(defaultProductHome(userHome), "dev")}.`,
       );
     }
     delete output.T3CODE_HOME;
   }
-  // The server reads MTALK_HOME before T3CODE_HOME, so an inherited one never passes through.
-  if (baseEnv.MTALK_HOME !== undefined) {
-    yield* Effect.logWarning(
-      "Ignoring MTALK_HOME: dev servers choose their home with T3CODE_HOME.",
-    );
+  // The server reads these before T3CODE_HOME, so an inherited one never passes through.
+  for (const name of [HOME_ENV, LEGACY_HOME_ENV]) {
+    if (baseEnv[name] !== undefined) {
+      yield* Effect.logWarning(`Ignoring ${name}: dev servers choose their home with T3CODE_HOME.`);
+    }
+    delete output[name];
   }
-  delete output.MTALK_HOME;
 
   // Managed T3 service shells and desktop overlay backends leak launcher/overlay variables that
   // would make dev servers fail version checks or block on trial commit signals.
@@ -731,8 +734,7 @@ const prepareFirstStart = Effect.fn("dev-runner.prepareFirstStart")(function* (i
       }
     }
     const source = path.join(
-      yield* HostProcess.HomeDirectory,
-      ".mtalk",
+      defaultProductHome(yield* HostProcess.HomeDirectory),
       "userdata",
       "statev2.sqlite",
     );
@@ -867,7 +869,7 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
 
   const hostEnvironment = yield* HostProcess.Environment;
   // A dev server started inside a worktree defaults to that worktree's own
-  // (gitignored) `.mtalk` — see @t3tools/shared/devHome for why this must
+  // (gitignored) `.velo` — see @t3tools/shared/devHome for why this must
   // outrank an ambient T3CODE_HOME. `--home-dir` still wins.
   const worktreeHome = yield* resolveWorktreeT3Home(yield* HostProcess.WorkingDirectory);
   // Trim before choosing: `--home-dir ""` is not a selection, and treating it
@@ -1072,7 +1074,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   t3Home: Flag.String("home-dir").pipe(
     Flag.withDescription(
-      "Explicit Velo data directory; runtime state is stored under userdata (equivalent to T3CODE_HOME). Inside a git worktree this defaults to that worktree's own .mtalk so dev state stays off the shared home.",
+      "Explicit Velo data directory; runtime state is stored under userdata (equivalent to T3CODE_HOME). Inside a git worktree this defaults to that worktree's own .velo so dev state stays off the shared home.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),
@@ -1127,7 +1129,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   seed: Flag.Boolean("seed").pipe(
     Flag.withDescription(
-      "Seed an empty worktree database from ~/.mtalk on first start (read-only, via migrate-dev-db) if the source is at most 500 MiB. On by default; --no-seed or T3CODE_DEV_SEED=0 skips it.",
+      "Seed an empty worktree database from the live Velo data folder on first start (read-only, via migrate-dev-db) if the source is at most 500 MiB. On by default; --no-seed or T3CODE_DEV_SEED=0 skips it.",
     ),
     Flag.withFallbackConfig(optionalBooleanConfig("T3CODE_DEV_SEED")),
   ),

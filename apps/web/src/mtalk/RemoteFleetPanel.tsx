@@ -98,11 +98,11 @@ function previewTunnelHostname(domain: string, slug: string): string | null {
   const cleanSlug = slug
     .trim()
     .toLowerCase()
-    .replace(/^mtalk-/, "")
+    .replace(/^(?:velo|mtalk)-/, "")
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "");
   if (!cleanDomain || !cleanDomain.includes(".") || !cleanSlug) return null;
-  return `mtalk-${cleanSlug}.${cleanDomain}`;
+  return `velo-${cleanSlug}.${cleanDomain}`;
 }
 
 function failCommand(cause: unknown): never {
@@ -554,7 +554,7 @@ export function RemoteFleetPanel() {
         input: {
           targetBaseUrl: ep.url,
           expectedEnvironmentId: env.environmentId,
-          clientLabel: gt`mTalk Desktop`,
+          clientLabel: gt`Velo Desktop`,
           purpose: "client",
         },
       });
@@ -749,7 +749,7 @@ export function RemoteFleetPanel() {
                           <Input
                             value={githubAppSlug}
                             onChange={(e) => setGithubAppSlug(e.target.value)}
-                            placeholder="mtalk-fleet"
+                            placeholder="velo-fleet"
                             size="sm"
                           />
                         </div>
@@ -836,7 +836,7 @@ export function RemoteFleetPanel() {
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
                   >
-                    <T>Create private mtalk-config repo</T>
+                    <T>Create private velo-config repo</T>
                     <ExternalLinkIcon className="size-3" />
                   </a>
                   {profile.githubAppSlug ? (
@@ -1080,7 +1080,7 @@ export function RemoteFleetPanel() {
                         <Input
                           value={manualHostname}
                           onChange={(e) => setManualHostname(e.target.value)}
-                          placeholder="mtalk-mac.example.com"
+                          placeholder="velo-mac.example.com"
                           size="sm"
                         />
                       </div>

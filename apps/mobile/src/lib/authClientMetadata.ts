@@ -9,7 +9,7 @@ export function authClientMetadata(): AuthClientPresentationMetadata {
 
   return {
     // oxlint-disable-next-line t3code/no-untranslated-copy -- product name
-    label: "mTalk Mobile",
+    label: "Velo Mobile",
     deviceType:
       Device.deviceType === Device.DeviceType.TABLET
         ? "tablet"

@@ -189,7 +189,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
   });
 
   describe("runDevRunnerWithInput", () => {
-    it.effect("expands a home-relative mTalk home the way the server does", () =>
+    it.effect("expands a home-relative Velo home the way the server does", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
         const homeFor = (t3Home: string) =>
@@ -217,7 +217,10 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         assert.equal(yield* homeFor("~someone/t3-dev"), path.resolve("~someone/t3-dev"));
         assert.equal(yield* homeFor("relative/t3-dev"), path.resolve("relative/t3-dev"));
         assert.equal(yield* homeFor("/tmp/t3-dev"), path.resolve("/tmp/t3-dev"));
-        // An explicit ~/.mtalk would put state in the live userdata; leaving it implicit selects ~/.mtalk/dev.
+        // An explicit live home would put state in the live userdata; leaving it implicit selects
+        // its dev folder. Both names are live: an install from before the rename keeps the old one.
+        assert.equal(yield* homeFor("~/.velo"), undefined);
+        assert.equal(yield* homeFor("/home/dev/.velo/"), undefined);
         assert.equal(yield* homeFor("~/.mtalk"), undefined);
         assert.equal(yield* homeFor("/home/dev/.mtalk/"), undefined);
         // ~/.t3 belongs to the separate T3 Code install.
@@ -227,10 +230,10 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         assert.equal(yield* homeFor("~/.mtalk/"), undefined);
         if ((yield* HostProcess.Platform) !== "linux")
           assert.equal(yield* homeFor("~/.T3"), undefined);
-        // The server reads MTALK_HOME before T3CODE_HOME, so an inherited one would win.
+        // The server reads VELO_HOME and MTALK_HOME before T3CODE_HOME, so an inherited one would win.
         const env = yield* createDevRunnerEnv({
           mode: "dev",
-          baseEnv: { MTALK_HOME: "/home/dev/.mtalk" },
+          baseEnv: { VELO_HOME: "/home/dev/.velo", MTALK_HOME: "/home/dev/.mtalk" },
           serverOffset: 0,
           webOffset: 0,
           t3Home: "~/t3-dev",
@@ -241,6 +244,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           port: undefined,
           devUrl: undefined,
         }).pipe(Effect.provideService(HostProcess.HomeDirectory, "/home/dev"));
+        assert.equal(env.VELO_HOME, undefined);
         assert.equal(env.MTALK_HOME, undefined);
       }),
     );
@@ -380,7 +384,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       );
     });
 
-    describe("mTalk home precedence", () => {
+    describe("Velo home precedence", () => {
       const makeWorktree = Effect.acquireRelease(
         Effect.sync(() => {
           const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-devrunner-"));
@@ -416,7 +420,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             Effect.provide(Layer.mergeAll(emptyConfigLayer, netServiceLayer, spawnerLayer)),
             Effect.provideService(HostProcess.Platform, "linux"),
             Effect.provideService(HostProcess.WorkingDirectory, input.cwd),
-            // No ~/.mtalk here, so these runs never seed from this machine's install.
+            // No live home here, so these runs never seed from this machine's install.
             Effect.provideService(HostProcess.HomeDirectory, NodePath.join(input.cwd, "home")),
             Effect.provideService(
               HostProcess.Environment,
@@ -427,7 +431,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           return captured?.T3CODE_HOME;
         });
 
-      it.effect("prefers the worktree .mtalk over an ambient T3CODE_HOME", () =>
+      it.effect("prefers the worktree .velo over an ambient T3CODE_HOME", () =>
         Effect.gen(function* () {
           const path = yield* Path.Path;
           const root = yield* makeWorktree;
@@ -436,15 +440,16 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             cwd: root,
             ambientHome: path.join(root, "ambient-home"),
           });
-          assert.equal(home, path.join(path.resolve(root), ".mtalk"));
+          assert.equal(home, path.join(path.resolve(root), ".velo"));
         }).pipe(Effect.scoped),
       );
 
-      it.effect("seeds a worktree database from ~/.mtalk only when it has none", () =>
+      it.effect("seeds a worktree database from the live home only when it has none", () =>
         Effect.gen(function* () {
           const path = yield* Path.Path;
           const root = yield* makeWorktree;
           const home = path.join(root, "home");
+          // The live home of an install from before the rename, which is still the one in use.
           NodeFS.mkdirSync(path.join(home, ".mtalk", "userdata"), { recursive: true });
           NodeFS.writeFileSync(path.join(home, ".mtalk", "userdata", "statev2.sqlite"), "");
 
@@ -476,11 +481,11 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
 
           assert.deepStrictEqual(yield* spawnedArgs(false), []);
           const [seedArgs] = yield* spawnedArgs(undefined);
-          assert.includeMembers([...(seedArgs ?? [])], ["--base-dir", path.join(root, ".mtalk")]);
+          assert.includeMembers([...(seedArgs ?? [])], ["--base-dir", path.join(root, ".velo")]);
 
           // Either database means the worktree already has data.
           for (const name of ["state.sqlite", "statev2.sqlite"]) {
-            const file = path.join(root, ".mtalk", "userdata", name);
+            const file = path.join(root, ".velo", "userdata", name);
             NodeFS.mkdirSync(path.dirname(file), { recursive: true });
             NodeFS.writeFileSync(file, "");
             assert.deepStrictEqual(yield* spawnedArgs(undefined), []);

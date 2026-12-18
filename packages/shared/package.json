@@ -7,6 +7,22 @@
       "types": "./src/cliShim.ts",
       "import": "./src/cliShim.ts"
     },
+    "./brandMark": {
+      "types": "./src/brandMark.ts",
+      "import": "./src/brandMark.ts"
+    },
+    "./legacyIdentity": {
+      "types": "./src/legacyIdentity.ts",
+      "import": "./src/legacyIdentity.ts"
+    },
+    "./productIdentity": {
+      "types": "./src/productIdentity.ts",
+      "import": "./src/productIdentity.ts"
+    },
+    "./productHome": {
+      "types": "./src/productHome.ts",
+      "import": "./src/productHome.ts"
+    },
     "./directoryEntries": "./src/directoryEntries.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./formatBytes": {

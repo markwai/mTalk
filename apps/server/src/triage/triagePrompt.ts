@@ -27,7 +27,7 @@ the server process is currently running, and the exact paths for state, logs, an
 the database.
 
 Its triage CLI version (called "Installed version" in older context files) is only
-the version of the \`mtalk\` CLI that ran \`mtalk triage\`. The user may
+the version of the \`velo\` CLI that ran \`velo triage\`. The user may
 run the desktop app, the background service, or a standalone CLI build. The server process line
 gives the local server's version when the server recorded one.
 
@@ -68,7 +68,7 @@ Diagnosis grounded in source beats guessing.
 First establish the shape of the install, because the same symptom points at
 different code depending on it:
 
-- How is Velo running on this machine: \`mtalk serve\` in a terminal, the
+- How is Velo running on this machine: \`velo serve\` in a terminal, the
   background service, or the desktop app?
 - Which surface is the user connecting from: the website (localhost), the
   desktop app against a local server, the desktop app against a remote server,
@@ -165,7 +165,7 @@ user's environment and evidence instead of filing a new issue. A confirmed
 duplicate with fresh evidence is more useful than a second thread.
 `;
 
-/** Where the session started: the `mtalk triage` CLI, or "Triage an issue" in a client. */
+/** Where the session started: the `velo triage` CLI, or "Triage an issue" in a client. */
 export type TriageEntry =
   | { readonly kind: "cli"; readonly cliVersion: string; readonly launchedAs: string }
   | { readonly kind: "app"; readonly client: string };
@@ -186,7 +186,7 @@ export const buildTriageSeedPrompt = (input: {
   readonly contextFilePath: string;
   readonly entry: TriageEntry;
 }) => `A Velo user is having a problem with their install and started this \
-session ${input.entry.kind === "cli" ? "with `mtalk triage`" : "from the Velo app"}.
+session ${input.entry.kind === "cli" ? "with `velo triage`" : "from the Velo app"}.
 
 Machine facts (versions, OS, paths, server liveness) are in the triage context file:
 
@@ -240,8 +240,8 @@ export interface TriageContextInput {
 const entryLines = (entry: TriageEntry) =>
   entry.kind === "cli"
     ? {
-        generatedBy: "`mtalk triage`",
-        before: `- Triage CLI version: ${entry.cliVersion} (the \`mtalk\` that ran this command; the bug may have happened on another build)`,
+        generatedBy: "`velo triage`",
+        before: `- Triage CLI version: ${entry.cliVersion} (the \`velo\` that ran this command; the bug may have happened on another build)`,
         after: `- CLI launched as: ${entry.launchedAs}`,
       }
     : {

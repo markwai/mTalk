@@ -88,7 +88,7 @@ export const protectedResourceMetadata = (
   authorization_servers: [urls.issuer],
   scopes_supported: MCP_OAUTH_SCOPES,
   bearer_methods_supported: ["header"],
-  resource_name: "mTalk",
+  resource_name: "Velo",
 });
 
 export const authorizationServerMetadata = (
@@ -362,7 +362,7 @@ const make = Effect.gen(function* () {
         return yield* new AuthMcpRegistrationError({
           error: "invalid_client_metadata",
           error_description:
-            'Linked environments is off on that machine. Turn on "Fleet links on this Mac" in its Settings → Environments, or without a desktop, set "linkedEnvironmentsEnabled": true in userdata/settings.json in its Velo home (~/.mtalk by default).',
+            'Linked environments is off on that machine. Turn on "Fleet links on this Mac" in its Settings → Environments, or without a desktop, set "linkedEnvironmentsEnabled": true in userdata/settings.json in its Velo home (~/.velo by default).',
         });
       }
       const clientId = yield* signClientId(name, redirectUris, peerLink);

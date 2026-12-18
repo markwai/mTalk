@@ -39,7 +39,12 @@ import { useAppForeground } from "../lib/appState";
 const STORAGE_KEY_TOKENS = "mtalk.github.tokens.v1";
 const STORAGE_KEY_PROFILE = "mtalk.github.profile.v1";
 const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
-const DEFAULT_GITHUB_CLIENT_ID = (process.env.EXPO_PUBLIC_MTALK_GITHUB_CLIENT_ID ?? "").trim();
+// Expo inlines each EXPO_PUBLIC_ read at build time, so both names are spelled out.
+const DEFAULT_GITHUB_CLIENT_ID = (
+  process.env.EXPO_PUBLIC_VELO_GITHUB_CLIENT_ID ??
+  process.env.EXPO_PUBLIC_MTALK_GITHUB_CLIENT_ID ??
+  ""
+).trim();
 
 // SecureStore calls already in progress must finish before a sign-out deletes both keys.
 let signInGeneration = 0;
@@ -452,7 +457,7 @@ export function GitHubFleetSection(props: {
             {
               targetBaseUrl: endpoint.url,
               githubAccessToken: fresh.accessToken,
-              clientLabel: gt`mTalk Mobile`,
+              clientLabel: gt`Velo Mobile`,
               // The address may since belong to another device; never send it the GitHub token.
               expectedEnvironmentId: env.environmentId,
             },

@@ -414,7 +414,7 @@ public final class T3NativeControlsModule: Module {
         promise.reject(NSError(
           domain: "T3NativePhotos",
           code: 1,
-          userInfo: [NSLocalizedDescriptionKey: "Allow mTalk to add photos in Settings."]
+          userInfo: [NSLocalizedDescriptionKey: "Allow Velo to add photos in Settings."]
         ))
         return
       }

@@ -133,10 +133,10 @@ describe("ssh tunnel scripts", () => {
     );
   });
 
-  it.each([undefined, "https://mirror.example/mtalk///"])(
+  it.each([undefined, "https://mirror.example/velo///"])(
     "downloads a runtime only from an explicitly configured mirror (%s)",
     (releaseBaseUrl) => {
-      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-ssh-runner-"));
+      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "velo-ssh-runner-"));
       try {
         const bin = NodePath.join(root, "bin");
         const home = NodePath.join(root, "home");
@@ -145,7 +145,7 @@ describe("ssh tunnel scripts", () => {
         NodeFS.mkdirSync(home);
         const payload = NodePath.join(root, "payload");
         NodeFS.mkdirSync(payload);
-        NodeFS.writeFileSync(NodePath.join(payload, "t3"), '#!/bin/sh\necho "mirror mtalk $*"\n', {
+        NodeFS.writeFileSync(NodePath.join(payload, "t3"), '#!/bin/sh\necho "mirror velo $*"\n', {
           mode: 0o755,
         });
         const packed = NodeChildProcess.spawnSync("tar", [
@@ -185,19 +185,19 @@ describe("ssh tunnel scripts", () => {
         });
         if (releaseBaseUrl?.trim()) {
           assert.equal(result.status, 0, result.stderr);
-          assert.equal(result.stdout, "mirror mtalk serve\n");
+          assert.equal(result.stdout, "mirror velo serve\n");
           assert.equal(
             NodeFS.readFileSync(NodePath.join(home, "downloads"), "utf8"),
-            `https://mirror.example/mtalk/v${ARCHIVE.archiveVersion}/SHA256SUMS\nhttps://mirror.example/mtalk/v${ARCHIVE.archiveVersion}/${archive}\n`,
+            `https://mirror.example/velo/v${ARCHIVE.archiveVersion}/SHA256SUMS\nhttps://mirror.example/velo/v${ARCHIVE.archiveVersion}/${archive}\n`,
           );
         } else {
           assert.notEqual(result.status, 0);
           assert.include(
             result.stderr,
-            "Install mtalk on that host from https://github.com/markwai/mTalk",
+            "Install velo on that host from https://github.com/markwai/mTalk",
           );
           assert.isFalse(NodeFS.existsSync(NodePath.join(home, "downloads")));
-          assert.isFalse(NodeFS.existsSync(NodePath.join(home, ".mtalk")));
+          assert.isFalse(NodeFS.existsSync(NodePath.join(home, ".velo")));
         }
       } finally {
         NodeFS.rmSync(root, { recursive: true, force: true });
@@ -258,8 +258,8 @@ describe("ssh tunnel scripts", () => {
         );
         if (installed !== null) {
           NodeFS.writeFileSync(
-            NodePath.join(bin, "mtalk"),
-            `#!/bin/sh\ncase "$1" in --version) echo "mtalk v${installed}" ;; *) echo "host mtalk $*" ;; esac\n`,
+            NodePath.join(bin, "velo"),
+            `#!/bin/sh\ncase "$1" in --version) echo "velo v${installed}" ;; *) echo "host velo $*" ;; esac\n`,
             { mode: 0o755 },
           );
         }
@@ -271,12 +271,12 @@ describe("ssh tunnel scripts", () => {
         });
         if (installed !== null) {
           assert.equal(result.status, 0);
-          assert.equal(result.stdout, "host mtalk serve\n");
+          assert.equal(result.stdout, "host velo serve\n");
         } else {
           assert.notEqual(result.status, 0);
           assert.include(
             result.stderr,
-            "Install mtalk on that host from https://github.com/markwai/mTalk",
+            "Install velo on that host from https://github.com/markwai/mTalk",
           );
         }
         assert.notInclude(result.stderr, "unexpected t3 invocation");
@@ -1216,7 +1216,7 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
         holderPort,
         sshAsLocalShell,
         staleId: staleId === "an unrelated process" ? holder.pid : tid,
-        stateDir: `${home}/.mtalk/ssh-launch/${yield* remoteStateKey(target)}`,
+        stateDir: `${home}/.velo/ssh-launch/${yield* remoteStateKey(target)}`,
       };
     });
 
@@ -1317,7 +1317,7 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
             launcherId,
           ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, sshAsLocalShell));
         const runtimePid = fs
-          .readFileString(`${home}/.mtalk/userdata/server-runtime.json`)
+          .readFileString(`${home}/.velo/userdata/server-runtime.json`)
           .pipe(Effect.map((runtime) => Number(JSON.parse(runtime).pid)));
 
         assert.equal((yield* launch("a".repeat(32))).remoteServerKind, "managed");
@@ -1504,13 +1504,13 @@ const canBind = (port) =>
       const fs = yield* FileSystem.FileSystem;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-archive-launch-" });
       const home = `${root}/home`;
-      const stateDir = `${home}/.mtalk/ssh-launch/test-state`;
+      const stateDir = `${home}/.velo/ssh-launch/test-state`;
       const fakeT3 = `${root}/fake-t3.cjs`;
       yield* fs.makeDirectory(stateDir, { recursive: true });
       yield* fs.writeFileString(`${stateDir}/port`, `${yield* freeLoopbackPort}\n`);
       yield* fs.writeFileString(fakeT3, FAKE_T3);
       for (const version of versions) {
-        const runtimeDir = `${home}/.mtalk/runtime/versions/${version}`;
+        const runtimeDir = `${home}/.velo/runtime/versions/${version}`;
         yield* fs.makeDirectory(runtimeDir, { recursive: true });
         // The runner gets only HOME, so `node` would resolve on sh's default PATH, which may not have it.
         yield* fs.writeFileString(
@@ -1524,7 +1524,7 @@ const canBind = (port) =>
         .readFileString(`${stateDir}/pid`)
         .pipe(Effect.map((pid) => Number(pid.trim())));
       const readServerVersion = fs
-        .readFileString(`${home}/.mtalk/userdata/server-runtime.json`)
+        .readFileString(`${home}/.velo/userdata/server-runtime.json`)
         .pipe(Effect.map((raw) => (JSON.parse(raw) as { serverVersion: string }).serverVersion));
       // Launched servers outlive the script, so stop each PID it recorded.
       const launchedPids = new Set<number>();
@@ -1783,7 +1783,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("remote stop sc
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stop-zombie-" });
       const home = `${root}/home`;
       const target = { alias: "devbox", hostname: "devbox", username: null, port: null } as const;
-      const stateDir = `${home}/.mtalk/ssh-launch/${yield* remoteStateKey(target)}`;
+      const stateDir = `${home}/.velo/ssh-launch/${yield* remoteStateKey(target)}`;
       yield* fs.makeDirectory(stateDir, { recursive: true });
       // The shell starts the server, then becomes a sleep that never waits for it.
       const parent = yield* realSpawner.spawn(

@@ -1,3 +1,4 @@
+import { DEFAULT_CLONE_ROOT } from "@t3tools/client-runtime/operations/projects";
 import { useAtomValue } from "@effect/atom-react";
 import { simulatorControls } from "@t3tools/client-runtime/state/device";
 import { deviceEnvironment } from "../../state/device";
@@ -196,9 +197,9 @@ function planServerSettingsWrites(
   ];
 }
 
-function normalizeInheritedCloneRoot(rawBaseDirectory: string): string {
+function normalizeInheritedCloneRoot(rawBaseDirectory: string, serverDefault: string): string {
   const raw = rawBaseDirectory.trim();
-  if (raw.length === 0) return "~/mTalk";
+  if (raw.length === 0) return serverDefault;
   if (
     raw.startsWith("~") ||
     raw.startsWith("/") ||
@@ -632,6 +633,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       environmentId={reference.environment.environmentId}
                       inheritedRoot={normalizeInheritedCloneRoot(
                         reference.settings.addProjectBaseDirectory,
+                        reference.environment.serverConfig.defaultCloneRoot ?? DEFAULT_CLONE_ROOT,
                       )}
                       disabled={disabled}
                     />

@@ -1,4 +1,8 @@
+import { LEGACY_URL_SCHEME } from "@t3tools/shared/legacyIdentity";
+import { URL_SCHEME } from "@t3tools/shared/productIdentity";
 import type { NavigationState, PartialState } from "@react-navigation/native";
+
+const SCHEME_ONLY_URL = new RegExp(`^(?:${URL_SCHEME}|${LEGACY_URL_SCHEME})(-dev|-preview)?:/*$`);
 
 /**
  * The Expo dev client launches the app via
@@ -12,7 +16,7 @@ export function shouldHandleAppLink(url: string, cloudConfigured: boolean): bool
   return (
     !route.includes("://expo-development-client") &&
     !route.includes("://expo-sharing") &&
-    !/^mtalk(-dev|-preview)?:\/*$/.test(url) &&
+    !SCHEME_ONLY_URL.test(url) &&
     (cloudConfigured || !CLOUD_ONLY_LINK_PATH.test(route))
   );
 }

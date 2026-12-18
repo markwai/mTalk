@@ -72,7 +72,7 @@ const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceS
         }
         const feedPayload = yield* encodeResponse({
           environmentId,
-          label: `mTalk Fleet Feed (${verified.ownerLogin})`,
+          label: `Velo Fleet Feed (${verified.ownerLogin})`,
           pairingCode: feed.value.token,
           expiresAt: feed.value.expiresAt,
         }).pipe(Effect.option);
@@ -92,14 +92,14 @@ const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceS
               .issuePairingCredential({
                 purpose: "peer-link",
                 access: parsed.value.access ?? "full-access",
-                label: parsed.value.clientLabel ?? `mTalk Fleet Peer (${verified.ownerLogin})`,
+                label: parsed.value.clientLabel ?? `Velo Fleet Peer (${verified.ownerLogin})`,
               })
               .pipe(Effect.option)
           : yield* environmentAuth
               .createPairingLink({
                 scopes: AuthStandardClientScopes,
                 ttl: Duration.minutes(2),
-                label: parsed.value.clientLabel ?? `mTalk Fleet (${verified.ownerLogin})`,
+                label: parsed.value.clientLabel ?? `Velo Fleet (${verified.ownerLogin})`,
               })
               .pipe(Effect.option);
 
@@ -114,7 +114,7 @@ const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceS
 
       const payload = yield* encodeResponse({
         environmentId,
-        label: issued.value.label ?? "mTalk",
+        label: issued.value.label ?? "Velo",
         pairingCode: issued.value.credential,
         expiresAt:
           typeof issued.value.expiresAt === "string"

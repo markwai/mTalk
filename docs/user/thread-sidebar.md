@@ -10,11 +10,11 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 
 ### Start without a project
 
-Threads don't require a project. Pick **No project** (or press `mod+alt+n` on web/desktop) to start a scratch thread on any connected machine. Each thread gets its own folder, normally in `~/.mtalk/scratch/<date>-<slug>-<id>`.
+Threads don't require a project. Pick **No project** (or press `mod+alt+n` on web/desktop) to start a scratch thread on any connected machine. Each thread gets its own folder, normally in `~/.velo/scratch/<date>-<slug>-<id>`.
 
 - Deleting a scratch thread leaves its folder on disk.
 - Git branch, worktree, and diff controls are hidden.
-- If a machine's Velo home is inside a Git repository, Velo uses a separate folder outside it. On Linux with the whole home tracked, set `XDG_DATA_HOME` (or `MTALK_HOME`) to a folder outside the repository.
+- If a machine's Velo home is inside a Git repository, Velo uses a separate folder outside it. On Linux with the whole home tracked, set `XDG_DATA_HOME` (or `VELO_HOME`) to a folder outside the repository.
 - On the phone, every connected machine stays in the picker. If none of its scratch folders can be used, choosing it explains why and how to fix it.
 - Choose **Turn into project** from the thread menu to promote the folder into a real project in place, then **Initialize Git** if needed.
 

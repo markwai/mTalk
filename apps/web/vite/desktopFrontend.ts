@@ -1,8 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Vite's Connect middleware and its signing key run outside the Effect runtime.
+import { defaultProductHome } from "@t3tools/shared/productHome";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import type * as NodeHttp from "node:http";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import type { Plugin } from "vite-plus";
 
@@ -46,7 +46,7 @@ function worktreeKey(root: string, directory: string) {
 }
 
 export function desktopFrontendPlugin(
-  keyDirectory = NodePath.join(NodeOS.homedir(), ".mtalk", "frontend-keys"),
+  keyDirectory = NodePath.join(defaultProductHome(), "frontend-keys"),
 ): Plugin {
   return {
     name: "t3code:desktop-frontend",

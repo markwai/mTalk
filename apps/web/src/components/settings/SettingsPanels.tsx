@@ -1,3 +1,4 @@
+import { DEFAULT_CLONE_ROOT } from "@t3tools/shared/productIdentity";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
@@ -2154,6 +2155,8 @@ export function ThreadsSettingsPanel() {
     true,
   );
   const mixedAddProjectBaseDirectory = useScopedSettingsMixed(["addProjectBaseDirectory"]);
+  // The server knows whether this machine already has a clone folder under the former name.
+  const cloneFolder = `${environment?.serverConfig?.defaultCloneRoot ?? DEFAULT_CLONE_ROOT}/`;
   const mixedTextGenerationModel = useScopedSettingsMixed(["textGenerationModelSelection"]);
 
   return (
@@ -2163,7 +2166,7 @@ export function ThreadsSettingsPanel() {
           serverScoped
           settingKeys={["addProjectBaseDirectory"]}
           {...setting("add-project-starts-in")}
-          description={gt`Leave empty to use "~/mTalk/" when adding or auto-cloning projects.`}
+          description={gt`Leave empty to use "${{ folder: cloneFolder }}" when adding or auto-cloning projects.`}
           resetAction={
             settings.addProjectBaseDirectory !==
             DEFAULT_UNIFIED_SETTINGS.addProjectBaseDirectory ? (
@@ -2184,7 +2187,7 @@ export function ThreadsSettingsPanel() {
               value={mixedAddProjectBaseDirectory ? "" : settings.addProjectBaseDirectory}
               onCommit={(next) => updateSettings({ addProjectBaseDirectory: next })}
               normalizeDraft={resolvePastedPath}
-              placeholder={mixedAddProjectBaseDirectory ? gt`Mixed` : "~/mTalk/"}
+              placeholder={mixedAddProjectBaseDirectory ? gt`Mixed` : cloneFolder}
               spellCheck={false}
               aria-label={gt`Add project base directory`}
             />

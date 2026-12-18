@@ -520,7 +520,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
             m(msg("Could not recover interrupted Velo update")),
             m(
               msg(
-                "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.mtalk/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
+                "An interrupted app-code update left an unreadable trial.json file. Your database backups were kept intact in ~/.velo/overlays so nothing is overwritten. Inspect or remove trial.json and restore from db-backup before relaunching.",
               ),
             ),
           )
@@ -610,7 +610,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
               m(msg("Could not restore Velo database backup")),
               m(
                 msg(
-                  "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.mtalk/overlays (see trial.json and db-backup). Free disk space or fix permissions, then relaunch Velo to retry.",
+                  "An interrupted app-code update could not finish restoring its database backup. Your backup files were kept intact in ~/.velo/overlays (see trial.json and db-backup). Free disk space or fix permissions, then relaunch Velo to retry.",
                 ),
               ),
             )
@@ -659,7 +659,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
                 m(msg("Could not restore previous Velo version")),
                 m(
                   msg(
-                    "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.mtalk/overlays.",
+                    "An interrupted app-code update could not finish restoring the previous version pointer. Your backup files were kept intact in ~/.velo/overlays.",
                   ),
                 ),
               )
@@ -1236,7 +1236,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
             m(msg("Could not restore previous Velo version")),
             m(
               msg(
-                "The app-code update failed and restoring the previous version pointer did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
+                "The app-code update failed and restoring the previous version pointer did not complete. Your backup files were kept intact in ~/.velo/overlays.",
               ),
             ),
           )
@@ -1276,7 +1276,7 @@ export const makeDesktopOverlayService = Effect.fn("desktop.overlay.make")(funct
               m(msg("Could not restore Velo database backup")),
               m(
                 msg(
-                  "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
+                  "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.velo/overlays.",
                 ),
               ),
             )

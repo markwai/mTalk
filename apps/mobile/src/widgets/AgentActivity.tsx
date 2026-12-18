@@ -174,11 +174,12 @@ function AgentActivity(
   const showCompactGlyph = !attentionRow && !failedRow && !allDone && !environment.isStale;
   const summary = attentionSuffix || activeLabel;
 
-  // Widget taps target the containing app, so its production scheme is safe in every build.
+  // Widget taps target the containing app, so its production scheme is safe in every build. Only
+  // the current scheme: the app from before the rename also answers the former one.
   const deepLinkRow = attentionRow ?? row0;
   const deepLink =
     deepLinkRow && deepLinkRow.deepLink.startsWith("/") && !deepLinkRow.deepLink.startsWith("//")
-      ? `mtalk://${deepLinkRow.deepLink.slice(1)}`
+      ? `velo://${deepLinkRow.deepLink.slice(1)}`
       : null;
   const linkModifiers = deepLink ? [widgetURL(deepLink)] : [];
 
@@ -253,7 +254,7 @@ function AgentActivity(
   // inherits.
   const renderLogo = (height: number, color: Foreground, modifiers: typeof linkModifiers = []) => (
     <HStack
-      modifiers={[frame({ width: height * 1.5, height }), foregroundStyle(color), ...modifiers]}
+      modifiers={[frame({ width: height * 0.89, height }), foregroundStyle(color), ...modifiers]}
     >
       <Image assetName="T3Mark" modifiers={[resizable()]} />
     </HStack>

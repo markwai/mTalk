@@ -1,3 +1,5 @@
+import { LEGACY_CLI_NAME, LEGACY_HOME_DIRNAME } from "@t3tools/shared/legacyIdentity";
+import { CLI_NAME, HOME_DIRNAME } from "@t3tools/shared/productIdentity";
 import {
   DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
@@ -478,6 +480,12 @@ ensure_remote_node_path() {
 }
 `;
 
+// A host set up before the rename keeps its data folder; a new one gets the current name.
+const REMOTE_HOME_DIR_SCRIPT = `T3_HOME_DIR="$HOME/${HOME_DIRNAME}"
+if [ ! -d "$T3_HOME_DIR/userdata" ] && { [ -e "$HOME/${LEGACY_HOME_DIRNAME}" ] || [ -L "$HOME/${LEGACY_HOME_DIRNAME}" ]; }; then
+  T3_HOME_DIR="$HOME/${LEGACY_HOME_DIRNAME}"
+fi`;
+
 const REMOTE_RUNNER_SCRIPT = `#!/bin/sh
 set -eu
 @@T3_NODE_ENV_SCRIPT@@
@@ -497,28 +505,34 @@ if [ -z "$T3_ARCHIVE_VERSION" ]; then
   printf 'No t3 release version was provided for the remote runtime.\\n' >&2
   exit 1
 fi
-MTALK_SYSTEM_EXECUTABLE="$(command -v mtalk 2>/dev/null || true)"
-if [ -z "$MTALK_SYSTEM_EXECUTABLE" ] && [ -x "$HOME/.local/bin/mtalk" ]; then
-  MTALK_SYSTEM_EXECUTABLE="$HOME/.local/bin/mtalk"
-fi
+# A host installed before the rename has the command under its former name.
+MTALK_SYSTEM_EXECUTABLE=""
+for T3_COMMAND_NAME in ${CLI_NAME} ${LEGACY_CLI_NAME}; do
+  MTALK_SYSTEM_EXECUTABLE="$(command -v "$T3_COMMAND_NAME" 2>/dev/null || true)"
+  if [ -z "$MTALK_SYSTEM_EXECUTABLE" ] && [ -x "$HOME/.local/bin/$T3_COMMAND_NAME" ]; then
+    MTALK_SYSTEM_EXECUTABLE="$HOME/.local/bin/$T3_COMMAND_NAME"
+  fi
+  [ -z "$MTALK_SYSTEM_EXECUTABLE" ] || break
+done
 if [ -n "$MTALK_SYSTEM_EXECUTABLE" ]; then
   exec "$MTALK_SYSTEM_EXECUTABLE" "$@"
 fi
 # Self-contained release archive: no Node, npm, or compiler on the remote.
-# Unpacked into the pinned-runtime layout so \`mtalk service install\` reuses it.
+# Unpacked into the pinned-runtime layout so \`velo service install\` reuses it.
 T3_RELEASE_BASE_URL=@@T3_RELEASE_BASE_URL@@
 T3_RELEASE_BASE_URL_SHOWN=@@T3_RELEASE_BASE_URL_SHOWN@@
-T3_RUNTIME_DIR="$HOME/.mtalk/runtime/versions/$T3_ARCHIVE_VERSION"
+${REMOTE_HOME_DIR_SCRIPT}
+T3_RUNTIME_DIR="$T3_HOME_DIR/runtime/versions/$T3_ARCHIVE_VERSION"
 t3_runtime_ready() {
   [ -x "$T3_RUNTIME_DIR/t3" ] && [ "$(cat "$T3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$T3_ARCHIVE_VERSION" ]
 }
 if [ -z "$T3_RELEASE_BASE_URL" ] && ! t3_runtime_ready; then
-  printf 'Remote host is missing mtalk. Install mtalk on that host from https://github.com/markwai/mTalk and try again.\\n' >&2
+  printf 'Remote host is missing velo. Install velo on that host from https://github.com/markwai/mTalk and try again.\\n' >&2
   exit 1
 fi
 if ! t3_runtime_ready; then
-  mkdir -p "$HOME/.mtalk/runtime/versions"
-  T3_LOCK="$HOME/.mtalk/runtime/versions/.$T3_ARCHIVE_VERSION.install.lock"
+  mkdir -p "$T3_HOME_DIR/runtime/versions"
+  T3_LOCK="$T3_HOME_DIR/runtime/versions/.$T3_ARCHIVE_VERSION.install.lock"
   # uutils mkdir can report success on EEXIST, so use shell noclobber.
   # An empty lock gets a short grace period for its owner to publish a PID.
   T3_LOCK_WAITED=0
@@ -560,14 +574,14 @@ if ! t3_runtime_ready; then
     printf 'Remote host needs tar to unpack %s. Install tar on it and try again.\\n' "$T3_ARCHIVE" >&2
     exit 1
   fi
-  T3_STAGING="$(mktemp -d "$HOME/.mtalk/runtime/versions/.staging-XXXXXX")"
+  T3_STAGING="$(mktemp -d "$T3_HOME_DIR/runtime/versions/.staging-XXXXXX")"
   trap 'rm -rf "$T3_STAGING" "$T3_LOCK"' EXIT
   t3_fetch() {
     if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 30 --max-time "$3" "$1" -o "$2"
     elif command -v wget >/dev/null 2>&1; then wget -q --timeout=30 --tries=1 "$1" -O "$2"
     else printf 'Remote host needs curl or wget to download %s.\\n' "$T3_ARCHIVE" >&2; exit 1
     fi || {
-      printf 'Could not download mtalk %s from %s. Install mtalk on the remote host from https://github.com/markwai/mTalk.\\n' "$T3_ARCHIVE_VERSION" "$T3_RELEASE_BASE_URL_SHOWN" >&2
+      printf 'Could not download velo %s from %s. Install velo on the remote host from https://github.com/markwai/mTalk.\\n' "$T3_ARCHIVE_VERSION" "$T3_RELEASE_BASE_URL_SHOWN" >&2
       exit 1
     }
   }
@@ -642,10 +656,10 @@ managed_server_running() {
   ! ps -ww -o args= -p "$$" >/dev/null 2>&1
 }`;
 
-// NFS-shared homes can link ~/.mtalk to a directory that does not exist yet, and
+// NFS-shared homes can link the data folder to a directory that does not exist yet, and
 // mkdir -p fails with EEXIST on a dangling symlink, so create its target first.
-const REMOTE_ENSURE_T3_HOME_SCRIPT = `if [ -L "$HOME/.mtalk" ] && [ ! -e "$HOME/.mtalk" ]; then
-  (cd "$HOME" && mkdir -p "$(readlink .mtalk)")
+const REMOTE_ENSURE_T3_HOME_SCRIPT = `if [ -L "$T3_HOME_DIR" ] && [ ! -e "$T3_HOME_DIR" ]; then
+  (cd "$HOME" && mkdir -p "$(readlink "$T3_HOME_DIR")")
 fi`;
 
 // The desktop app on the host also takes .launch.lock while it takes the home back from a managed server (DesktopHomeOwner.ts).
@@ -656,8 +670,9 @@ const REMOTE_LAUNCH_SCRIPT = `set -eu
 @@T3_NODE_ENV_SCRIPT@@
 STATE_KEY="$1"
 LAUNCHER_ID="\${2:-}"
-STATE_DIR="$HOME/.mtalk/ssh-launch/$STATE_KEY"
-DEFAULT_SERVER_HOME="$HOME/.mtalk"
+${REMOTE_HOME_DIR_SCRIPT}
+STATE_DIR="$T3_HOME_DIR/ssh-launch/$STATE_KEY"
+DEFAULT_SERVER_HOME="$T3_HOME_DIR"
 DEFAULT_RUNTIME_FILE="$DEFAULT_SERVER_HOME/userdata/server-runtime.json"
 PORT_FILE="$STATE_DIR/port"
 PID_FILE="$STATE_DIR/pid"
@@ -1188,8 +1203,9 @@ exit 0
 `;
 
 const REMOTE_PAIRING_SCRIPT = `set -eu
-STATE_DIR="$HOME/.mtalk/ssh-launch/@@T3_STATE_KEY@@"
-DEFAULT_SERVER_HOME="$HOME/.mtalk"
+${REMOTE_HOME_DIR_SCRIPT}
+STATE_DIR="$T3_HOME_DIR/ssh-launch/@@T3_STATE_KEY@@"
+DEFAULT_SERVER_HOME="$T3_HOME_DIR"
 RUNNER_FILE="$STATE_DIR/run-t3.sh"
 @@T3_ENSURE_T3_HOME_SCRIPT@@
 mkdir -p "$STATE_DIR"
@@ -1202,7 +1218,8 @@ PAIRING_BASE_DIR="$DEFAULT_SERVER_HOME"
 `;
 
 const REMOTE_STOP_SCRIPT = `set -eu
-STATE_DIR="$HOME/.mtalk/ssh-launch/@@T3_STATE_KEY@@"
+${REMOTE_HOME_DIR_SCRIPT}
+STATE_DIR="$T3_HOME_DIR/ssh-launch/@@T3_STATE_KEY@@"
 PID_FILE="$STATE_DIR/pid"
 PORT_FILE="$STATE_DIR/port"
 MANAGED_FILE="$STATE_DIR/managed"
@@ -1234,7 +1251,8 @@ printf '{"stopped":true}\\n'
 `;
 
 const REMOTE_LOG_TAIL_SCRIPT = `set -eu
-STATE_DIR="$HOME/.mtalk/ssh-launch/@@T3_STATE_KEY@@"
+${REMOTE_HOME_DIR_SCRIPT}
+STATE_DIR="$T3_HOME_DIR/ssh-launch/@@T3_STATE_KEY@@"
 LOG_FILE="$STATE_DIR/server.log"
 if [ -f "$LOG_FILE" ]; then
   tail -n 80 "$LOG_FILE" 2>/dev/null || true

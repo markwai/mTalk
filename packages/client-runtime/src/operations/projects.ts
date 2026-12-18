@@ -1,3 +1,4 @@
+import { LEGACY_CLONE_ROOT } from "@t3tools/shared/legacyIdentity";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type {
   CommandId,
@@ -153,8 +154,11 @@ export function parseAddProjectRemoteSource(
 
 const REPOSITORY_SHORTHAND = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]+(?:\.git)?$/;
 
-/** Fallback used when an older server does not report its filesystem-aware clone root. */
-export const DEFAULT_CLONE_ROOT = "~/mTalk";
+/**
+ * Fallback used when an older server does not report its filesystem-aware clone root. Such a
+ * server predates the rename and clones into the folder under the former name.
+ */
+export const DEFAULT_CLONE_ROOT = LEGACY_CLONE_ROOT;
 
 /**
  * The clone URL of `owner/name` on the public host of the host a repository reads as before it
@@ -271,7 +275,7 @@ export function getAddProjectInitialQuery(
 ): string {
   const trimmed = baseDirectory?.trim() ?? "";
   // The server supplies the filesystem-aware default. Keep the legacy fallback for an older
-  // server so an existing ~/mTalk tree is reused during a mixed-version upgrade.
+  // server so its existing clone folder is reused during a mixed-version upgrade.
   if (trimmed.length === 0) return ensureBrowseDirectoryPath(defaultCloneRoot);
   // A bare relative setting such as `Desktop/dev` means a folder under home. The browser
   // navigates `~/` but not `~\` home paths.

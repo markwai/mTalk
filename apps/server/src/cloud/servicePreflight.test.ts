@@ -25,10 +25,10 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   expect(reason).toMatch(new RegExp(`\\b${launcherProtocol}\\b`));
   expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
   expect(reason).toContain("https://github.com/markwai/mTalk/releases");
-  expect(reason).toContain("mtalk@9.8.7");
+  expect(reason).toContain("velo@9.8.7");
   expect(reason).toContain("T3CODE_RELEASE_BASE_URL");
-  expect(reason).toContain("mtalk service install");
-  expect(reason).toContain("mtalk --version");
+  expect(reason).toContain("velo service install");
+  expect(reason).toContain("velo --version");
   expect(reason).toContain("which -a mtalk");
 });
 

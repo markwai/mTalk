@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'T3ComposerEditor'
   s.version        = '1.0.0'
-  s.summary        = 'Native attributed composer editor for mTalk mobile.'
+  s.summary        = 'Native attributed composer editor for Velo mobile.'
   s.description    = 'UIKit-backed rich text composer with atomic skill and file tokens.'
   s.author         = 'Mark Wai'
   s.homepage       = 'https://t3tools.com'

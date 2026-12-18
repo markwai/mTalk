@@ -215,7 +215,7 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
       ? [
           {
             id: PRIMARY_LOCAL_ENVIRONMENT_ID,
-            label: "mTalk",
+            label: "Velo",
             runningDistro: null,
             httpBaseUrl: attachedOrigin.value.href,
             wsBaseUrl: toWebSocketBaseUrl(attachedOrigin.value),

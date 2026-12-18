@@ -1,3 +1,5 @@
+import { LEGACY_URL_SCHEME } from "@t3tools/shared/legacyIdentity";
+import { URL_SCHEME } from "@t3tools/shared/productIdentity";
 import { UsageGatherer } from "./mtalk/usage/UsageGatherer";
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
@@ -211,7 +213,16 @@ async function initialWindowURL(windowId: AppWindowId, launch: AppWindowLaunch) 
 }
 
 const appLinking = {
-  prefixes: [Linking.createURL("/"), "mtalk://", "mtalk-dev://", "mtalk-preview://"],
+  // Every channel's scheme, and the former ones: links and pairing codes from before the rename
+  // still name them.
+  prefixes: [
+    Linking.createURL("/"),
+    ...[URL_SCHEME, LEGACY_URL_SCHEME].flatMap((scheme) => [
+      `${scheme}://`,
+      `${scheme}-dev://`,
+      `${scheme}-preview://`,
+    ]),
+  ],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),
   getActionFromState: (

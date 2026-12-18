@@ -89,7 +89,7 @@ describe("DesktopPreReadyPlatform", () => {
     let iconInstalled = false;
     let handler: string | undefined;
     const iconSource = "/tmp/.mount_T3/resources/app.asar/apps/desktop/prod-resources/icon.png";
-    const iconPath = "/xdg/icons/com.markwai.mTalk.desktop.png";
+    const iconPath = "/xdg/icons/com.markwai.velo.desktop.png";
     const iconBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
     readFileSyncMock.mockImplementation((path: string) => {
       if (path === iconSource) return iconBytes;
@@ -99,8 +99,8 @@ describe("DesktopPreReadyPlatform", () => {
       desktopName = name;
     });
     writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
-      if (path === "/xdg/applications/com.markwai.mTalk.desktop") desktopEntry = String(contents);
-      if (path === "/xdg/com.markwai.mTalk/open-url") handler = String(contents);
+      if (path === "/xdg/applications/com.markwai.velo.desktop") desktopEntry = String(contents);
+      if (path === "/xdg/com.markwai.velo/open-url") handler = String(contents);
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
     });
 
@@ -125,16 +125,16 @@ describe("DesktopPreReadyPlatform", () => {
           ),
         );
         const identity = yield* Effect.promise(() => portalIdentity);
-        assert.equal(identity.desktopName, "com.markwai.mTalk.desktop");
-        assert.include(identity.desktopEntry ?? "", "Exec=/xdg/com.markwai.mTalk/open-url %U");
+        assert.equal(identity.desktopName, "com.markwai.velo.desktop");
+        assert.include(identity.desktopEntry ?? "", "Exec=/xdg/com.markwai.velo/open-url %U");
         assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
         assert.include(identity.handler ?? "", "T3CODE_HOME='/home/alice/.t3-desktop'");
         assert.include(identity.desktopEntry ?? "", "Name=Velo");
-        assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/mtalk;");
         assert.include(
           identity.desktopEntry ?? "",
-          "Icon=/xdg/icons/com.markwai.mTalk.desktop.png",
+          "MimeType=x-scheme-handler/velo;x-scheme-handler/mtalk;",
         );
+        assert.include(identity.desktopEntry ?? "", "Icon=/xdg/icons/com.markwai.velo.desktop.png");
         assert.equal(
           copyFileSyncMock.mock.calls.length,
           0,
@@ -150,7 +150,7 @@ describe("DesktopPreReadyPlatform", () => {
     ({ relaunchedByUpdater, restored }) => {
       vi.stubEnv("VITE_DEV_SERVER_URL", "");
       getSwitchValueMock.mockReturnValue("");
-      const entryPath = "/xdg/applications/com.markwai.mTalk.desktop";
+      const entryPath = "/xdg/applications/com.markwai.velo.desktop";
       const files = new Map([[entryPath, "Exec=/Applications/Velo-0.1.8-x86_64.AppImage %U\n"]]);
       readFileSyncMock.mockImplementation((path: string) => files.get(path) ?? "{}");
       writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
@@ -176,7 +176,7 @@ describe("DesktopPreReadyPlatform", () => {
             restored ? [["Velo-x86_64.AppImage", "/Applications/Velo-0.1.8-x86_64.AppImage"]] : [],
           );
           assert.include(
-            files.get("/xdg/com.markwai.mTalk/open-url"),
+            files.get("/xdg/com.markwai.velo/open-url"),
             "app='/Applications/Velo-x86_64.AppImage'",
           );
         }),

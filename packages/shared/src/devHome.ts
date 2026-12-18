@@ -1,5 +1,7 @@
-/** Worktrees use isolated .t3 state; ambient T3CODE_HOME could otherwise select the live userdata database. */
+/** Worktrees use isolated state; ambient T3CODE_HOME could otherwise select the live userdata database. */
 
+import { LEGACY_HOME_DIRNAME } from "./legacyIdentity.ts";
+import { HOME_DIRNAME } from "./productIdentity.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -62,5 +64,10 @@ export const resolveWorktreeT3Home = Effect.fn("devHome.resolveWorktreeT3Home")(
     return undefined;
   }
   const path = yield* Path.Path;
-  return path.join(worktreePath, ".mtalk");
+  const fileSystem = yield* FileSystem.FileSystem;
+  const exists = (dirname: string) =>
+    fileSystem.exists(path.join(worktreePath, dirname)).pipe(Effect.orElseSucceed(() => false));
+  // A worktree whose dev state was seeded before the rename keeps using it.
+  const legacy = (yield* exists(LEGACY_HOME_DIRNAME)) && !(yield* exists(HOME_DIRNAME));
+  return path.join(worktreePath, legacy ? LEGACY_HOME_DIRNAME : HOME_DIRNAME);
 });

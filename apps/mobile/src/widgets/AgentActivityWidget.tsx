@@ -102,7 +102,7 @@ export function AgentActivityWidget(
   const linkRow = rows[0];
   const deepLink =
     linkRow && linkRow.deepLink.startsWith("/") && !linkRow.deepLink.startsWith("//")
-      ? `mtalk://${linkRow.deepLink.slice(1)}`
+      ? `velo://${linkRow.deepLink.slice(1)}`
       : null;
 
   const background = accessory ? "clear" : isLightScheme ? "#ffffff" : "#1c1c1e";
@@ -115,7 +115,7 @@ export function AgentActivityWidget(
   // and tint it through a container the resizable image fills.
   const renderLogo = (height: number) => (
     <HStack
-      modifiers={[frame({ width: height * 1.5, height }), foregroundStyle(primaryForeground)]}
+      modifiers={[frame({ width: height * 0.89, height }), foregroundStyle(primaryForeground)]}
     >
       <Image assetName="T3Mark" modifiers={[resizable()]} />
     </HStack>
@@ -181,7 +181,7 @@ export function AgentActivityWidget(
             lineLimit(1),
           ]}
         >
-          {summary || (accessory ? "mTalk" : "")}
+          {summary || (accessory ? "Velo" : "")}
         </Text>
         <Spacer minLength={0} />
       </HStack>

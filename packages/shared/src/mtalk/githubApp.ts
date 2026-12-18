@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/global-date -- Pure fetch client shared across Node, Web, and React Native.
 // oxlint-disable effecttsgo/global-timers -- Pure fetch client owns its AbortController timeout across runtimes.
+import { LEGACY_CONFIG_REPO_NAME } from "../legacyIdentity.ts";
 import * as Schema from "effect/Schema";
 import {
   type AuthMcpClientAccess,
@@ -34,7 +35,11 @@ const GITHUB_DEVICE_CODE_URL = "https://github.com/login/device/code";
 const GITHUB_ACCESS_TOKEN_URL = "https://github.com/login/oauth/access_token";
 const GITHUB_API_VERSION = "2022-11-28";
 
-export const DEFAULT_MTALK_CONFIG_REPO_NAME = "mtalk-config";
+export const DEFAULT_MTALK_CONFIG_REPO_NAME = "velo-config";
+
+/** A fleet set up before the rename keeps syncing through the repository it already has. */
+const isDefaultConfigRepoName = (name: string) =>
+  [DEFAULT_MTALK_CONFIG_REPO_NAME, LEGACY_CONFIG_REPO_NAME].includes(name.toLowerCase());
 
 export interface GitHubDeviceCodeResponse {
   readonly deviceCode: string;
@@ -363,8 +368,8 @@ export async function discoverInstalledConfigRepos(
     }
   }
   return [...repos.values()].sort((a, b) => {
-    const aPreferred = a.repo.toLowerCase() === DEFAULT_MTALK_CONFIG_REPO_NAME ? 0 : 1;
-    const bPreferred = b.repo.toLowerCase() === DEFAULT_MTALK_CONFIG_REPO_NAME ? 0 : 1;
+    const aPreferred = isDefaultConfigRepoName(a.repo) ? 0 : 1;
+    const bPreferred = isDefaultConfigRepoName(b.repo) ? 0 : 1;
     return aPreferred - bPreferred || a.fullName.localeCompare(b.fullName);
   });
 }
@@ -383,9 +388,7 @@ export function pickConfigRepo(
       ) ?? null
     );
   }
-  const defaults = eligible.filter(
-    (repo) => repo.repo.toLowerCase() === DEFAULT_MTALK_CONFIG_REPO_NAME,
-  );
+  const defaults = eligible.filter((repo) => isDefaultConfigRepoName(repo.repo));
   return defaults.length === 1 ? defaults[0]! : null;
 }
 

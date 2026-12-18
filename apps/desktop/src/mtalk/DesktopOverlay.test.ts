@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Test fixtures create real temp overlay trees and symlinks on disk.
+import { LEGACY_LAUNCHD_LABEL } from "@t3tools/shared/legacyIdentity";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -41,13 +42,13 @@ function makeTempDir(prefix: string): string {
 function makeFakeEnvironment(baseDir: string, resourcesPath: string, pathService: Path.Path) {
   return DesktopEnvironment.DesktopEnvironment.of({
     path: pathService,
-    dirname: "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron",
+    dirname: "/Applications/Velo.app/Contents/Resources/app.asar/apps/desktop/dist-electron",
     platform: "darwin",
     processArch: "arm64",
     isPackaged: true,
     isDevelopment: false,
     appVersion: "0.0.1",
-    appPath: "/Applications/mTalk.app/Contents/Resources/app.asar",
+    appPath: "/Applications/Velo.app/Contents/Resources/app.asar",
     resourcesPath,
     homeDirectory: baseDir,
     appDataDirectory: baseDir,
@@ -60,21 +61,20 @@ function makeFakeEnvironment(baseDir: string, resourcesPath: string, pathService
     serverSettingsPath: NodePath.join(baseDir, "userdata", "settings.json"),
     logDir: NodePath.join(baseDir, "userdata", "logs"),
     browserArtifactsDir: NodePath.join(baseDir, "userdata", "browser-artifacts"),
-    rootDir: "/Applications/mTalk.app/Contents/Resources/app.asar",
-    appRoot: "/Applications/mTalk.app/Contents/Resources/app.asar",
-    serverRoot: "/Applications/mTalk.app/Contents/Resources/app.asar",
-    backendEntryPath:
-      "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
-    clientAssetsDir: "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/client",
+    rootDir: "/Applications/Velo.app/Contents/Resources/app.asar",
+    appRoot: "/Applications/Velo.app/Contents/Resources/app.asar",
+    serverRoot: "/Applications/Velo.app/Contents/Resources/app.asar",
+    backendEntryPath: "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+    clientAssetsDir: "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/client",
     backendCwd: baseDir,
     preloadPath:
-      "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/preload.cjs",
+      "/Applications/Velo.app/Contents/Resources/app.asar/apps/desktop/dist-electron/preload.cjs",
     previewPickPreloadPath:
-      "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/preview-pick-preload.cjs",
+      "/Applications/Velo.app/Contents/Resources/app.asar/apps/desktop/dist-electron/preview-pick-preload.cjs",
     compileCachePath:
-      "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/compileCache.cjs",
+      "/Applications/Velo.app/Contents/Resources/app.asar/apps/desktop/dist-electron/compileCache.cjs",
     overlayHookPath:
-      "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/mtalk/overlayHook.cjs",
+      "/Applications/Velo.app/Contents/Resources/app.asar/apps/desktop/dist-electron/mtalk/overlayHook.cjs",
     appUpdateYmlPath: NodePath.join(resourcesPath, "app-update.yml"),
     devServerUrl: Option.none(),
     devRemoteT3ServerEntryPath: Option.none(),
@@ -87,11 +87,11 @@ function makeFakeEnvironment(baseDir: string, resourcesPath: string, pathService
     otlpHeaders: Option.none(),
     otlpProtocol: "http/protobuf",
     branding: {
-      displayName: "mTalk",
+      displayName: "Velo",
       stageLabel: "Beta",
-      windowTitle: "mTalk",
+      windowTitle: "Velo",
     } as never,
-    displayName: "mTalk",
+    displayName: "Velo",
     appUserModelId: "com.markwai.mtalk",
     linuxDesktopEntryName: "mtalk",
     linuxApplicationsDir: baseDir,
@@ -233,9 +233,9 @@ describe("DesktopOverlay supervisor", () => {
           start: Effect.gen(function* () {
             const launch = yield* overlay.resolveLaunchOverride({
               bundledEntryPath:
-                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
               bundledArgs: [
-                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
                 "--bootstrap-fd",
                 "3",
               ],
@@ -350,9 +350,9 @@ describe("DesktopOverlay supervisor", () => {
           start: Effect.gen(function* () {
             const launch = yield* overlay.resolveLaunchOverride({
               bundledEntryPath:
-                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
               bundledArgs: [
-                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
                 "--bootstrap-fd",
                 "3",
               ],
@@ -437,9 +437,9 @@ describe("DesktopOverlay supervisor", () => {
             startCalls += 1;
             const launch = yield* overlay.resolveLaunchOverride({
               bundledEntryPath:
-                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
               bundledArgs: [
-                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
                 "--bootstrap-fd",
                 "3",
               ],
@@ -689,9 +689,9 @@ describe("DesktopOverlay supervisor", () => {
           start: Effect.gen(function* () {
             const launch = yield* overlay.resolveLaunchOverride({
               bundledEntryPath:
-                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
               bundledArgs: [
-                "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+                "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
                 "--bootstrap-fd",
                 "3",
               ],
@@ -721,20 +721,22 @@ describe("DesktopOverlay supervisor", () => {
     const shim = renderCliShim({
       target: {
         kind: "direct",
-        executable: "/Applications/mTalk.app/Contents/MacOS/Velo",
-        entry: "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+        executable: "/Applications/Velo.app/Contents/MacOS/Velo",
+        entry: "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
         overlay: {
           shellBuildId: "abcd1234ef567890",
-          asarRoot: "/Applications/mTalk.app/Contents/Resources/app.asar",
+          asarRoot: "/Applications/Velo.app/Contents/Resources/app.asar",
           hookPath:
-            "/Applications/mTalk.app/Contents/Resources/app.asar/apps/desktop/dist-electron/mtalk/overlayHook.cjs",
+            "/Applications/Velo.app/Contents/Resources/app.asar/apps/desktop/dist-electron/mtalk/overlayHook.cjs",
         },
       },
-      shimPath: "/Users/test/.mtalk/bin/mtalk",
-      t3Home: "/Users/test/.mtalk",
+      shimPath: "/Users/test/.velo/bin/velo",
+      t3Home: "/Users/test/.velo",
     });
     expect(shim).toContain("service|__overlay-db");
-    expect(shim).toContain("com.markwai.mtalk.service.plist");
+    // A launch agent still registered under the former label owns its home too.
+    expect(shim).toContain(`for _ov_label in com.markwai.velo.service ${LEGACY_LAUNCHD_LABEL}; do`);
+    expect(shim).toContain("$HOME/Library/LaunchAgents/$_ov_label.plist");
     expect(shim).toContain("mtalk-build-info.json");
     expect(shim).toContain("abcd1234ef567890");
     expect(shim).toContain("/overlays/abcd1234ef567890/current");

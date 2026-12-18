@@ -1,3 +1,4 @@
+import { displayLinkLabel } from "@t3tools/shared/productIdentity";
 import { useAppWindowId } from "../../lib/appWindows";
 import { KeyboardController } from "react-native-keyboard-controller";
 import * as Dialog from "../../components/ui/Dialog";
@@ -938,7 +939,7 @@ function ThreadRouteContent(
     delegatedFrom !== null
       ? gt`Subagent of ${{ title: delegatedFromThread?.title ?? delegatedFrom.title }}`
       : selectedThread?.linkOrigin
-        ? gt`From ${{ origin: selectedThread.linkOrigin.label }}`
+        ? gt`From ${{ origin: displayLinkLabel(selectedThread.linkOrigin.label) }}`
         : null;
   const gitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null
@@ -1153,7 +1154,7 @@ function ThreadRouteContent(
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
       threadTitle: selectedThread.title,
-      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "mTalk",
+      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "Velo",
     });
   };
 
@@ -1418,7 +1419,7 @@ function ThreadRouteContent(
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
       threadTitle: selectedThread.title,
-      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "mTalk",
+      projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "Velo",
     });
     navigation.dispatch(
       StackActions.replace("Thread", {

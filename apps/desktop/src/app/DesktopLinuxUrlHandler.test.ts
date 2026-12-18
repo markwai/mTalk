@@ -37,7 +37,7 @@ const makeEnvironment = (path: Path.Path, overrides: Record<string, unknown> = {
     platform: "linux",
     isPackaged: true,
     isDevelopment: false,
-    displayName: "mTalk (Alpha)",
+    displayName: "Velo (Alpha)",
     linuxDesktopEntryName: "com.mtalktools.T3Code.desktop",
     linuxApplicationsDir: "/home/alice/.local/share/applications",
     desktopLauncherPath: Option.none(),
@@ -209,7 +209,7 @@ describe("DesktopLinuxUrlHandler", () => {
       const previousEntry = DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
         displayName: "Velo (Beta)",
         execTarget: previous,
-        scheme: "mtalk",
+        schemes: ["velo", "mtalk"],
       });
       assert.equal(
         DesktopLinuxUrlHandler.replacedVersionedAppImagePath({
@@ -236,7 +236,10 @@ describe("DesktopLinuxUrlHandler", () => {
           "/home/alice/.local/share/applications/com.mtalktools.T3Code.desktop",
         );
         assert.include(recorded.files[0]?.content, `Exec=${HANDLER_PATH} %U`);
-        assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/mtalk;");
+        assert.include(
+          recorded.files[0]?.content,
+          "MimeType=x-scheme-handler/velo;x-scheme-handler/mtalk;",
+        );
         assert.deepEqual(recorded.commands, [
           {
             command: "update-desktop-database",
@@ -244,7 +247,12 @@ describe("DesktopLinuxUrlHandler", () => {
           },
           {
             command: "xdg-mime",
-            args: ["default", "com.mtalktools.T3Code.desktop", "x-scheme-handler/mtalk"],
+            args: [
+              "default",
+              "com.mtalktools.T3Code.desktop",
+              "x-scheme-handler/velo",
+              "x-scheme-handler/mtalk",
+            ],
           },
         ]);
       });
@@ -284,9 +292,9 @@ describe("DesktopLinuxUrlHandler", () => {
       assert.include(
         recorded.files[0]?.content,
         DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-          displayName: "mTalk (Alpha)",
+          displayName: "Velo (Alpha)",
           execTarget: process.execPath,
-          scheme: "mtalk",
+          schemes: ["velo", "mtalk"],
           iconPath: "/home/alice/.local/share/icons/com.mtalktools.T3Code.desktop.png",
         }),
       );

@@ -15,6 +15,9 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { isOwnCliShim } from "@t3tools/shared/cliShim";
+import { LEGACY_CLI_NAME } from "@t3tools/shared/legacyIdentity";
+import { CLI_NAME } from "@t3tools/shared/productIdentity";
 import { pathSetup, readUserLoginShell } from "@t3tools/shared/shell";
 
 import * as DesktopCliShim from "./DesktopCliShim.ts";
@@ -87,11 +90,13 @@ export const make = Effect.gen(function* () {
   const path = environment.path;
   const windows = environment.platform === "win32";
   const launcher = DesktopCliShim.launcherPath(environment);
+  const legacyLauncher = DesktopCliShim.legacyLauncherPath(environment);
   const binDirectory = path.dirname(launcher);
   const ownedPathMarker = path.join(environment.stateDir, "cli-command-path-entry");
   // Written before PATH changes, so a retry can claim an entry whose record failed.
   const pendingPathMarker = path.join(environment.stateDir, "cli-command-path-entry-pending");
   const firstLaunchMarker = path.join(environment.stateDir, "cli-command-first-launch");
+  const renamedMarker = path.join(environment.stateDir, "cli-command-renamed");
 
   const fail = (message: string) => new DesktopCliCommandError({ message });
   const exists = (target: string) => fs.exists(target).pipe(Effect.orElseSucceed(() => false));
@@ -112,7 +117,7 @@ export const make = Effect.gen(function* () {
       const info = yield* fs.stat(link);
       if (info.type !== "File" || Number(info.size) > 16_384) return false;
       const content = yield* fs.readFileString(link);
-      return content.includes(DesktopCliShim.MARKER);
+      return isOwnCliShim(content);
     },
     Effect.orElseSucceed(() => false),
   );
@@ -125,7 +130,7 @@ export const make = Effect.gen(function* () {
       if (resolved !== ours) return false;
       const info = yield* fs.stat(candidate);
       if (info.type !== "File" || Number(info.size) > 16_384) return false;
-      return (yield* fs.readFileString(candidate)).includes(DesktopCliShim.MARKER);
+      return isOwnCliShim(yield* fs.readFileString(candidate));
     },
     Effect.orElseSucceed(() => false),
   );
@@ -174,7 +179,7 @@ export const make = Effect.gen(function* () {
 
   const firstOnPath = Effect.gen(function* () {
     for (const directory of pathEntries(env.PATH, ":")) {
-      const candidate = path.join(directory, "mtalk");
+      const candidate = path.join(directory, CLI_NAME);
       if (yield* isExecutableFile(candidate)) return Option.some(candidate);
     }
     return Option.none<string>();
@@ -203,8 +208,21 @@ export const make = Effect.gen(function* () {
         : Option.none<string>();
     }
     for (const directory of knownLocations(environment.homeDirectory, environment.platform)) {
-      const link = path.join(directory, "mtalk");
+      const link = path.join(directory, CLI_NAME);
       if (yield* isOurLink(link)) return Option.some(link);
+    }
+    return Option.none<string>();
+  });
+
+  /** The command under its former name, where an older build linked it to this home. */
+  const legacyInstalledAt = Effect.gen(function* () {
+    if (windows) return Option.none<string>();
+    for (const directory of knownLocations(environment.homeDirectory, environment.platform)) {
+      const link = path.join(directory, LEGACY_CLI_NAME);
+      const target = yield* fs.readLink(link).pipe(Effect.option);
+      if (Option.getOrUndefined(target) === legacyLauncher && (yield* isOurLink(link))) {
+        return Option.some(link);
+      }
     }
     return Option.none<string>();
   });
@@ -355,12 +373,15 @@ export const make = Effect.gen(function* () {
     // An old link of ours is updated where it is, so a t3 that works now keeps working. It is
     // removed only once a new link exists elsewhere.
     const onPath = pathEntries(env.PATH, ":").map((entry) => entry.replace(/\/+$/, ""));
+    // The former name's folder is already on this person's PATH, so the new name goes beside it.
+    const legacy = Option.getOrUndefined(yield* legacyInstalledAt);
     for (const directory of new Set([
       ...(replaced === undefined ? [] : [path.dirname(replaced)]),
+      ...(legacy === undefined ? [] : [path.dirname(legacy)]),
       ...candidates.filter((candidate) => onPath.includes(candidate)),
       ...candidates.filter((candidate) => !onPath.includes(candidate)),
     ])) {
-      const link = path.join(directory, "mtalk");
+      const link = path.join(directory, CLI_NAME);
       const created = (yield* exists(directory))
         ? yield* writableDirectory(directory)
         : yield* fs.makeDirectory(directory, { recursive: true }).pipe(
@@ -411,11 +432,13 @@ export const make = Effect.gen(function* () {
       return yield* state;
     }
     for (const directory of knownLocations(environment.homeDirectory, environment.platform)) {
-      const link = path.join(directory, "mtalk");
+      const link = path.join(directory, CLI_NAME);
       if (yield* isOurLink(link)) {
         yield* fs.remove(link).pipe(Effect.mapError(() => fail(`Could not remove ${link}.`)));
       }
     }
+    const legacy = yield* legacyInstalledAt;
+    if (Option.isSome(legacy)) yield* fs.remove(legacy.value).pipe(Effect.ignore);
     return yield* state;
   }).pipe(Effect.withSpan("desktop.cliCommand.uninstall"));
 
@@ -443,9 +466,23 @@ export const make = Effect.gen(function* () {
     return yield* state;
   }).pipe(addToPathPermit.withPermits(1), Effect.withSpan("desktop.cliCommand.addToPath"));
 
+  // An install that had the command under its former name gets the new name once, beside it.
+  // Windows needs nothing: both launchers share the folder already on PATH.
+  const installRenamedCommand = Effect.gen(function* () {
+    if (windows || (yield* exists(renamedMarker))) return;
+    yield* fs.writeFileString(renamedMarker, "");
+    if (Option.isNone(yield* legacyInstalledAt) || Option.isSome(yield* installedAt)) return;
+    const installed = yield* install;
+    yield* logInfo("installed the renamed command beside its former name", {
+      installedPath: installed.installedPath,
+    });
+  });
+
   const installOnFirstLaunch: DesktopCliCommand["Service"]["installOnFirstLaunch"] = Effect.gen(
     function* () {
-      if (!environment.isPackaged || (yield* exists(firstLaunchMarker))) return;
+      if (!environment.isPackaged) return;
+      yield* installRenamedCommand;
+      if (yield* exists(firstLaunchMarker)) return;
       // Mark first so a failed or removed install is never retried behind the user's back.
       yield* fs.writeFileString(firstLaunchMarker, "");
       if (!freshInstall) {
@@ -464,7 +501,7 @@ export const make = Effect.gen(function* () {
       // A t3 that is not ours in these folders, even off PATH, means the user has one already. On
       // Windows the app never writes there, so any t3 there is someone else's.
       for (const directory of userCandidates(environment.homeDirectory)) {
-        for (const name of windows ? ["mtalk.cmd", "mtalk.exe"] : ["mtalk"]) {
+        for (const name of windows ? [`${CLI_NAME}.cmd`, `${CLI_NAME}.exe`] : [CLI_NAME]) {
           const other = path.join(directory, name);
           const present =
             (yield* exists(other)) || Option.isSome(yield* fs.readLink(other).pipe(Effect.option));

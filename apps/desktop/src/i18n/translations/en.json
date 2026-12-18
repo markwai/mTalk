@@ -176,6 +176,6 @@
   "8dc55099b361568a": "Your database was migrated by the newer app-code update, so the older bundled server cannot open it. Velo restored the active update.",
   "1a52118cfa10ea3f": "The app-code update failed and restoring the previous version pointer did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
   "726ccb09bec119fb": "The app-code update failed and restoring the previous database backup did not complete. Your backup files were kept intact in ~/.mtalk/overlays.",
-  "f5924994f90e83c8": "mTalk background service is unavailable",
-  "b144ef102db531ac": "Could not connect to the mTalk background service."
+  "f5924994f90e83c8": "Velo background service is unavailable",
+  "b144ef102db531ac": "Could not connect to the Velo background service."
 }

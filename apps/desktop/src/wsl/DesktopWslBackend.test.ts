@@ -151,9 +151,9 @@ describe("DesktopWslBackend", () => {
       yield* recordOwnershipFailure({});
       const refusal = yield* backend.lastPreflightError;
       assert.include(Option.getOrThrow(refusal), "Another Velo server");
-      assert.include(Option.getOrThrow(refusal), "mtalk update");
-      assert.include(Option.getOrThrow(refusal), "mtalk service uninstall");
-      assert.include(Option.getOrThrow(refusal), "mtalk service install");
+      assert.include(Option.getOrThrow(refusal), "velo update");
+      assert.include(Option.getOrThrow(refusal), "velo service uninstall");
+      assert.include(Option.getOrThrow(refusal), "velo service install");
       assert.notInclude(Option.getOrThrow(refusal), "npx t3@latest");
       yield* backend.reconcile;
       assert.equal(startCount, 1);

@@ -17,7 +17,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { writeTextToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 
-export const TRIAGE_CLI_COMMAND = "mtalk triage";
+export const TRIAGE_CLI_COMMAND = "velo triage";
 
 const copyTriageCliCommand = (m: M) =>
   writeTextToClipboard(TRIAGE_CLI_COMMAND, {

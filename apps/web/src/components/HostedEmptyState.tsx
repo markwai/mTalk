@@ -63,7 +63,7 @@ function PairingSteps() {
           <T>Run on your computer:</T>
         </p>
         <code className="mt-2 block rounded bg-muted px-2.5 py-1.5 font-mono text-xs">
-          mtalk pair
+          velo pair
         </code>
       </SetupStep>
       <SetupStep number={2}>

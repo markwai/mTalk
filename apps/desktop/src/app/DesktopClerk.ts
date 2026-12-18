@@ -277,7 +277,6 @@ export const make = Effect.gen(function* () {
         event.preventDefault();
         void runPromise(webLinks.receive(NodeURL.pathToFileURL(path).href));
       });
-      const appSchemePrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}://`;
       handleSecondInstance = (argv, additionalData) => {
         // dev-electron.mjs tags its launches. One that lost the single-instance lock to a
         // window still running must not pull that window forward.
@@ -291,7 +290,7 @@ export const make = Effect.gen(function* () {
           return;
         // App-scheme callbacks are never a channel switch.
         const hasAppSchemeUrl = argv?.some((value) =>
-          value.toLowerCase().startsWith(appSchemePrefix),
+          ElectronProtocol.isAppLink(value, environment.isDevelopment),
         );
         if (!hasAppSchemeUrl && promptChannelSwitch(additionalData)) return;
         void runPromise(

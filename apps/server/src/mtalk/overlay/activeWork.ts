@@ -80,7 +80,7 @@ export type ActiveWorkProbeResult =
   | { readonly ok: false; readonly reason: string };
 
 /**
- * Read-only probe used by standalone CLI commands (`mtalk update`) that do not hold a live
+ * Read-only probe used by standalone CLI commands (`velo update`) that do not hold a live
  * `SqlClient` layer. Returns `{ ok: true, count: 0 }` when the database does not exist yet, and
  * fails closed (`{ ok: false, reason }`) when an existing database cannot be inspected.
  */

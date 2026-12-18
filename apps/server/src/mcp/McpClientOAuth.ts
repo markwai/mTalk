@@ -481,7 +481,7 @@ const make = Effect.gen(function* () {
     redirectUri: string,
   ) {
     const body = yield* encodeRegistration({
-      client_name: "mTalk",
+      client_name: "Velo",
       redirect_uris: [redirectUri],
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],

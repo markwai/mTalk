@@ -574,7 +574,7 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
     return yield* new PinnedRuntimeInstallError({
       step: "selecting a Velo runtime mirror",
       reason:
-        "Velo refuses upstream CLI archives. Set T3CODE_RELEASE_BASE_URL to an explicit Velo CLI archive mirror before installing the background service. Use `mtalk update` to update /Applications/Velo.app from markwai/mTalk releases.",
+        "Velo refuses upstream CLI archives. Set T3CODE_RELEASE_BASE_URL to an explicit Velo CLI archive mirror before installing the background service. Use `velo update` to update /Applications/Velo.app from markwai/mTalk releases.",
     });
   }
   const { fs } = input;

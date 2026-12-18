@@ -1,3 +1,4 @@
+import { MAC_BUNDLE_ID } from "@t3tools/shared/productIdentity";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -31,7 +32,7 @@ export interface EarlyLinuxElectronOptions {
 }
 
 export const resolveLinuxDesktopEntryName = (isDevelopment: boolean): string =>
-  isDevelopment ? "com.markwai.mTalk.Development.desktop" : "com.markwai.mTalk.desktop";
+  isDevelopment ? `${MAC_BUNDLE_ID}.Development.desktop` : `${MAC_BUNDLE_ID}.desktop`;
 
 const trimNonEmpty = (value: string | undefined): string | null => {
   const trimmed = value?.trim();

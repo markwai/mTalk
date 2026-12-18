@@ -104,7 +104,7 @@ vi.mock(import("../state/use-atom-command"), async () => ({
             totalRepos: fixture.repos.length,
             config: {
               maxMirrorBytes: 100 * 1024 * 1024,
-              defaultCloneRoot: "~/mTalk",
+              defaultCloneRoot: "~/Velo",
               syncIntervalSeconds: 60,
             },
             peers: [],

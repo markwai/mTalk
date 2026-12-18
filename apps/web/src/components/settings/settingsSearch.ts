@@ -538,7 +538,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Desktop app"),
     to: "/settings/general",
     localAppOnly: true,
-    searchTerms: ["mTalk", msg("Check for updates")],
+    searchTerms: ["Velo", msg("Check for updates")],
   },
   {
     id: "pods-enabled",
@@ -569,7 +569,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Recent changes"),
     to: "/settings/general",
     mtalkAppOnly: true,
-    searchTerms: [msg("Undo"), msg("Approve"), "mtalk CLI"],
+    searchTerms: [msg("Undo"), msg("Approve"), "velo CLI"],
   },
   {
     id: "project-grouping",
@@ -1788,7 +1788,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "remote-environments",
     title: msg("Environments"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved mtalk")],
+    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved velo")],
   },
   {
     id: "load-balancing",

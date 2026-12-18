@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 
+import { LEGACY_HOME_DIRNAME } from "@t3tools/shared/legacyIdentity";
+import { HOME_DIRNAME } from "@t3tools/shared/productIdentity";
+import { defaultProductHome } from "@t3tools/shared/productHome";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -37,7 +40,7 @@ export class MigrateDevDbSharedHomeError extends Schema.TaggedError<MigrateDevDb
   {},
 ) {
   override get message(): string {
-    return "Refusing to rebuild a live database (~/.mtalk or ~/.t3). Use an isolated --base-dir.";
+    return "Refusing to rebuild a live database (~/.velo, ~/.mtalk or ~/.t3). Use an isolated --base-dir.";
   }
 }
 
@@ -403,10 +406,15 @@ const refuseLiveDatabase = Effect.fn("refuseLiveDevDbTarget")(function* (
       Effect.map((info) => Option.map(info.ino, (ino) => `${info.dev}:${ino}`)),
       Effect.orElseSucceed(() => Option.none<string>()),
     );
-  const sharedHome = path.resolve(options.sharedHome ?? path.join(NodeOS.homedir(), ".mtalk"));
+  const sharedHome = path.resolve(options.sharedHome ?? defaultProductHome());
   // ~/.t3 belongs to the separate upstream install; never rewrite it either.
   const t3Home = path.resolve(options.t3Home ?? path.join(NodeOS.homedir(), ".t3"));
-  const liveDatabases = [sharedHome, t3Home].map((home) =>
+  // Both names of Velo's own folder are live: an install from before the rename keeps the old one.
+  const namedHomes =
+    options.sharedHome === undefined
+      ? [HOME_DIRNAME, LEGACY_HOME_DIRNAME].map((name) => path.join(NodeOS.homedir(), name))
+      : [];
+  const liveDatabases = [sharedHome, ...namedHomes, t3Home].map((home) =>
     path.join(home, "userdata", "statev2.sqlite"),
   );
   const target = yield* resolve(databasePath);
@@ -647,7 +655,7 @@ export const runMigrateDevDb = Effect.fn("runMigrateDevDb")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  const sharedHome = path.resolve(options.sharedHome ?? path.join(NodeOS.homedir(), ".mtalk"));
+  const sharedHome = path.resolve(options.sharedHome ?? defaultProductHome());
   const sourcePath = path.resolve(
     input.source ?? path.join(sharedHome, "userdata", "statev2.sqlite"),
   );
@@ -834,11 +842,13 @@ export const migrateDevDbCommand = Command.make(
     ),
     baseDir: Flag.String("base-dir").pipe(
       Flag.optional,
-      Flag.withDescription("Isolated Velo home. Defaults to the current worktree's .mtalk."),
+      Flag.withDescription("Isolated Velo home. Defaults to the current worktree's .velo."),
     ),
     source: Flag.String("source").pipe(
       Flag.optional,
-      Flag.withDescription("Source database. Defaults to ~/.mtalk/userdata/statev2.sqlite."),
+      Flag.withDescription(
+        "Source database. Defaults to userdata/statev2.sqlite in the live Velo data folder.",
+      ),
     ),
     dropResumable: Flag.String("drop-resumable").pipe(
       Flag.optional,
@@ -876,7 +886,7 @@ export const migrateDevDbCommand = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    "Rebuild the worktree dev database from a pruned snapshot of the real ~/.mtalk data, then run migrations.",
+    "Rebuild the worktree dev database from a pruned snapshot of the real Velo data, then run migrations.",
   ),
 );
 

@@ -144,7 +144,7 @@ const wrapBoxThreads = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
           : Ref.get(linkSession).pipe(
               Effect.map((sessionId) => ({
                 ...thread,
-                linkOrigin: { sessionId, label: "mTalk · Laptop" },
+                linkOrigin: { sessionId, label: "Velo · Laptop" },
               })),
             );
       return ThreadManagement.ThreadManagementService.of({
@@ -501,7 +501,7 @@ const seedLaptopThreads = Layer.effectDiscard(
           runtimeMode: "full-access",
         }),
         // Work another environment's link started on this laptop.
-        linkOrigin: { sessionId: "session:desk", label: "mTalk · Desk" },
+        linkOrigin: { sessionId: "session:desk", label: "Velo · Desk" },
       },
     ];
     yield* eventSink.write({

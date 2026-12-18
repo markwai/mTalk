@@ -1,3 +1,4 @@
+import { LEGACY_MAC_SCRATCH_DIRNAME, LEGACY_SCRATCH_DIRNAME } from "@t3tools/shared/legacyIdentity";
 import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -171,7 +172,7 @@ const requireRoot = Effect.gen(function* () {
   const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
   return Option.getOrThrow(yield* scratch.scratchRoot);
 });
-const legacyScratchFolder = "mTalk";
+const systemScratchFolder = "Velo";
 
 it.effect("uses only absolute XDG data paths and partitions fallback roots by Velo home", () =>
   Effect.gen(function* () {
@@ -184,7 +185,7 @@ it.effect("uses only absolute XDG data paths and partitions fallback roots by Ve
     };
     const candidates = ManagedProjectFolders.scratchRootCandidates(input, path);
     assert.equal(candidates[0], "/home/user/state/scratch");
-    assert.isTrue(candidates[1]!.startsWith("/home/user/.local/share/mtalk/scratch-"));
+    assert.isTrue(candidates[1]!.startsWith("/home/user/.local/share/velo/scratch-"));
     assert.deepEqual(
       ManagedProjectFolders.scratchRootCandidates(
         { ...input, env: { XDG_DATA_HOME: "relative" } },
@@ -196,7 +197,7 @@ it.effect("uses only absolute XDG data paths and partitions fallback roots by Ve
       { ...input, env: { XDG_DATA_HOME: "/data" } },
       path,
     );
-    assert.match(xdg[1]!, /^\/data\/mtalk\/scratch-[a-f0-9]{8}$/);
+    assert.match(xdg[1]!, /^\/data\/velo\/scratch-[a-f0-9]{8}$/);
     const another = ManagedProjectFolders.scratchRootCandidates(
       { ...input, baseDir: "/home/user/dev", env: { XDG_DATA_HOME: "/data" } },
       path,
@@ -217,8 +218,19 @@ it.effect("uses only absolute XDG data paths and partitions fallback roots by Ve
     );
     assert.match(
       ManagedProjectFolders.scratchRootCandidates({ ...mac, darwinUserDir: "/ab/cd/0" }, path)[2]!,
-      new RegExp(`^/ab/cd/0/${legacyScratchFolder}/scratch-`),
+      new RegExp(`^/ab/cd/0/${systemScratchFolder}/scratch-`),
     );
+    // Folders made under the former name stay in use: threads without a project point into them.
+    const legacyFolders = new Set([
+      `/home/user/Library/Application Support/${LEGACY_MAC_SCRATCH_DIRNAME}`,
+      `/ab/cd/0/${LEGACY_SCRATCH_DIRNAME}`,
+    ]);
+    const kept = ManagedProjectFolders.scratchRootCandidates(
+      { ...mac, darwinUserDir: "/ab/cd/0", exists: (target) => legacyFolders.has(target) },
+      path,
+    );
+    assert.isTrue(kept[1]!.startsWith(`${[...legacyFolders][0]}/scratch-`));
+    assert.isTrue(kept[2]!.startsWith(`${[...legacyFolders][1]}/scratch-`));
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
@@ -294,9 +306,9 @@ it.effect("offers nothing with every candidate's reason, logs once, and retries 
       assert.equal(failure._tag, "ScratchUnavailableError");
       if (failure._tag === "ScratchUnavailableError") assert.equal(failure.repositoryRoot, baseDir);
       assert.include(failure.message, `${baseDir}/scratch`);
-      assert.include(failure.message, `${baseDir}/.local/share/mtalk/scratch-`);
+      assert.include(failure.message, `${baseDir}/.local/share/velo/scratch-`);
       assert.include(failure.message, "inside the Git repository");
-      assert.include(failure.message, "MTALK_HOME");
+      assert.include(failure.message, "VELO_HOME");
       yield* Effect.flip(scratch.ensureScratchProject);
       assert.equal(warnings.length, 1);
       const fs = yield* FileSystem.FileSystem;
@@ -322,12 +334,12 @@ it.effect("uses a private per-user system folder when the entire macOS home is a
       const state = path.join(home, "state");
       yield* fs.makeDirectory(state);
       yield* fs.makeDirectory(systemDir, { recursive: true, mode: 0o700 });
-      yield* fs.makeDirectory(`${systemDir}/${legacyScratchFolder}`, { mode: 0o755 });
+      yield* fs.makeDirectory(`${systemDir}/${systemScratchFolder}`, { mode: 0o755 });
       const testLayer = layer(state, { home, platform: "darwin", darwinUserDir });
       yield* Effect.gen(function* () {
         const root = yield* requireRoot;
-        assert.isTrue(root.startsWith(`${systemDir}/${legacyScratchFolder}/scratch-`));
-        const info = yield* fs.lstat(`${systemDir}/${legacyScratchFolder}`);
+        assert.isTrue(root.startsWith(`${systemDir}/${systemScratchFolder}/scratch-`));
+        const info = yield* fs.lstat(`${systemDir}/${systemScratchFolder}`);
         assert.equal(info.mode & 0o7777, 0o700);
       }).pipe(Effect.provide(Layer.fresh(testLayer)));
     }),
@@ -422,7 +434,7 @@ it.effect("uses the per-user system folder once a failed getconf answers", () =>
         yield* Effect.flip(scratch.ensureScratchProject);
         yield* scratch.ensureScratchProject;
         assert.isTrue(
-          (yield* requireRoot).startsWith(`${systemDir}/${legacyScratchFolder}/scratch-`),
+          (yield* requireRoot).startsWith(`${systemDir}/${systemScratchFolder}/scratch-`),
         );
         assert.equal(calls, 2);
       }).pipe(
@@ -441,7 +453,7 @@ it.effect("rejects a per-user system folder that is a symbolic link", () =>
       const darwinUserDir = systemDir;
       yield* fs.makeDirectory(home);
       yield* fs.makeDirectory(systemDir, { recursive: true, mode: 0o700 });
-      yield* fs.symlink(home, `${systemDir}/${legacyScratchFolder}`);
+      yield* fs.symlink(home, `${systemDir}/${systemScratchFolder}`);
       yield* git(home, ["init", "--quiet"]);
       yield* Effect.gen(function* () {
         const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
@@ -484,7 +496,7 @@ it.effect("skips a candidate that cannot be created", () =>
       const fs = yield* FileSystem.FileSystem;
       yield* fs.writeFileString(`${baseDir}/scratch`, "blocked");
       const root = yield* requireRoot;
-      assert.isTrue(root.startsWith(`${baseDir}/.local/share/mtalk/scratch-`));
+      assert.isTrue(root.startsWith(`${baseDir}/.local/share/velo/scratch-`));
     }),
   ),
 );
@@ -566,7 +578,7 @@ it.effect("keeps a No project in the macOS system folder when getconf fails afte
           ),
         ),
       );
-      assert.isTrue(root.startsWith(`${systemDir}/${legacyScratchFolder}/scratch-`));
+      assert.isTrue(root.startsWith(`${systemDir}/${systemScratchFolder}/scratch-`));
       yield* fs.remove(`${home}/.git`, { recursive: true });
       yield* Effect.gen(function* () {
         const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
@@ -1069,7 +1081,7 @@ it.effect("rejects group or other writable per-user system directories", () =>
           const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
           const failure = yield* Effect.flip(scratch.ensureScratchProject);
           assert.include(failure.message, "not a private folder owned by you");
-          assert.isFalse(yield* fs.exists(`${systemDir}/${legacyScratchFolder}`));
+          assert.isFalse(yield* fs.exists(`${systemDir}/${systemScratchFolder}`));
         }).pipe(
           Effect.provide(
             Layer.fresh(layer(home, { home, platform: "darwin", darwinUserDir: systemDir })),

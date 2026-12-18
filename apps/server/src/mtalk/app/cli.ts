@@ -131,7 +131,7 @@ const call = Effect.fn("cli.mtalk.settings")(function* (
     const session = yield* Effect.acquireRelease(
       auth.issueSession({
         subject: "cli",
-        label: "mtalk settings",
+        label: "velo settings",
         scopes: [
           AuthSettingsWriteScope,
           AuthProvidersManageScope,

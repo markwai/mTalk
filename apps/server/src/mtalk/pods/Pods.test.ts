@@ -27,7 +27,7 @@ function makeCandidate(
     environmentId: envA,
     threadId: ThreadId.make(overrides.threadId),
     title: overrides.title ?? "Task",
-    project: overrides.project ?? "mTalk",
+    project: overrides.project ?? "Velo",
     repository: overrides.repository ?? "markwai/mTalk",
     defaultBranch: overrides.defaultBranch ?? "main",
     branch: overrides.branch ?? null,

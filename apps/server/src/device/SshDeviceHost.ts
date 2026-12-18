@@ -1,3 +1,5 @@
+import { LEGACY_HOME_DIRNAME } from "@t3tools/shared/legacyIdentity";
+import { HOME_DIRNAME } from "@t3tools/shared/productIdentity";
 import {
   type DeviceHostSummary,
   DevicePlatformAvailability,
@@ -28,6 +30,9 @@ import { listAgentDeviceSessions, releaseAgentDeviceSession } from "./AgentDevic
 import * as DeviceHost from "./DeviceHost.ts";
 import { makeDeviceHubOperations } from "./DeviceHubOperations.ts";
 import { quoteRemoteArg, remoteDeviceEnvironment, remoteDeviceScript } from "./sshDeviceScript.ts";
+
+// Matches the folder sshDeviceScript.ts picks on the host: the former name where it is already set up.
+const REMOTE_DEVICE_HOME = `$(if [ -e "$HOME/${LEGACY_HOME_DIRNAME}" ] && [ ! -d "$HOME/${HOME_DIRNAME}/userdata" ]; then printf %s "$HOME/${LEGACY_HOME_DIRNAME}"; else printf %s "$HOME/${HOME_DIRNAME}"; fi)`;
 
 const UNHEALTHY_PROBE_LIMIT = 3;
 const FORWARDS_HELD = "t3-device-forwards-held";
@@ -306,7 +311,7 @@ export const make = Effect.fn("SshDeviceHost.make")(function* (
         preHostArgs: identityArgs(config),
         // Match the hub cwd so relative executables and PATH entries resolve identically.
         remoteCommandArgs: commandArgs(
-          `cd "$HOME/.mtalk/device/hosts/${owner}" && exec ${[command, ...args].map(quoteRemoteArg).join(" ")}`,
+          `cd "${REMOTE_DEVICE_HOME}/device/hosts/${owner}" && exec ${[command, ...args].map(quoteRemoteArg).join(" ")}`,
         ),
         keepErrorOutputTail: true,
         ...(options?.stdin === undefined ? {} : { stdin: options.stdin }),

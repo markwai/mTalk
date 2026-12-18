@@ -70,7 +70,7 @@ function ActorLabel({ kind }: { kind: MtalkConfigActorKind }) {
     case "settings":
       return <T>Settings</T>;
     case "cli":
-      return <T>mtalk CLI</T>;
+      return <T>velo CLI</T>;
     case "thread":
       return <T>Agent thread</T>;
     case "agent":
@@ -386,7 +386,7 @@ export function MtalkRecentChanges({
       ) : null}
       {latest.isSuccess && pending.length === 0 && allChanges.length === 0 ? (
         <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          <T>Changes made by a Settings chat or the mtalk CLI show here for 30 days, with Undo.</T>
+          <T>Changes made by a Settings chat or the velo CLI show here for 30 days, with Undo.</T>
         </p>
       ) : null}
       <ReviewDialog

@@ -13,9 +13,9 @@ const defaultInput = {
   platform: "darwin",
   processArch: "arm64",
   appVersion: "0.0.22",
-  appPath: "/Applications/mTalk.app/Contents/Resources/app.asar",
+  appPath: "/Applications/Velo.app/Contents/Resources/app.asar",
   isPackaged: false,
-  resourcesPath: "/Applications/mTalk.app/Contents/Resources",
+  resourcesPath: "/Applications/Velo.app/Contents/Resources",
   runningUnderArm64Translation: false,
 } satisfies DesktopEnvironment.MakeDesktopEnvironmentInput;
 
@@ -68,8 +68,8 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.mtalk/dev");
-      assert.equal(production.stateDir, "/Users/alice/.mtalk/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.velo/dev");
+      assert.equal(production.stateDir, "/Users/alice/.velo/userdata");
     }),
   );
 });

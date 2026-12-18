@@ -4,7 +4,7 @@ import { cn } from "~/lib/utils";
 import { CommandBlock } from "./CommandBlock";
 
 /**
- * Setup steps for another computer: install `mtalk`, then run `command`.
+ * Setup steps for another computer: install `velo`, then run `command`.
  */
 export function InstallT3Commands({
   command,
@@ -23,8 +23,8 @@ export function InstallT3Commands({
       <CommandBlock command={command} />
       <p className="text-xs text-muted-foreground">
         <T>
-          Skip the install if you already have <code className="font-mono">mtalk</code>. If{" "}
-          <code className="font-mono">mtalk</code> is not found after installing, add{" "}
+          Skip the install if you already have <code className="font-mono">velo</code>. If{" "}
+          <code className="font-mono">velo</code> is not found after installing, add{" "}
           <code className="font-mono">~/.local/bin</code> to your PATH.
         </T>
       </p>

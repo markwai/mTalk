@@ -1,5 +1,7 @@
-/** Marker shared by the desktop and service-owned POSIX launchers. It is an identifier. */
-export const CLI_SHIM_MARKER = "Written by mTalk: runs the desktop app's bundled mtalk CLI.";
+import { LEGACY_CLI_SHIM_MARKER } from "./legacyIdentity.ts";
+
+/** Marker shared by the desktop and service-owned launchers. It is an identifier. */
+export const CLI_SHIM_MARKER = "Written by Velo: runs the desktop app's bundled velo CLI.";
 
 const shellWord = (value: string) => `'${value.replaceAll("'", `'"'"'`)}'`;
 
@@ -33,4 +35,6 @@ export const renderPosixCliShim = (input: {
   ].join("\n");
 };
 
-export const isMtalkCliShim = (content: string) => content.includes(CLI_SHIM_MARKER);
+/** True for a launcher this app wrote, under its current name or the one it had before the rename. */
+export const isOwnCliShim = (content: string) =>
+  content.includes(CLI_SHIM_MARKER) || content.includes(LEGACY_CLI_SHIM_MARKER);

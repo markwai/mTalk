@@ -742,12 +742,12 @@ const mcpUrlCommand = Command.make("url", {
         return yield* new CliError.UserError({
           cause: "no-mcp-url",
           userMessage:
-            "MCP sign-in requires HTTPS or localhost. Enable Tailscale HTTPS or run `mtalk tunnel` and retry.",
+            "MCP sign-in requires HTTPS or localhost. Enable Tailscale HTTPS or run `velo tunnel` and retry.",
         });
       }
       if (!connect && loopback) {
         yield* Console.error(
-          "Only agents on this machine can reach this URL. Enable Tailscale HTTPS or run `mtalk tunnel` for remote agents.",
+          "Only agents on this machine can reach this URL. Enable Tailscale HTTPS or run `velo tunnel` for remote agents.",
         );
       } else if (connect && connectTunnel.unreachable) {
         yield* Console.error("T3 Connect is unreachable. This URL will work when it recovers.");

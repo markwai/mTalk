@@ -50,10 +50,10 @@ export function runServicePreflight(input: {
       // A stale `t3` earlier on PATH (an old npm/nvm global) makes `t3 service install`
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
-        `The installed service launcher speaks protocol ${launcherProtocol}, but mtalk@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On macOS, update /Applications/Velo.app with \`mtalk update\` (or reinstall from https://github.com/markwai/mTalk/releases) and re-run \`mtalk service install\` using the app's launcher.`,
-        `For standalone or non-macOS service installs, set T3CODE_RELEASE_BASE_URL to an explicit Velo CLI archive mirror with mtalk@${version}, check that \`mtalk --version\` prints ${version} and \`which -a mtalk\` lists no older mtalk first, then run \`mtalk service install\`.`,
-        "Updating the desktop app does not update a standalone CLI, and `mtalk service update` only repairs the service with whichever CLI runs it.",
+        `The installed service launcher speaks protocol ${launcherProtocol}, but velo@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
+        `On macOS, update /Applications/Velo.app with \`velo update\` (or reinstall from https://github.com/markwai/mTalk/releases) and re-run \`velo service install\` using the app's launcher.`,
+        `For standalone or non-macOS service installs, set T3CODE_RELEASE_BASE_URL to an explicit Velo CLI archive mirror with velo@${version}, check that \`velo --version\` prints ${version} and \`which -a mtalk\` lists no older mtalk first, then run \`velo service install\`.`,
+        "Updating the desktop app does not update a standalone CLI, and `velo service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),
     };
   }
@@ -63,7 +63,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `Could not read this database to confirm mtalk@${version} supports it.`,
+      reason: `Could not read this database to confirm velo@${version} supports it.`,
     };
   }
   if ("message" in recorded) return { status: "blocked", version, reason: recorded.message };

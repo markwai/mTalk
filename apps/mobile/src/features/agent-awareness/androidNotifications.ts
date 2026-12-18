@@ -1,3 +1,4 @@
+import { URL_SCHEME } from "@t3tools/shared/productIdentity";
 import Constants from "expo-constants";
 import { requireOptionalNativeModule } from "expo";
 import { Linking, Platform } from "react-native";
@@ -21,7 +22,7 @@ export function supportsAndroidAgentNotifications(): boolean {
 
 function appScheme(): string {
   const scheme = Constants.expoConfig?.scheme;
-  return (Array.isArray(scheme) ? scheme[0] : scheme) ?? "mtalk";
+  return (Array.isArray(scheme) ? scheme[0] : scheme) ?? URL_SCHEME;
 }
 
 export function configureAndroidAgentNotifications(

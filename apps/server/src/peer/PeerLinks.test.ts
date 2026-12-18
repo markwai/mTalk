@@ -147,7 +147,7 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
       });
       // B lists the link under A's name, where it can be revoked.
       expect((yield* linkedSessions(b)).map((session) => session.client.label)).toEqual([
-        "mTalk · Laptop",
+        "Velo · Laptop",
       ]);
       expect(
         (yield* a.links.list).map(({ environmentId, status }) => [environmentId, status]),
@@ -156,8 +156,8 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
       // The caller's limits narrow the link's access; they never widen it.
       expect(
         yield* probe(a, { runtimeMode: "approval-required", interactionMode: "plan" }),
-      ).toEqual({ caller: "mTalk · Laptop", modes: "approval-required/plan" });
-      expect(yield* probe(a)).toEqual({ caller: "mTalk · Laptop", modes: "auto/default" });
+      ).toEqual({ caller: "Velo · Laptop", modes: "approval-required/plan" });
+      expect(yield* probe(a)).toEqual({ caller: "Velo · Laptop", modes: "auto/default" });
 
       // A refusal keeps the peer's reason.
       const notFound = yield* probe(a, undefined, "refuse").pipe(Effect.flip);
@@ -194,10 +194,10 @@ it.effect("the peer names a linked environment by its current name after it is r
         })).credential,
         access: "auto",
       });
-      expect((yield* probe(a)).caller).toBe("mTalk · Laptop");
+      expect((yield* probe(a)).caller).toBe("Velo · Laptop");
 
       renamable.label = "Desk";
-      expect((yield* probe(a)).caller).toBe("mTalk · Desk");
+      expect((yield* probe(a)).caller).toBe("Velo · Desk");
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -234,7 +234,7 @@ it.effect(
         expect(waiting.code).toBe("orchestration_error");
         expect(waiting.message).toContain("has Linked environments turned off");
         yield* b.settings.updateSettings({ linkedEnvironmentsEnabled: true });
-        expect(yield* probe(a)).toEqual({ caller: "mTalk · Laptop", modes: "auto/default" });
+        expect(yield* probe(a)).toEqual({ caller: "Velo · Laptop", modes: "auto/default" });
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

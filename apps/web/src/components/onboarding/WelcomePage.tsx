@@ -143,7 +143,7 @@ export function WelcomePage({
   const agentReady = readyCount > 0;
   // Projects wait for an agent, unless Settings opened the page to import projects.
   const projectsOpen = agentReady || reviewProjects;
-  // Installing `mtalk` on PATH belongs to the primary computer.
+  // Installing `velo` on PATH belongs to the primary computer.
   const isPrimary = usePrimaryEnvironmentId() === environmentId;
   const [storedSelection, storeSelection] = useLocalStorage(
     welcomeImportSelectionKey(environmentId),

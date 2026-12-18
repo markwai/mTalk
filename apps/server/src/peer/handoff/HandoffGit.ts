@@ -215,9 +215,9 @@ export class HandoffGit extends Context.Service<
 >()("t3/peer/handoff/HandoffGit") {}
 
 const IDENTITY = {
-  GIT_AUTHOR_NAME: "mTalk",
+  GIT_AUTHOR_NAME: "Velo",
   GIT_AUTHOR_EMAIL: "t3code@users.noreply.github.com",
-  GIT_COMMITTER_NAME: "mTalk",
+  GIT_COMMITTER_NAME: "Velo",
   GIT_COMMITTER_EMAIL: "t3code@users.noreply.github.com",
 };
 

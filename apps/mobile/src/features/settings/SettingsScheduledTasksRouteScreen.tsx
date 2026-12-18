@@ -842,7 +842,7 @@ function TaskForm({
     if (draft.schedule.mode === "once" && !offersOnce) {
       Dialog.alert(
         gt`Once is not available here`,
-        gt`This environment runs an older ${{ product: "mTalk" }}. Update it to schedule a one-time task, or pick another schedule.`,
+        gt`This environment runs an older ${{ product: "Velo" }}. Update it to schedule a one-time task, or pick another schedule.`,
       );
       return;
     }

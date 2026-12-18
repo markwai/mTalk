@@ -1,3 +1,5 @@
+import { LEGACY_URL_SCHEME } from "@t3tools/shared/legacyIdentity";
+import { URL_SCHEME } from "@t3tools/shared/productIdentity";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -16,12 +18,23 @@ import { unavailableHtml } from "../window/DesktopFrontendPages.ts";
 import { proxyRequest } from "./FrontendServer.ts";
 
 export const DESKTOP_HOST = "app";
-const DESKTOP_PRODUCTION_SCHEME = "mtalk";
-const DESKTOP_DEVELOPMENT_SCHEME = "mtalk-dev";
+// The window's own origin keeps the former scheme. Chromium files every desktop's saved state
+// (local storage, IndexedDB, cookies) under it, and servers on older builds only accept it.
+const DESKTOP_PRODUCTION_SCHEME = LEGACY_URL_SCHEME;
+const DESKTOP_DEVELOPMENT_SCHEME = `${LEGACY_URL_SCHEME}-dev`;
 
 export function getDesktopScheme(isDevelopment: boolean): string {
   return isDevelopment ? DESKTOP_DEVELOPMENT_SCHEME : DESKTOP_PRODUCTION_SCHEME;
 }
+
+/** Schemes the OS hands to this app as links, current name first. */
+export function getAppLinkSchemes(isDevelopment: boolean): ReadonlyArray<string> {
+  const suffix = isDevelopment ? "-dev" : "";
+  return [`${URL_SCHEME}${suffix}`, `${LEGACY_URL_SCHEME}${suffix}`];
+}
+
+export const isAppLink = (value: string, isDevelopment: boolean): boolean =>
+  getAppLinkSchemes(isDevelopment).some((scheme) => value.toLowerCase().startsWith(`${scheme}:`));
 
 export function getDesktopOrigin(isDevelopment: boolean): string {
   return `${getDesktopScheme(isDevelopment)}://${DESKTOP_HOST}`;

@@ -61,7 +61,7 @@ export class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceEr
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `A Velo background service set up for ${this.baseDir} may still run a release without the ownership lock. On that Mac, run \`mtalk update\` to update /Applications/Velo.app and restart the installed service. If the old service still blocks startup, run \`mtalk service uninstall --base-dir ${this.baseDir}\` and reinstall with \`mtalk service install --base-dir ${this.baseDir}\` from the command Velo.app installs. Then retry. No server was stopped.`;
+    return `A Velo background service set up for ${this.baseDir} may still run a release without the ownership lock. On that Mac, run \`velo update\` to update /Applications/Velo.app and restart the installed service. If the old service still blocks startup, run \`velo service uninstall --base-dir ${this.baseDir}\` and reinstall with \`velo service install --base-dir ${this.baseDir}\` from the command Velo.app installs. Then retry. No server was stopped.`;
   }
 }
 

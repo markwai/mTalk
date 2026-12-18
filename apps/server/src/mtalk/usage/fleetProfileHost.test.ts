@@ -1030,7 +1030,7 @@ it.effect(
           {
             sessionId: "sess-peer-1",
             subject: "mcp-client",
-            client: { label: "mTalk · Birch Mac" },
+            client: { label: "Velo · Birch Mac" },
           },
           { sessionId: "sess-browser", subject: "browser", client: { label: "Chrome" } },
         );

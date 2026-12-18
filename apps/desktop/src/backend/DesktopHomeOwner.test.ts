@@ -185,7 +185,7 @@ describe("DesktopHomeOwner.decideHomeOwner", () => {
 describe("service attach session cleanup", () => {
   it.each([
     { label: ATTACH_SESSION_LABEL, deviceType: "desktop", revoke: true },
-    { label: "mTalk Desktop", deviceType: "desktop", revoke: false },
+    { label: "Velo Desktop", deviceType: "desktop", revoke: false },
     { label: ATTACH_SESSION_LABEL, deviceType: "mobile", revoke: false },
   ])("$label on $deviceType revokes: $revoke", ({ label, deviceType, revoke }) => {
     assert.strictEqual(isAttachSession({ label, deviceType }), revoke);
@@ -254,7 +254,7 @@ describe("DesktopHomeOwner.homeOwnedMessage", () => {
       "/Users/me/.mtalk",
     );
     assert.include(message, "PID 24684, port 4773");
-    assert.include(message, "`mtalk serve`");
+    assert.include(message, "`velo serve`");
     assert.notMatch(message, /\bt3 (service|update|serve)\b/);
   });
 

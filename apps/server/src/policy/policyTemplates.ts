@@ -290,7 +290,7 @@ const presentationElement = (element: Element) => {
 /** The en-US strings and dialog layouts for `windowsAdmx`. */
 export function windowsAdml(): string {
   const strings: Array<readonly [string, string]> = [
-    ["T3Code", "mTalk"],
+    ["T3Code", "Velo"],
     ["SUPPORTED_T3Code", "Velo with managed policy support"],
   ];
   const presentations: Array<string> = [];

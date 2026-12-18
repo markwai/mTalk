@@ -1,3 +1,4 @@
+import { displayLinkLabel } from "@t3tools/shared/productIdentity";
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -1261,7 +1262,11 @@ export function ThreadRelationshipsPanel(props: {
             <ThreadLineageRowList hiddenCount={0} onShowMore={() => {}}>
               <DelegatedFromRow
                 delegatedFrom={delegatedFrom}
-                fallbackLabel={currentThread?.linkOrigin?.label}
+                fallbackLabel={
+                  currentThread?.linkOrigin
+                    ? displayLinkLabel(currentThread.linkOrigin.label)
+                    : undefined
+                }
                 anyInstanceBadge={hasInstanceBadge(providerEntries)}
               />
             </ThreadLineageRowList>

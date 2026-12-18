@@ -1,3 +1,7 @@
+import {
+  LEGACY_DEV_USER_DATA_DIRNAMES,
+  LEGACY_V1_PROFILE_DIRNAME,
+} from "@t3tools/shared/legacyIdentity";
 import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -21,9 +25,9 @@ const defaultEnvironmentInput = {
   platform: "darwin",
   processArch: "arm64",
   appVersion: "1.2.3",
-  appPath: "/Applications/mTalk.app/Contents/Resources/app.asar",
+  appPath: "/Applications/Velo.app/Contents/Resources/app.asar",
   isPackaged: true,
-  resourcesPath: "/Applications/mTalk.app/Contents/Resources",
+  resourcesPath: "/Applications/Velo.app/Contents/Resources",
   runningUnderArm64Translation: false,
 } satisfies DesktopEnvironment.MakeDesktopEnvironmentInput;
 
@@ -133,7 +137,10 @@ const withIdentity = <A, E, R>(
               input.legacyPathProbeError
                 ? Effect.fail(input.legacyPathProbeError)
                 : Effect.succeed(
-                    input.legacyPathExists === true && /mTalk \((Alpha|Dev)\)/.test(path),
+                    input.legacyPathExists === true &&
+                      [LEGACY_V1_PROFILE_DIRNAME, LEGACY_DEV_USER_DATA_DIRNAMES[0]].some((name) =>
+                        path.includes(`/${name}/`),
+                      ),
                   ),
             readFileString: () =>
               Effect.succeed(input.packageJson ?? '{"t3codeCommitHash":"abcdef1234567890"}'),
@@ -154,7 +161,7 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         const userDataPath = yield* identity.resolveUserDataPath;
 
-        assert.equal(userDataPath, "/Users/alice/Library/Application Support/mtalk");
+        assert.equal(userDataPath, "/Users/alice/Library/Application Support/velo");
       }),
       { legacyPathExists: true },
     ),

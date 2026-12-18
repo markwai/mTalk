@@ -99,7 +99,7 @@ export function DeviceVoiceMethodSection() {
         onDownload={() =>
           Dialog.confirm({
             title: gt`Download ${{ model: PARAKEET }}?`,
-            message: gt`About 480 MB. Keep ${{ product: "mTalk" }} open until it finishes; it then runs on this device without a connection.`,
+            message: gt`About 480 MB. Keep ${{ product: "Velo" }} open until it finishes; it then runs on this device without a connection.`,
             confirmText: gt({ context: "verb" })`Download`,
             onConfirm: startDownload,
           })

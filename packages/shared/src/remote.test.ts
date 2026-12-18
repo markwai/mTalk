@@ -1,3 +1,4 @@
+import { LEGACY_URL_SCHEME } from "./legacyIdentity.ts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildPairingAppLink, readPairingAppLink, resolveRemotePairingTarget } from "./remote.ts";
@@ -69,13 +70,15 @@ describe("remote", () => {
   it("round-trips pairing urls through app links on every channel scheme", () => {
     const pairingUrl = "https://vps.example.com/pair#token=ABC123";
     const appLink = buildPairingAppLink(pairingUrl);
-    expect(appLink.startsWith("mtalk://pair?")).toBe(true);
+    expect(appLink.startsWith("velo://pair?")).toBe(true);
     expect(readPairingAppLink(appLink)).toBe(pairingUrl);
-    expect(readPairingAppLink(appLink.replace("mtalk:", "mtalk-dev:"))).toBe(pairingUrl);
-    expect(readPairingAppLink("mtalk://pair")).toBeNull();
+    expect(readPairingAppLink(appLink.replace("velo:", "velo-dev:"))).toBe(pairingUrl);
+    // A code or link an older desktop made still pairs.
+    expect(readPairingAppLink(appLink.replace("velo:", `${LEGACY_URL_SCHEME}:`))).toBe(pairingUrl);
+    expect(readPairingAppLink("velo://pair")).toBeNull();
     expect(readPairingAppLink(appLink.replace("//pair?", "//pair/other?"))).toBeNull();
     expect(
-      readPairingAppLink(`mtalk://threads?pairingUrl=${encodeURIComponent(pairingUrl)}`),
+      readPairingAppLink(`velo://threads?pairingUrl=${encodeURIComponent(pairingUrl)}`),
     ).toBeNull();
     expect(
       readPairingAppLink(`https://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`),

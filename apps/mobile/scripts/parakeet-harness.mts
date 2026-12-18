@@ -17,7 +17,7 @@ const podspec = JSON.parse(
 const env = process.env;
 const cache =
   env.PARAKEET_HARNESS_CACHE ??
-  NodePath.join(NodeOS.homedir(), "Library/Caches/mtalk-parakeet-harness");
+  NodePath.join(NodeOS.homedir(), "Library/Caches/velo-parakeet-harness");
 const checkout = NodePath.join(cache, `FluidAudio-${podspec.source.commit.slice(0, 12)}`);
 const build = NodePath.join(cache, "build");
 const models = NodePath.join(cache, "models");

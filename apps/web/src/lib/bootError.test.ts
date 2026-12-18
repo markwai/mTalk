@@ -17,7 +17,7 @@ describe("resolveTriageCommand", () => {
   it("prefers mtalk on PATH, then the desktop launcher", async () => {
     const onPath = { ...notOnPath("/home/me/.mtalk/bin/mtalk"), onPath: true };
     await expect(resolveTriageCommand(desktopWith(async () => onPath))).resolves.toBe(
-      "mtalk triage",
+      "velo triage",
     );
     await expect(
       resolveTriageCommand(desktopWith(async () => notOnPath("/home/me/.mtalk/bin/mtalk"))),

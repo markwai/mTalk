@@ -51,7 +51,7 @@ function ActorLabel({ kind }: { kind: MtalkConfigActorKind }) {
     case "settings":
       return <T>Settings</T>;
     case "cli":
-      return <T>mtalk CLI</T>;
+      return <T>velo CLI</T>;
     case "thread":
       return <T>Agent thread</T>;
     case "agent":
@@ -372,9 +372,7 @@ function RecentChangesList(props: {
         ))}
         {data !== null && allChanges.length === 0 ? (
           <Text className="p-4 text-sm text-foreground-muted">
-            <T>
-              Changes made by a Settings chat or the mtalk CLI show here for 30 days, with Undo.
-            </T>
+            <T>Changes made by a Settings chat or the velo CLI show here for 30 days, with Undo.</T>
           </Text>
         ) : null}
       </SettingsSection>

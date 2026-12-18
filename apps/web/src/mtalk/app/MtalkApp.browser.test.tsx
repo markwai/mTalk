@@ -576,7 +576,7 @@ describe("Recent changes", () => {
     setup();
     await using screen = await render(<MtalkRecentChanges environmentId={mac} />);
     await expect
-      .element(screen.getByText(/Changes made by a Settings chat or the mtalk CLI/))
+      .element(screen.getByText(/Changes made by a Settings chat or the velo CLI/))
       .toBeVisible();
   });
 

@@ -5,6 +5,9 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import { LEGACY_LAUNCHD_LABEL } from "../legacyIdentity.ts";
+import { LAUNCHD_LABEL } from "../productIdentity.ts";
+
 export const MTALK_OVERLAY_ROOT_DIRNAME = "overlays";
 export const MTALK_OVERLAY_CURRENT_LINK = "current";
 export const MTALK_OVERLAY_META_FILE = "overlay-meta.json";
@@ -26,7 +29,7 @@ export const MTALK_OVERLAY_SUPERVISED_ENV = "MTALK_OVERLAY_SUPERVISED";
 export const MTALK_OVERLAY_SUPERVISOR_PID_ENV = "MTALK_OVERLAY_SUPERVISOR_PID";
 
 /**
- * Every live SQLite database under `~/.mtalk/userdata` that must be snapshotted and restored
+ * Every live SQLite database under `~/.velo/userdata` that must be snapshotted and restored
  * atomically across an overlay backend trial. `server-owner.sqlite` is deliberately excluded.
  */
 export const MTALK_TRIAL_DB_FILES = [
@@ -171,19 +174,9 @@ function unescapeXmlEntities(value: string): string {
     .replaceAll("&amp;", "&");
 }
 
-export const MTALK_LAUNCHD_SERVICE_LABEL = "com.markwai.mtalk.service";
+export const MTALK_LAUNCHD_SERVICE_LABEL = LAUNCHD_LABEL;
 
-export function isLaunchdServiceManagedHome(
-  baseDir: string,
-  homeDir: string = NodeOS.homedir(),
-): boolean {
-  if (process.env.T3_BOOT_SERVICE_UNIT?.trim()) return true;
-  const plistPath = NodePath.join(
-    homeDir,
-    "Library",
-    "LaunchAgents",
-    `${MTALK_LAUNCHD_SERVICE_LABEL}.plist`,
-  );
+const servicePlistBaseDirMatches = (plistPath: string, baseDir: string): boolean => {
   if (!NodeFS.existsSync(plistPath)) return false;
   try {
     const plistText = NodeFS.readFileSync(plistPath, "utf8");
@@ -202,6 +195,20 @@ export function isLaunchdServiceManagedHome(
   } catch {
     return false;
   }
+};
+
+export function isLaunchdServiceManagedHome(
+  baseDir: string,
+  homeDir: string = NodeOS.homedir(),
+): boolean {
+  if (process.env.T3_BOOT_SERVICE_UNIT?.trim()) return true;
+  // A launch agent still registered under the former label owns its home until it is re-registered.
+  return [MTALK_LAUNCHD_SERVICE_LABEL, LEGACY_LAUNCHD_LABEL].some((label) =>
+    servicePlistBaseDirMatches(
+      NodePath.join(homeDir, "Library", "LaunchAgents", `${label}.plist`),
+      baseDir,
+    ),
+  );
 }
 
 /**

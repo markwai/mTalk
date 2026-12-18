@@ -1,3 +1,8 @@
+import {
+  LEGACY_CLI_NAME,
+  LEGACY_CLI_SHIM_MARKER,
+  LEGACY_HOME_DIRNAME,
+} from "@t3tools/shared/legacyIdentity";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -42,7 +47,7 @@ const commandIn = (
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const fs = yield* FileSystem.FileSystem;
-    const baseDir = input.baseDir ?? path.join(input.home, ".mtalk");
+    const baseDir = input.baseDir ?? path.join(input.home, ".velo");
     yield* fs.makeDirectory(path.join(baseDir, "userdata"), { recursive: true });
     const make = DesktopCliCommand.make.pipe(
       Effect.provideService(
@@ -115,7 +120,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       const path = yield* Path.Path;
       const home = yield* fs.makeTempDirectoryScoped();
       const command = yield* commandIn({ home, env });
-      const link = path.join(home, ".local", "bin", "mtalk");
+      const link = path.join(home, ".local", "bin", "velo");
 
       expect(yield* command.state).toEqual({
         supported: true,
@@ -127,9 +132,9 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect((yield* command.state).installedPath).toBe(link);
       const installed = yield* command.install;
       expect(installed.installedPath).toBe(link);
-      expect(installed.launcherPath).toBe(path.join(home, ".mtalk", "bin", "mtalk"));
+      expect(installed.launcherPath).toBe(path.join(home, ".velo", "bin", "velo"));
       expect(installed.pathSetup).toEqual({ file: "~/.zshrc", added: false });
-      expect(yield* fs.readLink(link)).toBe(path.join(home, ".mtalk", "bin", "mtalk"));
+      expect(yield* fs.readLink(link)).toBe(path.join(home, ".velo", "bin", "velo"));
       expect((yield* command.install).installedPath).toBe(link);
 
       // Add to PATH appends one line, once, and keeps a final line with no newline intact.
@@ -148,7 +153,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
 
       expect((yield* command.uninstall).installedPath).toBeNull();
       expect(yield* fs.exists(link)).toBe(false);
-      expect(yield* fs.exists(path.join(home, ".mtalk", "bin", "mtalk"))).toBe(true);
+      expect(yield* fs.exists(path.join(home, ".velo", "bin", "velo"))).toBe(true);
       // Removed stays removed: first launch never installs again.
       yield* command.installOnFirstLaunch;
       expect(yield* fs.exists(link)).toBe(false);
@@ -159,63 +164,97 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       yield* later.install;
       yield* later.uninstall;
       yield* later.installOnFirstLaunch;
-      expect(yield* fs.exists(path.join(laterHome, ".local", "bin", "mtalk"))).toBe(false);
+      expect(yield* fs.exists(path.join(laterHome, ".local", "bin", "velo"))).toBe(false);
 
-      // An app that ran before left its settings or launcher. Its user may have removed mtalk or
+      // An app that ran before left its settings or launcher. Its user may have removed velo or
       // chosen another, so first launch leaves it to Settings, where Install still works.
-      for (const left of ["userdata/desktop-settings.json", "bin/mtalk"]) {
+      for (const left of ["userdata/desktop-settings.json", "bin/velo"]) {
         const upgradedHome = yield* fs.makeTempDirectoryScoped();
-        const leftFile = path.join(upgradedHome, ".mtalk", left);
+        const leftFile = path.join(upgradedHome, ".velo", left);
         yield* fs.makeDirectory(path.dirname(leftFile), { recursive: true });
         yield* fs.writeFileString(leftFile, `#!/bin/sh\n# ${DesktopCliShim.MARKER}\n`);
         const upgraded = yield* commandIn({ home: upgradedHome, env });
         yield* upgraded.installOnFirstLaunch;
-        const upgradedLink = path.join(upgradedHome, ".local", "bin", "mtalk");
+        const upgradedLink = path.join(upgradedHome, ".local", "bin", "velo");
         expect(yield* fs.exists(upgradedLink)).toBe(false);
         expect((yield* upgraded.install).installedPath).toBe(upgradedLink);
       }
     }),
   );
 
-  it.effect("never replaces or removes a mtalk it did not create", () =>
+  it.effect("gives an install from before the rename the new command and keeps the old one", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const baseDir = path.join(home, LEGACY_HOME_DIRNAME);
+      const legacyLauncher = path.join(baseDir, "bin", LEGACY_CLI_NAME);
+      const legacyLink = path.join(home, ".local", "bin", LEGACY_CLI_NAME);
+      yield* fs.makeDirectory(path.dirname(legacyLauncher), { recursive: true });
+      yield* fs.makeDirectory(path.join(baseDir, "userdata"), { recursive: true });
+      yield* fs.makeDirectory(path.dirname(legacyLink), { recursive: true });
+      const stale = `#!/bin/sh\n# ${LEGACY_CLI_SHIM_MARKER}\nexec /Applications/Gone.app "$@"\n`;
+      yield* fs.writeFileString(legacyLauncher, stale);
+      yield* fs.writeFileString(path.join(baseDir, "userdata", "desktop-settings.json"), "{}");
+      yield* fs.symlink(legacyLauncher, legacyLink);
+      const command = yield* commandIn({ home, baseDir });
+
+      yield* command.installOnFirstLaunch;
+      const link = path.join(home, ".local", "bin", "velo");
+      expect(yield* fs.readLink(link)).toBe(path.join(baseDir, "bin", "velo"));
+      // Scripts that call the former name keep working: its launcher now runs this app.
+      expect(yield* fs.readLink(legacyLink)).toBe(legacyLauncher);
+      const refreshed = yield* fs.readFileString(legacyLauncher);
+      expect(refreshed).toContain(DesktopCliShim.MARKER);
+      expect(refreshed).not.toContain("Gone.app");
+
+      // Once only: removing the command in Settings takes both names and sticks.
+      yield* command.uninstall;
+      yield* command.installOnFirstLaunch;
+      expect(yield* fs.exists(link)).toBe(false);
+      expect(yield* fs.exists(legacyLink)).toBe(false);
+    }),
+  );
+
+  it.effect("never replaces or removes a velo it did not create", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = { PATH: "", SHELL: "/bin/zsh" };
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const home = yield* fs.makeTempDirectoryScoped();
       const command = yield* commandIn({ home, env });
-      const theirs = path.join(home, ".local", "bin", "mtalk");
+      const theirs = path.join(home, ".local", "bin", "velo");
       yield* fs.makeDirectory(path.dirname(theirs), { recursive: true });
-      yield* fs.writeFileString(theirs, "npm's mtalk\n");
+      yield* fs.writeFileString(theirs, "npm's velo\n");
       yield* fs.makeDirectory(path.join(home, "bin"), { recursive: true });
-      yield* fs.symlink(path.join(home, "gone"), path.join(home, "bin", "mtalk"));
+      yield* fs.symlink(path.join(home, "gone"), path.join(home, "bin", "velo"));
 
       const error = yield* Effect.flip(command.install);
       expect(error.message).toContain("command is already in");
       yield* command.uninstall;
-      expect(yield* fs.readFileString(theirs)).toBe("npm's mtalk\n");
-      expect(yield* fs.readLink(path.join(home, "bin", "mtalk"))).toBe(path.join(home, "gone"));
+      expect(yield* fs.readFileString(theirs)).toBe("npm's velo\n");
+      expect(yield* fs.readLink(path.join(home, "bin", "velo"))).toBe(path.join(home, "gone"));
 
-      // A fresh install beside someone else's mtalk (even off PATH or a dangling link) adds no second
-      // mtalk in ~/bin.
+      // A fresh install beside someone else's velo (even off PATH or a dangling link) adds no second
+      // velo in ~/bin.
       for (const dangling of [false, true]) {
         const besideHome = yield* fs.makeTempDirectoryScoped();
-        const other = path.join(besideHome, ".local", "bin", "mtalk");
+        const other = path.join(besideHome, ".local", "bin", "velo");
         yield* fs.makeDirectory(path.dirname(other), { recursive: true });
         yield* dangling
           ? fs.symlink(path.join(besideHome, "gone"), other)
-          : fs.writeFileString(other, "npm's mtalk\n");
+          : fs.writeFileString(other, "npm's velo\n");
         yield* (yield* commandIn({ home: besideHome })).installOnFirstLaunch;
-        expect(yield* fs.exists(path.join(besideHome, "bin", "mtalk"))).toBe(false);
+        expect(yield* fs.exists(path.join(besideHome, "bin", "velo"))).toBe(false);
       }
 
-      const launcher = path.join(home, ".mtalk", "bin", "mtalk");
-      yield* fs.writeFileString(launcher, "npm's mtalk\n");
+      const launcher = path.join(home, ".velo", "bin", "velo");
+      yield* fs.writeFileString(launcher, "npm's velo\n");
       env.PATH = path.dirname(launcher);
       expect(yield* command.state).toMatchObject({ onPath: false, shadowedBy: launcher });
       expect((yield* Effect.flip(command.install)).message).toContain("Could not set up");
       yield* command.uninstall;
-      expect(yield* fs.readFileString(launcher)).toBe("npm's mtalk\n");
+      expect(yield* fs.readFileString(launcher)).toBe("npm's velo\n");
     }),
   );
 
@@ -234,8 +273,8 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
 
       registry.failReads = false;
       const launcherDir = DesktopCliShim.launcherPath(
-        environmentFor(yield* Path.Path, { home, baseDir: `${home}/.mtalk`, platform: "win32" }),
-      ).replace(/[\\/]mtalk\.cmd$/, "");
+        environmentFor(yield* Path.Path, { home, baseDir: `${home}/.velo`, platform: "win32" }),
+      ).replace(/[\\/]velo\.cmd$/, "");
       yield* command.install;
       expect(registry.path).toBe(`${userPath};${launcherDir}`);
       yield* command.uninstall;

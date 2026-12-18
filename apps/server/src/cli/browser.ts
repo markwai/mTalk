@@ -1,3 +1,4 @@
+import { defaultProductHome } from "@t3tools/shared/productHome";
 import {
   AuthPreviewOperateScope,
   type BrowserLinkTarget,
@@ -73,8 +74,7 @@ const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Opti
     )
     .pipe(Effect.orElseSucceed(() => ""));
   const home = entry.trim().split(":")[5];
-  const path = yield* Path.Path;
-  return home ? path.join(home, ".mtalk") : yield* resolveBaseDir(undefined);
+  return home ? defaultProductHome(home) : yield* resolveBaseDir(undefined);
 });
 
 const aptOffers = Effect.fn("browserSetup.aptOffers")(function* (name: string) {

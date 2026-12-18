@@ -336,7 +336,7 @@ describe("DesktopConnectionCatalogStore", () => {
       const captureLogger = Logger.make(({ logLevel, message }) => {
         if (logLevel === "Warn") warnings.push(message);
       });
-      const missingExecPath = `${baseDir}/missing/mTalk.app/Contents/MacOS/Velo`;
+      const missingExecPath = `${baseDir}/missing/Velo.app/Contents/MacOS/Velo`;
 
       yield* Effect.gen(function* () {
         const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore;

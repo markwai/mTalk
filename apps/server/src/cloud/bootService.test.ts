@@ -73,7 +73,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   managerXdgConfigHome = xdgConfigHome,
   installerPwd?: string,
   serviceInstallBinDir?: string | null,
-  appExecPath = "/Applications/mTalk.app/Contents/MacOS/Velo",
+  appExecPath = "/Applications/Velo.app/Contents/MacOS/Velo",
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -212,7 +212,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                 ],
               })
             : input.args[0] === "--version"
-              ? `mtalk v${/versions[\\/]([^\\/]+)[\\/]/.exec(input.command)?.[1] ?? "1.2.3"}\n`
+              ? `velo v${/versions[\\/]([^\\/]+)[\\/]/.exec(input.command)?.[1] ?? "1.2.3"}\n`
               : input.args[0] === "__service-preflight"
                 ? JSON.stringify(
                     runServicePreflight({
@@ -291,7 +291,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
           ),
           Layer.succeed(HostProcess.Arguments, [
             hostExecPath,
-            "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+            "/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
           ]),
           Layer.succeed(
             HttpClient.HttpClient,
@@ -1002,7 +1002,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       });
 
       expect(yield* fs.readFileString(runtime.entryPath)).toContain(
-        "exec \"$app\" '/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs' ",
+        "exec \"$app\" '/Applications/Velo.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs' ",
       );
       expect(yield* fs.readFileString(runtime.entryPath)).toContain(
         "export ELECTRON_RUN_AS_NODE=1",
@@ -1032,19 +1032,19 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       yield* service.install();
       expect(yield* fs.readFileString(launcher)).toBe(shim);
       expect(commands.slice(beforeRepair)).toContain(
-        "launchctl bootout --wait gui/501/com.markwai.mtalk.service",
+        "launchctl bootout --wait gui/501/com.markwai.velo.service",
       );
       expect(commands.slice(beforeRepair)).toContain(
         `launchctl bootstrap gui/501 ${plan.unitPath}`,
       );
       expect(yield* fs.readFileString(plan.unitPath)).toContain("<key>KeepAlive</key>\n  <true/>");
       expect(shim).toContain('if [ ! -x "$app" ]; then');
-      expect(shim).toContain("Written by mTalk: runs the desktop app's bundled mtalk CLI.");
-      expect(shim).toContain("Run the one-time Velo migration command or mtalk service install.");
+      expect(shim).toContain("Written by Velo: runs the desktop app's bundled velo CLI.");
+      expect(shim).toContain("Reinstall Velo, then run velo service install.");
       expect(shim).toContain("sleep 60");
       expect(
         plan.unitPath.endsWith(
-          path.join("Library", "LaunchAgents", "com.markwai.mtalk.service.plist"),
+          path.join("Library", "LaunchAgents", "com.markwai.velo.service.plist"),
         ),
       ).toBe(true);
       expect(yield* fs.readFileString(plan.unitPath)).toContain(
@@ -1083,7 +1083,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect((yield* service.status).installed).toBe(false);
       expect(commands.some((command) => command.startsWith("systemctl "))).toBe(false);
       // launchd can take 90s to bootout; the runner's 60s default could let bootstrap race it.
-      expect(timeouts.get("launchctl bootout --wait gui/501/com.markwai.mtalk.service")).toEqual(
+      expect(timeouts.get("launchctl bootout --wait gui/501/com.markwai.velo.service")).toEqual(
         Duration.seconds(120),
       );
     }),
@@ -1449,7 +1449,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     Effect.gen(function* () {
       const { service, control } = yield* makeHarness("darwin");
       yield* service.install();
-      control.failCommand = "launchctl bootout --wait gui/501/com.markwai.mtalk.service";
+      control.failCommand = "launchctl bootout --wait gui/501/com.markwai.velo.service";
 
       yield* service.install();
       expect((yield* service.status).current).toBe(true);

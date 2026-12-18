@@ -7,7 +7,7 @@ it("bundles current user and fork guides from the checkout", () => {
   expect(result?.moduleType).toBe("json");
   const docs = JSON.parse(result!.code) as Record<string, string>;
   expect(docs["user-workstreams.md"]).toContain("Orchestrator");
-  expect(docs["fork.md"]).toContain("mTalk");
+  expect(docs["fork.md"]).toContain("Velo");
   expect(docs["user-keybindings.md"]).toContain("keybindings");
   expect(plugin.load("/other/data.json")).toBeUndefined();
 });

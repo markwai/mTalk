@@ -5,11 +5,11 @@ package = JSON.parse(File.read(File.join(__dir__, 'package.json')))
 Pod::Spec.new do |s|
   s.name = 'T3ReviewDiffNative'
   s.version = package['version']
-  s.summary = 'Native review diff debug surface for mTalk mobile.'
+  s.summary = 'Native review diff debug surface for Velo mobile.'
   s.description = 'Native iOS review diff renderer used to prototype fast mobile review scrolling.'
   s.homepage = 'https://t3tools.com'
   s.license = { :type => 'UNLICENSED' }
-  s.author = { 'Mark Wai' => 'noreply@mtalk.local' }
+  s.author = { 'Mark Wai' => 'noreply@velo.local' }
   s.platforms = { :ios => '16.1' }
   s.source = { :path => '.' }
   s.source_files = 'ios/**/*.{h,m,mm,swift}'

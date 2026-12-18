@@ -1,3 +1,4 @@
+import { LINK_CLIENT_NAME_PREFIX } from "@t3tools/shared/productIdentity";
 import {
   AuthMcpClientAccess,
   AuthMcpRegistrationError,
@@ -91,8 +92,7 @@ export interface ResolvedPeerLink {
   readonly capabilities: ExecutionEnvironmentCapabilities;
 }
 
-/** What a link's session is called in the peer's Connections, before this environment's label. */
-export const LINK_CLIENT_NAME_PREFIX = "mTalk · ";
+export { LINK_CLIENT_NAME_PREFIX };
 
 export const LINKED_ENVIRONMENTS_OFF =
   "Linked environments is off on this machine. Turn it on in Settings → Labs.";

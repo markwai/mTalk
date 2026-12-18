@@ -13,11 +13,12 @@ const repoRoot = NodePath.resolve(desktopDir, "..", "..");
 const devBundleIdSuffix = NodePath.basename(repoRoot)
   .toLowerCase()
   .replaceAll(/[^a-z0-9]+/g, "");
-const APP_DISPLAY_NAME = isDevelopment ? "mTalk (Dev)" : "mTalk";
+const APP_DISPLAY_NAME = isDevelopment ? "Velo (Dev)" : "Velo";
 const APP_BUNDLE_ID = isDevelopment
-  ? `com.markwai.mtalk.dev.${devBundleIdSuffix || "local"}`
-  : "com.markwai.mtalk";
-const APP_PROTOCOL_SCHEMES = isDevelopment ? ["mtalk-dev"] : ["mtalk"];
+  ? `com.markwai.velo.dev.${devBundleIdSuffix || "local"}`
+  : "com.markwai.velo";
+// The former scheme stays registered so links handed out before the rename still open.
+const APP_PROTOCOL_SCHEMES = isDevelopment ? ["velo-dev", "mtalk-dev"] : ["velo", "mtalk"];
 const LAUNCHER_VERSION = 21;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,

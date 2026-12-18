@@ -29,7 +29,7 @@ export const MTALK_FLEET_WS_METHODS = {
 } as const;
 
 /**
- * The fleet's search host, saved as `search-host.json` in `mtalk-config`. Only that Mac mirrors
+ * The fleet's search host, saved as `search-host.json` in `velo-config`. Only that Mac mirrors
  * the other Macs' feeds; every Mac still indexes and serves its own threads.
  */
 export const FleetSearchHostChoice = UsageHostChoice;

@@ -1,6 +1,11 @@
 import { expect, it } from "vite-plus/test";
 
-import { applyBrandToText, isBrandOnlyChange, isBrandPath } from "./brand.ts";
+import {
+  applyBrandToText,
+  isBrandOnlyChange,
+  isBrandPath,
+  LEGACY_IDENTITY_FILES,
+} from "./brand.ts";
 
 it("applies the brand map idempotently while preserving protected identifiers", () => {
   const source =
@@ -20,18 +25,35 @@ it("recognizes a fork conflict whose only change is the brand map", () => {
   expect(isBrandOnlyChange("apps/web/src/brand.test.ts", "T3 Code\n", "Velo\n")).toBe(true);
 });
 
-it("includes generated source documents in the sync brand surface", () => {
+it("includes generated source documents and native sources in the sync brand surface", () => {
   expect(isBrandPath("apps/server/src/mtalk/app/bundledDocs.json")).toBe(true);
   expect(isBrandPath("apps/desktop/package.json")).toBe(true);
   expect(isBrandPath("apps/web/public/manifest.webmanifest")).toBe(true);
   expect(isBrandPath("apps/desktop/gnome-extension/captureService.js")).toBe(true);
   expect(isBrandPath("apps/mobile/plugins/withMtalkSceneDelegate.cjs")).toBe(true);
   expect(isBrandPath("apps/desktop/src/app/DesktopCliCommand.test.ts")).toBe(true);
+  // Permission prompts, installer artwork and store metadata are copy a person reads too.
+  expect(isBrandPath("apps/mobile/modules/t3-native-controls/ios/T3NativeImageViewer.swift")).toBe(
+    true,
+  );
+  expect(isBrandPath("apps/desktop/resources/dmg/dmg-background-latest.svg")).toBe(true);
   expect(isBrandPath("apps/server/src/fixtures/upstream.test.ts")).toBe(false);
 });
 
-it("keeps compatibility names and upstream trademark wording stable", () => {
+it("renames every stray former name, quoted or not", () => {
+  // A blanket protection for quoted names once hid about a hundred of these from the map.
   const source =
-    'mTalk (Alpha), "mTalk", mTalk Desktop, mTalk Web, mTalk · Laptop, mTalk+Mobile, Contents/MacOS/Velo, T3 Code\'s trademarks';
-  expect(applyBrandToText(source)).toBe(source);
+    'label: "mTalk", title="mTalk", `mTalk (Dev)`, mTalk Desktop, mTalk · Laptop, Managed by mTalk, ~/mTalk/';
+  expect(applyBrandToText(source)).toBe(
+    'label: "Velo", title="Velo", `Velo (Dev)`, Velo Desktop, Velo · Laptop, Managed by Velo, ~/Velo/',
+  );
+});
+
+it("keeps the names an install from before the rename still uses in one skipped file", () => {
+  expect([...LEGACY_IDENTITY_FILES]).toEqual(["packages/shared/src/legacyIdentity.ts"]);
+  for (const file of LEGACY_IDENTITY_FILES) expect(isBrandPath(file)).toBe(false);
+  // Only real identifiers are protected: the GitHub repository and upstream's own wording.
+  const kept =
+    "https://github.com/markwai/mTalk/releases, repos/markwai/mTalk, T3 Code's trademarks, upstream T3 Code";
+  expect(applyBrandToText(kept)).toBe(kept);
 });

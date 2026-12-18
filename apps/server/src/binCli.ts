@@ -1,3 +1,4 @@
+import { CLI_NAME } from "@t3tools/shared/productIdentity";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -71,7 +72,7 @@ const connectUnavailableCommand = Command.make("connect", {
   Command.withHandler(() =>
     Effect.fail(
       new CliError.ShowHelp({
-        commandPath: ["mtalk", "connect"],
+        commandPath: [CLI_NAME, "connect"],
         errors: [new ConnectPublicConfigMissingError({ cause: connectPublicConfigMissingMessage })],
       }),
     ),
@@ -81,7 +82,7 @@ const connectUnavailableCommand = Command.make("connect", {
 const helpCommand = Command.make("help").pipe(
   Command.withDescription("Show command help."),
   Command.withHandler(() =>
-    Effect.fail(new CliError.ShowHelp({ commandPath: ["mtalk"], errors: [] })),
+    Effect.fail(new CliError.ShowHelp({ commandPath: [CLI_NAME], errors: [] })),
   ),
 );
 
@@ -355,7 +356,7 @@ function makeSubcommandEntries(
     },
     {
       name: "profile",
-      description: "Manage your GitHub App fleet profile and private mtalk-config sync.",
+      description: "Manage your GitHub App fleet profile and private velo-config sync.",
       load: () => import("./mtalk/remote/cli.ts").then((m) => m.profileCommand),
     },
     cloudEnabled
@@ -408,9 +409,9 @@ async function buildCli({
     }),
   );
 
-  return Command.make("mtalk", { ...sharedServerCommandFlags }).pipe(
+  return Command.make(CLI_NAME, { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run Velo in this terminal and open it in your browser. To use it from your other devices, run `mtalk up`.",
+      "Run Velo in this terminal and open it in your browser. To use it from your other devices, run `velo up`.",
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(

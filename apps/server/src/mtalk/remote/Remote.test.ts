@@ -39,10 +39,14 @@ describe("Velo Remote Environments", () => {
   describe("Cloudflare Tunnel helpers", () => {
     it("builds a free-SSL single-level subdomain", () => {
       expect(buildSingleLevelTunnelHostname("example.com", "studio")).toBe(
-        "mtalk-studio.example.com",
+        "velo-studio.example.com",
       );
+      // A slug typed with either prefix, current or former, is not prefixed twice.
       expect(buildSingleLevelTunnelHostname("https://Example.COM/", "mtalk-Mini Mac")).toBe(
-        "mtalk-mini-mac.example.com",
+        "velo-mini-mac.example.com",
+      );
+      expect(buildSingleLevelTunnelHostname("example.com", "velo-mini")).toBe(
+        "velo-mini.example.com",
       );
       expect(() => buildSingleLevelTunnelHostname("localhost", "mac")).toThrow();
       expect(() => buildSingleLevelTunnelHostname("example.com", "!!!")).toThrow();
@@ -63,8 +67,8 @@ describe("Velo Remote Environments", () => {
 
     it("parses SHA256SUMS entries for macOS update verification", () => {
       const sha = "a".repeat(64);
-      const sums = `${sha}  mTalk-darwin-arm64.tar.gz\n${"b".repeat(64)}  mTalk-darwin-arm64.zip\n`;
-      expect(parseSha256Sums(sums, "mTalk-darwin-arm64.tar.gz")).toBe(sha);
+      const sums = `${sha}  Velo-macos-arm64.tar.gz\n${"b".repeat(64)}  Velo-macos-arm64.zip\n`;
+      expect(parseSha256Sums(sums, "Velo-macos-arm64.tar.gz")).toBe(sha);
       expect(parseSha256Sums(sums, "missing.tar.gz")).toBeNull();
     });
 
@@ -96,7 +100,7 @@ describe("Velo Remote Environments", () => {
             result: [{ id: "zone-1", name: "example.com", account: { id: "acct-1" } }],
           });
         }
-        if (url.includes("/accounts/acct-1/cfd_tunnel?name=mtalk-node")) {
+        if (url.includes("/accounts/acct-1/cfd_tunnel?name=velo-node")) {
           return jsonResponse({ success: true, result: [] });
         }
         if (url.endsWith("/accounts/acct-1/cfd_tunnel") && method === "POST") {
@@ -131,9 +135,9 @@ describe("Velo Remote Environments", () => {
       );
 
       expect(res).toEqual({
-        hostname: "mtalk-node.example.com",
+        hostname: "velo-node.example.com",
         tunnelId: "tun-123",
-        tunnelName: "mtalk-node",
+        tunnelName: "velo-node",
         tunnelToken: "cf-secret-token",
       });
       const ingressCall = calls.find((c) => c.url.endsWith("/configurations"));
@@ -146,7 +150,7 @@ describe("Velo Remote Environments", () => {
 
   describe("GitHub App Device Flow & Private Config Repo", () => {
     it("generates guided setup links", () => {
-      expect(buildCreateConfigRepoUrl()).toContain("name=mtalk-config");
+      expect(buildCreateConfigRepoUrl()).toContain("name=velo-config");
       expect(buildCreateConfigRepoUrl()).toContain("visibility=private");
       expect(buildGitHubAppInstallUrl("mtalk-app")).toBe(
         "https://github.com/apps/mtalk-app/installations/new",
@@ -401,7 +405,7 @@ describe("Velo Remote Environments", () => {
         {
           targetBaseUrl: "https://mtalk-maca.example.com",
           githubAccessToken: "ghu_owner",
-          clientLabel: "mTalk Mobile",
+          clientLabel: "Velo Mobile",
         },
         mockFetch,
       );

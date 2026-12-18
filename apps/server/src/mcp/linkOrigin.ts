@@ -1,3 +1,4 @@
+import { displayLinkLabel } from "@t3tools/shared/productIdentity";
 import {
   linkOriginIsFenced,
   OrchestratorMcpFailure,
@@ -35,7 +36,7 @@ export const fencingLinkOrigin = (caller: Pick<Caller, "scope" | "caller">) => {
 };
 
 const outsideLinkMessage = (origin: OrchestrationV2LinkOrigin, message: string) =>
-  `This work was started from ${origin.label} through a linked environment, so ${message} A link paired with full access is not limited this way.`;
+  `This work was started from ${displayLinkLabel(origin.label)} through a linked environment, so ${message} A link paired with full access is not limited this way.`;
 
 const outsideLink = (origin: OrchestrationV2LinkOrigin, message: string) =>
   new OrchestratorMcpFailure({

@@ -1,3 +1,4 @@
+import { LEGACY_CLONE_ROOT } from "@t3tools/shared/legacyIdentity";
 import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
@@ -188,10 +189,14 @@ describe("resolveAddProjectEnvironment", () => {
     expect(resolveAddProjectEnvironment([offline, connected], null)).toBe(connected);
   });
 
-  it("defaults empty add-project base directory to ~/mTalk/", () => {
-    expect(getAddProjectInitialQuery(undefined)).toBe("~/mTalk/");
-    expect(getAddProjectInitialQuery(null)).toBe("~/mTalk/");
-    expect(getAddProjectInitialQuery("   ")).toBe("~/mTalk/");
+  it("defaults an empty add-project base directory to the server's clone folder", () => {
+    // The server reports its folder: ~/Velo, or the one an install from before the rename has.
+    expect(getAddProjectInitialQuery(undefined, "~/Velo")).toBe("~/Velo/");
+    expect(getAddProjectInitialQuery("   ", "~/Velo")).toBe("~/Velo/");
+    // A server too old to report one clones into the folder under the former name.
+    expect(getAddProjectInitialQuery(undefined)).toBe(`${LEGACY_CLONE_ROOT}/`);
+    expect(getAddProjectInitialQuery(null)).toBe(`${LEGACY_CLONE_ROOT}/`);
+    expect(getAddProjectInitialQuery("   ")).toBe(`${LEGACY_CLONE_ROOT}/`);
     expect(getAddProjectInitialQuery("~/src")).toBe("~/src/");
     expect(getAddProjectInitialQuery("work")).toBe("~/work/");
   });

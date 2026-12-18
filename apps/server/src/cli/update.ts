@@ -670,7 +670,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
       }
       return Effect.fail(
         new CliUpdateError({
-          reason: `No release archive was found for mtalk@${targetVersion}. Make sure the release exists and your GitHub token has access to markwai/mTalk.`,
+          reason: `No release archive was found for velo@${targetVersion}. Make sure the release exists and your GitHub token has access to markwai/mTalk.`,
         }),
       );
     }),

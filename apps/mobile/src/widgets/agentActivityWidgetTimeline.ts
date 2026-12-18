@@ -92,7 +92,7 @@ export function agentActivityWidgetTimeline(
   if (source.kind !== "snapshot" || !source.aggregate) {
     const props: AgentActivityProps = {
       text: agentActivityText(0, resolve),
-      title: "mTalk",
+      title: "Velo",
       subtitle:
         source.kind === "signed-out"
           ? resolve(msg("Agent activity is not available in Velo"))

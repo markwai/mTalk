@@ -21,7 +21,7 @@ describe("resolveFeedbackSubject", () => {
   it.effect("keeps every listed mtalk command as the subject", () =>
     Effect.gen(function* () {
       const paths = listedPaths(yield* makeCli({ cloudEnabled: true }), "");
-      expect(paths).toContain("mtalk thread send");
+      expect(paths).toContain("velo thread send");
       expect(paths.filter((path) => resolveFeedbackSubject(path, []) !== path)).toEqual([]);
     }),
   );

@@ -262,6 +262,6 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: strin
     onNone: () => unknownHomeOwnerMessage(baseDir),
     onSome: (owner) =>
       m(
-        msg`Another Velo server (for example \`mtalk serve\`, or one started over SSH) is using this Velo data folder (PID ${{ pid: String(owner.pid) }}, port ${{ port: String(owner.port) }}). If another Velo app started it over SSH, disconnect that SSH environment there first. Then stop the server and reopen Velo. You can also set a separate T3CODE_HOME and pair with the running server.`,
+        msg`Another Velo server (for example \`velo serve\`, or one started over SSH) is using this Velo data folder (PID ${{ pid: String(owner.pid) }}, port ${{ port: String(owner.port) }}). If another Velo app started it over SSH, disconnect that SSH environment there first. Then stop the server and reopen Velo. You can also set a separate T3CODE_HOME and pair with the running server.`,
       ),
   });

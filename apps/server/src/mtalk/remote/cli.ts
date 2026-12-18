@@ -1,7 +1,8 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- CLI writes tunnel/profile metadata directly to ~/.mtalk/userdata/.
+import { defaultProductHome, productEnv } from "@t3tools/shared/productHome";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- CLI writes tunnel/profile metadata directly to ~/.velo/userdata/.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path helpers for ~/.mtalk state dir.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Path helpers for ~/.velo state dir.
 import * as NodePath from "node:path";
 
 import { EnvironmentId, MtalkRemoteError, type MtalkConfigRepoRef } from "@t3tools/contracts";
@@ -111,7 +112,7 @@ const resolveStateDirFromFlag = (baseDirOpt: Option.Option<string>) =>
     const raw = Option.isSome(baseDirOpt) ? baseDirOpt.value.trim() : "";
     const baseDir =
       raw.length === 0
-        ? NodePath.join(NodeOS.homedir(), ".mtalk")
+        ? defaultProductHome()
         : raw.startsWith("~/")
           ? NodePath.join(NodeOS.homedir(), raw.slice(2))
           : NodePath.resolve(raw);
@@ -127,7 +128,7 @@ const tunnelSetupCommand = Command.make("setup", {
   slug: Flag.String("slug").pipe(
     Flag.optional,
     Flag.withDescription(
-      "Machine slug -> mtalk-<slug>.<domain> (single-level subdomain for free SSL).",
+      "Machine slug -> velo-<slug>.<domain> (single-level subdomain for free SSL).",
     ),
   ),
   apiToken: Flag.String("api-token").pipe(
@@ -175,7 +176,7 @@ const tunnelSetupCommand = Command.make("setup", {
           .toLowerCase()
           .replace(/[^a-z0-9-]+/g, "-");
         const slug = Option.getOrElse(flags.slug, () => defaultSlug || "mac");
-        yield* Console.log(`Provisioning Cloudflare Tunnel mtalk-${slug}.${cfDomain}...`);
+        yield* Console.log(`Provisioning Cloudflare Tunnel velo-${slug}.${cfDomain}...`);
         const provisioned = yield* tryRemote(() =>
           provisionCloudflareTunnelApi({
             apiToken: cfApiToken,
@@ -260,15 +261,15 @@ const profileLoginCommand = Command.make("login", {
   baseDir: baseDirFlag,
   clientId: Flag.String("client-id").pipe(
     Flag.optional,
-    Flag.withDescription("GitHub App Client ID (or set MTALK_GITHUB_CLIENT_ID)."),
+    Flag.withDescription("GitHub App Client ID (or set VELO_GITHUB_CLIENT_ID)."),
   ),
   appSlug: Flag.String("app-slug").pipe(
     Flag.optional,
-    Flag.withDescription("GitHub App slug for install link hint (or set MTALK_GITHUB_APP_SLUG)."),
+    Flag.withDescription("GitHub App slug for install link hint (or set VELO_GITHUB_APP_SLUG)."),
   ),
 }).pipe(
   Command.withDescription(
-    "Sign in via GitHub App Device Flow and sync your private mtalk-config repo.",
+    "Sign in via GitHub App Device Flow and sync your private velo-config repo.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -280,17 +281,17 @@ const profileLoginCommand = Command.make("login", {
       >(profilePath, {});
       const clientId =
         Option.getOrUndefined(flags.clientId)?.trim() ||
-        env.MTALK_GITHUB_CLIENT_ID?.trim() ||
+        productEnv(env, "GITHUB_CLIENT_ID") ||
         readBundledBuildInfo().githubClientId ||
         (typeof existing.githubClientId === "string" ? existing.githubClientId.trim() : "");
       const appSlug =
         Option.getOrUndefined(flags.appSlug)?.trim() ||
-        env.MTALK_GITHUB_APP_SLUG?.trim() ||
+        productEnv(env, "GITHUB_APP_SLUG") ||
         (typeof existing.githubAppSlug === "string" ? existing.githubAppSlug.trim() : null);
 
       if (!clientId) {
         yield* Console.error(
-          "Missing GitHub App Client ID. Pass --client-id <id> or set MTALK_GITHUB_CLIENT_ID.",
+          "Missing GitHub App Client ID. Pass --client-id <id> or set VELO_GITHUB_CLIENT_ID.",
         );
         return;
       }
@@ -300,7 +301,7 @@ const profileLoginCommand = Command.make("login", {
       );
       if (appSlug) {
         yield* Console.log(
-          `Install the GitHub App on Only select repositories -> mtalk-config: ${buildGitHubAppInstallUrl(appSlug)}`,
+          `Install the GitHub App on Only select repositories -> velo-config: ${buildGitHubAppInstallUrl(appSlug)}`,
         );
       }
 
@@ -389,7 +390,7 @@ const profileLoginCommand = Command.make("login", {
               environmentDoc: {
                 version: 1,
                 environmentId: EnvironmentId.make(environmentId),
-                label: NodeOS.hostname().replace(/\.local$/i, "") || "mTalk",
+                label: NodeOS.hostname().replace(/\.local$/i, "") || "Velo",
                 platform,
                 endpoints,
                 updatedAt: nowIso,
@@ -434,7 +435,7 @@ const profileLoginCommand = Command.make("login", {
         );
       } else {
         yield* Console.log(
-          "No config repo found yet. Install the GitHub App on your private mtalk-config repo, then run `mtalk profile login` or sync in Settings.",
+          "No config repo found yet. Install the GitHub App on your private velo-config repo, then run `velo profile login` or sync in Settings.",
         );
       }
     }),
@@ -466,7 +467,7 @@ const profileStatusCommand = Command.make("status", {
       );
       yield* Console.log(`Config Repo: ${raw.configRepo?.fullName ?? "(none)"}`);
       if (raw.removedFromFleet) {
-        yield* Console.log("Fleet State: removed from fleet (run `mtalk profile join` to rejoin)");
+        yield* Console.log("Fleet State: removed from fleet (run `velo profile join` to rejoin)");
       }
       yield* Console.log(`Last Sync:   ${raw.lastSyncedAt ?? "never"}`);
       for (const env of raw.environments ?? []) {
@@ -513,9 +514,7 @@ const profileRemoveCommand = Command.make("remove", {
         resolveCliAccessToken(stateDir, raw.githubClientId ?? null, nowMs),
       );
       if (!accessToken) {
-        yield* Console.error(
-          "Missing stored GitHub access token. Run `mtalk profile login` first.",
-        );
+        yield* Console.error("Missing stored GitHub access token. Run `velo profile login` first.");
         return;
       }
       const nowIso = DateTime.formatIso(yield* DateTime.now);
@@ -523,7 +522,7 @@ const profileRemoveCommand = Command.make("remove", {
       const targetEntry = raw.environments?.find((entry) => entry.environmentId === targetEnvId);
       const label =
         targetEntry?.label ??
-        (targetEnvId === localEnvId ? NodeOS.hostname().replace(/\.local$/i, "") || "mTalk" : null);
+        (targetEnvId === localEnvId ? NodeOS.hostname().replace(/\.local$/i, "") || "Velo" : null);
       yield* tryRemote(() =>
         removeEnvironmentFromRepo({
           accessToken,
@@ -587,9 +586,7 @@ const profileJoinCommand = Command.make("join", {
         resolveCliAccessToken(stateDir, raw.githubClientId ?? null, nowMs),
       );
       if (!accessToken) {
-        yield* Console.error(
-          "Missing stored GitHub access token. Run `mtalk profile login` first.",
-        );
+        yield* Console.error("Missing stored GitHub access token. Run `velo profile login` first.");
         return;
       }
       const configRepo = yield* tryRemote(() => verifyConfigRepo(accessToken, raw.configRepo!));
@@ -646,7 +643,7 @@ const profileLogoutCommand = Command.make("logout", {
               marker: {
                 version: 1,
                 environmentId: EnvironmentId.make(localEnvId),
-                label: NodeOS.hostname().replace(/\.local$/i, "") || "mTalk",
+                label: NodeOS.hostname().replace(/\.local$/i, "") || "Velo",
                 removedAt: nowIso,
                 removedBy: localEnvId,
               },
@@ -662,7 +659,7 @@ const profileLogoutCommand = Command.make("logout", {
 );
 
 export const profileCommand = Command.make("profile").pipe(
-  Command.withDescription("Manage your GitHub App fleet profile and private mtalk-config sync."),
+  Command.withDescription("Manage your GitHub App fleet profile and private velo-config sync."),
   Command.withSubcommands([
     profileLoginCommand,
     profileStatusCommand,

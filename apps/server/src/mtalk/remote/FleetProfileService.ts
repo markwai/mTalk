@@ -1,4 +1,6 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Profile metadata cache lives in ~/.mtalk/userdata/.
+import { productEnv } from "@t3tools/shared/productHome";
+import { linkClientMachineName } from "@t3tools/shared/productIdentity";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Profile metadata cache lives in ~/.velo/userdata/.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Path join for profile cache JSON.
@@ -135,8 +137,8 @@ const DEFAULT_PROFILE_STATE = (): PersistedMtalkProfileState => ({
   searchHost: null,
   hubRoutingPolicy: null,
   githubClientId:
-    process.env.MTALK_GITHUB_CLIENT_ID?.trim() || readBundledBuildInfo().githubClientId || null,
-  githubAppSlug: process.env.MTALK_GITHUB_APP_SLUG?.trim() || null,
+    productEnv(process.env, "GITHUB_CLIENT_ID") || readBundledBuildInfo().githubClientId || null,
+  githubAppSlug: productEnv(process.env, "GITHUB_APP_SLUG") || null,
   ownerGithubId: null,
   ownerLogin: null,
   configRepo: null,
@@ -559,7 +561,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       for (const session of activeSessions.value) {
         if (
           session.subject === "mcp-client" &&
-          session.client.label?.startsWith(PeerLinks.LINK_CLIENT_NAME_PREFIX)
+          linkClientMachineName(session.client.label ?? "") !== null
         ) {
           if (Exit.isFailure(yield* Effect.exit(auth.revokeSession(session.sessionId))))
             complete = false;
@@ -778,7 +780,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
                 availableRepos: repos,
                 lastSyncError: state.configRepo
                   ? "Cannot verify the selected private fleet repository. Restore access or select a repository."
-                  : "Select a private fleet repository or install the GitHub App on a private mtalk-config repo.",
+                  : "Select a private fleet repository or install the GitHub App on a private velo-config repo.",
               },
         );
         yield* record({ stage, result: "paused", requests });
@@ -1019,7 +1021,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     if (!clientId) {
       return yield* new MtalkRemoteError({
         message:
-          "GitHub App Client ID is not configured. Enter your GitHub App Client ID (or set MTALK_GITHUB_CLIENT_ID) first.",
+          "GitHub App Client ID is not configured. Enter your GitHub App Client ID (or set VELO_GITHUB_CLIENT_ID) first.",
       });
     }
     if (clientId !== state.githubClientId || appSlug !== state.githubAppSlug) {

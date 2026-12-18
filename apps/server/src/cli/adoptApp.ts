@@ -3,7 +3,9 @@ import * as NodeFS from "node:fs";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Bundle and pointer paths are local files.
 import * as NodePath from "node:path";
 
-import { isMtalkCliShim, renderPosixCliShim } from "@t3tools/shared/cliShim";
+import { isOwnCliShim, renderPosixCliShim } from "@t3tools/shared/cliShim";
+import { LEGACY_CLI_NAME } from "@t3tools/shared/legacyIdentity";
+import { CLI_NAME } from "@t3tools/shared/productIdentity";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
@@ -57,19 +59,30 @@ const writeAtomically = (path: string, content: string, mode: number) => {
   }
 };
 
-/** Repoint the app-owned CLI shim without touching an unrecognised command. */
+/**
+ * Repoint the app-owned CLI launchers without touching an unrecognised command. A home that only
+ * has the command under its former name also gets the current one, so both keep working.
+ */
 export const adoptAppFiles = (input: AdoptAppFilesInput): void => {
-  const shimPath = NodePath.join(input.baseDir, "bin", "mtalk");
-  if (!NodeFS.existsSync(shimPath)) return;
-  const existing = NodeFS.readFileSync(shimPath, "utf8");
-  if (!isMtalkCliShim(existing)) return;
-  const content = renderPosixCliShim({
-    executable: input.executablePath,
-    entry: input.entryPath,
-    shimPath,
-    t3Home: input.baseDir,
-  });
-  if (content !== existing) writeAtomically(shimPath, content, 0o755);
+  const binDir = NodePath.join(input.baseDir, "bin");
+  const currentPath = NodePath.join(binDir, CLI_NAME);
+  const legacyPath = NodePath.join(binDir, LEGACY_CLI_NAME);
+  const read = (path: string) =>
+    NodeFS.existsSync(path) ? NodeFS.readFileSync(path, "utf8") : undefined;
+  const write = (shimPath: string, existing: string | undefined) => {
+    const content = renderPosixCliShim({
+      executable: input.executablePath,
+      entry: input.entryPath,
+      shimPath,
+      t3Home: input.baseDir,
+    });
+    if (content !== existing) writeAtomically(shimPath, content, 0o755);
+  };
+  const current = read(currentPath);
+  const legacy = read(legacyPath);
+  const legacyOwned = legacy !== undefined && isOwnCliShim(legacy);
+  if (current === undefined ? legacyOwned : isOwnCliShim(current)) write(currentPath, current);
+  if (legacyOwned) write(legacyPath, legacy);
 };
 
 const appLocation = (executablePath: string, entryPath: string) => {

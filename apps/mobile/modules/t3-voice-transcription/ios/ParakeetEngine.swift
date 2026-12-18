@@ -45,7 +45,7 @@ actor ParakeetEngine {
   static let approximateDownloadBytes: Int64 = 480_000_000
   /// FluidAudio rejects shorter audio with an English SDK error (0.3 s at 16 kHz).
   static let minimumSamples = 4_800
-  private static let readyMarkerName = ".mtalk-ready"
+  private static let readyMarkerName = ".velo-ready"
 
   let policy: ComputePolicy
   let modelsDirectory: URL

@@ -1,6 +1,6 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Local state dir resolution and atomic JSON persistence in ~/.mtalk/userdata/.
+import { defaultProductHome } from "@t3tools/shared/productHome";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Local state dir resolution and atomic JSON persistence in ~/.velo/userdata/.
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Path helpers for local state dir and state file.
 import * as NodePath from "node:path";
 
@@ -87,7 +87,7 @@ interface PersistedFleetSettingsState {
 }
 
 function defaultStateDir(): string {
-  return NodePath.resolve(NodeOS.homedir(), ".mtalk", "userdata");
+  return NodePath.resolve(defaultProductHome(), "userdata");
 }
 
 export function isFleetSettingsDevIsolatedServer(

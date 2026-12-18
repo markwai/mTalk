@@ -171,7 +171,7 @@ it.layer(
     },
     {
       label: "the local network opens",
-      prints: ["Run `mtalk pair --base-dir <baseDir>`."],
+      prints: ["Run `velo pair --base-dir <baseDir>`."],
       installed: true,
       env: "T3CODE_LAN=false\n",
       args: ["--lan"],
@@ -201,7 +201,7 @@ it.layer(
     {
       label: "a failed update keeps service.env matching the old service",
       // The old service still runs, so no foreground server is offered.
-      prints: ["Fix that, then run `mtalk up --base-dir <baseDir>` again."],
+      prints: ["Fix that, then run `velo up --base-dir <baseDir>` again."],
       installed: true,
       status: { current: false },
       installFails: true,

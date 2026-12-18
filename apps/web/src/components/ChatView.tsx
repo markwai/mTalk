@@ -1,3 +1,4 @@
+import { displayLinkLabel } from "@t3tools/shared/productIdentity";
 import { isActivePodOrchestrator } from "@t3tools/shared/mtalk/pods";
 import { PodOrchestratorStrip } from "../mtalk/pods/PodOrchestratorStrip";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -1230,7 +1231,8 @@ export default function ChatView(props: ChatViewProps) {
     const parentRef = delegatedFromRef;
     return {
       title: delegatedFromTitle ?? delegatedFrom.title,
-      environmentLabel: delegatedFromEnvironment?.label ?? activeThread?.linkOrigin?.label ?? "",
+      environmentLabel:
+        delegatedFromEnvironment?.label ?? displayLinkLabel(activeThread?.linkOrigin?.label ?? ""),
       // Only an environment this client is connected to can open the parent.
       ...(delegatedFromEnvironment === null
         ? {}
@@ -4279,7 +4281,8 @@ export default function ChatView(props: ChatViewProps) {
               activeThreadLinkOrigin={
                 activeThreadShell?.linkOrigin == null
                   ? null
-                  : (delegatedFromEnvironment?.label ?? activeThreadShell.linkOrigin.label)
+                  : (delegatedFromEnvironment?.label ??
+                    displayLinkLabel(activeThreadShell.linkOrigin.label))
               }
               activeProject={activeProject ?? null}
               parentThreadLink={headerParentThreadLink}

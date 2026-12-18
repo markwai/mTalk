@@ -1,3 +1,4 @@
+import { LEGACY_URL_SCHEME } from "./legacyIdentity.ts";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -142,13 +143,18 @@ describe("link round trips", () => {
     const path = promptLinkAppPath(link);
     expect(path).toBe("/env-1/mcp%3A1");
     const deepLink = promptLinkDeepLink(path!);
-    expect(deepLink).toBe("mtalk://threads/env-1/mcp%3A1");
+    expect(deepLink).toBe("velo://threads/env-1/mcp%3A1");
     expect(promptLinkAppPath(deepLink)).toBe(path);
   });
 
   it("maps app scheme and hosted links to in-app paths, and nothing else", () => {
-    expect(promptLinkAppPath("mtalk://new?prompt=hi")).toBe("/new?prompt=hi");
-    expect(promptLinkAppPath("mtalk-dev://threads/env-1/thread-1")).toBe("/env-1/thread-1");
+    expect(promptLinkAppPath("velo://new?prompt=hi")).toBe("/new?prompt=hi");
+    expect(promptLinkAppPath("velo-dev://threads/env-1/thread-1")).toBe("/env-1/thread-1");
+    // Links handed out before the rename still open.
+    expect(promptLinkAppPath(`${LEGACY_URL_SCHEME}://new?prompt=hi`)).toBe("/new?prompt=hi");
+    expect(promptLinkAppPath(`${LEGACY_URL_SCHEME}-dev://threads/env-1/thread-1`)).toBe(
+      "/env-1/thread-1",
+    );
     expect(promptLinkAppPath("http://127.0.0.1/env-1/thread-1?prompt=go")).toBe(
       "/env-1/thread-1?prompt=go",
     );
@@ -161,7 +167,7 @@ describe("link round trips", () => {
     expect(promptLinkAppPath("http://127.0.0.1/threads/env-1")).toBeNull();
     expect(promptLinkAppPath("http://127.0.0.1/settings/general")).toBeNull();
     expect(promptLinkAppPath("https://evil.test/new?prompt=hi")).toBeNull();
-    expect(promptLinkAppPath("mtalk://app/index.html")).toBeNull();
+    expect(promptLinkAppPath("velo://app/index.html")).toBeNull();
   });
 
   it("maps links in browsers without URL.canParse, such as Safari before 17", () => {

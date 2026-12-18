@@ -1,3 +1,5 @@
+import { LEGACY_CLONE_ROOT } from "@t3tools/shared/legacyIdentity";
+import { DEFAULT_CLONE_ROOT } from "@t3tools/shared/productIdentity";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Pure synchronous SQLite store outside Effect runtime.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -38,12 +40,11 @@ const FTS_BYTES = `192 + length(CAST(json_array(f.title, f.text, f.project_title
 
 export const DEFAULT_MAX_MIRROR_BYTES = 2 * 1024 * 1024 * 1024;
 export const DEFAULT_SYNC_INTERVAL_SECONDS = 60;
-export const DEFAULT_CLONE_ROOT = "~/Velo";
-export const LEGACY_CLONE_ROOT = "~/mTalk";
+export { DEFAULT_CLONE_ROOT, LEGACY_CLONE_ROOT };
 export const resolveDefaultCloneRoot = (legacyRootExists: boolean) =>
   legacyRootExists ? LEGACY_CLONE_ROOT : DEFAULT_CLONE_ROOT;
 export const defaultCloneRoot = (homeDir = NodeOS.homedir()) =>
-  resolveDefaultCloneRoot(NodeFS.existsSync(NodePath.join(homeDir, "mTalk")));
+  resolveDefaultCloneRoot(NodeFS.existsSync(NodePath.join(homeDir, LEGACY_CLONE_ROOT.slice(2))));
 
 export const DEFAULT_FLEET_CONFIG: FleetConfig = {
   maxMirrorBytes: DEFAULT_MAX_MIRROR_BYTES,

@@ -1,10 +1,10 @@
 import UIKit
 
-/// mTalk: opens a route in a window of its own and records each window's route, which the app's
+/// Velo: opens a route in a window of its own and records each window's route, which the app's
 /// SceneDelegate (plugins/withMtalkSceneDelegate.cjs) reads back to open or restore that window.
 /// The activity type and key are repeated there; it cannot import this module.
 enum MtalkAppWindows {
-  static let activityType = "com.markwai.mtalk.window"
+  static let activityType = "com.markwai.velo.window"
   static let pathKey = "path"
 
   static func activity(path: String) -> NSUserActivity {
@@ -69,7 +69,7 @@ enum MtalkAppWindows {
   @MainActor
   private static func activate(_ request: UISceneSessionActivationRequest) {
     UIApplication.shared.activateSceneSession(for: request) { error in
-      NSLog("[mTalk] window activation failed: %@", error.localizedDescription)
+      NSLog("[Velo] window activation failed: %@", error.localizedDescription)
     }
   }
 }

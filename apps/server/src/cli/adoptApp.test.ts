@@ -1,3 +1,4 @@
+import { LEGACY_CLI_SHIM_MARKER } from "@t3tools/shared/legacyIdentity";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Uses only isolated temporary homes.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -92,12 +93,15 @@ it("rewrites only the marked CLI shim and converges on a second run", () => {
   const fixture = makeHome();
   try {
     const old = renderPosixCliShim({
-      executable: "/old/mTalk.app/Contents/MacOS/Velo",
+      executable: "/old/Velo.app/Contents/MacOS/Velo",
       entry: "/old/entry",
       shimPath: fixture.shim,
       t3Home: fixture.home,
     });
-    NodeFS.writeFileSync(fixture.shim, old, { mode: 0o755 });
+    // A build from before the rename wrote the launcher under its former name and marker.
+    NodeFS.writeFileSync(fixture.shim, old.replace(CLI_SHIM_MARKER, LEGACY_CLI_SHIM_MARKER), {
+      mode: 0o755,
+    });
     const input = {
       baseDir: fixture.home,
       appPath: fixture.app,
@@ -107,18 +111,23 @@ it("rewrites only the marked CLI shim and converges on a second run", () => {
       serviceInstalled: false,
     } as const;
     adoptAppFiles(input);
-    const adopted = NodeFS.readFileSync(fixture.shim, "utf8");
-    expect(adopted).toBe(
-      renderPosixCliShim({
-        executable: fixture.executable,
-        entry: fixture.entry,
-        shimPath: fixture.shim,
-        t3Home: fixture.home,
-      }),
-    );
-    const mtime = NodeFS.statSync(fixture.shim).mtimeMs;
+    const current = NodePath.join(NodePath.dirname(fixture.shim), "velo");
+    // The former name keeps working, and the command also exists under its current name.
+    for (const shimPath of [fixture.shim, current]) {
+      expect(NodeFS.readFileSync(shimPath, "utf8")).toBe(
+        renderPosixCliShim({
+          executable: fixture.executable,
+          entry: fixture.entry,
+          shimPath,
+          t3Home: fixture.home,
+        }),
+      );
+    }
+    const mtimes = [fixture.shim, current].map((shimPath) => NodeFS.statSync(shimPath).mtimeMs);
     adoptAppFiles(input);
-    expect(NodeFS.statSync(fixture.shim).mtimeMs).toBe(mtime);
+    expect([fixture.shim, current].map((shimPath) => NodeFS.statSync(shimPath).mtimeMs)).toEqual(
+      mtimes,
+    );
   } finally {
     NodeFS.rmSync(fixture.root, { recursive: true, force: true });
   }
@@ -137,6 +146,7 @@ it("leaves a foreign launcher untouched", () => {
       serviceInstalled: false,
     });
     expect(NodeFS.readFileSync(fixture.shim, "utf8")).not.toContain(CLI_SHIM_MARKER);
+    expect(NodeFS.existsSync(NodePath.join(NodePath.dirname(fixture.shim), "velo"))).toBe(false);
   } finally {
     NodeFS.rmSync(fixture.root, { recursive: true, force: true });
   }
@@ -149,7 +159,7 @@ it.effect("runs adoption through the deferred service install without a restart 
     try {
       writePlist(NodePath.dirname(fixture.home), fixture.home);
       const old = renderPosixCliShim({
-        executable: "/old/mTalk.app/Contents/MacOS/Velo",
+        executable: "/old/Velo.app/Contents/MacOS/Velo",
         entry: "/old/entry",
         shimPath: fixture.shim,
         t3Home: fixture.home,
@@ -208,7 +218,7 @@ it.effect("rewrites the CLI shim without installing a service when the plist is 
     const fixture = makeHome();
     try {
       const old = renderPosixCliShim({
-        executable: "/old/mTalk.app/Contents/MacOS/Velo",
+        executable: "/old/Velo.app/Contents/MacOS/Velo",
         entry: "/old/entry",
         shimPath: fixture.shim,
         t3Home: fixture.home,
@@ -232,7 +242,7 @@ it.effect("leaves pointers unchanged when the service version check fails", () =
     try {
       writePlist(NodePath.dirname(fixture.home), fixture.home);
       const old = renderPosixCliShim({
-        executable: "/old/mTalk.app/Contents/MacOS/Velo",
+        executable: "/old/Velo.app/Contents/MacOS/Velo",
         entry: "/old/entry",
         shimPath: fixture.shim,
         t3Home: fixture.home,
@@ -261,7 +271,7 @@ it.effect("refuses a service plist belonging to another home before writing poin
     try {
       writePlist(NodePath.dirname(fixture.home), NodePath.join(fixture.root, "other", ".mtalk"));
       const old = renderPosixCliShim({
-        executable: "/old/mTalk.app/Contents/MacOS/Velo",
+        executable: "/old/Velo.app/Contents/MacOS/Velo",
         entry: "/old/entry",
         shimPath: fixture.shim,
         t3Home: fixture.home,
@@ -287,7 +297,7 @@ it.effect("refuses the protected legacy home before writing pointers", () =>
     const t3Home = NodePath.join(fixture.root, ".t3");
     try {
       const old = renderPosixCliShim({
-        executable: "/old/mTalk.app/Contents/MacOS/Velo",
+        executable: "/old/Velo.app/Contents/MacOS/Velo",
         entry: "/old/entry",
         shimPath: fixture.shim,
         t3Home,

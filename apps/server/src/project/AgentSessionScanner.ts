@@ -1,3 +1,5 @@
+import { HOME_DIRNAME } from "@t3tools/shared/productIdentity";
+import { LEGACY_HOME_DIRNAME } from "@t3tools/shared/legacyIdentity";
 import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
 import * as NodeOS from "node:os";
 import * as NodeSqlite from "node:sqlite";
@@ -951,7 +953,8 @@ function isT3ManagedWorktree(
   const normalized = normalizeForWorktreeMatch(candidatePath, caseFold);
   return (
     normalized.startsWith(normalizeForWorktreeMatch(worktreesDir, caseFold)) ||
-    normalized.includes("/.mtalk/worktrees/") ||
+    normalized.includes(`/${HOME_DIRNAME}/worktrees/`) ||
+    normalized.includes(`/${LEGACY_HOME_DIRNAME}/worktrees/`) ||
     normalized.includes("/.t3/worktrees/")
   );
 }

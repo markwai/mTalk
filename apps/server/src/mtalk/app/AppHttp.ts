@@ -47,7 +47,7 @@ const decode = <S extends Schema.Top & { readonly DecodingServices: never }>(
       (cause) =>
         new MtalkConfigError({
           code: "invalid",
-          message: "Invalid config command. See mtalk settings --help.",
+          message: "Invalid config command. See velo settings --help.",
           cause,
         }),
     ),

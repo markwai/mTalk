@@ -441,7 +441,7 @@ describe("Velo split-updater overlay core", () => {
       shellCompatHash: "compat-1",
       nativeRuntimeHash: "native-1",
       appCode: { assetName: "Velo-appcode-arm64.tar.gz", sha256: "a".repeat(64), sizeBytes: 100 },
-      fullApp: { assetName: "mTalk-darwin-arm64.tar.gz", sha256: "b".repeat(64), sizeBytes: 200 },
+      fullApp: { assetName: "Velo-macos-arm64.tar.gz", sha256: "b".repeat(64), sizeBytes: 200 },
     };
     const baseCurrent = {
       arch: "arm64",

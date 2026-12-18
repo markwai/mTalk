@@ -1,3 +1,4 @@
+import { LEGACY_USER_DATA_DIRNAMES } from "@t3tools/shared/legacyIdentity";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -12,9 +13,12 @@ it.effect("preserves Windows credential keys from t3code without copying browser
     const path = yield* Path.Path;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-v2-profile-" });
     const source = path.join(directory, "t3code");
-    const destination = path.join(directory, "mtalk");
+    const destination = path.join(directory, "velo");
     const state = '{"os_crypt":{"encrypted_key":"test-encrypted-key"}}';
-    yield* fs.makeDirectory(path.join(directory, "mTalk"), { recursive: true });
+    // An empty folder under the former name is not a profile, so it changes nothing.
+    yield* fs.makeDirectory(path.join(directory, LEGACY_USER_DATA_DIRNAMES[0]), {
+      recursive: true,
+    });
     yield* fs.makeDirectory(path.join(source, "IndexedDB"), { recursive: true });
     yield* fs.writeFileString(path.join(source, "Local State"), state);
     yield* fs.writeFileString(path.join(source, "IndexedDB", "LOCK"), "V1 owns this database");

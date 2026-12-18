@@ -500,7 +500,7 @@ function ManagedCodexSetup({
             ? installation?.installedVersion
               ? installation?.source === "local"
                 ? gt`Using your installed Codex · v${{ version: installation.installedVersion }}.`
-                : gt`Managed by mTalk · v${{ version: installation.installedVersion }}.`
+                : gt`Managed by Velo · v${{ version: installation.installedVersion }}.`
               : installation?.source === "local"
                 ? gt`Using your installed Codex.`
                 : gt`Managed by Velo.`

@@ -2,6 +2,8 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeUtil from "node:util";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { LEGACY_ATTACH_SESSION_LABEL } from "@t3tools/shared/legacyIdentity";
+import { LAUNCHD_LABEL } from "@t3tools/shared/productIdentity";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -22,8 +24,8 @@ import * as DesktopState from "../app/DesktopState.ts";
 import * as DesktopHomeOwner from "../backend/DesktopHomeOwner.ts";
 
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
-const SERVICE_LABEL = "com.markwai.mtalk.service";
-export const ATTACH_SESSION_LABEL = "mTalk Local Desktop (service attach)";
+const SERVICE_LABEL = LAUNCHD_LABEL;
+export const ATTACH_SESSION_LABEL = "Velo Local Desktop (service attach)";
 
 export const isLocalServiceOrigin = (origin: URL) =>
   origin.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname);
@@ -31,7 +33,10 @@ export const isLocalServiceOrigin = (origin: URL) =>
 export const isAttachSession = (client: {
   readonly label?: string | undefined;
   readonly deviceType?: string | undefined;
-}) => client.label === ATTACH_SESSION_LABEL && client.deviceType === "desktop";
+}) =>
+  // A session an older build minted still carries the former label.
+  (client.label === ATTACH_SESSION_LABEL || client.label === LEGACY_ATTACH_SESSION_LABEL) &&
+  client.deviceType === "desktop";
 
 const PairingCredential = Schema.fromJsonString(Schema.Struct({ credential: Schema.String }));
 const Sessions = Schema.fromJsonString(
@@ -153,7 +158,7 @@ const attachService = Effect.fn("DesktopServiceAttach.attachService")(
     return true;
   },
   Effect.catch((error) =>
-    Effect.logWarning("Could not attach to the mTalk service", {
+    Effect.logWarning("Could not attach to the Velo service", {
       reason: error._tag,
       ...(error._tag === "ServiceAttachError" ? { operation: error.operation } : {}),
     }).pipe(Effect.as(false)),
@@ -198,17 +203,17 @@ export const tryAttach = Effect.fn("DesktopServiceAttach.tryAttach")(function* (
     if (nextAction === "refuse") continue;
     if (nextAction === "start-backend") {
       yield* Effect.logWarning(
-        "Could not attach to the mTalk service; the data folder is free, starting the app backend",
+        "Could not attach to the Velo service; the data folder is free, starting the app backend",
       );
       return "skip" as const;
     }
     const logPath = environment.path.join(environment.stateDir, "logs", "boot-service.log");
     const { response } = yield* (yield* ElectronDialog.ElectronDialog).showMessageBox({
       type: "error",
-      title: m(msg("mTalk background service is unavailable")),
-      message: m(msg("Could not connect to the mTalk background service.")),
+      title: m(msg("Velo background service is unavailable")),
+      message: m(msg("Could not connect to the Velo background service.")),
       detail: m(
-        msg`The service may still be starting. If T3CODE_HOST is set in service.env, use a loopback address (127.0.0.1, localhost or ::1), then restart the service. For network sharing, use mtalk up --lan. Service log: ${{ logPath }}`,
+        msg`The service may still be starting. If T3CODE_HOST is set in service.env, use a loopback address (127.0.0.1, localhost or ::1), then restart the service. For network sharing, use velo up --lan. Service log: ${{ logPath }}`,
       ),
       buttons: [m(msg("Retry")), m(msg("Quit"))],
       defaultId: 0,

@@ -1,8 +1,8 @@
+import { defaultProductHome } from "@t3tools/shared/productHome";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Keep login identifiers out of the local ownership file.
 import * as NodeCrypto from "node:crypto";
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- Reads non-secret excluded_models and writes ownership marker in ~/.mtalk/userdata/.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Reads non-secret excluded_models and writes ownership marker in ~/.velo/userdata/.
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Path helpers for local state dir and ownership marker.
 import * as NodePath from "node:path";
 
@@ -134,7 +134,7 @@ function loginIdentity(file: AuthFile, allowMissing = false) {
 }
 
 function defaultStateDir(): string {
-  return NodePath.resolve(NodeOS.homedir(), ".mtalk", "userdata");
+  return NodePath.resolve(defaultProductHome(), "userdata");
 }
 
 function hubApiErrorDetail(error: { readonly detail?: string; readonly message?: string }): string {

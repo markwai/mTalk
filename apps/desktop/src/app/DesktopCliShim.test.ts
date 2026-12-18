@@ -174,8 +174,8 @@ describe("renderCliShim", () => {
   it("quotes a missing-app message so command substitution cannot run", () => {
     const root = tempRoot();
     const marker = NodePath.join(root, "marker");
-    const fakeMtalk = NodePath.join(root, "bin", "mtalk");
-    writeExecutable(fakeMtalk, `#!/bin/sh\necho called > '${marker}'\n`);
+    const fakeCommand = NodePath.join(root, "bin", "velo");
+    writeExecutable(fakeCommand, `#!/bin/sh\necho called > '${marker}'\n`);
     const missingApp = NodePath.join(root, "missing-app");
     const shim = NodePath.join(root, "bin", "rendered");
     writeExecutable(
@@ -185,10 +185,10 @@ describe("renderCliShim", () => {
         entry: NodePath.join(root, "entry"),
         shimPath: shim,
         t3Home: NodePath.join(root, "home"),
-        movedMessage: "Run `mtalk service install` to repair this command.",
+        movedMessage: "Run `velo service install` to repair this command.",
       }),
     );
-    for (const path of [root, marker, fakeMtalk, missingApp, shim]) {
+    for (const path of [root, marker, fakeCommand, missingApp, shim]) {
       expect(path.startsWith(root)).toBe(true);
     }
     const result = NodeChildProcess.spawnSync(shim, [], {

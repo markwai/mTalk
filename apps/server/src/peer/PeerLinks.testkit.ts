@@ -1,3 +1,4 @@
+import { linkClientMachineName } from "@t3tools/shared/productIdentity";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -181,7 +182,9 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
         .listSessions()
         .pipe(
           Effect.map((sessions) =>
-            sessions.filter((session) => session.client.label?.startsWith("mTalk · ")),
+            sessions.filter(
+              (session) => linkClientMachineName(session.client.label ?? "") !== null,
+            ),
           ),
         ),
     };

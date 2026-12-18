@@ -393,7 +393,7 @@ describe("t3 pair", () => {
         assert.include(rendered, "No running Velo server found.");
         const { command } = yield* resolveHostCliCommand("serve", ["--base-dir", baseDir]);
         assert.include(rendered, `\`${command}\``);
-        assert.include(rendered, "`mtalk tunnel setup`");
+        assert.include(rendered, "`velo tunnel setup`");
       }),
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );

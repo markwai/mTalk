@@ -19,8 +19,8 @@ export function bundledDocsPlugin() {
       const normalize = (content: string) =>
         content
           .replace(/\n### Webhook automations[\s\S]*$/m, "\n")
-          .replace(/\bT3[ ]Code\b/g, "mTalk")
-          .replaceAll("~/.t3", "~/.mtalk");
+          .replace(/\bT3[ ]Code\b/g, "Velo")
+          .replaceAll("~/.t3", "~/.velo");
       const docs = Object.fromEntries(
         files.map((file) => {
           const raw = NodeFS.readFileSync(NodePath.join(root, file), "utf8");

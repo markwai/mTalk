@@ -110,7 +110,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "darwin")(
           const agents = path.join(home, "Library", "LaunchAgents");
           yield* fs.makeDirectory(agents, { recursive: true });
           yield* fs.writeFileString(
-            path.join(agents, "com.markwai.mtalk.service.plist"),
+            path.join(agents, "com.markwai.velo.service.plist"),
             `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>EnvironmentVariables</key><dict><key>T3CODE_HOME</key><string>${home}</string></dict></dict></plist>`,
           );
 

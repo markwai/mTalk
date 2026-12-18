@@ -1,5 +1,6 @@
 import { renderPosixCliShim } from "@t3tools/shared/cliShim";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CLI_NAME } from "@t3tools/shared/productIdentity";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -28,17 +29,16 @@ export const ensureAppRuntime = Effect.fn("mtalk.service.ensureAppRuntime")(func
   if (!app || entry !== `${app}/Contents/Resources/app.asar/apps/server/dist/bin.mjs`) {
     return yield* new PinnedRuntimeInstallError({
       step: "locating Velo.app",
-      reason: "Run `mtalk service install` from the `mtalk` command Velo.app installs.",
+      reason: `Run \`${CLI_NAME} service install\` from the \`${CLI_NAME}\` command Velo.app installs.`,
     });
   }
   const runtime = pinnedRuntimePaths(path, input.baseDir, input.version, platform);
   const shim = renderPosixCliShim({
     executable: execPath,
     entry,
-    shimPath: path.join(input.baseDir, "bin", "mtalk"),
+    shimPath: path.join(input.baseDir, "bin", CLI_NAME),
     t3Home: input.baseDir,
-    movedMessage:
-      "Velo.app is missing. Run the one-time Velo migration command or mtalk service install.",
+    movedMessage: `Velo.app is missing. Reinstall Velo, then run ${CLI_NAME} service install.`,
     throttleSeconds: 60,
   });
   const previous = yield* fs.readFileString(runtime.entryPath).pipe(Effect.option);

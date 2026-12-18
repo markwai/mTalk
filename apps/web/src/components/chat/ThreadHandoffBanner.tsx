@@ -1,3 +1,4 @@
+import { displayLinkLabel } from "@t3tools/shared/productIdentity";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { failedMoveRetriedBySending } from "@t3tools/client-runtime/machine-pick";
@@ -109,7 +110,7 @@ export function useThreadHandoffBannerItem(
   );
   const handoff = shell?.handoff ?? null;
   if (shell != null && handoff === null && threadAwaitsAdoption(shell)) {
-    const origin = shell.linkOrigin?.label ?? "";
+    const origin = displayLinkLabel(shell.linkOrigin?.label ?? "");
     return {
       id: `thread-handoff:${shell.id}:adopt`,
       variant: "info",
