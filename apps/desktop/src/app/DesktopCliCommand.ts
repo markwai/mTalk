@@ -219,10 +219,15 @@ export const make = Effect.gen(function* () {
     if (windows) return Option.none<string>();
     for (const directory of knownLocations(environment.homeDirectory, environment.platform)) {
       const link = path.join(directory, LEGACY_CLI_NAME);
-      const target = yield* fs.readLink(link).pipe(Effect.option);
-      if (Option.getOrUndefined(target) === legacyLauncher && (yield* isOurLink(link))) {
-        return Option.some(link);
-      }
+      // Compared by where it leads: the link may spell a data folder that has since been renamed.
+      const leadsToLegacyLauncher = yield* Effect.all([
+        fs.realPath(link),
+        fs.realPath(legacyLauncher),
+      ]).pipe(
+        Effect.map(([resolved, ours]) => resolved === ours),
+        Effect.orElseSucceed(() => false),
+      );
+      if (leadsToLegacyLauncher && (yield* isOurLink(link))) return Option.some(link);
     }
     return Option.none<string>();
   });

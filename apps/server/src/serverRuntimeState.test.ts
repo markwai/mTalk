@@ -1,3 +1,4 @@
+import { LEGACY_LAUNCHD_LABEL } from "@t3tools/shared/legacyIdentity";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -9,7 +10,11 @@ import * as Path from "effect/Path";
 import * as Runtime from "effect/Runtime";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { renderBootServicePlist, renderBootServiceUnit } from "./cloud/bootService.ts";
+import {
+  BOOT_SERVICE_LAUNCHD_LABEL,
+  renderBootServicePlist,
+  renderBootServiceUnit,
+} from "./cloud/bootService.ts";
 import { ServiceLauncherHostProcess } from "./cloud/serviceLauncherClient.ts";
 import {
   SERVICE_LAUNCHER_CONTEXT_ENV,
@@ -32,11 +37,13 @@ const startBesideBootService = Effect.fn("test.startBesideBootService")(function
   readonly missingServiceState?: boolean;
   readonly environment?: NodeJS.ProcessEnv;
   readonly connected?: boolean;
+  /** The service was installed before the rename and is still registered under the former label. */
+  readonly legacyLabel?: boolean;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-owner-boot-service-" });
-  const t3Home = path.join(root, ".mtalk");
+  const t3Home = path.join(root, ".velo");
   const serviceHome = input.unitServesOtherHome ? path.join(root, "other") : t3Home;
   for (const home of [t3Home, serviceHome]) {
     yield* fs.makeDirectory(path.join(home, "userdata"), { recursive: true });
@@ -86,7 +93,12 @@ const startBesideBootService = Effect.fn("test.startBesideBootService")(function
   const [unitPath, unit] =
     input.platform === "darwin"
       ? [
-          path.join(root, "Library", "LaunchAgents", "com.markwai.mtalk.service.plist"),
+          path.join(
+            root,
+            "Library",
+            "LaunchAgents",
+            `${input.legacyLabel ? LEGACY_LAUNCHD_LABEL : BOOT_SERVICE_LAUNCHD_LABEL}.plist`,
+          ),
           renderBootServicePlist(plan, { homeDir: root, environmentPath: "" }),
         ]
       : [
@@ -262,7 +274,23 @@ describe("server ownership", () => {
               "launchctl print": { code: 113 },
               "launchctl print-disabled": {
                 code: 0,
-                stdout: '"com.markwai.mtalk.service" => false',
+                stdout: `"${BOOT_SERVICE_LAUNCHD_LABEL}" => false`,
+              },
+            },
+          },
+          {
+            platform: "darwin",
+            legacyLabel: true,
+            outputs: { "launchctl print": { code: 0 } },
+          },
+          {
+            platform: "darwin",
+            legacyLabel: true,
+            outputs: {
+              "launchctl print": { code: 113 },
+              "launchctl print-disabled": {
+                code: 0,
+                stdout: `"${LEGACY_LAUNCHD_LABEL}" => false`,
               },
             },
           },
@@ -349,7 +377,7 @@ describe("server ownership", () => {
               "launchctl print": { code: 113 },
               "launchctl print-disabled": {
                 code: 0,
-                stdout: '"com.markwai.mtalk.service" => disabled',
+                stdout: `"${BOOT_SERVICE_LAUNCHD_LABEL}" => disabled`,
               },
             },
           },
