@@ -14070,6 +14070,8 @@
   "271368293f28803c": "Witamy",
   "6736fa884520a914": "Projekty · gdy pierwszy agent będzie gotowy",
   "20ef7845b99603bb": "Importowanie…",
+  "119570f12ec3b44a": "Done",
+  "21eca2c185e98f9f": "Continue",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -14097,6 +14099,10 @@
       }
     ]
   ],
+  "777ca557f9f3b046": "Checking your accounts…",
+  "2c15e13ac58de886": "Connect an account.",
+  "ae41795c0fb49c31": ["Connect an account on ", ["computer"], "."],
+  "75f5b2fddf818069": "Sign in with Claude, Codex, or Google.",
   "43849f5989514f7f": "Skonfiguruj swoich agentów.",
   "5305bbc5e369b63b": ["Skonfiguruj swoich agentów na ", ["computer"], "."],
   "379879dcccc4b8de": "Zainstaluj, zaloguj się, wklej kod.",
@@ -14107,6 +14113,7 @@
   "c3d8d2c3bec5635f": "Skonfiguruj",
   "5efc72c86adec3f5": "To połączenie nie może sterować terminalami.",
   "441292fac46ad155": "To połączenie nie może zarządzać agentami.",
+  "e332a27f8cc6abde": "Free with a personal Google account",
   "ee4d104c54e60bd3": "Agenci",
   "179565d65b7426ab": "Dodaj więcej agentów",
   "df94c015517e1027": "Skonfiguruj agenta",
@@ -14220,6 +14227,7 @@
   "e91952ce5869d80c": "teraz",
   "216ab7514aea1d61": "Rozpocznij bez agenta",
   "3ea437f214bc0c1d": "Wstecz",
+  "63df00e96bb046c8": "Skip for now",
   "f77d000c0710f066": "Włącz",
   "867aad9fa51d58df": "Skonfiguruj wszystkie",
   "d45aa3e45e1f98e3": [
@@ -17449,15 +17457,15 @@
       "v": "v"
     }
   ],
-  "e2965944edd98775": "Nie udało się zainstalować t3",
-  "53d25c6a8148e181": "Nie udało się usunąć t3",
-  "c5e4d388ae5d901d": "Nie udało się dodać t3 do PATH",
-  "a91dfbe71275acce": [
-    "Inne t3 w ",
+  "6f870047c20b8128": "Could not install velo",
+  "8822118b0a4741a9": "Could not remove velo",
+  "ccec40de7cfa87e8": "Could not add velo to PATH",
+  "70f620648a421284": [
+    "Another velo at ",
     ["path"],
-    " uruchamia się pierwsze w nowym terminalu. Usuń je, aby korzystać z wersji Velo."
+    " runs first in a new terminal. Remove it to use Velo's."
   ],
-  "4d6b1db8c007491d": "Uruchamiaj CLI Velo jako `t3` z dowolnego terminala.",
+  "81c12e6029c3cd51": "Run Velo's CLI as `velo` from any terminal.",
   "497204e7b2dfae2d": [
     "Zainstalowano w ",
     ["path"],
@@ -17475,13 +17483,13 @@
     ["path"],
     ", ale ten katalog nie jest jeszcze w Twoim PATH."
   ],
-  "06d1d1d6663b2bf2": [
-    "Zainstalowano w ",
+  "defecbb530540d9a": [
+    "Installed at ",
     ["path"],
-    ", ale ten katalog nie jest jeszcze w Twoim PATH. Dodaj jego folder do PATH, aby uruchamiać `t3`."
+    ", which is not on your PATH yet. Add its folder to your PATH to run `velo`."
   ],
-  "9fcba6ab75be131d": "Usuń",
-  "5a7141d30e272792": "Zainstaluj",
+  "70e380e227018047": "Remove",
+  "5c5c74384ce09ac7": "Install",
   "73076e4b1abe7154": "Model OpenRouter",
   "3dd684fce2f7fd48": "Wyszukaj modele transkrypcji",
   "d6a83a50104ff552": "Nie udało się zapisać tej zmiany. Sprawdź połączenie i spróbuj ponownie.",
@@ -25404,6 +25412,12 @@
   "433f2748fe544122": ["Oczekiwanie na logowanie ", ["provider"], ". Wygasa o ", ["time"], "."],
   "0637a117f285fe37": "This Mac was removed from the fleet",
   "3770956c3b1b62ac": [["free"], " wolnego / ", ["total"]],
+  "f5e530887f536755": "Dismiss optional setup",
+  "46c55e8f575d9645": "Adding velo to PATH…",
+  "57abf9ae3fcafbe9": "Add velo to PATH",
+  "f6c53de1e0657ff1": "Optional setup",
+  "1adbd3ca3f408457": "Connect another Mac",
+  "23b0e4d9c12c6cc4": "Import past projects",
   "982ed3edb6d3f210": "Could not start Pod orchestrator",
   "f9a6f7345c256c2f": ["Coordinate \"", ["_gt_1"], "\"…"],
   "9342bf8921670244": "Start Pod chat",

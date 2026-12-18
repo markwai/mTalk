@@ -13090,6 +13090,8 @@
   "271368293f28803c": "Willkommen",
   "6736fa884520a914": "Projekte · nach deinem ersten bereiten Agenten",
   "20ef7845b99603bb": "Wird importiert…",
+  "119570f12ec3b44a": "Done",
+  "21eca2c185e98f9f": "Continue",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -13113,6 +13115,10 @@
       }
     ]
   ],
+  "777ca557f9f3b046": "Checking your accounts…",
+  "2c15e13ac58de886": "Connect an account.",
+  "ae41795c0fb49c31": ["Connect an account on ", ["computer"], "."],
+  "75f5b2fddf818069": "Sign in with Claude, Codex, or Google.",
   "43849f5989514f7f": "Richte deine Agenten ein.",
   "5305bbc5e369b63b": ["Richte deine Agenten auf ", ["computer"], " ein."],
   "379879dcccc4b8de": "Installieren, anmelden, Code einfügen.",
@@ -13123,6 +13129,7 @@
   "c3d8d2c3bec5635f": "Einrichten",
   "5efc72c86adec3f5": "Diese Verbindung kann keine Terminals steuern.",
   "441292fac46ad155": "Diese Verbindung kann keine Agenten verwalten.",
+  "e332a27f8cc6abde": "Free with a personal Google account",
   "ee4d104c54e60bd3": "Agenten",
   "179565d65b7426ab": "Weitere Agenten hinzufügen",
   "df94c015517e1027": "Einen Agenten einrichten",
@@ -13212,6 +13219,7 @@
   "e91952ce5869d80c": "jetzt",
   "216ab7514aea1d61": "Ohne Agenten starten",
   "3ea437f214bc0c1d": "Zurück",
+  "63df00e96bb046c8": "Skip for now",
   "f77d000c0710f066": "Aktivieren",
   "867aad9fa51d58df": "Alle einrichten",
   "d45aa3e45e1f98e3": [
@@ -16110,15 +16118,15 @@
       "v": "v"
     }
   ],
-  "e2965944edd98775": "t3 konnte nicht installiert werden",
-  "53d25c6a8148e181": "t3 konnte nicht entfernt werden",
-  "c5e4d388ae5d901d": "t3 konnte nicht zu PATH hinzugefügt werden",
-  "a91dfbe71275acce": [
-    "Ein anderes t3 unter ",
+  "6f870047c20b8128": "Could not install velo",
+  "8822118b0a4741a9": "Could not remove velo",
+  "ccec40de7cfa87e8": "Could not add velo to PATH",
+  "70f620648a421284": [
+    "Another velo at ",
     ["path"],
-    " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von Velo zu verwenden."
+    " runs first in a new terminal. Remove it to use Velo's."
   ],
-  "4d6b1db8c007491d": "Die CLI von Velo als `t3` in jedem Terminal ausführen.",
+  "81c12e6029c3cd51": "Run Velo's CLI as `velo` from any terminal.",
   "497204e7b2dfae2d": [
     "Installiert unter ",
     ["path"],
@@ -16132,13 +16140,13 @@
     " zu PATH hinzugefügt. Öffne ein neues Terminal, um es zu verwenden."
   ],
   "0f4950bf5da43e32": ["Installiert unter ", ["path"], ", das noch nicht in deinem PATH ist."],
-  "06d1d1d6663b2bf2": [
-    "Installiert unter ",
+  "defecbb530540d9a": [
+    "Installed at ",
     ["path"],
-    ", das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `t3` auszuführen."
+    ", which is not on your PATH yet. Add its folder to your PATH to run `velo`."
   ],
-  "9fcba6ab75be131d": "Entfernen",
-  "5a7141d30e272792": "Installieren",
+  "70e380e227018047": "Remove",
+  "5c5c74384ce09ac7": "Install",
   "73076e4b1abe7154": "OpenRouter-Modell",
   "3dd684fce2f7fd48": "Transkriptionsmodelle durchsuchen",
   "d6a83a50104ff552": "Diese Änderung konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.",
@@ -23787,6 +23795,12 @@
   "433f2748fe544122": ["Warte auf ", ["provider"], "-Anmeldung. Läuft um ", ["time"], " ab."],
   "0637a117f285fe37": "This Mac was removed from the fleet",
   "3770956c3b1b62ac": [["free"], " frei / ", ["total"]],
+  "f5e530887f536755": "Dismiss optional setup",
+  "46c55e8f575d9645": "Adding velo to PATH…",
+  "57abf9ae3fcafbe9": "Add velo to PATH",
+  "f6c53de1e0657ff1": "Optional setup",
+  "1adbd3ca3f408457": "Connect another Mac",
+  "23b0e4d9c12c6cc4": "Import past projects",
   "982ed3edb6d3f210": "Could not start Pod orchestrator",
   "f9a6f7345c256c2f": ["Coordinate \"", ["_gt_1"], "\"…"],
   "9342bf8921670244": "Start Pod chat",

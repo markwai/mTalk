@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { useClientSettings, useClientSettingsHydrationStatus } from "../hooks/useSettings";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 
 const decodeEnvironmentId = Schema.decodeOption(EnvironmentId);
@@ -39,6 +40,13 @@ function WelcomeRouteView() {
       : undefined;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { environments, isReady } = useEnvironments();
+  const hydrationStatus = useClientSettingsHydrationStatus();
+  const onboardingCompletedAt = useClientSettings((settings) => settings.onboardingCompletedAt);
+  const [alreadyOnboardedAtEntry, setAlreadyOnboardedAtEntry] = useState<boolean | null>(null);
+  if (alreadyOnboardedAtEntry === null && hydrationStatus !== "pending") {
+    setAlreadyOnboardedAtEntry(onboardingCompletedAt !== null);
+  }
+  const waitingForSettings = alreadyOnboardedAtEntry === null;
   // Trust the id only once the catalog has it.
   const waitingForCatalog =
     !isReady && (resumeEnvironmentId !== undefined || primaryEnvironmentId === null);
@@ -55,18 +63,26 @@ function WelcomeRouteView() {
   const isWelcomeRoute = useLocation({ select: ({ pathname }) => /^\/welcome\/?$/.test(pathname) });
   const [dismissed, setDismissed] = useState(false);
   const openNewThread = useNewThreadHandler();
-  if (waitingForCatalog) return null;
+  if (waitingForCatalog || waitingForSettings) return null;
   if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
+  const veloMode = reviewProjects ? undefined : alreadyOnboardedAtEntry ? "agentsOnly" : "firstRun";
+  const allowAutoSkip =
+    veloMode === "firstRun" && !resumeAgents && setupForEnvironment === undefined;
   return (
     <WelcomePage
       key={environmentId}
       environmentId={environmentId}
       reviewProjects={reviewProjects}
       setupInstanceId={setupForEnvironment}
+      veloMode={veloMode}
+      allowAutoSkip={allowAutoSkip}
+      markPostOnboardingOnComplete={alreadyOnboardedAtEntry === false}
       onCancel={
         reviewProjects
           ? () => void navigate({ to: "/settings/projects", replace: true })
-          : undefined
+          : veloMode === "agentsOnly"
+            ? () => void navigate({ to: "/", replace: true })
+            : undefined
       }
       onDone={async (projectRef) => {
         setDismissed(true);

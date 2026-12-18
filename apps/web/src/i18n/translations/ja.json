@@ -12398,6 +12398,8 @@
   "271368293f28803c": "ようこそ",
   "6736fa884520a914": "プロジェクト · 最初のエージェントの準備ができたら",
   "20ef7845b99603bb": "インポートしています…",
+  "119570f12ec3b44a": "Done",
+  "21eca2c185e98f9f": "Continue",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -12419,6 +12421,10 @@
       }
     ]
   ],
+  "777ca557f9f3b046": "Checking your accounts…",
+  "2c15e13ac58de886": "Connect an account.",
+  "ae41795c0fb49c31": ["Connect an account on ", ["computer"], "."],
+  "75f5b2fddf818069": "Sign in with Claude, Codex, or Google.",
   "43849f5989514f7f": "エージェントをセットアップしましょう。",
   "5305bbc5e369b63b": [["computer"], " のエージェントをセットアップしましょう。"],
   "379879dcccc4b8de": "インストール、サインイン、コードを貼り付け。",
@@ -12429,6 +12435,7 @@
   "c3d8d2c3bec5635f": "セットアップ",
   "5efc72c86adec3f5": "この接続ではターミナルを操作できません。",
   "441292fac46ad155": "この接続ではエージェントを管理できません。",
+  "e332a27f8cc6abde": "Free with a personal Google account",
   "ee4d104c54e60bd3": "エージェント",
   "179565d65b7426ab": "エージェントを追加",
   "df94c015517e1027": "エージェントをセットアップ",
@@ -12508,6 +12515,7 @@
   "e91952ce5869d80c": "たった今",
   "216ab7514aea1d61": "エージェントなしで開始",
   "3ea437f214bc0c1d": "戻る",
+  "63df00e96bb046c8": "Skip for now",
   "f77d000c0710f066": "オンにする",
   "867aad9fa51d58df": "すべてセットアップ",
   "d45aa3e45e1f98e3": [
@@ -15218,15 +15226,15 @@
     },
     ")"
   ],
-  "e2965944edd98775": "t3 をインストールできませんでした",
-  "53d25c6a8148e181": "t3 を削除できませんでした",
-  "c5e4d388ae5d901d": "t3 を PATH に追加できませんでした",
-  "a91dfbe71275acce": [
-    "新しいターミナルでは ",
+  "6f870047c20b8128": "Could not install velo",
+  "8822118b0a4741a9": "Could not remove velo",
+  "ccec40de7cfa87e8": "Could not add velo to PATH",
+  "70f620648a421284": [
+    "Another velo at ",
     ["path"],
-    " にある別の t3 が先に実行されます。Velo の t3 を使うには、それを削除してください。"
+    " runs first in a new terminal. Remove it to use Velo's."
   ],
-  "4d6b1db8c007491d": "Velo の CLI を、どのターミナルからでも `t3` として実行できるようにします。",
+  "81c12e6029c3cd51": "Run Velo's CLI as `velo` from any terminal.",
   "497204e7b2dfae2d": [
     ["path"],
     " にインストールしました。使うには新しいターミナルを開いてください。"
@@ -15238,12 +15246,13 @@
     " で PATH に追加しました。使うには新しいターミナルを開いてください。"
   ],
   "0f4950bf5da43e32": [["path"], " にインストールしましたが、まだ PATH に含まれていません。"],
-  "06d1d1d6663b2bf2": [
+  "defecbb530540d9a": [
+    "Installed at ",
     ["path"],
-    " にインストールしましたが、まだ PATH に含まれていません。`t3` を実行するには、そのフォルダーを PATH に追加してください。"
+    ", which is not on your PATH yet. Add its folder to your PATH to run `velo`."
   ],
-  "9fcba6ab75be131d": "削除",
-  "5a7141d30e272792": "インストール",
+  "70e380e227018047": "Remove",
+  "5c5c74384ce09ac7": "Install",
   "73076e4b1abe7154": "OpenRouter のモデル",
   "3dd684fce2f7fd48": "文字起こしモデルを検索",
   "d6a83a50104ff552": "この変更を保存できませんでした。接続を確認して、もう一度お試しください。",
@@ -22667,6 +22676,12 @@
   "433f2748fe544122": [["provider"], "のログインを待機中。有効期限は", ["time"], "です。"],
   "0637a117f285fe37": "This Mac was removed from the fleet",
   "3770956c3b1b62ac": [["free"], " 空き / ", ["total"]],
+  "f5e530887f536755": "Dismiss optional setup",
+  "46c55e8f575d9645": "Adding velo to PATH…",
+  "57abf9ae3fcafbe9": "Add velo to PATH",
+  "f6c53de1e0657ff1": "Optional setup",
+  "1adbd3ca3f408457": "Connect another Mac",
+  "23b0e4d9c12c6cc4": "Import past projects",
   "982ed3edb6d3f210": "Could not start Pod orchestrator",
   "f9a6f7345c256c2f": ["Coordinate \"", ["_gt_1"], "\"…"],
   "9342bf8921670244": "Start Pod chat",

@@ -529,6 +529,8 @@ export function SetupAgentRow({
   setup,
   onOpenTerminal,
   settingsLink,
+  notSetUpHint,
+  onInteract,
 }: {
   readonly environmentId: EnvironmentId;
   readonly provider: ServerProvider;
@@ -546,6 +548,8 @@ export function SetupAgentRow({
   readonly setup: WelcomeSetup;
   readonly onOpenTerminal: () => void;
   readonly settingsLink: (label: string) => ReactNode;
+  readonly notSetUpHint?: ReactNode;
+  readonly onInteract?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -596,7 +600,7 @@ export function SetupAgentRow({
       ) : waiting ? (
         installedLine
       ) : (
-        gt`Not set up`
+        (notSetUpHint ?? gt`Not set up`)
       );
     const trailing =
       state === "ready" || waiting ? null : phase === "done" ? (
@@ -611,7 +615,10 @@ export function SetupAgentRow({
           variant={primary ? "default" : "outline"}
           aria-label={gt`Set up ${{ agent: name }}`}
           disabled={!canSetUp}
-          onClick={() => setup.start([instanceId])}
+          onClick={() => {
+            onInteract?.();
+            setup.start([instanceId]);
+          }}
         >
           <T>Set up</T>
         </Button>

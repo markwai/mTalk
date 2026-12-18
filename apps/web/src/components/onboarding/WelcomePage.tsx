@@ -109,6 +109,11 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../timestampFormat";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import {
+  markPostOnboardingCardEligible,
+  shouldAutoSkipFirstRunWelcome,
+  type VeloWelcomeMode,
+} from "../../mtalk/onboarding/postOnboarding.logic";
 
 const AGENT_ONBOARDING_THREAD_ID = ThreadId.make("onboarding-agent-setup");
 const SCAN_LIMIT_MESSAGE = msg(
@@ -125,6 +130,9 @@ export function WelcomePage({
   onCancel,
   reviewProjects = false,
   setupInstanceId,
+  veloMode,
+  allowAutoSkip = false,
+  markPostOnboardingOnComplete,
 }: {
   readonly environmentId: EnvironmentId;
   readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
@@ -133,16 +141,23 @@ export function WelcomePage({
   readonly reviewProjects?: boolean;
   // An agent to start setting up on arrival, such as from a chat banner's Set up button.
   readonly setupInstanceId?: ProviderInstanceId | undefined;
+  readonly veloMode?: VeloWelcomeMode | undefined;
+  readonly allowAutoSkip?: boolean | undefined;
+  readonly markPostOnboardingOnComplete?: boolean | undefined;
 }) {
+  const shouldMarkPostOnboarding = markPostOnboardingOnComplete ?? veloMode === "firstRun";
   const { environments } = useEnvironments();
   const gt = useGT();
   const label =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
     gt`this computer`;
-  const { readyCount } = useWelcomeAgents(environmentId);
+  const { checking, readyCount } = useWelcomeAgents(environmentId);
   const agentReady = readyCount > 0;
+  const streamlined = veloMode !== undefined && !reviewProjects;
+  const [userInteracted, setUserInteracted] = useState(false);
+  const [autoSkipFailed, setAutoSkipFailed] = useState(false);
   // Projects wait for an agent, unless Settings opened the page to import projects.
-  const projectsOpen = agentReady || reviewProjects;
+  const projectsOpen = !streamlined && (agentReady || reviewProjects);
   // Installing `velo` on PATH belongs to the primary computer.
   const isPrimary = usePrimaryEnvironmentId() === environmentId;
   const [storedSelection, storeSelection] = useLocalStorage(
@@ -154,7 +169,7 @@ export function WelcomePage({
   const [scanRequested, setScanRequested] = useState(
     () => storedSelection !== null || reviewProjects,
   );
-  const scans = useProjectScans(scanRequested ? [environmentId] : []);
+  const scans = useProjectScans(!streamlined && scanRequested ? [environmentId] : []);
   // The page keeps its own copy, so a failed write (a full quota) cannot undo a choice.
   const [importSelection, setImportSelectionState] = useState(storedSelection);
   const setImportSelection = (next: WelcomeImportSelection | null) => {
@@ -200,6 +215,9 @@ export function WelcomePage({
         if (completionErrorToastIdRef.current !== null) {
           toastManager.close(completionErrorToastIdRef.current);
           completionErrorToastIdRef.current = null;
+        }
+        if (shouldMarkPostOnboarding) {
+          markPostOnboardingCardEligible();
         }
         // Release before onDone so its own navigation is not blocked.
         holdPageRef.current = false;
@@ -286,6 +304,43 @@ export function WelcomePage({
     return () => window.removeEventListener("keydown", cancel);
   }, [cancelable]);
 
+  const finishAutoSkip = useEffectEvent(() => {
+    void finish().then((ok) => {
+      if (!ok) setAutoSkipFailed(true);
+    });
+  });
+
+  const canAutoSkip = shouldAutoSkipFirstRunWelcome({
+    veloMode,
+    allowAutoSkip,
+    userInteracted,
+    readyCount,
+    autoSkipAttempted: autoSkipFailed,
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- auto-skips bare first-run onboarding when an agent is already signed in before user interaction
+  useEffect(() => {
+    if (!canAutoSkip) return;
+    finishAutoSkip();
+  }, [canAutoSkip]);
+
+  if (canAutoSkip) {
+    return (
+      <SidebarInset
+        {...workspaceAreaProps("home", 1, gt`Welcome`)}
+        role="main"
+        className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+      >
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+          {isElectron ? <WorkspacePageHeader electron /> : null}
+        </div>
+      </SidebarInset>
+    );
+  }
+
+  const awaitingAutoSkipCheck =
+    veloMode === "firstRun" && allowAutoSkip && !userInteracted && checking && !agentReady;
+
   return (
     <SidebarInset
       {...workspaceAreaProps("home", 1, gt`Welcome`)}
@@ -302,6 +357,9 @@ export function WelcomePage({
               label={label}
               isPrimary={isPrimary}
               setupInstanceId={setupInstanceId}
+              streamlined={streamlined}
+              checkingFirstRun={awaitingAutoSkipCheck}
+              onInteract={() => setUserInteracted(true)}
               onImportSourceEnabled={() => scans[0]?.refresh()}
             />
             {projectsOpen ? (
@@ -324,7 +382,7 @@ export function WelcomePage({
               </div>
             ) : null}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              {projectsOpen ? (
+              {projectsOpen || streamlined ? (
                 <span />
               ) : (
                 <span className="text-sm text-muted-foreground/60">
@@ -332,32 +390,39 @@ export function WelcomePage({
                 </span>
               )}
               <div className="flex items-center gap-3">
-                {onCancel === undefined ? null : (
+                {onCancel === undefined || veloMode === "agentsOnly" ? null : (
                   <InlineButton tone="muted" disabled={isImporting} onClick={onCancel}>
                     <T context="verb, leaves without importing">Back</T>
                   </InlineButton>
                 )}
-                {agentReady ? null : (
+                {veloMode === "agentsOnly" ? null : agentReady ? null : (
                   <InlineButton tone="muted" disabled={isImporting} onClick={start}>
-                    <T>Start without an agent</T>
+                    {streamlined ? <T>Skip for now</T> : <T>Start without an agent</T>}
                   </InlineButton>
                 )}
-                <Button disabled={!agentReady || isImporting} onClick={start}>
+                <Button
+                  disabled={(veloMode !== "agentsOnly" && !agentReady) || isImporting}
+                  onClick={start}
+                >
                   {isImporting
                     ? selected.length > 0
                       ? gt`Importing…`
                       : gt`Starting…`
-                    : newCount > 0
-                      ? gt`${plural(
-                          { count: newCount },
-                          {
-                            one: part`Import ${{ count: newCount }} project and start`,
-                            other: part`Import ${{ count: newCount }} projects and start`,
-                          },
-                        )}`
-                      : selected.length > 0
-                        ? gt`Import threads and start`
-                        : gt({ context: "verb, finishes setup" })`Start`}
+                    : veloMode === "agentsOnly"
+                      ? gt({ context: "verb, closes setup" })`Done`
+                      : streamlined
+                        ? gt({ context: "verb, advances onboarding" })`Continue`
+                        : newCount > 0
+                          ? gt`${plural(
+                              { count: newCount },
+                              {
+                                one: part`Import ${{ count: newCount }} project and start`,
+                                other: part`Import ${{ count: newCount }} projects and start`,
+                              },
+                            )}`
+                          : selected.length > 0
+                            ? gt`Import threads and start`
+                            : gt({ context: "verb, finishes setup" })`Start`}
                 </Button>
               </div>
             </div>
@@ -373,12 +438,16 @@ function WelcomeHeadline({
   readyCount,
   label,
   action,
+  streamlined = false,
+  checkingFirstRun = false,
 }: {
   readonly readyCount: number;
   // Another computer's name; the primary computer needs none.
   readonly label: string | null;
   // Sits at the end of the headline, such as Set up all.
   readonly action: ReactNode;
+  readonly streamlined?: boolean;
+  readonly checkingFirstRun?: boolean;
 }) {
   const gt = useGT();
   const [bright, muted] =
@@ -393,12 +462,21 @@ function WelcomeHeadline({
             },
           )}`,
         ]
-      : [
-          label === null
-            ? gt`Set up your agents.`
-            : gt`Set up your agents on ${{ computer: label }}.`,
-          gt`Install, sign in, paste a code.`,
-        ];
+      : checkingFirstRun
+        ? [gt`Checking your accounts…`, gt`One moment.`]
+        : streamlined
+          ? [
+              label === null
+                ? gt`Connect an account.`
+                : gt`Connect an account on ${{ computer: label }}.`,
+              gt`Sign in with Claude, Codex, or Google.`,
+            ]
+          : [
+              label === null
+                ? gt`Set up your agents.`
+                : gt`Set up your agents on ${{ computer: label }}.`,
+              gt`Install, sign in, paste a code.`,
+            ];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -475,12 +553,18 @@ function AgentsSection({
   label,
   isPrimary,
   setupInstanceId,
+  streamlined = false,
+  checkingFirstRun = false,
+  onInteract,
   onImportSourceEnabled,
 }: {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly isPrimary: boolean;
   readonly setupInstanceId: ProviderInstanceId | undefined;
+  readonly streamlined?: boolean;
+  readonly checkingFirstRun?: boolean;
+  readonly onInteract?: (() => void) | undefined;
   // The project scan only reads agents that are on, so turning one on can find more history.
   readonly onImportSourceEnabled: () => void;
 }) {
@@ -536,6 +620,7 @@ function AgentsSection({
   const readConfig = () => appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId));
 
   const openTerminal = (provider: ServerProvider) => {
+    onInteract?.();
     const config = readConfig();
     const command = terminalCommandFor(provider, config);
     if (
@@ -557,6 +642,7 @@ function AgentsSection({
 
   // Turn on only enables the agent; Set up also moves a ChatGPT account instance to the CLI.
   const turnOn = async (provider: ServerProvider, setUp: boolean) => {
+    onInteract?.();
     const config = readConfig();
     if (config === null) return false;
     const instance = config.settings.providerInstances[provider.instanceId] ?? {
@@ -696,6 +782,8 @@ function AgentsSection({
       <WelcomeHeadline
         readyCount={readyCount}
         label={isPrimary ? null : label}
+        streamlined={streamlined}
+        checkingFirstRun={checkingFirstRun}
         action={
           toSetUp.length > 1 ? (
             <Button
@@ -704,7 +792,10 @@ function AgentsSection({
               disabled={
                 !canSetUp || toSetUp.every((provider) => setup.queue.includes(provider.instanceId))
               }
-              onClick={() => setup.start(toSetUp.map((provider) => provider.instanceId))}
+              onClick={() => {
+                onInteract?.();
+                setup.start(toSetUp.map((provider) => provider.instanceId));
+              }}
             >
               <T>Set up all</T>
             </Button>
@@ -735,6 +826,12 @@ function AgentsSection({
               setup={setup}
               onOpenTerminal={() => openTerminal(provider)}
               settingsLink={(actionLabel) => settingsAction(provider, actionLabel)}
+              notSetUpHint={
+                streamlined && provider.driver === "antigravity"
+                  ? gt`Free with a personal Google account`
+                  : undefined
+              }
+              onInteract={onInteract}
             />
           ))}
           {found.map((provider) => (
@@ -757,7 +854,13 @@ function AgentsSection({
               {note}
             </p>
           ))}
-          <Collapsible open={showMore} onOpenChange={setMoreOpen}>
+          <Collapsible
+            open={showMore}
+            onOpenChange={(open) => {
+              if (open) onInteract?.();
+              setMoreOpen(open);
+            }}
+          >
             <CollapsibleTrigger className="group flex min-h-10 w-full items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
               <RowIcon>
                 <PlusIcon className="size-4" />
@@ -797,7 +900,10 @@ function AgentsSection({
                     size="xs"
                     variant="outline"
                     disabled={!canManageProviders}
-                    onClick={() => setAddingProvider(true)}
+                    onClick={() => {
+                      onInteract?.();
+                      setAddingProvider(true);
+                    }}
                   >
                     <T>Browse</T>
                   </Button>
@@ -805,7 +911,7 @@ function AgentsSection({
               ) : null}
             </CollapsiblePanel>
           </Collapsible>
-          {isPrimary ? <CliPathSetup /> : null}
+          {isPrimary && !streamlined ? <CliPathSetup /> : null}
           {terminalSession !== null ? (
             <AgentInstallTerminal
               key={`${terminalSession.environmentId}:${terminalSession.providerInstanceId}:${terminalSession.command}`}

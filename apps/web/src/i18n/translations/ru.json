@@ -13976,6 +13976,8 @@
   "271368293f28803c": "Добро пожаловать",
   "6736fa884520a914": "Проекты · после того как первый агент будет готов",
   "20ef7845b99603bb": "Импорт…",
+  "119570f12ec3b44a": "Done",
+  "21eca2c185e98f9f": "Continue",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -14003,6 +14005,10 @@
       }
     ]
   ],
+  "777ca557f9f3b046": "Checking your accounts…",
+  "2c15e13ac58de886": "Connect an account.",
+  "ae41795c0fb49c31": ["Connect an account on ", ["computer"], "."],
+  "75f5b2fddf818069": "Sign in with Claude, Codex, or Google.",
   "43849f5989514f7f": "Настройте агентов.",
   "5305bbc5e369b63b": ["Настройте агентов на ", ["computer"], "."],
   "379879dcccc4b8de": "Установите, войдите, вставьте код.",
@@ -14013,6 +14019,7 @@
   "c3d8d2c3bec5635f": "Настроить",
   "5efc72c86adec3f5": "Это подключение не может управлять терминалами.",
   "441292fac46ad155": "Это подключение не может управлять агентами.",
+  "e332a27f8cc6abde": "Free with a personal Google account",
   "ee4d104c54e60bd3": "Агенты",
   "179565d65b7426ab": "Добавить агентов",
   "df94c015517e1027": "Настройте агента",
@@ -14126,6 +14133,7 @@
   "e91952ce5869d80c": "сейчас",
   "216ab7514aea1d61": "Начать без агента",
   "3ea437f214bc0c1d": "Назад",
+  "63df00e96bb046c8": "Skip for now",
   "f77d000c0710f066": "Включить",
   "867aad9fa51d58df": "Настроить все",
   "d45aa3e45e1f98e3": [
@@ -17233,15 +17241,15 @@
       "v": "v"
     }
   ],
-  "e2965944edd98775": "Не удалось установить t3",
-  "53d25c6a8148e181": "Не удалось удалить t3",
-  "c5e4d388ae5d901d": "Не удалось добавить t3 в PATH",
-  "a91dfbe71275acce": [
-    "В новом терминале первым запускается другой t3 из ",
+  "6f870047c20b8128": "Could not install velo",
+  "8822118b0a4741a9": "Could not remove velo",
+  "ccec40de7cfa87e8": "Could not add velo to PATH",
+  "70f620648a421284": [
+    "Another velo at ",
     ["path"],
-    ". Удалите его, чтобы использовать t3 от Velo."
+    " runs first in a new terminal. Remove it to use Velo's."
   ],
-  "4d6b1db8c007491d": "Запускайте CLI Velo как `t3` из любого терминала.",
+  "81c12e6029c3cd51": "Run Velo's CLI as `velo` from any terminal.",
   "497204e7b2dfae2d": [
     "Установлено в ",
     ["path"],
@@ -17255,13 +17263,13 @@
     ". Откройте новый терминал, чтобы использовать."
   ],
   "0f4950bf5da43e32": ["Установлено в ", ["path"], ", но этот путь ещё не в PATH."],
-  "06d1d1d6663b2bf2": [
-    "Установлено в ",
+  "defecbb530540d9a": [
+    "Installed at ",
     ["path"],
-    ", но этот путь ещё не в PATH. Добавьте его папку в PATH, чтобы запускать `t3`."
+    ", which is not on your PATH yet. Add its folder to your PATH to run `velo`."
   ],
-  "9fcba6ab75be131d": "Удалить",
-  "5a7141d30e272792": "Установить",
+  "70e380e227018047": "Remove",
+  "5c5c74384ce09ac7": "Install",
   "73076e4b1abe7154": "Модель OpenRouter",
   "3dd684fce2f7fd48": "Поиск моделей расшифровки",
   "d6a83a50104ff552": "Не удалось сохранить изменение. Проверьте подключение и повторите попытку.",
@@ -25236,6 +25244,12 @@
   "433f2748fe544122": ["Ожидание входа в ", ["provider"], ". Истекает в ", ["time"], "."],
   "0637a117f285fe37": "This Mac was removed from the fleet",
   "3770956c3b1b62ac": [["free"], " своб. / ", ["total"]],
+  "f5e530887f536755": "Dismiss optional setup",
+  "46c55e8f575d9645": "Adding velo to PATH…",
+  "57abf9ae3fcafbe9": "Add velo to PATH",
+  "f6c53de1e0657ff1": "Optional setup",
+  "1adbd3ca3f408457": "Connect another Mac",
+  "23b0e4d9c12c6cc4": "Import past projects",
   "982ed3edb6d3f210": "Could not start Pod orchestrator",
   "f9a6f7345c256c2f": ["Coordinate \"", ["_gt_1"], "\"…"],
   "9342bf8921670244": "Start Pod chat",
