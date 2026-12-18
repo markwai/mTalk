@@ -503,10 +503,10 @@ function ManagedCodexSetup({
                 : gt`Managed by mTalk · v${{ version: installation.installedVersion }}.`
               : installation?.source === "local"
                 ? gt`Using your installed Codex.`
-                : gt`Managed by mTalk.`
+                : gt`Managed by Velo.`
             : installation?.phase === "cancelled" && installation.message
               ? installation.message
-              : gt`mTalk downloads and manages Codex for you.`;
+              : gt`Velo downloads and manages Codex for you.`;
   const accountDescription = finishingSignIn ? (
     gt`Finishing sign-in...`
   ) : installActive ? (
@@ -583,7 +583,7 @@ function ManagedCodexSetup({
     !handoff && auth?.phase === "waiting" && url ? (
       <div className="flex w-full flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
         <p>
-          <T>If sign-in doesn't return to mTalk, paste the URL from the final localhost page.</T>
+          <T>If sign-in doesn't return to Velo, paste the URL from the final localhost page.</T>
         </p>
         <form
           className="flex flex-col gap-2 sm:flex-row sm:items-center"
@@ -882,7 +882,7 @@ export function CodexManagedRuntimeFields({
     <>
       <SettingsRow
         title={gt`Binary path`}
-        description={gt`Selected by mTalk.`}
+        description={gt`Selected by Velo.`}
         control={
           <div className="w-full sm:w-80">
             <Input

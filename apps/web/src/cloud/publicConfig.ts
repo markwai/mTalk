@@ -40,7 +40,7 @@ export function resolveCloudPublicConfig(): CloudPublicConfig {
 }
 
 export function setServerRelayTelemetry(_allowed: boolean | null): void {
-  // Relay telemetry is permanently disabled in mTalk.
+  // Relay telemetry is permanently disabled in Velo.
 }
 
 export function relayTelemetryEnabled(): boolean | null {

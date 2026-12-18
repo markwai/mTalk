@@ -26,25 +26,32 @@ if [ ! -f "$SRC_DB" ]; then
 fi
 
 if [ ! -f "$DST_DB" ]; then
-  echo "Target mTalk database not found at $DST_DB. Launch mTalk once first to initialize it." >&2
+  echo "Target Velo database not found at $DST_DB. Launch Velo once first to initialize it." >&2
   exit 1
 fi
 
 WAS_RUNNING=0
-if [ "$DRY_RUN" -eq 0 ] && pgrep -x "mTalk" >/dev/null 2>&1; then
-  WAS_RUNNING=1
-  echo "==> Quitting running mTalk before writing database..."
-  osascript -e 'tell application id "com.markwai.mtalk" to quit' >/dev/null 2>&1 || true
-  for _ in $(seq 1 20); do
-    pgrep -x "mTalk" >/dev/null 2>&1 || break
-    sleep 0.25
-  done
-  pkill -x "mTalk" >/dev/null 2>&1 || true
+app_pid() {
+  lsappinfo info -only pid -app com.markwai.mtalk 2>/dev/null |
+    sed -n 's/.*pid[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1
+}
+if [ "$DRY_RUN" -eq 0 ]; then
+  RUNNING_PID="$(app_pid)"
+  if [ -n "$RUNNING_PID" ] && kill -0 "$RUNNING_PID" 2>/dev/null; then
+    WAS_RUNNING=1
+    echo "==> Quitting running Velo before writing database..."
+    osascript -e 'tell application id "com.markwai.mtalk" to quit' >/dev/null 2>&1 || true
+    for _ in $(seq 1 20); do
+      kill -0 "$RUNNING_PID" 2>/dev/null || break
+      sleep 0.25
+    done
+    kill -TERM "$RUNNING_PID" >/dev/null 2>&1 || true
+  fi
 fi
 
 if [ "$DRY_RUN" -eq 0 ]; then
   BACKUP_PATH="$DST_DB.pre-migrate.$(date +%Y%m%d-%H%M%S).bak"
-  echo "==> Backing up existing mTalk database to $BACKUP_PATH"
+  echo "==> Backing up existing Velo database to $BACKUP_PATH"
   cp "$DST_DB" "$BACKUP_PATH"
 fi
 
@@ -275,7 +282,7 @@ with dst:
     if n_transfers:
         totals["orchestration_v2_projection_context_transfers"] = n_transfers
 
-    # Neutralize any in-flight/running state copied from a live T3 Code session so mTalk
+    # Neutralize any in-flight/running state copied from a live T3 Code session so Velo
     # never auto-resumes agents or collides with T3 Code's active provider writers on boot.
     dst.execute(
         f"DELETE FROM orchestration_v2_effect_outbox WHERE thread_id IN ({placeholders}) AND status IN ('pending', 'running')",
@@ -370,8 +377,8 @@ for k, v in totals.items():
 print(f"Attachments copied: {copied_att}, Antigravity session artifacts copied: {copied_ag}")
 PY
 
-echo "==> Live T3 thread migration complete."
+echo "==> Live T3 thread migration into Velo complete."
 if [ "$DRY_RUN" -eq 0 ] && { [ "$WAS_RUNNING" -eq 1 ] || [ "$RELAUNCH" = "1" ]; }; then
-  echo "==> Launching mTalk..."
-  open -a /Applications/mTalk.app
+  echo "==> Launching Velo..."
+  open -b com.markwai.mtalk
 fi

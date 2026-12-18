@@ -108,7 +108,7 @@ export interface BootServicePlan {
 }
 
 // systemd refuses an executable with a quote, backslash or control character even when
-// quoted. The executable lives under the mTalk data folder, so this also catches a home with a newline.
+// quoted. The executable lives under the Velo data folder, so this also catches a home with a newline.
 const systemdUnsafeValue = (plan: BootServicePlan) =>
   /[\x00-\x1f\x7f"'\\]/.test(plan.program[0] ?? "");
 
@@ -120,7 +120,7 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
   // The user manager has no reliable network-online target; server networking retries itself.
   return [
     "[Unit]",
-    "Description=mTalk server",
+    "Description=Velo server",
     "StartLimitIntervalSec=300",
     "StartLimitBurst=5",
     "",
@@ -244,7 +244,7 @@ export function renderBootServiceTask(
   return [
     `<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">`,
     `  <RegistrationInfo>`,
-    `    <Description>mTalk server</Description>`,
+    `    <Description>Velo server</Description>`,
     `  </RegistrationInfo>`,
     `  <Triggers>`,
     `    <LogonTrigger>`,
@@ -679,7 +679,7 @@ export class BootServiceInstallError extends Schema.TaggedError<BootServiceInsta
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Could not set up the mTalk background service.";
+    return "Could not set up the Velo background service.";
   }
 }
 
@@ -702,11 +702,11 @@ export function formatBootServiceProblem(
 ): string {
   switch (problem) {
     case "user-manager-unavailable":
-      return "Cannot reach the systemd user manager. Run `systemctl --user status` in a login session for the service user. Install your distribution's systemd user-session support if it is missing; do not run mTalk with sudo.";
+      return "Cannot reach the systemd user manager. Run `systemctl --user status` in a login session for the service user. Install your distribution's systemd user-session support if it is missing; do not run Velo with sudo.";
     case "linger-unavailable":
       return 'Cannot check whether this user can run services after logout. Run `loginctl show-user "$(id -un)" --property=Linger` and check that systemd-logind is available.';
     case "linger-disabled":
-      return 'Lingering is disabled. mTalk will stop when your last login session ends and will not start at boot. Run `sudo loginctl enable-linger "$(id -un)"` on this machine, then retry the service command as your normal user.';
+      return 'Lingering is disabled. Velo will stop when your last login session ends and will not start at boot. Run `sudo loginctl enable-linger "$(id -un)"` on this machine, then retry the service command as your normal user.';
     case "service-disabled":
       return `The service is not enabled to start automatically. Run \`${commands.install}\` to repair it.`;
     case "service-stopped":
@@ -760,7 +760,7 @@ export class BootServiceOtherBaseDirError extends Schema.TaggedError<BootService
   },
 ) {
   override get message(): string {
-    return `The mTalk service on this machine serves ${this.installedBaseDir}, not ${this.baseDir}. Pass ${formatBootServiceBaseDirOption(this.installedBaseDir)} to manage it, or run \`mtalk service uninstall ${formatBootServiceBaseDirOption(this.installedBaseDir)}\` first to move it; both data directories are kept.`;
+    return `The Velo service on this machine serves ${this.installedBaseDir}, not ${this.baseDir}. Pass ${formatBootServiceBaseDirOption(this.installedBaseDir)} to manage it, or run \`mtalk service uninstall ${formatBootServiceBaseDirOption(this.installedBaseDir)}\` first to move it; both data directories are kept.`;
   }
 
   // A refusal the user fixes by rerunning, so the CLI prints the message, not a stack trace.
@@ -774,7 +774,7 @@ export class BootServiceBaseDirUnsupportedError extends Schema.TaggedError<BootS
   { baseDir: Schema.String },
 ) {
   override get message(): string {
-    return `systemd cannot run mTalk from ${JSON.stringify(this.baseDir)}: the path contains a quote, backslash or control character. Choose another mTalk data folder with --base-dir.`;
+    return `systemd cannot run Velo from ${JSON.stringify(this.baseDir)}: the path contains a quote, backslash or control character. Choose another Velo data folder with --base-dir.`;
   }
 
   override get [CliError.userMessage]() {
@@ -799,7 +799,7 @@ export interface BootServiceStatus {
   readonly current: boolean;
   readonly installedVersion?: string;
   readonly installedBaseDir?: string;
-  /** Set when the installed unit serves a different mTalk data folder than this CLI. */
+  /** Set when the installed unit serves a different Velo data folder than this CLI. */
   readonly otherBaseDir?: string;
   readonly problems?: ReadonlyArray<BootServiceProblem>;
   readonly unitPath: string;
@@ -927,7 +927,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }),
   );
   // During an update, the running CLI and a PATH inherited from the service name the runtime
-  // being replaced, possibly through another spelling of a symlinked mTalk data folder. The service and
+  // being replaced, possibly through another spelling of a symlinked Velo data folder. The service and
   // its agent shells should find the runtime it starts.
   const realVersionsDir = yield* canonicalPath(versionsDir);
   // The npm launcher runs its default home's runtime even when installing for another home.
@@ -1428,7 +1428,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
                   Effect.mapError(
                     (cause) =>
                       new PinnedRuntimeInstallError({
-                        step: "verifying the mTalk app runtime",
+                        step: "verifying the Velo app runtime",
                         cause,
                       }),
                   ),
@@ -1438,7 +1438,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
                       ? Effect.void
                       : Effect.fail(
                           new PinnedRuntimeInstallError({
-                            step: "verifying the mTalk app runtime",
+                            step: "verifying the Velo app runtime",
                             exitCode: Number(result.code),
                             stdoutLength: result.stdout.length,
                             stderrLength: result.stderr.length,
@@ -1668,7 +1668,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
         })
         .pipe(Effect.option);
       if (Option.isSome(commandLine) && commandLine.value.stdout.includes("--bootstrap-fd")) {
-        yield* Console.log("The service takes over when you quit mTalk; reopen mTalk to use it.");
+        yield* Console.log("The service takes over when you quit Velo; reopen Velo to use it.");
       }
     }
     return handoff !== undefined ? { ...installedPlan, handedOff: true } : installedPlan;
@@ -1829,7 +1829,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     const rendersWith = (program: string) =>
       normalizeUnit(thisHomeUnit) ===
       normalizeUnit(manager.render({ ...unitPlan, program: [program, "__service-launcher"] }));
-    // mTalk's version never changes, so the shim's versioned path is already stable. Moving the
+    // Velo's version never changes, so the shim's versioned path is already stable. Moving the
     // plist would restart the service; install moves it the next time the shim changes.
     const runsVersionedRuntime =
       manager.launcherDir !== undefined && rendersWith(runtimePaths.entryPath);

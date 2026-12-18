@@ -106,13 +106,13 @@ if [ "$count" -gt "$STUB_OPEN_NOOP_COUNT" ]; then
     printf '%s\t0\tapplication.com.markwai.mtalk.1.2\n' "$launched" >>"$STUB_LAUNCHCTL_LIST_FILE"
   elif [ "$STUB_OMIT_LAUNCHCTL_ON_OPEN" = 1 ]; then
     :
-  elif [ -f "$target/Contents/MacOS/mTalk" ]; then
+  elif [ -f "$target/Contents/MacOS/Velo" ]; then
     if [ "$(uname -s)" = Darwin ]; then
       app_ino="$(stat -f '%i' "$target")"
-      exec_ino="$(stat -f '%i' "$target/Contents/MacOS/mTalk")"
+      exec_ino="$(stat -f '%i' "$target/Contents/MacOS/Velo")"
     else
       app_ino="$(stat -c '%i' "$target")"
-      exec_ino="$(stat -c '%i' "$target/Contents/MacOS/mTalk")"
+      exec_ino="$(stat -c '%i' "$target/Contents/MacOS/Velo")"
     fi
     if [ "$1" = "-n" ]; then
       # macOS LaunchServices appends a .<UUID> instance suffix when launching via open -n.
@@ -191,16 +191,16 @@ function runSwap(options: {
     for (const [name, body] of Object.entries(STUBS)) {
       NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     }
-    const appPath = NodePath.join(root, "Applications", "mTalk.app");
+    const appPath = NodePath.join(root, "Applications", "Velo.app");
     NodeFS.mkdirSync(appPath, { recursive: true });
     NodeFS.writeFileSync(NodePath.join(appPath, "version"), "old");
-    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    const sourceApp = NodePath.join(root, "download", "Velo.app");
     NodeFS.mkdirSync(sourceApp, { recursive: true });
     NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
     if (!options.omitExecutable) {
       for (const dir of [appPath, sourceApp]) {
         NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
-        NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+        NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "Velo"), "bin", {
           mode: 0o755,
         });
       }
@@ -308,7 +308,7 @@ function runSwap(options: {
       },
     );
     const leftovers = NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
-      (name) => name !== "mTalk.app",
+      (name) => name !== "Velo.app",
     );
     const preservedBackup = leftovers
       .map((name) => NodePath.join(NodePath.dirname(appPath), name, "previous", "version"))
@@ -404,7 +404,7 @@ it("quits only the open app, swaps the bundle, restarts the service and reopens"
     "launchctl kickstart",
     "open",
   ]);
-  expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.output).toContain("Velo relaunched (pid");
   expect(run.leftovers).toEqual([]);
   expect(run.victimIntact).toBe(true);
 });
@@ -424,7 +424,7 @@ it("swaps without stalling on a dead LaunchServices pid and uses open -n immedia
     "open -n",
     "open -n",
   ]);
-  expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.output).toContain("Velo relaunched (pid");
 });
 
 it("quits an app reopened via Dock during quit before swapping the bundle", () => {
@@ -441,7 +441,7 @@ it("quits an app reopened via Dock during quit before swapping the bundle", () =
     "launchctl kickstart",
     "open",
   ]);
-  expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.output).toContain("Velo relaunched (pid");
   expect(run.leftovers).toEqual([]);
 });
 
@@ -451,7 +451,7 @@ it("stops a stale-inode instance before deleting the previous bundle and launche
   expect(run.version).toBe("new");
   expect(run.staleAlive).toBe(false);
   expect(run.output).toContain("still running previous bundle");
-  expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.output).toContain("Velo relaunched (pid");
   expect(run.calls).toContain("stale-spawned-on-install");
   expect(run.leftovers).toEqual([]);
 });
@@ -466,7 +466,7 @@ it("rejects and restarts a stale-inode process observed during reopen", () => {
   expect(run.status, run.output).toBe(0);
   expect(run.version).toBe("new");
   expect(run.output).toContain("launched with stale bundle");
-  expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.output).toContain("Velo relaunched (pid");
   expect(run.calls).toEqual([
     "osascript",
     "lsregister -f",
@@ -477,11 +477,11 @@ it("rejects and restarts a stale-inode process observed during reopen", () => {
   ]);
 });
 
-it("survives SIGHUP once quitting mTalk starts", () => {
+it("survives SIGHUP once quitting Velo starts", () => {
   const run = runSwap({ running: true, reopen: "always", sendHupOnQuit: true });
   expect(run.status, run.output).toBe(0);
   expect(run.version).toBe("new");
-  expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.output).toContain("Velo relaunched (pid");
   expect(run.leftovers).toEqual([]);
 });
 
@@ -489,7 +489,7 @@ it("refuses a concurrent swap when another live swap holds the lock", () => {
   const run = runSwap({ running: false, reopen: "always", existingLockHolder: "live" });
   expect(run.status).not.toBe(0);
   expect(run.version).toBe("old");
-  expect(run.output).toContain("Another mTalk update is already in progress");
+  expect(run.output).toContain("Another Velo update is already in progress");
   expect(run.calls).toEqual([]);
   // Must not remove the other swap's lock directory.
   expect(run.leftovers).toContain(".mtalk-app-swap.lock");
@@ -525,7 +525,7 @@ it("fails and preserves the previous bundle if a stale-inode process appears dur
   expect(run.status).not.toBe(0);
   expect(run.version).toBe("new");
   expect(run.preservedBackupVersion).toBe("old");
-  expect(run.output).toContain("Stale mTalk (pid");
+  expect(run.output).toContain("Stale Velo (pid");
   expect(run.output).toContain("Previous bundle kept at");
   expect(run.output).not.toContain("Updated /");
 });
@@ -540,16 +540,16 @@ it("writes recovery diagnostics to the durable log when stderr is closed", () =>
       for (const [name, body] of Object.entries(STUBS)) {
         NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
       }
-      const appPath = NodePath.join(root, "Applications", "mTalk.app");
+      const appPath = NodePath.join(root, "Applications", "Velo.app");
       NodeFS.mkdirSync(NodePath.join(appPath, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(appPath, "version"), "old");
-      NodeFS.writeFileSync(NodePath.join(appPath, "Contents", "MacOS", "mTalk"), "bin", {
+      NodeFS.writeFileSync(NodePath.join(appPath, "Contents", "MacOS", "Velo"), "bin", {
         mode: 0o755,
       });
-      const sourceApp = NodePath.join(root, "download", "mTalk.app");
+      const sourceApp = NodePath.join(root, "download", "Velo.app");
       NodeFS.mkdirSync(NodePath.join(sourceApp, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
-      NodeFS.writeFileSync(NodePath.join(sourceApp, "Contents", "MacOS", "mTalk"), "bin", {
+      NodeFS.writeFileSync(NodePath.join(sourceApp, "Contents", "MacOS", "Velo"), "bin", {
         mode: 0o755,
       });
       NodeFS.writeFileSync(log, "");
@@ -596,7 +596,7 @@ it("rejects a relaunched pid that cannot be verified against the new bundle inod
   expect(run.status).not.toBe(0);
   expect(run.version).toBe("new");
   expect(run.output).toContain("could not be verified against");
-  expect(run.output).toContain("Couldn't reopen mTalk");
+  expect(run.output).toContain("Couldn't reopen Velo");
 });
 
 it("fails safely and preserves the previous bundle if the installed executable inode cannot be read", () => {
@@ -645,15 +645,15 @@ it("ignores malformed open -n UUID suffixes in launchctl labels", () => {
     const bin = NodePath.join(root, "bin");
     NodeFS.mkdirSync(bin);
     const openCountFile = NodePath.join(root, "open-count");
-    const appPath = NodePath.join(root, "Applications", "mTalk.app");
-    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    const appPath = NodePath.join(root, "Applications", "Velo.app");
+    const sourceApp = NodePath.join(root, "download", "Velo.app");
     for (const [dir, ver] of [
       [appPath, "old"],
       [sourceApp, "new"],
     ] as const) {
       NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
-      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "Velo"), "bin", {
         mode: 0o755,
       });
     }
@@ -677,10 +677,10 @@ if [ "$1" = list ]; then
   if [ -f "${openCountFile}" ]; then
     if [ "$(uname -s)" = Darwin ]; then
       a="$(stat -f '%i' "${appPath}")"
-      e="$(stat -f '%i' "${appPath}/Contents/MacOS/mTalk")"
+      e="$(stat -f '%i' "${appPath}/Contents/MacOS/Velo")"
     else
       a="$(stat -c '%i' "${appPath}")"
-      e="$(stat -c '%i' "${appPath}/Contents/MacOS/mTalk")"
+      e="$(stat -c '%i' "${appPath}/Contents/MacOS/Velo")"
     fi
     printf '${badUuidPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s.a-b-c-d-e\\n' "$a" "$e"
   else
@@ -743,16 +743,16 @@ it("serializes concurrent stale-lock reclamation so only one updater proceeds", 
     for (const [name, body] of Object.entries(STUBS)) {
       NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     }
-    const appPath = NodePath.join(root, "Applications", "mTalk.app");
+    const appPath = NodePath.join(root, "Applications", "Velo.app");
     NodeFS.mkdirSync(NodePath.join(appPath, "Contents", "MacOS"), { recursive: true });
     NodeFS.writeFileSync(NodePath.join(appPath, "version"), "old");
-    NodeFS.writeFileSync(NodePath.join(appPath, "Contents", "MacOS", "mTalk"), "bin", {
+    NodeFS.writeFileSync(NodePath.join(appPath, "Contents", "MacOS", "Velo"), "bin", {
       mode: 0o755,
     });
-    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    const sourceApp = NodePath.join(root, "download", "Velo.app");
     NodeFS.mkdirSync(NodePath.join(sourceApp, "Contents", "MacOS"), { recursive: true });
     NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
-    NodeFS.writeFileSync(NodePath.join(sourceApp, "Contents", "MacOS", "mTalk"), "bin", {
+    NodeFS.writeFileSync(NodePath.join(sourceApp, "Contents", "MacOS", "Velo"), "bin", {
       mode: 0o755,
     });
     const lockDir = NodePath.join(NodePath.dirname(appPath), ".mtalk-app-swap.lock");
@@ -806,7 +806,7 @@ it("serializes concurrent stale-lock reclamation so only one updater proceeds", 
     const failed = results.filter((r) => r.status !== 0);
     expect(succeeded.length, JSON.stringify(results)).toBe(1);
     expect(failed.length, JSON.stringify(results)).toBe(1);
-    expect(failed[0]?.output).toContain("Another mTalk update is already in progress");
+    expect(failed[0]?.output).toContain("Another Velo update is already in progress");
     expect(NodeFS.readFileSync(NodePath.join(appPath, "version"), "utf8")).toBe("new");
   } finally {
     NodeFS.rmSync(root, { recursive: true, force: true });
@@ -834,15 +834,15 @@ it("preserves the backup and reports post-install failure on SIGTERM right after
       '#!/bin/sh\n/bin/mv "$@"\nrc=$?\ncase "$1" in */.mtalk-update.*/staged) kill -TERM "$SWAP_PID"; /bin/sleep 0.1 ;; esac\nexit $rc\n',
       { mode: 0o755 },
     );
-    const appPath = NodePath.join(root, "Applications", "mTalk.app");
-    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    const appPath = NodePath.join(root, "Applications", "Velo.app");
+    const sourceApp = NodePath.join(root, "download", "Velo.app");
     for (const [dir, ver] of [
       [appPath, "old"],
       [sourceApp, "new"],
     ] as const) {
       NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
-      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "Velo"), "bin", {
         mode: 0o755,
       });
     }
@@ -856,7 +856,7 @@ it("preserves the backup and reports post-install failure on SIGTERM right after
     );
     const output = result.stdout + result.stderr;
     const leftovers = NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
-      (name) => name !== "mTalk.app",
+      (name) => name !== "Velo.app",
     );
     const backup = leftovers
       .map((name) => NodePath.join(NodePath.dirname(appPath), name, "previous", "version"))
@@ -864,7 +864,7 @@ it("preserves the backup and reports post-install failure on SIGTERM right after
     expect(result.status).not.toBe(0);
     expect(NodeFS.readFileSync(NodePath.join(appPath, "version"), "utf8")).toBe("new");
     expect(backup ? NodeFS.readFileSync(backup, "utf8") : null).toBe("old");
-    expect(output).toContain("The new mTalk is installed, but a step after that failed");
+    expect(output).toContain("The new Velo is installed, but a step after that failed");
     expect(output).not.toContain("installed app is unchanged");
   } finally {
     NodeFS.rmSync(root, { recursive: true, force: true });
@@ -915,15 +915,15 @@ exit 1
     NodeFS.writeFileSync(NodePath.join(bin, "osascript"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(NodePath.join(bin, "lsregister"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(NodePath.join(bin, "sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-    const appPath = NodePath.join(root, "Applications", "mTalk.app");
-    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    const appPath = NodePath.join(root, "Applications", "Velo.app");
+    const sourceApp = NodePath.join(root, "download", "Velo.app");
     for (const [dir, ver] of [
       [appPath, "old"],
       [sourceApp, "new"],
     ] as const) {
       NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
-      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "Velo"), "bin", {
         mode: 0o755,
       });
     }
@@ -944,7 +944,7 @@ exit 1
     );
     const output = result.stdout + result.stderr;
     const leftovers = NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
-      (name) => name !== "mTalk.app",
+      (name) => name !== "Velo.app",
     );
     const backup = leftovers
       .map((name) => NodePath.join(NodePath.dirname(appPath), name, "previous", "version"))
@@ -969,15 +969,15 @@ it("retains the backup and refuses success when an unverified live pid appears b
     NodeFS.mkdirSync(bin);
     const openCountFile = NodePath.join(root, "open-count");
     const lsCountFile = NodePath.join(root, "ls-count");
-    const appPath = NodePath.join(root, "Applications", "mTalk.app");
-    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    const appPath = NodePath.join(root, "Applications", "Velo.app");
+    const sourceApp = NodePath.join(root, "download", "Velo.app");
     for (const [dir, ver] of [
       [appPath, "old"],
       [sourceApp, "new"],
     ] as const) {
       NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
-      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "Velo"), "bin", {
         mode: 0o755,
       });
     }
@@ -1008,10 +1008,10 @@ if [ "$1" = list ]; then
   if [ -f "${openCountFile}" ] && [ "$(cat "${openCountFile}")" -ge 2 ]; then
     if [ "$(uname -s)" = Darwin ]; then
       a="$(stat -f '%i' "${appPath}")"
-      e="$(stat -f '%i' "${appPath}/Contents/MacOS/mTalk")"
+      e="$(stat -f '%i' "${appPath}/Contents/MacOS/Velo")"
     else
       a="$(stat -c '%i' "${appPath}")"
-      e="$(stat -c '%i' "${appPath}/Contents/MacOS/mTalk")"
+      e="$(stat -c '%i' "${appPath}/Contents/MacOS/Velo")"
     fi
     printf '${verifiedPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s\\n' "$a" "$e"
   fi
@@ -1048,7 +1048,7 @@ echo "$c" >"${openCountFile}"
     );
     const output = result.stdout + result.stderr;
     const leftovers = NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
-      (name) => name !== "mTalk.app",
+      (name) => name !== "Velo.app",
     );
     const backup = leftovers
       .map((name) => NodePath.join(NodePath.dirname(appPath), name, "previous", "version"))
@@ -1077,15 +1077,15 @@ it("tracks a live unverified pid observed on the pre-open query and preserves th
       NodeFS.mkdirSync(bin);
       const openCountFile = NodePath.join(root, "open-count");
       const lsCountFile = NodePath.join(root, "ls-count");
-      const appPath = NodePath.join(root, "Applications", "mTalk.app");
-      const sourceApp = NodePath.join(root, "download", "mTalk.app");
+      const appPath = NodePath.join(root, "Applications", "Velo.app");
+      const sourceApp = NodePath.join(root, "download", "Velo.app");
       for (const [dir, ver] of [
         [appPath, "old"],
         [sourceApp, "new"],
       ] as const) {
         NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
         NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
-        NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+        NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "Velo"), "bin", {
           mode: 0o755,
         });
       }
@@ -1116,10 +1116,10 @@ if [ "$1" = list ]; then
   if [ "${mode}" = "later-verified" ] && [ -f "${openCountFile}" ] && [ "$(cat "${openCountFile}")" -ge 2 ]; then
     if [ "$(uname -s)" = Darwin ]; then
       a="$(stat -f '%i' "${appPath}")"
-      e="$(stat -f '%i' "${appPath}/Contents/MacOS/mTalk")"
+      e="$(stat -f '%i' "${appPath}/Contents/MacOS/Velo")"
     else
       a="$(stat -c '%i' "${appPath}")"
-      e="$(stat -c '%i' "${appPath}/Contents/MacOS/mTalk")"
+      e="$(stat -c '%i' "${appPath}/Contents/MacOS/Velo")"
     fi
     printf '${verifiedPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s\\n' "$a" "$e"
   fi
@@ -1158,7 +1158,7 @@ echo "$c" >"${openCountFile}"
       );
       const output = result.stdout + result.stderr;
       const leftovers = NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
-        (name) => name !== "mTalk.app",
+        (name) => name !== "Velo.app",
       );
       const backup = leftovers
         .map((name) => NodePath.join(NodePath.dirname(appPath), name, "previous", "version"))
@@ -1191,15 +1191,15 @@ it("relaunches when a newly verified process exits during stale-instance cleanup
     NodeFS.mkdirSync(bin);
     const openCountFile = NodePath.join(root, "open-count");
     const firstKilledFile = NodePath.join(root, "first-killed");
-    const appPath = NodePath.join(root, "Applications", "mTalk.app");
-    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    const appPath = NodePath.join(root, "Applications", "Velo.app");
+    const sourceApp = NodePath.join(root, "download", "Velo.app");
     for (const [dir, ver] of [
       [appPath, "old"],
       [sourceApp, "new"],
     ] as const) {
       NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
-      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "Velo"), "bin", {
         mode: 0o755,
       });
     }
@@ -1220,10 +1220,10 @@ if [ "$1" = list ]; then
   if [ "$c" -ge 1 ]; then
     if [ "$(uname -s)" = Darwin ]; then
       a="$(stat -f '%i' "${appPath}")"
-      e="$(stat -f '%i' "${appPath}/Contents/MacOS/mTalk")"
+      e="$(stat -f '%i' "${appPath}/Contents/MacOS/Velo")"
     else
       a="$(stat -c '%i' "${appPath}")"
-      e="$(stat -c '%i' "${appPath}/Contents/MacOS/mTalk")"
+      e="$(stat -c '%i' "${appPath}/Contents/MacOS/Velo")"
     fi
     if [ "$c" -eq 1 ]; then
       if kill -0 "${stalePid}" 2>/dev/null; then
@@ -1273,7 +1273,7 @@ echo "$c" >"${openCountFile}"
     const output = result.stdout + result.stderr;
     expect(result.status, output).toBe(0);
     expect(output).toContain("exited during stale-instance cleanup; relaunching");
-    expect(output).toContain(`mTalk relaunched (pid ${secondNewPid})`);
+    expect(output).toContain(`Velo relaunched (pid ${secondNewPid})`);
     expect(output).toContain("Updated ");
     expect(NodeFS.readFileSync(openCountFile, "utf8").trim()).toBe("2");
   } finally {
@@ -1300,16 +1300,16 @@ it("falls back to the durable update log when stdout/stderr closes mid-swap (PTY
       for (const [name, body] of Object.entries(STUBS)) {
         NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
       }
-      const appPath = NodePath.join(root, "Applications", "mTalk.app");
+      const appPath = NodePath.join(root, "Applications", "Velo.app");
       NodeFS.mkdirSync(NodePath.join(appPath, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(appPath, "version"), "old");
-      NodeFS.writeFileSync(NodePath.join(appPath, "Contents", "MacOS", "mTalk"), "bin", {
+      NodeFS.writeFileSync(NodePath.join(appPath, "Contents", "MacOS", "Velo"), "bin", {
         mode: 0o755,
       });
-      const sourceApp = NodePath.join(root, "download", "mTalk.app");
+      const sourceApp = NodePath.join(root, "download", "Velo.app");
       NodeFS.mkdirSync(NodePath.join(sourceApp, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
-      NodeFS.writeFileSync(NodePath.join(sourceApp, "Contents", "MacOS", "mTalk"), "bin", {
+      NodeFS.writeFileSync(NodePath.join(sourceApp, "Contents", "MacOS", "Velo"), "bin", {
         mode: 0o755,
       });
       guiPid = spawnOrphanSleep(false);
@@ -1401,7 +1401,7 @@ it("force-kills an app that ignores quit, waits for exit, and relaunches", () =>
   expect(run.status, run.output).toBe(0);
   expect(run.version).toBe("new");
   expect(run.output).toContain("sending SIGKILL");
-  expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.output).toContain("Velo relaunched (pid");
 });
 
 it("escalates to open -n after the first failed attempt and fails cleanly if no new pid ever appears", () => {
@@ -1418,8 +1418,8 @@ it("escalates to open -n after the first failed attempt and fails cleanly if no 
     "open -n",
     "open -n",
   ]);
-  expect(run.output).toContain("Couldn't reopen mTalk");
-  expect(run.output).toContain("The new mTalk is installed, but a step after that failed");
+  expect(run.output).toContain("Couldn't reopen Velo");
+  expect(run.output).toContain("The new Velo is installed, but a step after that failed");
 });
 
 it("leaves a closed app closed unless told to reopen it", () => {
@@ -1468,7 +1468,7 @@ it("ships the same swap in every caller, each setting its own inputs to the real
   for (const caller of callers) {
     expect(caller).toContain(APP_SWAP_SCRIPT);
     const before = caller.slice(0, caller.indexOf(APP_SWAP_SCRIPT));
-    expect(before).toMatch(/^APP_PATH='?\/Applications\/mTalk\.app'?$/m);
+    expect(before).toMatch(/^APP_PATH='?\/Applications\/Velo\.app'?$/m);
     for (const input of ["SOURCE_APP", "REOPEN", "UPDATE_TMP_DIR"]) {
       expect(before).toMatch(new RegExp(`^${input}=`, "m"));
     }

@@ -63,7 +63,7 @@ it.effect("refuses expired cloud credentials without contacting OAuth or rotatin
     const manager = yield* CliTokenManager.CloudCliTokenManager;
     const error = yield* manager.getExisting.pipe(Effect.flip);
     assert.instanceOf(error, CliTokenManager.CloudCliCredentialRefreshError);
-    assert.include(String(error.cause), "Cloud OAuth is permanently disabled in mTalk.");
+    assert.include(String(error.cause), "Cloud OAuth is permanently disabled in Velo.");
     assert.isFalse(error.requiresLogin);
     assert.isTrue(yield* manager.hasCredential);
   }).pipe(
@@ -89,7 +89,7 @@ it.effect("refuses device authorization even with cloud environment variables co
     const error = yield* CliTokenManager.deviceAuthorizationLogin(() =>
       Effect.die("disabled OAuth must not prompt"),
     ).pipe(Effect.flip);
-    assert.include(String(error), "Cloud OAuth is permanently disabled in mTalk.");
+    assert.include(String(error), "Cloud OAuth is permanently disabled in Velo.");
   }).pipe(
     Effect.provide(
       Layer.mergeAll(

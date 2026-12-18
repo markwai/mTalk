@@ -25,7 +25,7 @@ const failureMessage = (cause: Cause.Cause<unknown>, m: M) => {
 
 const openUrl = (url: string) => void tryOpenExternalUrl(url, "provider-auth");
 
-/** Signs an environment in through a forge's own app, such as mTalk for GitHub. */
+/** Signs an environment in through a forge's own app, such as Velo for GitHub. */
 export function AppSignInRow(props: {
   readonly environment: SettingsTarget;
   readonly label: string;

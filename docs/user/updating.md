@@ -1,10 +1,10 @@
-# Updating T3 Code
+# Updating Velo
 
-T3 Code clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
+Velo clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
 
 ## Update everything at once
 
-Click the **Update** button at the bottom of the sidebar (web or desktop) to update provider CLIs on every connected machine and the mTalk app on connected Macs in one step. The confirmation shows each Mac's release tag and any machines that are skipped.
+Click the **Update** button at the bottom of the sidebar (web or desktop) to update provider CLIs on every connected machine and the Velo app on connected Macs in one step. The confirmation shows each Mac's release tag and any machines that are skipped.
 
 Providers update first, then remote Macs one at a time, then this Mac last. App updates restart the app and any installed background service, interrupting running turns and terminals. If an earlier step fails, this Mac's app update is not started. Click the running update to see per-machine progress.
 
@@ -19,11 +19,11 @@ In the desktop app, change **Settings → About → Update track** to switch con
 
 ## Continue threads after restarts
 
-**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once T3 Code starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
+**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once Velo starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
 
 - Threads waiting for your approval/answer/secret—or archived, snoozed, or settled—are not auto-resumed.
 - After 3 consecutive crash recoveries of an unfinished turn, the thread waits for your next message.
-- Updating from V1? Read [Threads from older T3 Code versions](./thread-migration.md).
+- Updating from V1? Read [Threads from older Velo versions](./thread-migration.md).
 
 ## Update a connected server manually
 
@@ -51,5 +51,5 @@ Turn on **Automatically update provider CLIs** in **Settings → Providers → A
 
 - **Version mismatch**: Update whichever side (app or server) the connection notice names.
 - **Failed update**: Retry once; confirm you updated the host machine (not just the client) and that only one server owns the T3 home directory.
-- **macOS Alpha → Beta**: Open `/Applications/T3 Code (Beta).app` manually and re-pin it to the Dock.
+- **macOS Alpha → Beta**: Open `/Applications/Velo (Beta).app` manually and re-pin it to the Dock.
 - **Desktop won't start?** If the recovery window reports an incompatible migration history, use the build that last wrote to the database or install a compatible update. Select **Update** if available or **Copy details** for a bug report.

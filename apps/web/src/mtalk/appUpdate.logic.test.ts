@@ -67,7 +67,7 @@ const success = (value: MtalkUpdateCheckResult = check): MtalkAppCheck => ({
   value,
 });
 
-describe("mTalk update everything", () => {
+describe("Velo update everything", () => {
   it("collects connected eligible Macs and orders remote updates before the primary in both clients", () => {
     const { targets, skipped } = collectMtalkAppUpdates([
       machine("primary", { local: true }),

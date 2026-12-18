@@ -129,7 +129,7 @@ const manualAntigravityMaintenance = makeManualOnlyProviderMaintenanceCapabiliti
   packageName: null,
 });
 
-// PATH installations belong to the user; mTalk only updates its private managed runtime.
+// PATH installations belong to the user; Velo only updates its private managed runtime.
 const resolveAntigravityPathMaintenance = Effect.fn(
   "AntigravityDriver.resolveAntigravityPathMaintenance",
 )(function* (input: {
@@ -563,7 +563,7 @@ export const AntigravityDriver: ProviderDriver<
         return new ProviderSetupError({
           instanceId,
           operation: "runtime",
-          detail: `Antigravity ${version} only serves allowlisted editors, not mTalk. ${action} to ${OPEN_MODEL_ACCESS_RELEASE.join(".")} or newer, then retry.`,
+          detail: `Antigravity ${version} only serves allowlisted editors, not Velo. ${action} to ${OPEN_MODEL_ACCESS_RELEASE.join(".")} or newer, then retry.`,
         });
       }
     });

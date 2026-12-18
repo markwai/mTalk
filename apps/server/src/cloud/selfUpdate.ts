@@ -42,7 +42,7 @@ export const pruneRuntimesOnStart = Effect.fn("cloud.server_self_update.prune_on
 );
 
 // Keep the newer helper's export shape for callers compiled against the upstream service.
-// mTalk deliberately never removes runtimes as part of its disabled updater surface.
+// Velo deliberately never removes runtimes as part of its disabled updater surface.
 export const pruneRuntimes = Effect.fn("cloud.server_self_update.prune")(function (_input: {
   readonly baseDir: string;
   readonly managed: boolean;
@@ -61,11 +61,11 @@ export function trackSwitchBlockReason(_input: {
   readonly databaseMigration?: () => number | undefined;
   readonly targetDatabaseMigration?: number;
 }): string | null {
-  return "Auto-updates are disabled in mTalk.";
+  return "Auto-updates are disabled in Velo.";
 }
 
 const disabledError = new ServerSelfUpdateError({
-  reason: "Auto-updates are disabled in mTalk.",
+  reason: "Auto-updates are disabled in Velo.",
 });
 
 export const make = () =>

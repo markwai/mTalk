@@ -705,7 +705,7 @@ export const make = Effect.gen(function* () {
       )
         return yield* new ProjectInvalidError({
           projectId: input.projectId,
-          detail: "Your mTalk App is reserved and cannot be renamed, moved or archived.",
+          detail: "Your Velo App is reserved and cannot be renamed, moved or archived.",
         });
       if (workspaceRoot !== previousRoot) {
         yield* rejectWorktreeContainer(input.projectId, workspaceRoot);
@@ -962,7 +962,7 @@ export const make = Effect.gen(function* () {
       if (projectId === MTALK_APP_PROJECT_ID)
         return yield* new ProjectInvalidError({
           projectId,
-          detail: "Your mTalk App is reserved and cannot be deleted.",
+          detail: "Your Velo App is reserved and cannot be deleted.",
         });
       // Read deleted rows so retries replay receipts and other command ids fail as not found.
       const existing = yield* readRow(projectId, { includeDeleted: true });

@@ -27,21 +27,21 @@ export function promptLinkErrorMessage(
         ? PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString(options.locale)
         : PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString("en-US");
       return resolve(
-        msg`This prompt is longer than ${{ maxLength }} characters, so mTalk did not open it.`,
+        msg`This prompt is longer than ${{ maxLength }} characters, so Velo did not open it.`,
       );
     }
     case "prompt-only-hidden":
       return resolve(
         msg(
-          "This prompt had only hidden characters, so it may be malicious. mTalk did not open it.",
+          "This prompt had only hidden characters, so it may be malicious. Velo did not open it.",
         ),
       );
     case "unreadable-pull-request":
-      return resolve(msg("This link names a pull request mTalk cannot read."));
+      return resolve(msg("This link names a pull request Velo cannot read."));
     case "missing-prompt":
       return resolve(msg("This link has no prompt."));
     case "unreadable-repository":
-      return resolve(msg("This link names a repository mTalk cannot read."));
+      return resolve(msg("This link names a repository Velo cannot read."));
   }
 }
 

@@ -501,7 +501,10 @@ function OpenCommandPaletteDialog(props: {
       const owner = environments.find(
         (environment) => environment.environmentId === workspaceFolder.thread.environmentId,
       );
-      const path = getAddProjectInitialQuery(owner?.serverConfig?.settings.addProjectBaseDirectory);
+      const path = getAddProjectInitialQuery(
+        owner?.serverConfig?.settings.addProjectBaseDirectory,
+        owner?.serverConfig?.defaultCloneRoot,
+      );
       return {
         query: isExplicitRelativeProjectPath(path) ? "~/" : path,
         linkedThreadSearch: null,
@@ -925,7 +928,10 @@ function OpenCommandPaletteDialog(props: {
   const paletteMode = getCommandPaletteMode({ currentView, isBrowsing });
   const getAddProjectInitialQueryForEnvironment = (environmentId: EnvironmentId | null): string => {
     const environment = environments.find((candidate) => candidate.environmentId === environmentId);
-    return getAddProjectInitialQuery(environment?.serverConfig?.settings.addProjectBaseDirectory);
+    return getAddProjectInitialQuery(
+      environment?.serverConfig?.settings.addProjectBaseDirectory,
+      environment?.serverConfig?.defaultCloneRoot,
+    );
   };
 
   const { projectByKey } = useProjectLookups();
@@ -1664,7 +1670,7 @@ function OpenCommandPaletteDialog(props: {
       value: "action:triage",
       searchTerms: ["triage", "bug", "issue", "report", "broken", "debug", "help", "support"],
       title: gt`Triage an issue`,
-      description: gt`An agent investigates a mTalk problem and helps file an issue`,
+      description: gt`An agent investigates a Velo problem and helps file an issue`,
       icon: <BugIcon className={ITEM_ICON_CLASS} />,
       run: () => startTriage(triageEnvironmentId),
     });
@@ -2091,7 +2097,7 @@ function OpenCommandPaletteDialog(props: {
       "openclaw",
       "hermes",
     ],
-    title: gt`Use mTalk in another app (MCP)`,
+    title: gt`Use Velo in another app (MCP)`,
     icon: <PlugIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       openUseInAnotherApp(

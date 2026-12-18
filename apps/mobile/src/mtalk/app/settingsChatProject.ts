@@ -7,11 +7,11 @@ import { useProjects } from "../../state/entities";
 export interface SettingsChatTarget<P> {
   readonly environmentId: EnvironmentId;
   readonly project: P;
-  /** The machine's name, so every Your mTalk App row says which machine it acts on. */
+  /** The machine's name, so every Your Velo App row says which machine it acts on. */
   readonly label: string;
 }
 
-/** Your mTalk App on each machine Settings is showing, in Settings' order. */
+/** Your Velo App on each machine Settings is showing, in Settings' order. */
 export function settingsChatTargets<
   P extends { readonly id: ProjectId; readonly environmentId: EnvironmentId },
 >(

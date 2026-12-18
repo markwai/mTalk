@@ -72,7 +72,7 @@ it.layer(appTestLayer)("reserved project startup", (it) => {
       expect(creates).toBe(1);
       expect(updates).toBe(0);
       expect(Option.getOrThrow(existing).workspaceRoot).toBe(first.workspaceRoot);
-      expect(first.title).toBe("Your mTalk App");
+      expect(first.title).toBe("Your Velo App");
       // Simulate copied dev state pointing at a stale prod workspaceRoot: startup reconciles it.
       existing = Option.some({
         ...Option.getOrThrow(existing),

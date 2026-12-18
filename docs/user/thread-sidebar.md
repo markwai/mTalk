@@ -1,6 +1,6 @@
 # Working with threads
 
-Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so T3 Code blocks branch switches while one is running.
+Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so Velo blocks branch switches while one is running.
 
 ## Start a thread
 
@@ -14,7 +14,7 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n` on we
 
 - Deleting a scratch thread leaves its folder on disk.
 - Git branch, worktree, and diff controls are hidden.
-- If a machine's mTalk home is inside a Git repository, mTalk uses a separate folder outside it. On Linux with the whole home tracked, set `XDG_DATA_HOME` (or `MTALK_HOME`) to a folder outside the repository.
+- If a machine's Velo home is inside a Git repository, Velo uses a separate folder outside it. On Linux with the whole home tracked, set `XDG_DATA_HOME` (or `MTALK_HOME`) to a folder outside the repository.
 - On the phone, every connected machine stays in the picker. If none of its scratch folders can be used, choosing it explains why and how to fix it.
 - Choose **Turn into project** from the thread menu to promote the folder into a real project in place, then **Initialize Git** if needed.
 
@@ -31,7 +31,7 @@ Choose **Move to project…** from an idle thread's menu or the command palette.
 If a turn fails because its workspace folder is missing, T3 pauses sending and shows recovery options at the end of the conversation. If you restore the folder yourself, use **Check again** to re-enable sending.
 
 - **Change project folder** opens the folder picker on the thread's machine. Threads that use the project folder pick up the new path. For a thread in a missing worktree, **Choose folder** changes that thread's workspace.
-- **Continue without project** moves only this thread to an empty folder managed by T3 Code. Use **Move to project…** when you want to attach it to a project again.
+- **Continue without project** moves only this thread to an empty folder managed by Velo. Use **Move to project…** when you want to attach it to a project again.
 
 ## Sidebar layout and organization
 

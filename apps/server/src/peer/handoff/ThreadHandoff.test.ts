@@ -1177,17 +1177,17 @@ it.live('a "No project" thread refuses an older peer that lacks threadHandoffNoP
       yield* seedThread(a, laptopThreadFolder);
 
       const [option] = yield* a.handoff.options(threadId);
-      expect(option?.reason).toContain("Update mTalk on Box");
+      expect(option?.reason).toContain("Update Velo on Box");
       const failed = yield* Effect.flip(
         a.handoff.start({ threadId, environmentId: oldBox.environmentId, scratch: true }),
       );
-      expect(failed.message).toContain("Update mTalk on Box");
+      expect(failed.message).toContain("Update Velo on Box");
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );
 
 it.live(
-  "refuses conversation-only moves on an older peer and refuses Your mTalk App as source or target",
+  "refuses conversation-only moves on an older peer and refuses Your Velo App as source or target",
   () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -1217,7 +1217,7 @@ it.live(
 
         // Older peer lacking threadHandoffNoProject is blocked for non-Git moves.
         const [opt] = yield* a.handoff.options(threadId);
-        expect(opt?.reason).toContain("Update mTalk on Box");
+        expect(opt?.reason).toContain("Update Velo on Box");
         const oldRefused = yield* Effect.flip(
           a.handoff.start({
             threadId,
@@ -1226,7 +1226,7 @@ it.live(
             conversationOnly: true,
           }),
         );
-        expect(oldRefused.message).toContain("Update mTalk on Box");
+        expect(oldRefused.message).toContain("Update Velo on Box");
 
         // Upgrading peer still refuses MTALK_APP_PROJECT_ID as destination.
         yield* Ref.set(
@@ -1244,7 +1244,7 @@ it.live(
             conversationOnly: true,
           }),
         );
-        expect(appDestRefused.message).toContain("Your mTalk App");
+        expect(appDestRefused.message).toContain("Your Velo App");
 
         // An invalid explicit projectHint outside the target's active choices is rejected.
         const unknownProjectRefused = yield* Effect.flip(
@@ -1257,7 +1257,7 @@ it.live(
         );
         expect(unknownProjectRefused.reason).toBe("project_required");
 
-        // Proposing Your mTalk App as destination is refused.
+        // Proposing Your Velo App as destination is refused.
         const proposeTargetRefused = yield* Effect.flip(
           a.handoff.propose(
             {
@@ -1279,7 +1279,7 @@ it.live(
             },
           ),
         );
-        expect(proposeTargetRefused.message).toContain("Your mTalk App");
+        expect(proposeTargetRefused.message).toContain("Your Velo App");
 
         // A thread inside MTALK_APP_PROJECT_ID is classified as reserved_app and refused.
         const appThreadId = ThreadId.make("thread:mtalk-app");
@@ -1307,7 +1307,7 @@ it.live(
             conversationOnly: true,
           }),
         );
-        expect(appSourceRefused.message).toContain("Your mTalk App");
+        expect(appSourceRefused.message).toContain("Your Velo App");
       }),
     ).pipe(Effect.provide(layerTestHost)),
 );
@@ -2453,7 +2453,7 @@ it.live("a machine too old to run a moved message is refused before anything mov
           message: movingMessage("TOO_OLD: run it there."),
         }),
       );
-      expect(refused.message).toBe("Update mTalk on Box to move a thread with a message.");
+      expect(refused.message).toBe("Update Velo on Box to move a thread with a message.");
       expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toBeUndefined();
     }),
   ).pipe(Effect.provide(layerTestHost)),
@@ -2691,7 +2691,7 @@ it.live("a queued move re-checks the other machine when it departs", () =>
       )).thread.handoff;
       expect(failed).toMatchObject({
         state: "failed",
-        lastError: "Update mTalk on Box to move a thread with a message.",
+        lastError: "Update Velo on Box to move a thread with a message.",
         message: { text: "DOWNGRADED: run it there." },
       });
       expect((yield* Ref.get(turns)).map((turn) => turn.text).join()).not.toContain("DOWNGRADED");

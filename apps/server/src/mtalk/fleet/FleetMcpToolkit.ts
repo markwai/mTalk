@@ -33,7 +33,7 @@ const requireFleetService = Effect.serviceOption(FleetService.FleetService).pipe
         Effect.fail(
           new OrchestratorMcpFailure({
             code: "orchestration_error",
-            message: "mTalk fleet service is not running on this server.",
+            message: "Velo fleet service is not running on this server.",
           }),
         ),
       onSome: Effect.succeed,

@@ -1,4 +1,4 @@
-// mTalk's No-project cases; upstream's own project-command coverage lives in
+// Velo's No-project cases; upstream's own project-command coverage lives in
 // stories/ProjectCommands.story.ts.
 import { describe, expect, it } from "@effect/vitest";
 import {

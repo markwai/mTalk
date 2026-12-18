@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Signs a built macOS mTalk.app bundle with a stable local Keychain certificate
+# Signs a built macOS Velo.app bundle with a stable local Keychain certificate
 # (Developer ID Application or Apple Development) AFTER mtalk-build-info.json is stamped.
 # A stable signing identity lets macOS Keychain ("mtalk Safe Storage") and TCC permissions
 # persist across 1-click in-app updates instead of re-prompting on every rebuild.
@@ -7,7 +7,7 @@ set -euo pipefail
 
 APP_PATH="${1:-}"
 if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
-  echo "Usage: $0 <path-to-mTalk.app>" >&2
+  echo "Usage: $0 <path-to-Velo.app>" >&2
   exit 1
 fi
 

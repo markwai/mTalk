@@ -263,7 +263,7 @@ export function NewTaskFlowProvider(
   const projectScopes = sortHomeProjectScopes({
     scopes: buildHomeProjectScopes(
       {
-        // Ask mTalk stamps Your mTalk App on its draft; the picker lists it only while it is in use.
+        // Ask Velo stamps Your Velo App on its draft; the picker lists it only while it is in use.
         projects: withoutIdleMtalkAppProjects(projects, threads),
         environmentId: null,
         projectGroupingMode: groupingSettings.sidebarProjectGroupingMode,

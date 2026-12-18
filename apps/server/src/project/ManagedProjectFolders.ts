@@ -44,16 +44,16 @@ export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailab
   override get message(): string {
     if (this.transientPath !== undefined) {
       return !this.detail
-        ? `mTalk couldn't check whether ${this.transientPath} is inside a Git repository. Try again.`
+        ? `Velo couldn't check whether ${this.transientPath} is inside a Git repository. Try again.`
         : `Git couldn't check whether ${this.transientPath} is inside a repository: ${this.detail}`;
     }
     const reasons = this.tried.map((candidate) => `• ${candidate.path}: ${candidate.reason}`);
     const advice =
       this.repositoryRoot !== undefined
-        ? "Move that repository's .git out of the way, or point MTALK_HOME (on Linux, XDG_DATA_HOME) outside it and restart mTalk."
-        : "Check that mTalk can create these folders.";
+        ? "Move that repository's .git out of the way, or point MTALK_HOME (on Linux, XDG_DATA_HOME) outside it and restart Velo."
+        : "Check that Velo can create these folders.";
     return [
-      "Threads without a project are off on this machine. mTalk tried:",
+      "Threads without a project are off on this machine. Velo tried:",
       ...reasons,
       advice,
     ].join("\n");
@@ -84,11 +84,11 @@ export class ScratchProjectError extends Schema.TaggedError<ScratchProjectError>
   }
 }
 
-/** The default root, preserved for existing mTalk homes. */
+/** The default root, preserved for existing Velo homes. */
 export const scratchFolderRoot = (baseDir: string, path: Path.Path) =>
   path.resolve(baseDir, "scratch");
 
-// Only tells mTalk homes apart; it is not a security boundary.
+// Only tells Velo homes apart; it is not a security boundary.
 const fnv1a = (text: string) => {
   let hash = 0x811c9dc5;
   for (const char of text) hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 0x01000193) >>> 0;
@@ -263,7 +263,7 @@ function namedProjectReadme(name: string): string {
     "",
     `# ${name}`,
     "",
-    "Created in [mTalk](https://github.com/markwai/mTalk).",
+    "Created in [Velo](https://github.com/markwai/mTalk).",
     "",
   ].join("\n");
 }
@@ -290,7 +290,7 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const vcs = yield* GitVcsDriver.makeVcsDriver;
-  // Server Git stops discovery at the mTalk home (GIT_CEILING_DIRECTORIES), but agents running Git
+  // Server Git stops discovery at the Velo home (GIT_CEILING_DIRECTORIES), but agents running Git
   // in a folder under it still find a repository around the home, so probe the home itself too.
   const detectRepositoryAround = (candidate: string) =>
     vcs.detectRepository(candidate).pipe(
@@ -497,7 +497,7 @@ const make = Effect.gen(function* () {
         }
         const root = yield* scratchProjectRoot(candidate);
         if (candidate !== candidates[0] && !loggedRoot) {
-          yield* Effect.logInfo("Threads without a project use a folder outside the mTalk home", {
+          yield* Effect.logInfo("Threads without a project use a folder outside the Velo home", {
             scratchRoot: root,
           });
           loggedRoot = true;

@@ -122,7 +122,7 @@ describe("McpAppFrame", () => {
     await expect
       .element(
         screen.getByText(
-          "The Demo app needs a newer mTalk server on this environment. Update the server to use it.",
+          "The Demo app needs a newer Velo server on this environment. Update the server to use it.",
         ),
       )
       .toBeInTheDocument();

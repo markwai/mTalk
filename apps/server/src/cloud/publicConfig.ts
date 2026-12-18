@@ -26,7 +26,7 @@ export function resolveRelayClientTracingConfig(
 export function makeRelayUrlConfig(_fallback?: string): Config.Config<string> {
   return Config.succeed("").pipe(
     Config.mapEffect(() =>
-      Effect.fail(cloudDisabledError("Cloud relay is permanently disabled in mTalk.")),
+      Effect.fail(cloudDisabledError("Cloud relay is permanently disabled in Velo.")),
     ),
   );
 }
@@ -52,7 +52,7 @@ export function makeCloudCliOAuthConfig(_options?: {
 }): Config.Config<CloudCliOAuthConfig> {
   return Config.succeed("").pipe(
     Config.mapEffect(() =>
-      Effect.fail(cloudDisabledError("Cloud OAuth is permanently disabled in mTalk.")),
+      Effect.fail(cloudDisabledError("Cloud OAuth is permanently disabled in Velo.")),
     ),
   );
 }

@@ -257,7 +257,7 @@ export function makeCursorAgentOptions(input: {
   const policy = cursorRuntimeAgentPolicy(input.runtimePolicy, input.platform);
   return {
     model: cursorSdkModelSelection(input.modelSelection, input.models, input.sdkModels),
-    name: `mTalk ${input.threadId}`,
+    name: `Velo ${input.threadId}`,
     mode: input.runtimePolicy.interactionMode === "plan" ? "plan" : "agent",
     ...(input.apiKey === undefined ? {} : { apiKey: input.apiKey }),
     local: {
@@ -294,7 +294,7 @@ function cursorBlockedMcpServersNotice(servers: ReadonlyArray<string>): string {
   return [
     ...(servers.includes(T3_MCP_SERVER)
       ? [
-          "Your Grok Build team's MCP policy blocks mTalk's MCP server, so Grok Build runs in this thread without mTalk tools such as delegation, thread tools, and device control. A Grok Build team admin can allow the t3-code server.",
+          "Your Grok Build team's MCP policy blocks Velo's MCP server, so Grok Build runs in this thread without Velo tools such as delegation, thread tools, and device control. A Grok Build team admin can allow the t3-code server.",
         ]
       : []),
     ...(others.length === 0

@@ -638,7 +638,7 @@ it.effect(
       expect(count).toBe(1);
       for (const failure of failures)
         expect(failure).toBe(
-          "The hub refused the management key. Update this hub's management key in mTalk.",
+          "The hub refused the management key. Update this hub's management key in Velo.",
         );
       yield* api.accountFiles({ ...config, managementKey: "changed" }).pipe(Effect.flip);
       expect(count).toBe(2);

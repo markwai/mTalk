@@ -150,7 +150,7 @@ describe("DesktopWslBackend", () => {
 
       yield* recordOwnershipFailure({});
       const refusal = yield* backend.lastPreflightError;
-      assert.include(Option.getOrThrow(refusal), "Another mTalk server");
+      assert.include(Option.getOrThrow(refusal), "Another Velo server");
       assert.include(Option.getOrThrow(refusal), "mtalk update");
       assert.include(Option.getOrThrow(refusal), "mtalk service uninstall");
       assert.include(Option.getOrThrow(refusal), "mtalk service install");

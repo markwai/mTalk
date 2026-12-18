@@ -248,7 +248,7 @@ describe("DesktopHomeOwner.awaitHomeAvailable", () => {
 });
 
 describe("DesktopHomeOwner.homeOwnedMessage", () => {
-  it("names the owner and mTalk's own commands, never upstream's `t3` CLI", () => {
+  it("names the owner and Velo's own commands, never upstream's `t3` CLI", () => {
     const message = DesktopHomeOwner.homeOwnedMessage(
       Option.some({ pid: 24684, port: 4773, serviceManaged: true, serverVersion: "0.0.1" }),
       "/Users/me/.mtalk",
@@ -261,7 +261,7 @@ describe("DesktopHomeOwner.homeOwnedMessage", () => {
   it("stays generic whether or not the home is known", () => {
     for (const baseDir of ["/Users/me/.mtalk", null]) {
       const message = DesktopHomeOwner.unknownHomeOwnerMessage(baseDir);
-      assert.include(message, "Another mTalk server is using this data folder.");
+      assert.include(message, "Another Velo server is using this data folder.");
       assert.notInclude(message, "npx t3");
     }
   });

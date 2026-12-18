@@ -154,7 +154,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const { askRows, historyRows } = useMtalkAppSettingsRows();
   const sections = filterSettingsSections(
     [
-      { title: gt`Your mTalk App`, rows: askRows },
+      { title: gt`Your Velo App`, rows: askRows },
       { rows: overflowRows },
       { title: gt`Connections`, rows: props.connections },
       ...indexSections,

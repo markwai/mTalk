@@ -37,7 +37,7 @@ const REMEMBERS = Platform.OS === "ios";
 // the foreground rather than on every chat switch.
 let selections: WorkspaceSelections = {};
 let saved = selections;
-// mTalk: each window's own pages, so a tab switch in one window never reopens another window's
+// Velo: each window's own pages, so a tab switch in one window never reopens another window's
 // page. The shared selections above are the window used last, saved, and seed a new window.
 const windowSelections = new Map<AppWindowId, WorkspaceSelections>();
 let hydration: Promise<void> | null = null;

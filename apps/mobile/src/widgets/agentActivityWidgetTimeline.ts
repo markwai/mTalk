@@ -95,7 +95,7 @@ export function agentActivityWidgetTimeline(
       title: "mTalk",
       subtitle:
         source.kind === "signed-out"
-          ? resolve(msg("Agent activity is not available in mTalk"))
+          ? resolve(msg("Agent activity is not available in Velo"))
           : source.kind === "unavailable"
             ? resolve(msg("Couldn't load agent activity"))
             : source.kind === "loading"

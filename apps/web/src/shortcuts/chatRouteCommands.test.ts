@@ -41,7 +41,7 @@ describe("new thread commands", () => {
     { mode: "normal", count: 2, command: "chat.new", picker: true },
     { mode: "boring", count: 1, command: "chat.new", picker: false },
     { mode: "boring", count: 2, command: "chat.newLocal", picker: false },
-    // Your mTalk App without an open thread is not in the sidebar, so it is not a second project.
+    // Your Velo App without an open thread is not in the sidebar, so it is not a second project.
     { mode: "normal", count: 1, command: "chat.new", picker: false, idleApp: true },
   ] as const)("$mode sidebar, $count projects, $command: picker=$picker", (scenario) => {
     using _settings = vi.spyOn(settings, "getClientSettings").mockReturnValue({

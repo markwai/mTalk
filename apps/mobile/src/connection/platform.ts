@@ -83,7 +83,7 @@ const layerCapabilities = Layer.effectContext(
               reason: "authentication",
               ...translatableDetail(
                 msg(
-                  "Cloud connections are not available in mTalk. Pair this environment directly instead.",
+                  "Cloud connections are not available in Velo. Pair this environment directly instead.",
                 ),
               ),
             });

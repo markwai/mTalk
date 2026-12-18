@@ -13,8 +13,8 @@ it.effect("keeps relay and cloud OAuth disabled even with runtime or embedded co
       }),
     );
     const relay = yield* Effect.flip(makeRelayUrlConfig("https://relay.example.test"));
-    assert.include(oauth.message, "Cloud OAuth is permanently disabled in mTalk.");
-    assert.include(relay.message, "Cloud relay is permanently disabled in mTalk.");
+    assert.include(oauth.message, "Cloud OAuth is permanently disabled in Velo.");
+    assert.include(relay.message, "Cloud relay is permanently disabled in Velo.");
   }).pipe(
     Effect.provide(
       ConfigProvider.layer(

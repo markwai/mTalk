@@ -453,7 +453,7 @@ export function resolveDefaultProjectRef(
   fallbackReady = true,
   groupingSettings?: ProjectGroupingSettings,
 ): ScopedProjectRef | null {
-  // Your mTalk App never becomes the default for a plain new thread, even after Ask mTalk.
+  // Your Velo App never becomes the default for a plain new thread, even after Ask Velo.
   const candidates = projects.filter((project) => !isMtalkAppProject(project));
   const lastUsed = candidates.find(
     (project) =>

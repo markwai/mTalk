@@ -6,7 +6,7 @@ describe("isLegalDocumentUrl", () => {
     vi.resetModules();
   });
 
-  it("allows only the mTalk project page for the default README", async () => {
+  it("allows only the Velo project page for the default README", async () => {
     vi.stubEnv("EXPO_PUBLIC_MARKETING_SITE_URL", undefined);
     const { LEGAL_URL, isLegalDocumentUrl } = await import("./legal-document-url");
     expect(LEGAL_URL).toBe("https://github.com/markwai/mTalk#user-content-goals");

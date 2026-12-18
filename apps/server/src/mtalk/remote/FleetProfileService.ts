@@ -280,14 +280,14 @@ export class OwnerAuthChanged extends Schema.TaggedError<OwnerAuthChanged>()("Ow
 export const OWNER_AUTH_CHANGED_MESSAGE =
   "This Mac's GitHub sign-in changed while the request was being checked.";
 
-/** The Mac runs an mTalk from before read-only feeds, so it refused the `feed` exchange. */
+/** The Mac runs a Velo from before read-only feeds, so it refused the `feed` exchange. */
 export class FeedPurposeUnsupported extends Schema.TaggedError<FeedPurposeUnsupported>()(
   "FeedPurposeUnsupported",
   { message: Schema.String },
 ) {}
 
 export const FEED_PURPOSE_UNSUPPORTED_MESSAGE =
-  "Update mTalk on this Mac to enable read-only fleet feeds.";
+  "Update Velo on this Mac to enable read-only fleet feeds.";
 
 /** What the fleet mirror needs from the profile: who is the search host and where each Mac is. */
 export interface FleetSearchHostView {
@@ -824,7 +824,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       const label =
         NodeOS.hostname()
           .replace(/\.local$/i, "")
-          .trim() || "mTalk Mac";
+          .trim() || "Velo Mac";
       if (!localRemoved) {
         stage = "publication";
         const platform = yield* HostProcess.Platform;
@@ -1288,7 +1288,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       (environmentId === localEnvironmentId
         ? NodeOS.hostname()
             .replace(/\.local$/i, "")
-            .trim() || "mTalk Mac"
+            .trim() || "Velo Mac"
         : null);
     const marker: MtalkRemovedEnvironment = {
       version: 1,
@@ -1400,7 +1400,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
           const label =
             NodeOS.hostname()
               .replace(/\.local$/i, "")
-              .trim() || "mTalk Mac";
+              .trim() || "Velo Mac";
           yield* Effect.tryPromise({
             try: async () => {
               const guarded = guardedFetch(generation);
@@ -1533,7 +1533,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         ok: false as const,
         status: 403 as const,
         code: "owner_not_configured" as const,
-        message: "This mTalk environment has no GitHub owner signed in yet.",
+        message: "This Velo environment has no GitHub owner signed in yet.",
       };
     }
     const expectedClientId = state.githubClientId?.trim() || null;

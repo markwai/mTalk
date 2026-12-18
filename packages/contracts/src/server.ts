@@ -1180,6 +1180,8 @@ export const ServerConfig = Schema.Struct({
   mtalkUsageHost: Schema.optionalKey(Schema.Unknown),
   mtalkUsageHostWritable: Schema.optionalKey(Schema.Boolean),
   mtalkSearchHost: Schema.optionalKey(Schema.Unknown),
+  /** Fleet clones use this legacy-aware default when the Add project folder is empty. */
+  defaultCloneRoot: Schema.optionalKey(TrimmedNonEmptyString),
   scratchWorkspaceRoot: Schema.optionalKey(TrimmedNonEmptyString),
   newProjectsRoot: Schema.optionalKey(TrimmedNonEmptyString),
   /**

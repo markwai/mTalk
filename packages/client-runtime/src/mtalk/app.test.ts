@@ -57,7 +57,7 @@ const diff = {
   afterExists: true,
 };
 
-describe("Your mTalk App project visibility", () => {
+describe("Your Velo App project visibility", () => {
   const projects = [project(mac, code), project(mac, MTALK_APP_PROJECT_ID)];
 
   it("recognizes the reserved project", () => {

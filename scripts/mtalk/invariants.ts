@@ -102,6 +102,12 @@ const IDENTITY_CHECKS: ReadonlyArray<{
     label: `Desktop productName must be ${BRAND_MAP.productName}`,
   },
   {
+    file: "scripts/build-desktop-artifact.ts",
+    mustContain: /const stagePackageJson:\s*StagePackageJson\s*=\s*\{[\s\S]*?\n\s*name:\s*"mtalk",/,
+    label:
+      'Packaged desktop package name must stay "mtalk" because it anchors the safe-storage Keychain item',
+  },
+  {
     file: "apps/server/src/telemetry/AnalyticsService.ts",
     mustContain: /disabled|no-op|noop/i,
     label: "Server AnalyticsService must remain disabled",
@@ -372,6 +378,48 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
         file: check.file,
         detail: check.label,
       });
+    }
+  }
+
+  // The packaged executable name follows desktop productName. Keep updater identity checks in sync.
+  const desktopPackagePath = NodePath.join(rootDir, "apps/desktop/package.json");
+  if (NodeFS.existsSync(desktopPackagePath)) {
+    try {
+      const desktopPackage = JSON.parse(NodeFS.readFileSync(desktopPackagePath, "utf8")) as {
+        productName?: unknown;
+      };
+      if (typeof desktopPackage.productName === "string") {
+        const updaterFiles = [
+          "apps/server/src/mtalk/remote/MtalkUpdateService.ts",
+          "scripts/update-mtalk-mac.sh",
+          "scripts/mtalk/install-mac-release.sh",
+        ] as const;
+        for (const rel of updaterFiles) {
+          const full = NodePath.join(rootDir, rel);
+          if (!NodeFS.existsSync(full)) continue;
+          const text = NodeFS.readFileSync(full, "utf8");
+          if (!text.includes(`Contents/MacOS/${desktopPackage.productName}`)) {
+            violations.push({
+              rule: "desktop-executable-name",
+              file: rel,
+              detail: `Updater expected executable must be Contents/MacOS/${desktopPackage.productName}`,
+            });
+          }
+          if (
+            /Contents\/MacOS\/mTalk\b|["']MacOS["']\s*,\s*["']mTalk["']|path\.join\([^)]*["']MacOS["']\s*,\s*["']mTalk["']/.test(
+              text,
+            )
+          ) {
+            violations.push({
+              rule: "legacy-desktop-executable-name",
+              file: rel,
+              detail: "Updater must not refer to the legacy Contents/MacOS/mTalk executable",
+            });
+          }
+        }
+      }
+    } catch {
+      // The package identity check above reports malformed or missing source through other guards.
     }
   }
 

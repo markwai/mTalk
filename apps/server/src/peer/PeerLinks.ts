@@ -221,7 +221,7 @@ const connectionCode = (cause: unknown) =>
     .map((error) => (Predicate.hasProperty(error, "code") ? error.code : undefined))
     .find(Predicate.isString);
 
-/** Why `origin` did not answer as mTalk, short enough for a toast. Never echoes a body. */
+/** Why `origin` did not answer as Velo, short enough for a toast. Never echoes a body. */
 const probeFailure = (
   origin: string,
   error: HttpClientError.HttpClientError | Schema.SchemaError | Cause.TimeoutError,
@@ -243,7 +243,7 @@ const probeFailure = (
   }
   return new PeerLinkError({
     reason: "not_a_t3_environment",
-    message: `${origin} answered, but not as a mTalk environment this version understands.`,
+    message: `${origin} answered, but not as a Velo environment this version understands.`,
   });
 };
 
@@ -327,7 +327,7 @@ const make = Effect.gen(function* () {
       Effect.provideService(HttpClient.HttpClient, peerHttpClient),
     );
 
-  /** The environment answering at `origin`, or why nothing there answers as mTalk. */
+  /** The environment answering at `origin`, or why nothing there answers as Velo. */
   const probe = (origin: string) => {
     const timeout = probeTimeout(origin);
     return clientFor(origin).pipe(
@@ -612,7 +612,7 @@ const make = Effect.gen(function* () {
         if (!linkLimitsHold(peer)) {
           return yield* new PeerLinkError({
             reason: "incompatible",
-            message: `${peer.label} runs a mTalk version that cannot keep a linked agent's limits. Update it, then link again.`,
+            message: `${peer.label} runs a Velo version that cannot keep a linked agent's limits. Update it, then link again.`,
           });
         }
         // Check under the same lock as unlink. Removal either prevents sign-in or deletes the new row.
@@ -893,7 +893,7 @@ const make = Effect.gen(function* () {
       if (!linkLimitsHold(peer)) {
         return yield* new PeerLinkError({
           reason: "incompatible",
-          message: `${link.label} runs a mTalk version that cannot keep a linked agent's limits. Update it, then link again.`,
+          message: `${link.label} runs a Velo version that cannot keep a linked agent's limits. Update it, then link again.`,
         });
       }
       return {

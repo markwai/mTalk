@@ -927,7 +927,7 @@ function ConfiguredCloudLinkRow({
       ) : (
         <SettingsRow
           title={setting("t3-connect").title}
-          description={gt`Run \`t3 connect link\` on the host, then restart mTalk there.`}
+          description={gt`Run \`t3 connect link\` on the host, then restart Velo there.`}
         />
       )}
       {signedOut && showSwitch ? null : (

@@ -43,6 +43,7 @@ import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as FleetService from "./mtalk/fleet/FleetService.ts";
+import { defaultCloneRoot } from "./mtalk/fleet/FleetIndexDb.ts";
 import * as FleetSettingsService from "./mtalk/fleetSettings/FleetSettingsService.ts";
 import * as CloudflareTunnelService from "./mtalk/remote/CloudflareTunnelService.ts";
 import * as FleetProfileService from "./mtalk/remote/FleetProfileService.ts";
@@ -2511,6 +2512,7 @@ export const layerServerConfigWsRpc = (options: {
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
           newProjectsRoot: managedFolders.namedProjectsRoot,
+          defaultCloneRoot: defaultCloneRoot(),
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
         };
@@ -3587,7 +3589,7 @@ const layerWsRpc = (
               Effect.fail(
                 new MtalkConfigError({
                   code: "unavailable",
-                  message: "mTalk config service is unavailable.",
+                  message: "Velo config service is unavailable.",
                 }),
               ),
             onSome: fn,
@@ -3599,7 +3601,7 @@ const layerWsRpc = (
         ): Effect.Effect<A, FleetError> =>
           Option.match(fleetServiceOption, {
             onNone: () =>
-              Effect.fail(new FleetError({ message: "mTalk fleet service is unavailable." })),
+              Effect.fail(new FleetError({ message: "Velo fleet service is unavailable." })),
             onSome: fn,
           });
         const tunnelServiceOption = yield* Effect.serviceOption(
@@ -3614,7 +3616,7 @@ const layerWsRpc = (
             onNone: () =>
               Effect.fail(
                 new MtalkRemoteError({
-                  message: "mTalk Cloudflare tunnel service is unavailable.",
+                  message: "Velo Cloudflare tunnel service is unavailable.",
                 }),
               ),
             onSome: fn,
@@ -3634,7 +3636,7 @@ const layerWsRpc = (
             onNone: () =>
               Effect.fail(
                 new FleetSettingsError({
-                  message: "mTalk fleet settings service is unavailable.",
+                  message: "Velo fleet settings service is unavailable.",
                 }),
               ),
             onSome: fn,
@@ -3647,7 +3649,7 @@ const layerWsRpc = (
           Option.match(profileServiceOption, {
             onNone: () =>
               Effect.fail(
-                new MtalkRemoteError({ message: "mTalk fleet profile service is unavailable." }),
+                new MtalkRemoteError({ message: "Velo fleet profile service is unavailable." }),
               ),
             onSome: fn,
           });
@@ -3661,9 +3663,7 @@ const layerWsRpc = (
         ): Effect.Effect<A, MtalkRemoteError> =>
           Option.match(updateServiceOption, {
             onNone: () =>
-              Effect.fail(
-                new MtalkRemoteError({ message: "mTalk update service is unavailable." }),
-              ),
+              Effect.fail(new MtalkRemoteError({ message: "Velo update service is unavailable." })),
             onSome: fn,
           });
         const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;

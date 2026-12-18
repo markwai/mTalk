@@ -192,7 +192,7 @@ export function McpSignInSheet(props: {
         {canDismiss && settings != null && ownServer ? (
           <Button
             label={gt`Turn off`}
-            accessibilityLabel={gt`Turn off ${{ server }} for agents in mTalk`}
+            accessibilityLabel={gt`Turn off ${{ server }} for agents in Velo`}
             tone="secondary"
             disabled={busy}
             onPress={async () => {

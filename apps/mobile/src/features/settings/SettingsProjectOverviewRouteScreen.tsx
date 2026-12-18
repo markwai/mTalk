@@ -201,7 +201,7 @@ function ProjectOverviewContent(props: {
   const checkoutMembers = allMembers.filter((member) =>
     props.connectedTargets.some((target) => target.environmentId === member.environmentId),
   );
-  // Your mTalk App is reserved: no rename, archive or removal (A12).
+  // Your Velo App is reserved: no rename, archive or removal (A12).
   const reserved = allMembers.some(isMtalkAppProject);
   const writableEnvironments = useEnvironmentsWithScope(allMembers, AuthOrchestrationOperateScope);
   const canRemoveGroup = props.members.every((member) =>

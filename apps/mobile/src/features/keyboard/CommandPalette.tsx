@@ -257,7 +257,7 @@ export function CommandPalette(props: {
   const selectDetail = useSelectWorkspaceDetail();
   const runCommand = props.onCommand;
   const threads = useVisibleThreadShells();
-  // Your mTalk App is listed only while it has an open thread (D7).
+  // Your Velo App is listed only while it has an open thread (D7).
   const projects = withoutIdleMtalkAppProjects(useProjects(), threads);
   const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
   const activeThreadRef = parseActiveThreadPath(props.pathname);

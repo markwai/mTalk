@@ -171,8 +171,9 @@ const requireRoot = Effect.gen(function* () {
   const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
   return Option.getOrThrow(yield* scratch.scratchRoot);
 });
+const legacyScratchFolder = "mTalk";
 
-it.effect("uses only absolute XDG data paths and partitions fallback roots by mTalk home", () =>
+it.effect("uses only absolute XDG data paths and partitions fallback roots by Velo home", () =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const input = {
@@ -216,12 +217,12 @@ it.effect("uses only absolute XDG data paths and partitions fallback roots by mT
     );
     assert.match(
       ManagedProjectFolders.scratchRootCandidates({ ...mac, darwinUserDir: "/ab/cd/0" }, path)[2]!,
-      /^\/ab\/cd\/0\/mTalk\/scratch-/,
+      new RegExp(`^/ab/cd/0/${legacyScratchFolder}/scratch-`),
     );
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect("falls back to the per-user data folder when the mTalk home is a repository", () =>
+it.effect("falls back to the per-user data folder when the Velo home is a repository", () =>
   withScratch(({ baseDir }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -321,12 +322,12 @@ it.effect("uses a private per-user system folder when the entire macOS home is a
       const state = path.join(home, "state");
       yield* fs.makeDirectory(state);
       yield* fs.makeDirectory(systemDir, { recursive: true, mode: 0o700 });
-      yield* fs.makeDirectory(`${systemDir}/mTalk`, { mode: 0o755 });
+      yield* fs.makeDirectory(`${systemDir}/${legacyScratchFolder}`, { mode: 0o755 });
       const testLayer = layer(state, { home, platform: "darwin", darwinUserDir });
       yield* Effect.gen(function* () {
         const root = yield* requireRoot;
-        assert.isTrue(root.startsWith(`${systemDir}/mTalk/scratch-`));
-        const info = yield* fs.lstat(`${systemDir}/mTalk`);
+        assert.isTrue(root.startsWith(`${systemDir}/${legacyScratchFolder}/scratch-`));
+        const info = yield* fs.lstat(`${systemDir}/${legacyScratchFolder}`);
         assert.equal(info.mode & 0o7777, 0o700);
       }).pipe(Effect.provide(Layer.fresh(testLayer)));
     }),
@@ -420,7 +421,9 @@ it.effect("uses the per-user system folder once a failed getconf answers", () =>
         const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
         yield* Effect.flip(scratch.ensureScratchProject);
         yield* scratch.ensureScratchProject;
-        assert.isTrue((yield* requireRoot).startsWith(`${systemDir}/mTalk/scratch-`));
+        assert.isTrue(
+          (yield* requireRoot).startsWith(`${systemDir}/${legacyScratchFolder}/scratch-`),
+        );
         assert.equal(calls, 2);
       }).pipe(
         Effect.provide(Layer.fresh(layer(state, { home, platform: "darwin", processRunner }))),
@@ -438,7 +441,7 @@ it.effect("rejects a per-user system folder that is a symbolic link", () =>
       const darwinUserDir = systemDir;
       yield* fs.makeDirectory(home);
       yield* fs.makeDirectory(systemDir, { recursive: true, mode: 0o700 });
-      yield* fs.symlink(home, `${systemDir}/mTalk`);
+      yield* fs.symlink(home, `${systemDir}/${legacyScratchFolder}`);
       yield* git(home, ["init", "--quiet"]);
       yield* Effect.gen(function* () {
         const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
@@ -563,7 +566,7 @@ it.effect("keeps a No project in the macOS system folder when getconf fails afte
           ),
         ),
       );
-      assert.isTrue(root.startsWith(`${systemDir}/mTalk/scratch-`));
+      assert.isTrue(root.startsWith(`${systemDir}/${legacyScratchFolder}/scratch-`));
       yield* fs.remove(`${home}/.git`, { recursive: true });
       yield* Effect.gen(function* () {
         const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
@@ -1066,7 +1069,7 @@ it.effect("rejects group or other writable per-user system directories", () =>
           const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
           const failure = yield* Effect.flip(scratch.ensureScratchProject);
           assert.include(failure.message, "not a private folder owned by you");
-          assert.isFalse(yield* fs.exists(`${systemDir}/mTalk`));
+          assert.isFalse(yield* fs.exists(`${systemDir}/${legacyScratchFolder}`));
         }).pipe(
           Effect.provide(
             Layer.fresh(layer(home, { home, platform: "darwin", darwinUserDir: systemDir })),

@@ -22,7 +22,7 @@ Clicking a Pod heading expands its chevron (if collapsed) and opens that Pod's t
 
 - No orchestrator thread is created until you send your first message.
 - On every turn, the server injects a live `<mtalk_pod_orchestrator>` summary of the Pod's member threads (status, branch, open PRs, and environment).
-- The orchestrator uses your normal default model (changeable per thread in the composer) and has full access to standard mTalk MCP tools (`t3_thread_read`, `t3_thread_send`, `t3_thread_launch`, `t3_thread_organize`, and PR tools).
+- The orchestrator uses your normal default model (changeable per thread in the composer) and has full access to standard Velo MCP tools (`t3_thread_read`, `t3_thread_send`, `t3_thread_launch`, `t3_thread_organize`, and PR tools).
 - Click any member chip in the Pod strip above the composer to inspect that thread in the right panel (or Cmd-click to open it in the main view).
 - If you ungroup/dissolve a Pod, its orchestrator thread remains as a normal thread so history is never lost.
 

@@ -6,7 +6,7 @@ import type { AppWindowId } from "../../lib/appWindows";
 import { useDeviceType } from "../../native/native-layout-metrics";
 
 /**
- * mTalk: each window's route, kept on its iOS scene so the window reopens there after a relaunch,
+ * Velo: each window's route, kept on its iOS scene so the window reopens there after a relaunch,
  * and so "Open in New Window" can bring forward a window already showing the route.
  */
 const paths = new Map<AppWindowId, string>();

@@ -263,16 +263,16 @@ describe("DesktopLifecycle", () => {
         return yield* Deferred.await(relaunched);
       }).pipe(
         Effect.provide(layer),
-        Effect.provideService(HostProcess.ExecutablePath, "/opt/mTalk/t3code"),
+        Effect.provideService(HostProcess.ExecutablePath, "/opt/Velo/t3code"),
         Effect.provideService(HostProcess.Arguments, [
-          "/opt/mTalk/t3code",
+          "/opt/Velo/t3code",
           "--no-sandbox",
           "MTALK://pair?token=spent",
           "mtalk://new?prompt=hello",
         ]),
       );
 
-      assert.deepEqual(options, { execPath: "/opt/mTalk/t3code", args: ["--no-sandbox"] });
+      assert.deepEqual(options, { execPath: "/opt/Velo/t3code", args: ["--no-sandbox"] });
     }),
   );
 

@@ -94,7 +94,7 @@ const UPDATE_CHECK_UNAVAILABLE_ERROR_CODES = new Set([
 ]);
 let appUpdateCheckInFlight: AppUpdateCheckInFlight | undefined;
 
-/** OTA updates are permanently disabled in mTalk. */
+/** OTA updates are permanently disabled in Velo. */
 export function isAppUpdateCheckAvailable(_client?: Pick<AppUpdateClient, "isEnabled">) {
   return false;
 }

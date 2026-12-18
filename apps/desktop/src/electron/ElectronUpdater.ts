@@ -14,7 +14,7 @@ export class ElectronUpdaterCheckForUpdatesError extends Schema.TaggedError<Elec
   },
 ) {
   override get message(): string {
-    return `Auto-updates are disabled in mTalk.`;
+    return `Auto-updates are disabled in Velo.`;
   }
 }
 
@@ -26,7 +26,7 @@ export class ElectronUpdaterDownloadUpdateError extends Schema.TaggedError<Elect
   },
 ) {
   override get message(): string {
-    return `Auto-updates are disabled in mTalk.`;
+    return `Auto-updates are disabled in Velo.`;
   }
 }
 
@@ -40,7 +40,7 @@ export class ElectronUpdaterQuitAndInstallError extends Schema.TaggedError<Elect
   },
 ) {
   override get message(): string {
-    return `Auto-updates are disabled in mTalk.`;
+    return `Auto-updates are disabled in Velo.`;
   }
 }
 
@@ -79,7 +79,7 @@ export class ElectronUpdater extends Context.Service<
   }
 >()("@t3tools/desktop/electron/ElectronUpdater") {}
 
-/** Auto-updater is permanently disabled in mTalk. */
+/** Auto-updater is permanently disabled in Velo. */
 export const make = ElectronUpdater.of({
   setFeedURL: Effect.fn("ElectronUpdater.setFeedURL")(function () {
     return Effect.void;

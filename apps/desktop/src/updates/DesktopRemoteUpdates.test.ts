@@ -87,7 +87,7 @@ describe("DesktopRemoteUpdates", () => {
           const preparation = yield* takeTerminalReport;
           assert.equal(preparation.outcome, "failed");
           assert.equal(preparation.requestId, "req-disabled");
-          assert.equal(preparation.reason, "Auto-updates are disabled in mTalk.");
+          assert.equal(preparation.reason, "Auto-updates are disabled in Velo.");
           assert.deepInclude(preparation.state, { enabled: false, status: "disabled" });
           yield* Queue.offer(commits, {
             version: 1,

@@ -35,7 +35,7 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-describe("mTalk Remote Environments", () => {
+describe("Velo Remote Environments", () => {
   describe("Cloudflare Tunnel helpers", () => {
     it("builds a free-SSL single-level subdomain", () => {
       expect(buildSingleLevelTunnelHostname("example.com", "studio")).toBe(

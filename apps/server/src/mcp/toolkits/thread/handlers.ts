@@ -188,7 +188,7 @@ const threadGroupsOn = McpInvocationContext.McpInvocationContext.pipe(
       : Effect.fail(
           new OrchestratorMcpFailure({
             code: "capability_denied",
-            message: "Thread groups are unavailable on this machine. Update its mTalk server.",
+            message: "Thread groups are unavailable on this machine. Update its Velo server.",
           }),
         ),
   ),

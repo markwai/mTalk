@@ -419,7 +419,7 @@ describe("default project selection", () => {
         "last-used:project",
       ),
     ).toEqual({ environmentId: "first", projectId: "project" });
-    // Your mTalk App is never the default, even when last used or first in order.
+    // Your Velo App is never the default, even when last used or first in order.
     const reserved = { ...projects[1]!, id: MTALK_APP_PROJECT_ID };
     expect(
       resolveDefaultProjectRef([reserved, projects[0]!], [], `last-used:${MTALK_APP_PROJECT_ID}`),

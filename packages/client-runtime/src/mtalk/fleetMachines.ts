@@ -43,7 +43,7 @@ export interface HostDiskEntry {
 }
 
 export interface HostStorageSummary {
-  /** Volume shown by the Disk gauge: mTalk's active volume, or local host totals if that path was unreadable. */
+  /** Volume shown by the Disk gauge: Velo's active volume, or local host totals if that path was unreadable. */
   readonly primary: {
     readonly freeBytes: number;
     readonly usedBytes: number;
@@ -51,7 +51,7 @@ export interface HostStorageSummary {
     readonly usedPercent: number;
   };
   readonly primarySource: "t3" | "disks";
-  /** All mounted local disks reported by the server, sorted with mTalk storage first. */
+  /** All mounted local disks reported by the server, sorted with Velo storage first. */
   readonly disks: ReadonlyArray<HostDiskEntry>;
   readonly totalAllBytes: number;
   readonly freeAllBytes: number;

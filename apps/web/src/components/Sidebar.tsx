@@ -903,7 +903,7 @@ function isOptimisticDropReleased(input: {
 // Build maps in a hook so the compiler can prove they are frozen and cache them.
 function useSidebarLookups() {
   const projects = useProjects();
-  // Your mTalk App is always there, so it does not count toward "No projects yet".
+  // Your Velo App is always there, so it does not count toward "No projects yet".
   const hasUserProjects = projects.some((project) => !isMtalkAppProject(project));
   const environments = useEnvironmentIdentities();
   const serverConfigs = useServerConfigs();

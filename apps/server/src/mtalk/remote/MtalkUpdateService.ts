@@ -52,7 +52,7 @@ import { stageOverlayFromTarball } from "../overlay/extract.ts";
 
 const MTALK_BUILD_INFO_FILENAME = "mtalk-build-info.json";
 const DEFAULT_MTALK_RELEASE_REPO = "markwai/mTalk";
-const MAC_APP_PATH = "/Applications/mTalk.app";
+const MAC_APP_PATH = "/Applications/Velo.app";
 const METADATA_FETCH_TIMEOUT_MS = 30_000;
 const ARCHIVE_FETCH_TIMEOUT_MS = 10 * 60_000;
 const IN_FLIGHT_RESET_TIMEOUT_MS = 2 * 60_000;
@@ -62,7 +62,7 @@ const MAX_TAIL_READ_BYTES = 64 * 1024;
 const MAX_READ_LOG_LINES = 150;
 const MAX_READ_LOG_BYTES = 16 * 1024;
 const NO_DESKTOP_SESSION_MESSAGE =
-  "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether mTalk is open. Run it on the Mac itself, or quit mTalk there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1.";
+  "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether Velo is open. Run it on the Mac itself, or quit Velo there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1.";
 
 export interface BundledMtalkBuildInfo extends MtalkBuildInfo {
   readonly githubClientId: string | null;
@@ -332,7 +332,7 @@ async function fetchGitHubRelease(
     response = await fetchImpl(endpoint, {
       headers: {
         Accept: "application/vnd.github+json",
-        "User-Agent": "mTalk-Updater",
+        "User-Agent": "Velo-Updater",
         "X-GitHub-Api-Version": "2022-11-28",
       },
       signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
@@ -446,7 +446,7 @@ async function fetchReleaseManifest(
   if (!url) return null;
   try {
     const response = await fetch(url, {
-      headers: { "User-Agent": "mTalk-Updater" },
+      headers: { "User-Agent": "Velo-Updater" },
       redirect: "follow",
       signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
     });
@@ -470,7 +470,7 @@ function buildUpdateCheckResult(
     readonly activeTurnCount?: number;
   },
 ): MtalkUpdateCheckResult {
-  const archiveName = `mTalk-darwin-${current.arch}.tar.gz`;
+  const archiveName = `Velo-darwin-${current.arch}.tar.gz`;
   const assets = release.assets ?? [];
   const archiveAsset = assets.find((a) => a.name === archiveName);
   const checksumsAsset = assets.find((a) => a.name === "SHA256SUMS");
@@ -706,7 +706,7 @@ function readLogTail(path: string): string {
  * Shell `${` is written `$\{`, since a template literal can't hold it.
  */
 export const APP_SWAP_SCRIPT =
-  String.raw`# --- mTalk app swap (from MtalkUpdateService.ts APP_SWAP_SCRIPT; keep identical) ---
+  String.raw`# --- Velo app swap (from MtalkUpdateService.ts APP_SWAP_SCRIPT; keep identical) ---
 WAS_RUNNING=0
 INSTALLED=0
 SWAP_STARTED=0
@@ -773,7 +773,7 @@ mtalk_inode() {
 }
 mtalk_expected_label() {
   app_ino="$(mtalk_inode "$1")"
-  exec_ino="$(mtalk_inode "$1/Contents/MacOS/mTalk")"
+  exec_ino="$(mtalk_inode "$1/Contents/MacOS/Velo")"
   if [ -n "$app_ino" ] && [ -n "$exec_ino" ]; then
     printf 'application.com.markwai.mtalk.%s.%s' "$app_ino" "$exec_ino"
   fi
@@ -811,9 +811,9 @@ mtalk_quit_pid() {
   fi
   WAS_RUNNING=1
   GUI_PID="$target_pid"
-  # Ignore SIGHUP once quitting mTalk so CLI swaps inside an mTalk terminal survive PTY close.
+  # Ignore SIGHUP once quitting Velo so CLI swaps inside a Velo terminal survive PTY close.
   trap '' HUP
-  mtalk_log "==> Quitting mTalk (pid $target_pid)..."
+  mtalk_log "==> Quitting Velo (pid $target_pid)..."
   if [ "$direct_term" -eq 1 ]; then
     kill -TERM "$target_pid" 2>/dev/null || true
   else
@@ -828,7 +828,7 @@ mtalk_quit_pid() {
     i=$((i + 1))
   done
   if kill -0 "$target_pid" 2>/dev/null; then
-    mtalk_log "==> mTalk (pid $target_pid) still running after 20s; sending SIGKILL..."
+    mtalk_log "==> Velo (pid $target_pid) still running after 20s; sending SIGKILL..."
     kill -KILL "$target_pid" 2>/dev/null || true
     k=0
     while kill -0 "$target_pid" 2>/dev/null && [ "$k" -lt 12 ]; do
@@ -837,7 +837,7 @@ mtalk_quit_pid() {
     done
   fi
   if kill -0 "$target_pid" 2>/dev/null; then
-    mtalk_err "mTalk (pid $target_pid) refused to exit."
+    mtalk_err "Velo (pid $target_pid) refused to exit."
     return 1
   fi
 }
@@ -856,7 +856,7 @@ mtalk_quit_all_live() {
   done
   remaining="$(mtalk_live_gui_pids)"
   if [ -n "$remaining" ]; then
-    mtalk_err "mTalk is still running (pid $remaining); refusing to replace $APP_PATH while active."
+    mtalk_err "Velo is still running (pid $remaining); refusing to replace $APP_PATH while active."
     return 1
   fi
 }
@@ -870,7 +870,7 @@ mtalk_quit_stale_instances() {
   stale_pids="$(mtalk_launchctl_apps | awk -v e="$expected_label" '$2 != e { print $1 }' | sort -u)"
   for stale_pid in $stale_pids; do
     if kill -0 "$stale_pid" 2>/dev/null; then
-      mtalk_log "==> Stopping mTalk (pid $stale_pid) still running previous bundle..."
+      mtalk_log "==> Stopping Velo (pid $stale_pid) still running previous bundle..."
       if ! mtalk_quit_pid "$stale_pid" 1; then
         STALE_QUIT_FAILED=1
         return 1
@@ -890,7 +890,7 @@ mtalk_quit_stale_instances() {
     if [ "$ls_label" = "$expected_label" ]; then
       return 0
     elif [ -n "$ls_label" ]; then
-      mtalk_log "==> Stopping mTalk (pid $ls_pid) still running previous bundle ($ls_label != $expected_label)..."
+      mtalk_log "==> Stopping Velo (pid $ls_pid) still running previous bundle ($ls_label != $expected_label)..."
       if ! mtalk_quit_pid "$ls_pid" 1; then
         STALE_QUIT_FAILED=1
         return 1
@@ -898,7 +898,7 @@ mtalk_quit_stale_instances() {
     else
       mtalk_record_unverified_pid "$ls_pid"
       UNVERIFIED_PID_SEEN=1
-      mtalk_err "mTalk (pid $ls_pid) bundle identity could not be verified against $expected_label."
+      mtalk_err "Velo (pid $ls_pid) bundle identity could not be verified against $expected_label."
       return 1
     fi
   fi
@@ -932,14 +932,14 @@ mtalk_verify_tracked_pids() {
     if [ "$tracked_label" = "$expected_label" ]; then
       continue
     elif [ -n "$tracked_label" ]; then
-      mtalk_log "==> Stopping mTalk (pid $tracked_pid) still running previous bundle ($tracked_label != $expected_label)..."
+      mtalk_log "==> Stopping Velo (pid $tracked_pid) still running previous bundle ($tracked_label != $expected_label)..."
       if ! mtalk_quit_pid "$tracked_pid" 1; then
         STALE_QUIT_FAILED=1
         return 1
       fi
     else
       UNVERIFIED_PID_SEEN=1
-      mtalk_err "mTalk (pid $tracked_pid) is still running and could not be verified against $expected_label."
+      mtalk_err "Velo (pid $tracked_pid) is still running and could not be verified against $expected_label."
       return 1
     fi
   done
@@ -1004,13 +1004,13 @@ mtalk_acquire_lock() {
         fi
       fi
       mtalk_release_reclaim_flock
-      mtalk_err "Another mTalk update is already in progress ($LOCK_DIR)."
+      mtalk_err "Another Velo update is already in progress ($LOCK_DIR)."
       return 1
       ;;
     *)
       if kill -0 "$holder" 2>/dev/null; then
         mtalk_release_reclaim_flock
-        mtalk_err "Another mTalk update is already in progress (pid $holder)."
+        mtalk_err "Another Velo update is already in progress (pid $holder)."
         return 1
       fi
       mtalk_log "==> Clearing stale update lock from exited pid $holder."
@@ -1031,7 +1031,7 @@ mtalk_reopen() {
   old_pid="$\{1:-}"
   expected_label="$\{2:-}"
   if [ "$DESKTOP_VISIBLE" -eq 0 ]; then
-    mtalk_log "==> Launching mTalk (desktop session not visible; skipping pid check)..."
+    mtalk_log "==> Launching Velo (desktop session not visible; skipping pid check)..."
     env -u ELECTRON_RUN_AS_NODE open "$APP_PATH"
     return $?
   fi
@@ -1041,7 +1041,7 @@ mtalk_reopen() {
   fi
   ready_pid="$(mtalk_pid_for_label "$expected_label")"
   if [ -n "$ready_pid" ] && kill -0 "$ready_pid" 2>/dev/null; then
-    mtalk_log "==> mTalk already running on new bundle (pid $ready_pid)."
+    mtalk_log "==> Velo already running on new bundle (pid $ready_pid)."
     return 0
   fi
   attempt=1
@@ -1058,10 +1058,10 @@ mtalk_reopen() {
       use_new_instance=1
     fi
     if [ "$use_new_instance" -eq 1 ]; then
-      mtalk_log "==> Launching mTalk (attempt $attempt/4 with open -n)..."
+      mtalk_log "==> Launching Velo (attempt $attempt/4 with open -n)..."
       env -u ELECTRON_RUN_AS_NODE open -n "$APP_PATH" || true
     else
-      mtalk_log "==> Launching mTalk (attempt $attempt/4)..."
+      mtalk_log "==> Launching Velo (attempt $attempt/4)..."
       env -u ELECTRON_RUN_AS_NODE open "$APP_PATH" || true
     fi
     j=0
@@ -1070,20 +1070,20 @@ mtalk_reopen() {
     while [ "$j" -lt 20 ]; do
       label_pid="$(mtalk_pid_for_label "$expected_label")"
       if [ -n "$label_pid" ] && kill -0 "$label_pid" 2>/dev/null; then
-        mtalk_log "==> mTalk relaunched (pid $label_pid)."
+        mtalk_log "==> Velo relaunched (pid $label_pid)."
         return 0
       fi
       new_pid="$(mtalk_gui_pid com.markwai.mtalk)"
       if [ -n "$new_pid" ] && [ "$new_pid" != 0 ] && [ "$new_pid" != "$old_pid" ] && kill -0 "$new_pid" 2>/dev/null; then
         actual_label="$(mtalk_pid_label "$new_pid")"
         if [ "$actual_label" = "$expected_label" ]; then
-          mtalk_log "==> mTalk relaunched (pid $new_pid)."
+          mtalk_log "==> Velo relaunched (pid $new_pid)."
           return 0
         elif [ -n "$actual_label" ]; then
-          mtalk_log "==> mTalk (pid $new_pid) launched with stale bundle ($actual_label != $expected_label); restarting..."
+          mtalk_log "==> Velo (pid $new_pid) launched with stale bundle ($actual_label != $expected_label); restarting..."
           if ! mtalk_quit_pid "$new_pid" 1; then
             STALE_QUIT_FAILED=1
-            mtalk_err "Stale mTalk (pid $new_pid) refused to exit."
+            mtalk_err "Stale Velo (pid $new_pid) refused to exit."
             return 1
           fi
           old_pid="$new_pid"
@@ -1099,9 +1099,9 @@ mtalk_reopen() {
     if [ "$stale_restarted" -eq 0 ]; then
       if [ -n "$new_pid" ] && [ "$new_pid" != 0 ] && [ "$new_pid" != "$old_pid" ] && kill -0 "$new_pid" 2>/dev/null; then
         UNVERIFIED_PID_SEEN=1
-        mtalk_log "==> mTalk (pid $new_pid) could not be verified against $expected_label after attempt $attempt."
+        mtalk_log "==> Velo (pid $new_pid) could not be verified against $expected_label after attempt $attempt."
       else
-        mtalk_log "==> mTalk did not register a new pid after attempt $attempt (lsappinfo pid=$\{new_pid:-none})."
+        mtalk_log "==> Velo did not register a new pid after attempt $attempt (lsappinfo pid=$\{new_pid:-none})."
       fi
     fi
     attempt=$((attempt + 1))
@@ -1130,11 +1130,11 @@ mtalk_swap_cleanup() {
   fi
   if [ -n "$UPDATE_TMP_DIR" ]; then rm -rf "$UPDATE_TMP_DIR" || true; fi
   if [ "$result" -ne 0 ] && [ "$INSTALLED" -eq 1 ]; then
-    mtalk_err "The new mTalk is installed, but a step after that failed (exit $result)."
+    mtalk_err "The new Velo is installed, but a step after that failed (exit $result)."
   elif [ "$rollback_failed" -ne 0 ]; then
-    mtalk_err "mTalk update failed (exit $result); previous app could not be restored automatically."
+    mtalk_err "Velo update failed (exit $result); previous app could not be restored automatically."
   elif [ "$result" -ne 0 ]; then
-    mtalk_err "mTalk update failed (exit $result); the installed app is unchanged."
+    mtalk_err "Velo update failed (exit $result); the installed app is unchanged."
     # Reopen only what this script quit; a refusal before that leaves things as they were.
     if [ -d "$APP_PATH" ] && [ "$WAS_RUNNING" -eq 1 ]; then
       mtalk_refresh_ls "$APP_PATH"
@@ -1150,7 +1150,7 @@ trap 'exit 1' INT TERM HUP
 # Outside the desktop session (such as over SSH) the running app is invisible, so it can't be quit.
 if [ -z "$(mtalk_gui_pid com.apple.dock)" ]; then
   if [ "$\{MTALK_ALLOW_NO_DESKTOP_SESSION:-0}" != 1 ]; then
-    mtalk_err "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether mTalk is open. Run it on the Mac itself, or quit mTalk there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1."
+    mtalk_err "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether Velo is open. Run it on the Mac itself, or quit Velo there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1."
     exit 1
   fi
   DESKTOP_VISIBLE=0
@@ -1196,7 +1196,7 @@ fi
 REOPEN_FAILED=0
 if [ "$SHOULD_REOPEN" -eq 1 ]; then
   if ! mtalk_reopen "$GUI_PID" "$EXPECTED_LABEL"; then
-    mtalk_err "Couldn't reopen mTalk; open it from Applications."
+    mtalk_err "Couldn't reopen Velo; open it from Applications."
     REOPEN_FAILED=1
   fi
 fi
@@ -1207,16 +1207,16 @@ if [ "$REOPEN_FAILED" -eq 0 ]; then
   if [ "$SHOULD_REOPEN" -eq 1 ] && [ "$DESKTOP_VISIBLE" -eq 1 ]; then
     verified_pid="$(mtalk_pid_for_label "$EXPECTED_LABEL")"
     if [ -z "$verified_pid" ] || ! kill -0 "$verified_pid" 2>/dev/null; then
-      mtalk_log "==> Newly launched mTalk exited during stale-instance cleanup; relaunching..."
+      mtalk_log "==> Newly launched Velo exited during stale-instance cleanup; relaunching..."
       if ! mtalk_reopen "$GUI_PID" "$EXPECTED_LABEL"; then
-        mtalk_err "Couldn't reopen mTalk; open it from Applications."
+        mtalk_err "Couldn't reopen Velo; open it from Applications."
         REOPEN_FAILED=1
       else
         mtalk_quit_stale_instances "$EXPECTED_LABEL"
         mtalk_verify_tracked_pids "$EXPECTED_LABEL"
         verified_pid="$(mtalk_pid_for_label "$EXPECTED_LABEL")"
         if [ -z "$verified_pid" ] || ! kill -0 "$verified_pid" 2>/dev/null; then
-          mtalk_err "mTalk exited immediately after relaunch; open it from Applications."
+          mtalk_err "Velo exited immediately after relaunch; open it from Applications."
           REOPEN_FAILED=1
         fi
       fi
@@ -1235,14 +1235,14 @@ elif [ "$STALE_QUIT_FAILED" -eq 0 ] && [ "$UNVERIFIED_PID_SEEN" -eq 0 ] && ! mta
   STAGE_DIR=""
 fi
 if [ "$SERVICE_RESTART_FAILED" -ne 0 ]; then
-  mtalk_err "mTalk updated, but the background service could not restart."
+  mtalk_err "Velo updated, but the background service could not restart."
   exit 1
 fi
 if [ "$REOPEN_FAILED" -ne 0 ]; then
   exit 1
 fi
 mtalk_log "==> Updated $APP_PATH."
-# --- end mTalk app swap ---
+# --- end Velo app swap ---
 `.replaceAll("$\\{", "${");
 
 /** The detached script the in-app and CLI updaters run; it appends to the durable swap log. */
@@ -1282,7 +1282,7 @@ async function downloadToFile(
   let arrayBuffer: ArrayBuffer;
   try {
     const response = await fetch(url, {
-      headers: { "User-Agent": "mTalk-Updater" },
+      headers: { "User-Agent": "Velo-Updater" },
       redirect: "follow",
       signal: combineFetchSignal(ARCHIVE_FETCH_TIMEOUT_MS, signal),
     });
@@ -1445,7 +1445,7 @@ function make(options?: {
       if (!current.canSelfUpdate) {
         return yield* new MtalkRemoteError({
           message:
-            "In-app self-update is only available for macOS /Applications/mTalk.app installations.",
+            "In-app self-update is only available for macOS /Applications/Velo.app installations.",
         });
       }
       // When overlays are unavailable, every update is a full `.app` swap and can fail fast before fetching.
@@ -1518,7 +1518,7 @@ function make(options?: {
         });
         if (!checkResult.latestTag || !checkResult.assetUrl || !checkResult.checksumsUrl) {
           return yield* new MtalkRemoteError({
-            message: `Release does not contain mTalk-darwin-${current.arch}.tar.gz and SHA256SUMS.`,
+            message: `Release does not contain Velo-darwin-${current.arch}.tar.gz and SHA256SUMS.`,
           });
         }
 
@@ -1568,7 +1568,7 @@ function make(options?: {
               const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-overlay-"));
               try {
                 const checksumsResp = await fetch(checkResult.checksumsUrl!, {
-                  headers: { "User-Agent": "mTalk-Updater" },
+                  headers: { "User-Agent": "Velo-Updater" },
                   redirect: "follow",
                   signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
                 });
@@ -1692,18 +1692,18 @@ function make(options?: {
               targetTag,
               tier: "app-code" as const,
               requestId: staged.request.requestId,
-              message: `Verified ${targetTag}. Updating app code without restarting mTalk.app…`,
+              message: `Verified ${targetTag}. Updating app code without restarting Velo.app…`,
             };
           }
 
-          // When called from standalone CLI (`wait: true`) while mTalk.app is closed, do not hang waiting.
+          // When called from standalone CLI (`wait: true`) while Velo.app is closed, do not hang waiting.
           if (!isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)) {
             return {
               started: true,
               targetTag,
               tier: "app-code" as const,
               requestId: staged.request.requestId,
-              message: `Verified ${targetTag} and staged app-code overlay; mTalk.app is not running, so it will activate on next launch.`,
+              message: `Verified ${targetTag} and staged app-code overlay; Velo.app is not running, so it will activate on next launch.`,
             };
           }
 
@@ -1737,7 +1737,7 @@ function make(options?: {
                   targetTag,
                   tier: "app-code" as const,
                   requestId: staged.request.requestId,
-                  message: `Verified ${targetTag} and staged app-code overlay; mTalk.app is not running, so it will activate on next launch.`,
+                  message: `Verified ${targetTag} and staged app-code overlay; Velo.app is not running, so it will activate on next launch.`,
                 };
               }
             } else {
@@ -1747,7 +1747,7 @@ function make(options?: {
           }
 
           return yield* new MtalkRemoteError({
-            message: `Timed out waiting for mTalk.app to activate app-code overlay ${targetTag}.`,
+            message: `Timed out waiting for Velo.app to activate app-code overlay ${targetTag}.`,
           });
         }
 
@@ -1760,7 +1760,7 @@ function make(options?: {
           return yield* new MtalkRemoteError({ message: NO_DESKTOP_SESSION_MESSAGE });
         }
 
-        const archiveName = `mTalk-darwin-${current.arch}.tar.gz`;
+        const archiveName = `Velo-darwin-${current.arch}.tar.gz`;
         const prepared = yield* Effect.tryPromise({
           try: async (signal) => {
             const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-update-"));
@@ -1768,7 +1768,7 @@ function make(options?: {
               let checksumsText: string;
               try {
                 const checksumsResp = await fetch(checkResult.checksumsUrl!, {
-                  headers: { "User-Agent": "mTalk-Updater" },
+                  headers: { "User-Agent": "Velo-Updater" },
                   redirect: "follow",
                   signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
                 });
@@ -1809,9 +1809,9 @@ function make(options?: {
               NodeChildProcess.execFileSync("tar", ["-xzf", archivePath, "-C", tmpDir], {
                 stdio: "ignore",
               });
-              const extractedApp = NodePath.join(tmpDir, "mTalk.app");
-              if (!NodeFS.existsSync(NodePath.join(extractedApp, "Contents", "MacOS", "mTalk"))) {
-                throw new Error("Downloaded archive did not contain a valid mTalk.app bundle.");
+              const extractedApp = NodePath.join(tmpDir, "Velo.app");
+              if (!NodeFS.existsSync(NodePath.join(extractedApp, "Contents", "MacOS", "Velo"))) {
+                throw new Error("Downloaded archive did not contain a valid Velo.app bundle.");
               }
               return { tmpDir, extractedApp };
             } catch (err) {
@@ -1897,8 +1897,8 @@ function make(options?: {
           targetTag,
           tier: "full-shell" as const,
           message: applyOptions?.wait
-            ? `Updated /Applications/mTalk.app to ${targetTag}.`
-            : `Verified ${targetTag}. Restarting mTalk to install update...`,
+            ? `Updated /Applications/Velo.app to ${targetTag}.`
+            : `Verified ${targetTag}. Restarting Velo to install update...`,
         };
       }).pipe(
         Effect.ensuring(

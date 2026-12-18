@@ -119,7 +119,7 @@ import { MtalkRecentChanges } from "./RecentChanges";
 const reserved = (environmentId: EnvironmentId) => ({
   id: MTALK_APP_PROJECT_ID,
   environmentId,
-  title: "Your mTalk App",
+  title: "Your Velo App",
   workspaceRoot: `/${environmentId}/.mtalk/app`,
 });
 const code = {
@@ -239,7 +239,7 @@ describe("Sidebar project list", () => {
     updatedAt: "2026-12-08T00:00:00.000Z",
   });
 
-  it("leaves Your mTalk App out until it has an open thread", async () => {
+  it("leaves Your Velo App out until it has an open thread", async () => {
     setup();
     state.threads = [thread("2026-12-08T01:00:00.000Z")];
     await using screen = await render(<SidebarProbe />);
@@ -248,19 +248,19 @@ describe("Sidebar project list", () => {
     ]);
   });
 
-  it("lists Your mTalk App while one of its threads is open", async () => {
+  it("lists Your Velo App while one of its threads is open", async () => {
     setup();
     state.threads = [thread(null)];
     await using screen = await render(<SidebarProbe />);
-    await expect.element(screen.getByText("Your mTalk App")).toBeVisible();
+    await expect.element(screen.getByText("Your Velo App")).toBeVisible();
   });
 });
 
-describe("Ask mTalk", () => {
-  it("starts a Settings chat in Your mTalk App on the settings' machine", async () => {
+describe("Ask Velo", () => {
+  it("starts a Settings chat in Your Velo App on the settings' machine", async () => {
     setup();
     await using screen = await render(<AskMtalkButton />);
-    await userEvent.click(screen.getByRole("button", { name: "Ask mTalk" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ask Velo" }));
     expect(state.create).toHaveBeenCalledWith(
       { environmentId: mac, projectId: MTALK_APP_PROJECT_ID },
       undefined,
@@ -275,7 +275,7 @@ describe("Ask mTalk", () => {
       environments: [{ environmentId: laptop, label: "Laptop" }],
     };
     await using screen = await render(<AskMtalkButton />);
-    const button = screen.getByRole("button", { name: "Ask mTalk" });
+    const button = screen.getByRole("button", { name: "Ask Velo" });
     await expect.element(button).toBeDisabled();
     await expect.element(button).toHaveAttribute("title", "Laptop is offline");
     await userEvent.click(button, { force: true });
@@ -286,14 +286,14 @@ describe("Ask mTalk", () => {
     setup([code, reserved(mac)]);
     state.scope = { scope: { kind: "unavailable" }, environment: null, environments: [] };
     await using screen = await render(<AskMtalkButton />);
-    await expect.element(screen.getByRole("button", { name: "Ask mTalk" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Ask Velo" })).not.toBeInTheDocument();
     expect(state.create).not.toHaveBeenCalled();
   });
 
-  it("is absent on a machine whose server has no Your mTalk App", async () => {
+  it("is absent on a machine whose server has no Your Velo App", async () => {
     setup([code]);
     await using screen = await render(<AskMtalkButton />);
-    await expect.element(screen.getByRole("button", { name: "Ask mTalk" })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Ask Velo" })).not.toBeInTheDocument();
   });
 });
 
@@ -301,20 +301,20 @@ describe("Command palette", () => {
   it("offers a new Settings chat and starts it in the reserved project", async () => {
     setup();
     await using screen = await render(<PaletteProbe query="" />);
-    await userEvent.click(screen.getByRole("button", { name: "Ask mTalk: new Settings chat" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ask Velo: new Settings chat" }));
     expect(state.create).toHaveBeenCalledWith({
       environmentId: mac,
       projectId: MTALK_APP_PROJECT_ID,
     });
   });
 
-  it("names each machine when several have Your mTalk App, primary first", async () => {
+  it("names each machine when several have Your Velo App, primary first", async () => {
     setup([reserved(laptop), reserved(mac)]);
-    await using screen = await render(<PaletteProbe query="ask mtalk" />);
+    await using screen = await render(<PaletteProbe query="ask velo" />);
     const buttons = screen.container.querySelectorAll("button");
     expect([...buttons].map((button) => button.textContent)).toEqual([
-      "Ask mTalk on Studio",
-      "Ask mTalk on Laptop",
+      "Ask Velo on Studio",
+      "Ask Velo on Laptop",
     ]);
   });
 
@@ -322,7 +322,7 @@ describe("Command palette", () => {
     setup([reserved(laptop), reserved(mac)]);
     await using screen = await render(<PaletteProbe query="ask studio" />);
     const buttons = screen.container.querySelectorAll("button");
-    expect([...buttons].map((button) => button.textContent)).toEqual(["Ask mTalk on Studio"]);
+    expect([...buttons].map((button) => button.textContent)).toEqual(["Ask Velo on Studio"]);
   });
 
   it("drops the entry when the query does not match", async () => {
@@ -580,7 +580,7 @@ describe("Recent changes", () => {
       .toBeVisible();
   });
 
-  it("stays hidden for a machine without Your mTalk App", async () => {
+  it("stays hidden for a machine without Your Velo App", async () => {
     setup([code]);
     await using screen = await render(<MtalkRecentChanges environmentId={mac} />);
     expect(screen.container.textContent).toBe("");

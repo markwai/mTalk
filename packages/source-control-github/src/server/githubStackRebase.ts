@@ -74,7 +74,7 @@ export const cascadeRebaseStack = Effect.fn("cascadeRebaseStack")(function* (inp
     GIT_CONFIG_VALUE_1: "mTalk",
     GIT_CONFIG_KEY_2: "user.email",
     GIT_CONFIG_VALUE_2: "noreply@mtalk.local",
-    // Commits are made as mTalk, which the user's signing key cannot sign for.
+    // Commits are made as Velo, which the user's signing key cannot sign for.
     GIT_CONFIG_KEY_3: "commit.gpgsign",
     GIT_CONFIG_VALUE_3: "false",
   };

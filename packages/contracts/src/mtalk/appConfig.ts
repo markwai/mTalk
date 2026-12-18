@@ -6,7 +6,7 @@ import { KeybindingsConfig } from "../keybindings.ts";
 import { MtalkProfileConfigureInput } from "./remote.ts";
 
 export const MTALK_APP_PROJECT_ID = ProjectId.make("mtalk:your-app");
-export const MTALK_APP_PROJECT_TITLE = "Your mTalk App";
+export const MTALK_APP_PROJECT_TITLE = "Your Velo App";
 export const MTALK_APP_WS_METHODS = {
   mtalkConfigRead: "mtalk.config.read",
   mtalkConfigSchema: "mtalk.config.schema",

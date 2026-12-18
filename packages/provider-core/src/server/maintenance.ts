@@ -27,11 +27,11 @@ export interface ProviderMaintenanceCapabilities {
   readonly compareVersions?: (current: string, latest: string) => number;
   /** Resolved executable path for advisories when no update command is proven. */
   readonly installPath?: string;
-  /** Names the installation the launched command runs, alike across mTalk servers and versions. */
+  /** Names the installation the launched command runs, alike across Velo servers and versions. */
   readonly commandPath?: string;
-  /** Displayed for manual updates; never executed by mTalk. */
+  /** Displayed for manual updates; never executed by Velo. */
   readonly manualCommand?: string;
-  /** Updates a runtime mTalk installed itself, used when there is no `update` command. */
+  /** Updates a runtime Velo installed itself, used when there is no `update` command. */
   readonly managedUpdate?: ProviderMaintenanceManagedAction;
 }
 

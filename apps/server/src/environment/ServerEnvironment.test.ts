@@ -110,7 +110,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
           Effect.provideService(HostProcess.IsExecutable, false),
           Effect.provideService(HostProcess.Environment, {}),
         );
-        // mTalk strips upstream's self-updater, so no mode manages updates and both publish ownership.
+        // Velo strips upstream's self-updater, so no mode manages updates and both publish ownership.
         expect(descriptor.capabilities.serverInstallation).toEqual(
           platform !== "win32" ? { kind: "npm-global", prefix } : undefined,
         );

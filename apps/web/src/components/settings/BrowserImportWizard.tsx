@@ -290,13 +290,13 @@ function FullDiskAccessStep({
       <DialogHeader>
         <DialogTitle>
           <T>
-            Let mTalk read <Var>{source.name}</Var>&rsquo;s cookies
+            Let Velo read <Var>{source.name}</Var>&rsquo;s cookies
           </T>
         </DialogTitle>
         <DialogDescription>
           <T>
-            To import cookies from <Var>{source.name}</Var>, mTalk needs Full Disk Access. Turn it
-            on in System Settings, then come back to finish the import. You can revoke it again once
+            To import cookies from <Var>{source.name}</Var>, Velo needs Full Disk Access. Turn it on
+            in System Settings, then come back to finish the import. You can revoke it again once
             the import is done.
           </T>
         </DialogDescription>
@@ -328,8 +328,8 @@ function FullDiskAccessStep({
         {!permission.isReady(["fullDiskAccess"]) ? (
           <p className="mt-3 text-xs text-muted-foreground">
             {stillRequired
-              ? gt`Access is still required. Quit and reopen mTalk if you just allowed it, then retry the import.`
-              : gt`If access doesn't update after you allow it, quit and reopen mTalk, then retry the import.`}
+              ? gt`Access is still required. Quit and reopen Velo if you just allowed it, then retry the import.`
+              : gt`If access doesn't update after you allow it, quit and reopen Velo, then retry the import.`}
           </p>
         ) : null}
       </DialogPanel>

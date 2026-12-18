@@ -762,7 +762,7 @@ export function GitHubFleetSection(props: {
 
             <Text className="text-xs leading-normal text-foreground-muted">
               <T>
-                Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and
+                Lost or stolen Mac? Remove it here, then revoke the Velo GitHub app on GitHub and
                 sign in again on your remaining Macs and phone.
               </T>
             </Text>

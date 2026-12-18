@@ -212,9 +212,9 @@ function linkBlockReason(
 ): string {
   switch (block) {
     case "update-source":
-      return resolve(msg`Update mTalk on ${{ machine: names.source }}`);
+      return resolve(msg`Update Velo on ${{ machine: names.source }}`);
     case "update":
-      return resolve(msg`Update mTalk on ${{ machine: names.machine }}`);
+      return resolve(msg`Update Velo on ${{ machine: names.machine }}`);
     case "links-off-source":
       return resolve(msg`Linked environments is off on ${{ via: names.source }}`);
     case "links-off":
@@ -317,15 +317,14 @@ export function machinePickRows(input: {
   const resolve = input.resolve ?? mSource;
   const sourceTooOld = input.source.movesWithMessage
     ? null
-    : resolve(msg`Update mTalk on ${{ machine: input.source.label }}`);
+    : resolve(msg`Update Velo on ${{ machine: input.source.label }}`);
   const sourceSupportsNoProject = input.source.handoffNoProject ?? true;
   const targetReason = (
     target: MachinePickMachine,
     movesWithMessage: boolean | undefined,
   ): string | null => {
     if (sourceTooOld !== null) return sourceTooOld;
-    if (movesWithMessage !== true)
-      return resolve(msg`Update mTalk on ${{ machine: target.label }}`);
+    if (movesWithMessage !== true) return resolve(msg`Update Velo on ${{ machine: target.label }}`);
     const providers = input.connected.get(target.environmentId)?.providers;
     // A machine reached only by link cannot be checked; the moved thread says if it fails there.
     if (providers == null) return null;
@@ -363,7 +362,7 @@ export function machinePickRows(input: {
       const sourceNoProjectOld =
         !sourceSupportsNoProject &&
         (option.targetScratch === true || option.conversationOnly === true)
-          ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
+          ? resolve(msg`Update Velo on ${{ machine: input.source.label }}`)
           : null;
       const linkedClones = input.connected.get(option.environmentId)?.unfinishedClones;
       const linkedUnfinishedCloneIds =
@@ -462,9 +461,9 @@ export function machinePickRows(input: {
       const noProjectBlock =
         isScratch || isNonGit
           ? !sourceSupportsNoProject
-            ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
+            ? resolve(msg`Update Velo on ${{ machine: input.source.label }}`)
             : !targetSupportsNoProject
-              ? resolve(msg`Update mTalk on ${{ machine: machine.label }}`)
+              ? resolve(msg`Update Velo on ${{ machine: machine.label }}`)
               : null
           : null;
       return {

@@ -161,7 +161,7 @@ describe("MuseAdapter", () => {
         });
         const turn = yield* fake.takeCall("turn/start");
         assert.match(JSON.stringify(turn.params.input), /t3_feedback/);
-        assert.equal(JSON.stringify(turn.params.input).includes("## mTalk browser"), browser);
+        assert.equal(JSON.stringify(turn.params.input).includes("## Velo browser"), browser);
       }
     }).pipe(Effect.scoped, Effect.provide(MUSE_TEST_LAYER)),
   );

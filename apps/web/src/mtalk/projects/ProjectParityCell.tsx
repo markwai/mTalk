@@ -176,7 +176,7 @@ export function ProjectParityCell({
               : state.reason === "not-allowed"
                 ? gt`Can't add from this device`
                 : state.reason === "too-old"
-                  ? gt`Update mTalk on ${{ machine: machine.label }}`
+                  ? gt`Update Velo on ${{ machine: machine.label }}`
                   : gt`Not on this machine`;
   const help =
     state.kind !== "missing"

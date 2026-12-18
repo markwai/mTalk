@@ -393,8 +393,8 @@ describe("DesktopBackendPool", () => {
       yield* Effect.gen(function* () {
         yield* (yield* (yield* DesktopBackendPool.DesktopBackendPool).primary).start;
         const message = yield* Deferred.await(errorBox);
-        // mTalk's copy names no data folder path, so the desktop's own home never leaks into it.
-        assert.include(message, "Another mTalk server is using this data folder.");
+        // Velo's copy names no data folder path, so the desktop's own home never leaks into it.
+        assert.include(message, "Another Velo server is using this data folder.");
         assert.notInclude(message, "/test-home");
       }).pipe(
         Effect.provide(

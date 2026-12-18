@@ -930,7 +930,7 @@ export function GeneralSettingsPanel() {
           {...setting("in-app-notifications")}
           description={
             <T>
-              While you’re using mTalk, show alerts when another thread finishes, fails, or needs
+              While you’re using Velo, show alerts when another thread finishes, fails, or needs
               input or approval.
             </T>
           }
@@ -2276,7 +2276,7 @@ export function ThreadsSettingsPanel() {
         <SettingsRow
           serverScoped
           {...setting("auto-retry-overloaded-threads")}
-          description={gt`Automatically retry provider overloads during the hours below. The retry continues on this server while mTalk is closed.`}
+          description={gt`Automatically retry provider overloads during the hours below. The retry continues on this server while Velo is closed.`}
           settingKeys={["autoRetryOverloadedThreads"]}
           control={
             <ScopedSwitch
@@ -2811,7 +2811,7 @@ export function AboutSettingsPanel() {
           {...setting("privacy-policy")}
           description={
             telemetryOff === undefined
-              ? gt`mTalk sends no telemetry. Read about privacy in the project README.`
+              ? gt`Velo sends no telemetry. Read about privacy in the project README.`
               : gt`How we handle your data. ${{ telemetryOff }}`
           }
           control={
@@ -2826,7 +2826,7 @@ export function AboutSettingsPanel() {
         />
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt`Notices for dependencies, assets, and optional tools used by mTalk.`}
+          description={gt`Notices for dependencies, assets, and optional tools used by Velo.`}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

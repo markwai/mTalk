@@ -122,7 +122,7 @@ export function SettingsLabsRouteScreen() {
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
-          description={gt`On a Mac, clone new worktrees from a checkout cached in the mTalk home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
+          description={gt`On a Mac, clone new worktrees from a checkout cached in the Velo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
         />
         <MachineBetaSection
           title={gt`Background compaction`}
@@ -293,7 +293,7 @@ export function AutoSettleSettingsRows(props: {
           <SettingsSwitchRow
             icon="moon"
             label={gt`Retry provider overloads`}
-            subtitle={gt`Automatically retry overloaded providers during the hours below. The server keeps working while mTalk is closed.`}
+            subtitle={gt`Automatically retry overloaded providers during the hours below. The server keeps working while Velo is closed.`}
             value={uniformMobileSetting(displayTargets, "autoRetryOverloadedThreads")}
             disabled={disabledFor("autoRetryOverloadedThreads")}
             onValueChange={(value) => writeToAll({ autoRetryOverloadedThreads: value })}
@@ -422,7 +422,7 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   {
     mode: "auto",
     label: msg("Automatic"),
-    description: msg("Agents also record mTalk problems they hit on their own."),
+    description: msg("Agents also record Velo problems they hit on their own."),
   },
 ];
 

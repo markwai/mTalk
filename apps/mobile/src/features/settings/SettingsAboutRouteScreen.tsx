@@ -50,7 +50,7 @@ export function SettingsAboutRouteScreen() {
             <SettingsRow
               icon="doc.text"
               label={gt`View README`}
-              value={gt`mTalk sends no telemetry. Read about privacy in the project README.`}
+              value={gt`Velo sends no telemetry. Read about privacy in the project README.`}
               valuePosition="below"
               fullScreenTarget="SettingsLegal"
             />

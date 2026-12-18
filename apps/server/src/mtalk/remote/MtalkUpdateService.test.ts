@@ -59,7 +59,7 @@ it("reports source runs as dev even with an installed app, and reads the running
     expect(MtalkUpdateService.readAboutBuildInfo()).toMatchObject({ commit: null, builtAt: null });
     Object.defineProperty(process, "resourcesPath", {
       configurable: true,
-      value: "/example/mTalk.app/Contents/Resources",
+      value: "/example/Velo.app/Contents/Resources",
     });
     expect(MtalkUpdateService.readAboutBuildInfo()).toMatchObject({
       commit: installed.commit,
@@ -91,7 +91,7 @@ it.effect("keeps the installed release's update status on a source server", () =
             tag_name: installed.releaseTag,
             assets: [
               {
-                name: "mTalk-darwin-arm64.tar.gz",
+                name: "Velo-darwin-arm64.tar.gz",
                 browser_download_url: "https://example.test/app.tar.gz",
               },
               { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
@@ -214,7 +214,7 @@ it.effect(
               tag_name: "fleet-new",
               assets: [
                 {
-                  name: "mTalk-darwin-arm64.tar.gz",
+                  name: "Velo-darwin-arm64.tar.gz",
                   browser_download_url: "https://example.test/app.tar.gz",
                 },
                 { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
@@ -262,7 +262,7 @@ it.effect("does not advertise or auto-apply an older fleet release over a newer 
             published_at: "2026-12-12T22:36:12Z",
             assets: [
               {
-                name: "mTalk-darwin-arm64.tar.gz",
+                name: "Velo-darwin-arm64.tar.gz",
                 browser_download_url: "https://example.test/app.tar.gz",
               },
               { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
@@ -292,7 +292,7 @@ it.effect("does not advertise or auto-apply an older fleet release over a newer 
               published_at: "not-a-date",
               assets: [
                 {
-                  name: "mTalk-darwin-arm64.tar.gz",
+                  name: "Velo-darwin-arm64.tar.gz",
                   browser_download_url: "https://example.test/app.tar.gz",
                 },
                 { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
@@ -312,7 +312,7 @@ it.effect("does not advertise or auto-apply an older fleet release over a newer 
               published_at: "2026-12-13T08:01:00Z",
               assets: [
                 {
-                  name: "mTalk-darwin-arm64.tar.gz",
+                  name: "Velo-darwin-arm64.tar.gz",
                   browser_download_url: "https://example.test/app.tar.gz",
                 },
                 { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
@@ -394,13 +394,13 @@ it.effect(
           tag_name: "fleet-new",
           assets: [
             {
-              name: "mTalk-darwin-arm64.tar.gz",
+              name: "Velo-darwin-arm64.tar.gz",
               browser_download_url: "https://example.test/app.tar.gz",
             },
             { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
           ],
         });
-        const checksumsText = `${archiveSha}  mTalk-darwin-arm64.tar.gz\n`;
+        const checksumsText = `${archiveSha}  Velo-darwin-arm64.tar.gz\n`;
 
         const downloadGate = Promise.withResolvers<Response>();
         let downloadSignal: AbortSignal | undefined;
@@ -621,13 +621,13 @@ it.effect("rejects app-code overlay apply when SHA256SUMS omits mtalk-release-ma
         shellCompatHash: "compat-hash-1",
         nativeRuntimeHash: "native-hash-1",
         appCode: {
-          assetName: "mTalk-appcode-arm64.tar.gz",
+          assetName: "Velo-appcode-arm64.tar.gz",
           sha256: "a".repeat(64),
           sizeBytes: 123,
           buildId: "build-2222",
         },
         fullApp: {
-          assetName: "mTalk-darwin-arm64.tar.gz",
+          assetName: "Velo-darwin-arm64.tar.gz",
           sha256: "b".repeat(64),
           sizeBytes: 456,
         },
@@ -636,11 +636,11 @@ it.effect("rejects app-code overlay apply when SHA256SUMS omits mtalk-release-ma
         tag_name: "fleet-20261216-020000",
         assets: [
           {
-            name: "mTalk-darwin-arm64.tar.gz",
+            name: "Velo-darwin-arm64.tar.gz",
             browser_download_url: "https://example.test/full.tar.gz",
           },
           {
-            name: "mTalk-appcode-arm64.tar.gz",
+            name: "Velo-appcode-arm64.tar.gz",
             browser_download_url: "https://example.test/appcode.tar.gz",
           },
           {
@@ -651,7 +651,7 @@ it.effect("rejects app-code overlay apply when SHA256SUMS omits mtalk-release-ma
         ],
       });
       // Deliberately omit `mtalk-release-manifest.json` from SHA256SUMS.
-      const checksumsText = `${"a".repeat(64)}  mTalk-appcode-arm64.tar.gz\n`;
+      const checksumsText = `${"a".repeat(64)}  Velo-appcode-arm64.tar.gz\n`;
 
       using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
         const href = String(url);

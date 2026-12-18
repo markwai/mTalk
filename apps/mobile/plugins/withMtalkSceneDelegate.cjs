@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { withDangerousMod, withInfoPlist } = require("expo/config-plugins");
 
-// mTalk: a window opened on a route ("Open in New Window") or restored after relaunch starts on
+// Velo: a window opened on a route ("Open in New Window") or restored after relaunch starts on
 // that route. Expo's scene delegate hands every scene's activities to one app-wide forwarder,
 // which JS hears in whichever window was used last, so the route reaches the new window's React
 // root as initial props instead. Keep the activity type and key in step with MtalkAppWindows.swift.

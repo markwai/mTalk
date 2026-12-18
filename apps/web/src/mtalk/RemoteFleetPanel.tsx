@@ -644,7 +644,7 @@ export function RemoteFleetPanel() {
   return (
     <SettingsSection
       id="fleet"
-      title={allSetupDone && !showSetupEditor ? gt`Your mTalk fleet` : gt`Fleet setup`}
+      title={allSetupDone && !showSetupEditor ? gt`Your Velo fleet` : gt`Fleet setup`}
       description={
         allSetupDone && !showSetupEditor ? (
           <T>
@@ -724,7 +724,7 @@ export function RemoteFleetPanel() {
                         <span className="font-mono text-foreground">
                           <Var>{DEFAULT_MTALK_CONFIG_REPO_NAME}</Var>
                         </span>{" "}
-                        repository as your personal fleet directory, with zero mTalk servers or
+                        repository as your personal fleet directory, with zero Velo servers or
                         accounts.
                       </T>
                     </p>
@@ -1221,8 +1221,8 @@ export function RemoteFleetPanel() {
           {remoteDiscovered.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               <T>
-                No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or
-                open mTalk on iPhone and tap Sign in with GitHub.
+                No other Macs published yet. Open Velo on another Mac and complete Steps 1–2, or
+                open Velo on iPhone and tap Sign in with GitHub.
               </T>
             </p>
           ) : (
@@ -1336,13 +1336,12 @@ export function RemoteFleetPanel() {
           <div className="space-y-1 text-2xs text-muted-foreground">
             <p>
               <T>
-                On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all
-                Macs.
+                On iPhone: open Velo → Add environment → tap Sign in with GitHub → Connect all Macs.
               </T>
             </p>
             <p>
               <T>
-                Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub
+                Lost or stolen Mac? Remove it here or from your phone, then revoke the Velo GitHub
                 app on GitHub and sign in again on your remaining Macs and phone.
               </T>
             </p>

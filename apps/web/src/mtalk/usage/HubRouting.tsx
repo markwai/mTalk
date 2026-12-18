@@ -484,7 +484,7 @@ function HubRoutingSettingsBody({
         <>
           <SettingsRow
             title={gt`Pause routing on this Mac`}
-            description={gt`Stops mTalk from updating priorities here and releases any Fable reservations on local hubs.`}
+            description={gt`Stops Velo from updating priorities here and releases any Fable reservations on local hubs.`}
             control={
               <Switch
                 checked={snapshot.paused}

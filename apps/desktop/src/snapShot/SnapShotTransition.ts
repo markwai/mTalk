@@ -114,7 +114,7 @@ function createWindow(
     resizable: false,
     show: false,
     skipTaskbar: true,
-    title: "mTalk Snapshot Animation",
+    title: "Velo Snapshot Animation",
     transparent: true,
     webPreferences: {
       backgroundThrottling: false,

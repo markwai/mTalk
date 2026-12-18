@@ -1091,7 +1091,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       const path = yield* Path.Path;
       const plan = yield* service.install();
       const program = BootService.bootServiceProgramOf(yield* fs.readFileString(plan.unitPath));
-      const oldLauncher = "#!/bin/sh\n# old mTalk launcher\n";
+      const oldLauncher = "#!/bin/sh\n# old Velo launcher\n";
       yield* fs.writeFileString(program ?? "", oldLauncher);
       const running = yield* fs.open(program ?? "", { flag: "r" });
 

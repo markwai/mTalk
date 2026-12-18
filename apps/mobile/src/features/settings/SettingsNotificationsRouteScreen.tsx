@@ -199,7 +199,7 @@ export function SettingsNotificationsRouteScreen() {
           contentContainerClassName="px-5 pt-4"
         >
           <Text className="text-base text-foreground-muted">
-            {gt`Notifications are not available in mTalk.`}
+            {gt`Notifications are not available in Velo.`}
           </Text>
         </ScrollView>
       </SettingsScreen>

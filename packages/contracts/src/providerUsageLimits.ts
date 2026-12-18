@@ -120,7 +120,7 @@ export const UsageLimitSourceSnapshot = Schema.Struct({
   hubAccountStates: Schema.optional(ForwardCompatibleArray(UsageHubAccountState)),
   ownAgyUsage: Schema.optional(ServerProviderUsageLimits),
   quotaAccounts: Schema.optional(ForwardCompatibleArray(HttpQuotaAccount)),
-  /** Hub provider names of enabled accounts that mTalk cannot read. */
+  /** Hub provider names of enabled accounts that Velo cannot read. */
   unreadProviders: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   error: Schema.optional(TrimmedNonEmptyString),
 });

@@ -326,7 +326,7 @@ export function ReadAloudSection() {
                   ? readAloudController.stop()
                   : void readAloudController.start(
                       "preview",
-                      gt`This is mTalk. Your agent’s response is ready to read aloud.`,
+                      gt`This is Velo. Your agent’s response is ready to read aloud.`,
                       settings,
                     )
               }

@@ -64,7 +64,7 @@ import { closeUseInAnotherApp } from "./useInAnotherAppDialogStore";
 export function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
   const { environment, label } = useAccessEnvironment(requested);
   const gt = useGT();
-  const title = `${gt`Use mTalk in another app (MCP)`} · ${label ?? "mTalk"}`;
+  const title = `${gt`Use Velo in another app (MCP)`} · ${label ?? "mTalk"}`;
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : closeUseInAnotherApp())}>
       <WizardPopup>
@@ -78,7 +78,7 @@ export function UseInAnotherAppDialog({ requested }: { readonly requested: Envir
                 title={
                   environment === null
                     ? gt`Connect to an environment first.`
-                    : gt`Remote MCP setup is not available in mTalk.`
+                    : gt`Remote MCP setup is not available in Velo.`
                 }
               />
             </WizardPanel>
@@ -421,7 +421,7 @@ function GateScreen({
         </GateMessage>
       );
     case "update":
-      return <GateMessage title={gt`Update mTalk on ${{ environment: name }}`} />;
+      return <GateMessage title={gt`Update Velo on ${{ environment: name }}`} />;
     case "no-relay-read":
       return (
         <GateMessage
@@ -480,7 +480,7 @@ function GateScreen({
               <CommandBlock command="t3 connect link" />
               <p>
                 <T>
-                  Restart mTalk on <Var>{name}</Var>.
+                  Restart Velo on <Var>{name}</Var>.
                 </T>
               </p>
               {checkAgain}

@@ -56,7 +56,7 @@ export function shouldAutoReloadForUiUpdate(input: {
 }
 
 /**
- * Detects when the local mTalk backend switches to a different app-code build (either activating
+ * Detects when the local Velo backend switches to a different app-code build (either activating
  * a newer overlay or reverting to bundled app code). Auto-reloads when the window is idle; shows
  * a non-intrusive reload banner when the user has dialogs, pop-outs, voice input, active turns,
  * or draft composer text.

@@ -1,13 +1,13 @@
 # Codex
 
-T3 Code runs OpenAI's Codex CLI on your environment and uses the CLI's own sign-in.
+Velo runs OpenAI's Codex CLI on your environment and uses the CLI's own sign-in.
 
 ## Set up Codex
 
-Click **Set up** next to Codex on the Welcome page, or **Add provider → Codex → Sign in to Codex** in **Settings → Providers**. T3 Code installs the Codex CLI if it is missing, then signs you in.
+Click **Set up** next to Codex on the Welcome page, or **Add provider → Codex → Sign in to Codex** in **Settings → Providers**. Velo installs the Codex CLI if it is missing, then signs you in.
 
-- **Same computer**: OpenAI's sign-in page opens in your browser. Sign in with your ChatGPT account and T3 Code updates.
-- **Another device**: T3 Code shows a code. Open the link, enter the code, and sign in. The first time, turn on device code sign-in in your ChatGPT security settings.
+- **Same computer**: OpenAI's sign-in page opens in your browser. Sign in with your ChatGPT account and Velo updates.
+- **Another device**: Velo shows a code. Open the link, enter the code, and sign in. The first time, turn on device code sign-in in your ChatGPT security settings.
 - **API key**: Pick **API key** as the sign-in method and paste your key.
 - **Your own login**: You can also run `codex login` on the environment's machine. To use a custom binary or `CODEX_HOME`, add a Codex instance with **Configure manually**. See [provider setup](./install.md#providers).
 
@@ -15,7 +15,7 @@ If provider status checks time out on a slower machine, set `T3CODE_CODEX_PROBE_
 
 ## Use a CLIProxy Codex account on several Macs
 
-1. In mTalk, open **Settings → Providers → Codex** and find **CLIProxy Codex accounts**. Select the Mac that already uses the account. Use **Add hub** on desktop to connect an existing CLIProxyAPI hub. Each Mac keeps its own management key. Adding a hub leaves Codex’s current endpoint unchanged.
+1. In Velo, open **Settings → Providers → Codex** and find **CLIProxy Codex accounts**. Select the Mac that already uses the account. Use **Add hub** on desktop to connect an existing CLIProxyAPI hub. Each Mac keeps its own management key. Adding a hub leaves Codex’s current endpoint unchanged.
 2. Choose **Add account** to sign in. If the Mac has multiple hubs, choose one. On desktop, open **Account options** (•••) to manage a hub or connect another one. If the account is already listed, skip this step. Check the workspace when two accounts use the same email.
 3. Choose **Add to fleet** beside the verified account, select the Macs and hubs that should have it, and save. This requires a private fleet repository. It stores the email, workspace ID when available, and selected Mac and hub IDs. Credentials stay with each hub.
 4. Choose **Sign in** beside a missing Mac. Open or copy the link. If sign-in does not finish automatically, paste the entire final localhost address into that same sign-in panel. Repeat for each missing hub. You can return to **Resume sign-in** until the link expires.
@@ -48,9 +48,9 @@ To switch accounts mid-thread, pick another compatible Codex instance sharing th
 
 ## Connect a ChatGPT account
 
-T3 Code can also run its own Codex runtime on a ChatGPT account connection. Open **Settings → Providers → Add provider → Codex** and choose **Connect a ChatGPT account instead**. Connections you made earlier keep working as before.
+Velo can also run its own Codex runtime on a ChatGPT account connection. Open **Settings → Providers → Add provider → Codex** and choose **Connect a ChatGPT account instead**. Connections you made earlier keep working as before.
 
-- **Usage limits**: T3 Code cannot show 5-hour and weekly limits for this connection. **Manage usage** opens shared usage and credits in ChatGPT. Use a Codex CLI subscription sign-in to see limits in T3 Code.
+- **Usage limits**: Velo cannot show 5-hour and weekly limits for this connection. **Manage usage** opens shared usage and credits in ChatGPT. Use a Codex CLI subscription sign-in to see limits in Velo.
 - **Remote sign-in**: If sign-in doesn't return automatically, paste the full `localhost` redirect URL into the sign-in panel.
 - **Speed options**: Fast and Ultrafast speeds are not available on this connection. Use the Codex CLI sign-in for them.
 - **Use existing CLI** on the connection's settings switches it to the Codex CLI.
@@ -69,4 +69,4 @@ T3 Code can also run its own Codex runtime on a ChatGPT account connection. Open
 
 ## OpenAI Chrome extension
 
-Using your signed-in Chrome profile via [OpenAI's Chrome extension](https://learn.chatgpt.com/docs/chrome-extension) requires a browser connection for the Codex thread. For remote environments, forward the remote page's port or use a reachable URL—T3 Code's built-in preview browser uses its own separate session.
+Using your signed-in Chrome profile via [OpenAI's Chrome extension](https://learn.chatgpt.com/docs/chrome-extension) requires a browser connection for the Codex thread. For remote environments, forward the remote page's port or use a reachable URL—Velo's built-in preview browser uses its own separate session.

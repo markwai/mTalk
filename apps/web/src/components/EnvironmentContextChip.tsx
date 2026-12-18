@@ -21,7 +21,7 @@ export function EnvironmentContextChip(props: {
   const label = environment?.label.trim() || props.record.label;
   const tooltipLabel = useEnvironmentTooltipLabel(
     environment ? props.record.environmentId : null,
-    environment ? gt`mTalk environment` : gt`Machine not in this app`,
+    environment ? gt`Velo environment` : gt`Machine not in this app`,
   );
   return (
     <SharedTooltipTrigger

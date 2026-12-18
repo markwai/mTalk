@@ -722,7 +722,7 @@ export function HubAccountsScreen({
                         {account.readOnly === "config" ? (
                           <T>Set in hub config</T>
                         ) : (
-                          <T>Not managed from mTalk</T>
+                          <T>Not managed from Velo</T>
                         )}
                       </Text>
                     ) : canManage && !blocked ? (

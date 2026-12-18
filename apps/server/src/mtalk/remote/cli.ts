@@ -146,7 +146,7 @@ const tunnelSetupCommand = Command.make("setup", {
   ),
   port: Flag.Int("port").pipe(
     Flag.optional,
-    Flag.withDescription(`Local mTalk port to proxy (default ${ServerConfig.DEFAULT_PORT}).`),
+    Flag.withDescription(`Local Velo port to proxy (default ${ServerConfig.DEFAULT_PORT}).`),
   ),
 }).pipe(
   Command.withDescription("Configure this machine's personal Cloudflare Zero Trust Tunnel."),
@@ -206,7 +206,7 @@ const tunnelSetupCommand = Command.make("setup", {
 
       yield* Console.log(`Configured Cloudflare Tunnel: https://${hostname}`);
       yield* Console.log(
-        "Restart mTalk (or open Settings -> Sharing & access) to start cloudflared immediately.",
+        "Restart Velo (or open Settings -> Sharing & access) to start cloudflared immediately.",
       );
     }),
   ),
@@ -579,7 +579,7 @@ const profileJoinCommand = Command.make("join", {
         ? NodeFS.readFileSync(envIdPath, "utf8").trim()
         : "";
       if (!localEnvId) {
-        yield* Console.error("No local environment ID found yet. Start mTalk first.");
+        yield* Console.error("No local environment ID found yet. Start Velo first.");
         return;
       }
       const nowMs = yield* Clock.currentTimeMillis;
@@ -607,7 +607,7 @@ const profileJoinCommand = Command.make("join", {
         removedFromFleet: false,
       });
       yield* Console.log(
-        `Cleared removal marker for ${localEnvId}. Restart or sync mTalk to republish and relink.`,
+        `Cleared removal marker for ${localEnvId}. Restart or sync Velo to republish and relink.`,
       );
     }),
   ),

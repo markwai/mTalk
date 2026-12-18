@@ -503,7 +503,7 @@ function SidebarUpdateControl() {
       rows={everything.rows}
       notes={
         manualVersion
-          ? [gt`Update mTalk to ${{ version: manualVersion }} manually on this machine.`]
+          ? [gt`Update Velo to ${{ version: manualVersion }} manually on this machine.`]
           : []
       }
       restarts={everything.restarts}

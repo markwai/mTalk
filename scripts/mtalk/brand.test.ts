@@ -32,6 +32,6 @@ it("includes generated source documents in the sync brand surface", () => {
 
 it("keeps compatibility names and upstream trademark wording stable", () => {
   const source =
-    'mTalk (Alpha), "mTalk", mTalk Desktop, mTalk Web, mTalk · Laptop, mTalk+Mobile, Contents/MacOS/mTalk, T3 Code\'s trademarks';
+    'mTalk (Alpha), "mTalk", mTalk Desktop, mTalk Web, mTalk · Laptop, mTalk+Mobile, Contents/MacOS/Velo, T3 Code\'s trademarks';
   expect(applyBrandToText(source)).toBe(source);
 });

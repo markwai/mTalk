@@ -53,7 +53,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   return (
     <>
       <div className="relative min-w-0 px-1 py-0.5">
-        <MessageAuthorHeading>mTalk</MessageAuthorHeading>
+        <MessageAuthorHeading>{gt`Velo`}</MessageAuthorHeading>
         <div
           data-thread-find-text="true"
           ref={readAloudHighlightRoot(readAloudId)}
@@ -142,7 +142,7 @@ export function HomeWidgetTimelineRow() {
         </p>
         <p className="text-muted-foreground text-xs">
           <T>
-            Home Screen widgets aren't supported on this platform. The next version of the mTalk
+            Home Screen widgets aren't supported on this platform. The next version of the Velo
             phone app can add this widget.
           </T>
         </p>
@@ -158,10 +158,11 @@ export function SentMessageTimelineRow({
   row: Extract<TimelineRow, { kind: "sent-message" }>;
 }) {
   const ctx = use(TimelineRowCtx);
+  const gt = useGT();
 
   return (
     <div className="min-w-0 px-1 py-0.5">
-      <MessageAuthorHeading>mTalk</MessageAuthorHeading>
+      <MessageAuthorHeading>{gt`Velo`}</MessageAuthorHeading>
       {/* Sent messages have no message id; citations name their turn item instead. */}
       <AssistantCitationSource
         messageId={MessageId.make(row.id)}

@@ -1,4 +1,4 @@
-// mTalk's device-hold case; upstream's own permission coverage lives in
+// Velo's device-hold case; upstream's own permission coverage lives in
 // stories/CommandPermissions.story.ts.
 import { EnvironmentSupervisor } from "../connection/supervisor.ts";
 import * as SubscriptionRef from "effect/SubscriptionRef";

@@ -27,7 +27,7 @@ import { stageOverlayFromDirectory } from "../overlay/extract.ts";
 import * as MtalkUpdateService from "./MtalkUpdateService.ts";
 
 const installationRefusal =
-  "mtalk update replaces /Applications/mTalk.app from markwai/mTalk releases; it only runs on a Mac with mTalk in /Applications.";
+  "mtalk update replaces /Applications/Velo.app from markwai/mTalk releases; it only runs on a Mac with Velo in /Applications.";
 
 class MtalkUpdateCommandError extends Schema.TaggedError<MtalkUpdateCommandError>()(
   "MtalkUpdateCommandError",
@@ -96,7 +96,7 @@ export const updateCommand = Command.make("update", {
   commit: Flag.String("commit").pipe(Flag.optional),
   buildId: Flag.String("build-id").pipe(Flag.optional),
 }).pipe(
-  Command.withDescription("Update /Applications/mTalk.app from markwai/mTalk releases."),
+  Command.withDescription("Update /Applications/Velo.app from markwai/mTalk releases."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const environment = yield* HostProcess.Environment;
@@ -116,7 +116,7 @@ export const updateCommand = Command.make("update", {
         ) {
           return yield* new MtalkUpdateCommandError({
             reason:
-              "Installed /Applications/mTalk.app does not support app-code overlays (run a full build with --full first).",
+              "Installed /Applications/Velo.app does not support app-code overlays (run a full build with --full first).",
           });
         }
         if (!flags.force) {
@@ -174,12 +174,12 @@ export const updateCommand = Command.make("update", {
         });
         if (!isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)) {
           yield* Console.log(
-            `Staged local app-code overlay ${localTag} (${staged.generationId}); mTalk.app is not running, so it will activate on next launch.`,
+            `Staged local app-code overlay ${localTag} (${staged.generationId}); Velo.app is not running, so it will activate on next launch.`,
           );
           return;
         }
         yield* Console.log(
-          `Staged local app-code overlay ${localTag} (${staged.generationId}). Waiting for mTalk.app to activate…`,
+          `Staged local app-code overlay ${localTag} (${staged.generationId}). Waiting for Velo.app to activate…`,
         );
         const statusFile = overlayStatusPath(baseDir, current.shellBuildId);
         const deadline = (yield* Clock.currentTimeMillis) + 120_000;
@@ -208,8 +208,8 @@ export const updateCommand = Command.make("update", {
         }
         yield* Console.log(
           isOverlaySupervisorAliveSync(baseDir, current.shellBuildId)
-            ? "Overlay trial is still running in mTalk.app; check Settings → Updates for completion."
-            : "Overlay staged and queued; mTalk.app is closed, so it will activate on next launch.",
+            ? "Overlay trial is still running in Velo.app; check Settings → Updates for completion."
+            : "Overlay staged and queued; Velo.app is closed, so it will activate on next launch.",
         );
         return;
       }
@@ -246,7 +246,7 @@ export const updateCommand = Command.make("update", {
         currentPublishedAt,
       });
       if (decision.kind === "current") {
-        yield* Console.log("mTalk is already current.");
+        yield* Console.log("Velo is already current.");
         return;
       }
       if (decision.kind === "refuse") {
@@ -254,13 +254,13 @@ export const updateCommand = Command.make("update", {
       }
       if (!target.assetUrl || !target.checksumsUrl) {
         return yield* new MtalkUpdateCommandError({
-          reason: `Release does not contain mTalk-darwin-${current.arch}.tar.gz and SHA256SUMS.`,
+          reason: `Release does not contain Velo-darwin-${current.arch}.tar.gz and SHA256SUMS.`,
         });
       }
       yield* Console.log(
         target.plannedTier === "app-code"
-          ? "This updates mTalk's server and UI in place without replacing /Applications/mTalk.app. Running agent turns, background commands, and open terminals will be interrupted."
-          : "This replaces /Applications/mTalk.app. The open app and, if installed, the background service restart; agent turns, background commands, and terminals running in them are interrupted. The app reopens only if it was running.",
+          ? "This updates Velo's server and UI in place without replacing /Applications/Velo.app. Running agent turns, background commands, and open terminals will be interrupted."
+          : "This replaces /Applications/Velo.app. The open app and, if installed, the background service restart; agent turns, background commands, and terminals running in them are interrupted. The app reopens only if it was running.",
       );
       if (environment.T3_BOOT_SERVICE_UNIT) {
         yield* Console.log(
@@ -269,7 +269,7 @@ export const updateCommand = Command.make("update", {
       }
       if (decision.kind === "confirm") {
         const confirmed = yield* Prompt.run(
-          Prompt.Confirm({ message: "Install this mTalk build and restart?", initial: false }),
+          Prompt.Confirm({ message: "Install this Velo build and restart?", initial: false }),
         ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
         if (!confirmed) {
           yield* Console.log("Left as is.");

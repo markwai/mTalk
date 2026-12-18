@@ -46,7 +46,7 @@ const refused = <A, R>(
     Effect.map((e) => expect(e.code).toBe(code)),
   );
 
-it.layer(appTestLayer)("Your mTalk App", (it) => {
+it.layer(appTestLayer)("Your Velo App", (it) => {
   it.effect(
     "applies every schema-valid setting directly and rejects non-schema / patch-only keys",
     () =>

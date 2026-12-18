@@ -1,7 +1,7 @@
 {
   "name": "FluidAudio",
   "version": "0.15.8",
-  "summary": "Parakeet speech recognition with Core ML, trimmed to what mTalk's on-device dictation loads.",
+  "summary": "Parakeet speech recognition with Core ML, trimmed to what Velo's on-device dictation loads.",
   "homepage": "https://github.com/FluidInference/FluidAudio",
   "license": { "type": "Apache-2.0", "file": "LICENSE" },
   "authors": { "FluidInference": "info@fluidinference.com" },

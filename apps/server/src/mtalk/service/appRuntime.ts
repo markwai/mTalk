@@ -37,7 +37,7 @@ export const ensureAppRuntime = Effect.fn("mtalk.service.ensureAppRuntime")(func
     "#!/bin/sh",
     `app=${quote(execPath)}`,
     'if [ ! -x "$app" ]; then',
-    `  printf '%s\n' "mTalk.app not found at $app; reopen mTalk or rerun mtalk service install." >&2`,
+    `  printf '%s\n' "mTalk.app not found at $app; reopen Velo or rerun mtalk service install." >&2`,
     // launchd KeepAlive is unconditional; throttle a missing bundle instead of hot-looping.
     "  sleep 60",
     "  exit 127",
@@ -80,7 +80,7 @@ export const ensureAppRuntime = Effect.fn("mtalk.service.ensureAppRuntime")(func
     Effect.mapError((cause) =>
       cause._tag === "PinnedRuntimeInstallError"
         ? cause
-        : new PinnedRuntimeInstallError({ step: "installing the mTalk app runtime", cause }),
+        : new PinnedRuntimeInstallError({ step: "installing the Velo app runtime", cause }),
     ),
   );
   return true;

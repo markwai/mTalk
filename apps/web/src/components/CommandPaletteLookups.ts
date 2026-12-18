@@ -103,7 +103,7 @@ export const selectCommandPaletteClientSettings = (settings: ClientSettings) => 
 export function useSortedProjectGroups(environmentLabelById: ReadonlyMap<EnvironmentId, string>) {
   const resolve = useMessages();
   const threads = useQuietThreadShells();
-  // Your mTalk App has its own palette group; list it here only while it has an open thread.
+  // Your Velo App has its own palette group; list it here only while it has an open thread.
   const projects = withoutIdleMtalkAppProjects(useProjects(), threads);
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);

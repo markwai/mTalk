@@ -157,11 +157,11 @@ fi
 cd "$MOBILE_DIR"
 
 PREBUILD_BUILD_NUMBER=""
-if [ "$TESTFLIGHT" = "1" ] && [ -f "$MOBILE_DIR/ios/mTalk/Info.plist" ]; then
-  PREBUILD_BUILD_NUMBER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$MOBILE_DIR/ios/mTalk/Info.plist" 2>/dev/null || true)"
+if [ "$TESTFLIGHT" = "1" ] && [ -f "$MOBILE_DIR/ios/Velo/Info.plist" ]; then
+  PREBUILD_BUILD_NUMBER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$MOBILE_DIR/ios/Velo/Info.plist" 2>/dev/null || true)"
 fi
 
-if [ "$CLEAN_PREBUILD" = "1" ] || [ ! -d "$MOBILE_DIR/ios/mTalk.xcworkspace" ]; then
+if [ "$CLEAN_PREBUILD" = "1" ] || [ ! -d "$MOBILE_DIR/ios/Velo.xcworkspace" ]; then
   if ! command -v pod >/dev/null 2>&1; then
     echo "CocoaPods ('pod') not found on PATH. Install with: brew install cocoapods" >&2
     exit 1
@@ -170,8 +170,8 @@ if [ "$CLEAN_PREBUILD" = "1" ] || [ ! -d "$MOBILE_DIR/ios/mTalk.xcworkspace" ]; 
   APP_VARIANT=production EXPO_NO_GIT_STATUS=1 npx expo prebuild --clean --platform ios
 fi
 
-# Ensure Automatic signing, Team ID, and extension SKIP_INSTALL on all mTalk targets (idempotent).
-python3 - "$MOBILE_DIR/ios/mTalk.xcodeproj/project.pbxproj" "$TEAM_ID" <<'PY'
+# Ensure Automatic signing, Team ID, and extension SKIP_INSTALL on all Velo targets (idempotent).
+python3 - "$MOBILE_DIR/ios/Velo.xcodeproj/project.pbxproj" "$TEAM_ID" <<'PY'
 import re, sys
 
 pbx_path, team_id = sys.argv[1], sys.argv[2]
@@ -225,7 +225,7 @@ if [ "$TESTFLIGHT" = "1" ]; then
     )
   fi
 
-  APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MOBILE_DIR/ios/mTalk/Info.plist" 2>/dev/null || echo "0.0.1")"
+  APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MOBILE_DIR/ios/Velo/Info.plist" 2>/dev/null || echo "0.0.1")"
 
   BUILD_NUMBER_ARGS=(--state "$BUILD_STATE_FILE" --current "$PREBUILD_BUILD_NUMBER")
   if [ -n "${MTALK_IOS_BUILD_NUMBER:-}" ]; then
@@ -234,7 +234,7 @@ if [ "$TESTFLIGHT" = "1" ]; then
   BUILD_NUMBER="$(python3 "$REPO_ROOT/scripts/mtalk/next-ios-build-number.py" "${BUILD_NUMBER_ARGS[@]}")"
 
   for plist in \
-    "$MOBILE_DIR/ios/mTalk/Info.plist" \
+    "$MOBILE_DIR/ios/Velo/Info.plist" \
     "$MOBILE_DIR/ios/ExpoWidgetsTarget/Info.plist"
   do
     if [ -f "$plist" ]; then
@@ -243,13 +243,13 @@ if [ "$TESTFLIGHT" = "1" ]; then
     fi
   done
 
-  ARCHIVE_PATH="$MOBILE_DIR/ios/build/mTalk.xcarchive"
+  ARCHIVE_PATH="$MOBILE_DIR/ios/build/Velo.xcarchive"
   rm -rf "$ARCHIVE_PATH"
 
-  echo "==> Archiving mTalk iOS Release v$APP_VERSION ($BUILD_NUMBER) @ ${MTALK_MOBILE_COMMIT:0:10}..."
+  echo "==> Archiving Velo iOS Release v$APP_VERSION ($BUILD_NUMBER) @ ${MTALK_MOBILE_COMMIT:0:10}..."
   APP_VARIANT=production xcodebuild \
-    -workspace "$MOBILE_DIR/ios/mTalk.xcworkspace" \
-    -scheme mTalk \
+    -workspace "$MOBILE_DIR/ios/Velo.xcworkspace" \
+    -scheme Velo \
     -configuration Release \
     -destination "generic/platform=iOS" \
     -derivedDataPath "$MOBILE_DIR/ios/build" \
@@ -295,7 +295,7 @@ if [ "$TESTFLIGHT" = "1" ]; then
 </plist>
 EOF
 
-  echo "==> Uploading mTalk v$APP_VERSION ($BUILD_NUMBER) to TestFlight..."
+  echo "==> Uploading Velo v$APP_VERSION ($BUILD_NUMBER) to TestFlight..."
   xcodebuild -exportArchive \
     -archivePath "$ARCHIVE_PATH" \
     -exportOptionsPlist "$EXPORT_OPTIONS_PLIST" \
@@ -303,15 +303,15 @@ EOF
     -allowProvisioningUpdates \
     ${XCODE_AUTH_ARGS[@]+"${XCODE_AUTH_ARGS[@]}"}
 
-  echo "==> Uploaded mTalk v$APP_VERSION ($BUILD_NUMBER) @ ${MTALK_MOBILE_COMMIT:0:10} to TestFlight."
+  echo "==> Uploaded Velo v$APP_VERSION ($BUILD_NUMBER) @ ${MTALK_MOBILE_COMMIT:0:10} to TestFlight."
   echo "==> Apple typically finishes processing in 2-5 minutes and notifies TestFlight automatically."
   exit 0
 fi
 
-echo "==> Building signed mTalk iOS Release app..."
+echo "==> Building signed Velo iOS Release app..."
 APP_VARIANT=production xcodebuild \
-  -workspace "$MOBILE_DIR/ios/mTalk.xcworkspace" \
-  -scheme mTalk \
+  -workspace "$MOBILE_DIR/ios/Velo.xcworkspace" \
+  -scheme Velo \
   -configuration Release \
   -destination "generic/platform=iOS" \
   -derivedDataPath "$MOBILE_DIR/ios/build" \
@@ -326,14 +326,14 @@ fi
 
 node "$REPO_ROOT/scripts/mtalk/mobile-build-info.ts" --verify "$BUILT_APP/EXConstants.bundle/app.config"
 
-echo "==> Installing mTalk onto $DEVICE_NAME..."
+echo "==> Installing Velo onto $DEVICE_NAME..."
 xcrun devicectl device install app --device "$DEVICE_UDID" "$BUILT_APP"
 
 if [ "${MTALK_RELAUNCH:-1}" = "1" ]; then
-  echo "==> Launching mTalk on $DEVICE_NAME..."
+  echo "==> Launching Velo on $DEVICE_NAME..."
   if ! xcrun devicectl device process launch --device "$DEVICE_UDID" "$BUNDLE_ID"; then
-    echo "==> Installed cleanly; unlock $DEVICE_NAME and open mTalk."
+    echo "==> Installed cleanly; unlock $DEVICE_NAME and open Velo."
   fi
 fi
 
-echo "==> Updated mTalk on $DEVICE_NAME successfully."
+echo "==> Updated Velo on $DEVICE_NAME successfully."

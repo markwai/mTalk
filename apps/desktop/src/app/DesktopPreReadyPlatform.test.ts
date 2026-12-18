@@ -129,7 +129,7 @@ describe("DesktopPreReadyPlatform", () => {
         assert.include(identity.desktopEntry ?? "", "Exec=/xdg/com.markwai.mTalk/open-url %U");
         assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
         assert.include(identity.handler ?? "", "T3CODE_HOME='/home/alice/.t3-desktop'");
-        assert.include(identity.desktopEntry ?? "", "Name=mTalk");
+        assert.include(identity.desktopEntry ?? "", "Name=Velo");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/mtalk;");
         assert.include(
           identity.desktopEntry ?? "",
@@ -151,7 +151,7 @@ describe("DesktopPreReadyPlatform", () => {
       vi.stubEnv("VITE_DEV_SERVER_URL", "");
       getSwitchValueMock.mockReturnValue("");
       const entryPath = "/xdg/applications/com.markwai.mTalk.desktop";
-      const files = new Map([[entryPath, "Exec=/Applications/mTalk-0.1.8-x86_64.AppImage %U\n"]]);
+      const files = new Map([[entryPath, "Exec=/Applications/Velo-0.1.8-x86_64.AppImage %U\n"]]);
       readFileSyncMock.mockImplementation((path: string) => files.get(path) ?? "{}");
       writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
         files.set(path, String(contents));
@@ -165,7 +165,7 @@ describe("DesktopPreReadyPlatform", () => {
               Layer.provide(
                 DesktopConfig.layerTest({
                   XDG_DATA_HOME: "/xdg",
-                  APPIMAGE: "/Applications/mTalk-x86_64.AppImage",
+                  APPIMAGE: "/Applications/Velo-x86_64.AppImage",
                   APPIMAGE_SILENT_INSTALL: relaunchedByUpdater,
                 }),
               ),
@@ -173,13 +173,11 @@ describe("DesktopPreReadyPlatform", () => {
           );
           assert.deepEqual(
             symlinkSyncMock.mock.calls,
-            restored
-              ? [["mTalk-x86_64.AppImage", "/Applications/mTalk-0.1.8-x86_64.AppImage"]]
-              : [],
+            restored ? [["Velo-x86_64.AppImage", "/Applications/Velo-0.1.8-x86_64.AppImage"]] : [],
           );
           assert.include(
             files.get("/xdg/com.markwai.mTalk/open-url"),
-            "app='/Applications/mTalk-x86_64.AppImage'",
+            "app='/Applications/Velo-x86_64.AppImage'",
           );
         }),
       ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));

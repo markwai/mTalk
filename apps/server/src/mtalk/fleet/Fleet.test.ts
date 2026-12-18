@@ -26,7 +26,7 @@ import {
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
 
-import { FleetIndexDb, buildSafeFtsQuery } from "./FleetIndexDb.ts";
+import { FleetIndexDb, buildSafeFtsQuery, resolveDefaultCloneRoot } from "./FleetIndexDb.ts";
 import { normalizeRepoIdentifier, fleetRepositoryIdentity } from "./FleetRepository.ts";
 import { scanLocalState, summarizeToolTurnItem } from "./FleetIndexer.ts";
 import { parseReposJsonText, resolveCloneDestination } from "./FleetService.ts";
@@ -69,6 +69,11 @@ const peerEnv = EnvironmentId.make("peer");
 const localEnv = EnvironmentId.make("local");
 const timestamp = (n: number) =>
   DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(2026, 11, 1, 0, 0, n)));
+
+it("keeps the legacy clone root when it already exists", () => {
+  expect(resolveDefaultCloneRoot(true)).toBe("~/mTalk");
+  expect(resolveDefaultCloneRoot(false)).toBe("~/Velo");
+});
 const thread = (id: number, updatedAt = timestamp(id)): FleetFeedThread => ({
   threadId: ThreadId.make(`thread:${id.toString().padStart(5, "0")}`),
   projectId: ProjectId.make("project"),
@@ -222,6 +227,7 @@ const makeFleet = (options: FleetService.FleetServiceOptions) =>
   FleetService.make({
     ...options,
     ...(options.fetchFn ? { fetchFn: answering(options.fetchFn) } : {}),
+    defaultCloneRoot: options.defaultCloneRoot ?? resolveDefaultCloneRoot(false),
   });
 const peerPage = (threads = [thread(1)], items = [item(1)]) =>
   Response.json({
@@ -844,7 +850,7 @@ describe("fleet regression proof", () => {
   });
 });
 
-describe("mTalk FleetIndexDb & Mirror Sync", () => {
+describe("Velo FleetIndexDb & Mirror Sync", () => {
   it("indexes titles, messages, tool calls, and archived/settled threads with safe FTS5 queries", () => {
     const db = new FleetIndexDb(":memory:");
     try {
@@ -1290,7 +1296,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
           ('acme/manual', 'https://github.com/acme/manual.git', 'Manual', 'main', 'custom-dir', NULL, 0, '2026-12-07T00:00:00.000Z'),
           ('example/name-only-saved', NULL, 'Name Only', NULL, NULL, NULL, 0, '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_repo_presence VALUES
-          ('pingdotgg/t3code', 'local', 'proj-mtalk', '/Users/dev/mTalk', '2026-12-07T00:00:00.000Z');
+          ('pingdotgg/t3code', 'local', 'proj-mtalk', '/Users/dev/Velo', '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_threads VALUES
           ('local', 'thread-1', 'proj-mtalk', 'mTalk', 'pingdotgg/t3code', 'Fork work', 'main', 0, 0, '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_items VALUES
@@ -1336,7 +1342,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
               path: null,
               skip: false,
               projectId: ProjectId.make("proj-mtalk"),
-              workspaceRoot: "/Users/dev/mTalk",
+              workspaceRoot: "/Users/dev/Velo",
             },
           ],
         });
@@ -1721,7 +1727,7 @@ describe("search host credentials and routing", () => {
           expect(
             (yield* unlinked.status()).peers.find((entry) => entry.environmentId === peerEnv)
               ?.lastError,
-          ).toBe("Update mTalk on this Mac to enable read-only fleet feeds.");
+          ).toBe("Update Velo on this Mac to enable read-only fleet feeds.");
           expect(authorizations).toEqual([]);
 
           const linked = yield* makeFleet({
@@ -2978,7 +2984,7 @@ it.effect(
 );
 
 it.effect(
-  "defaults clone root to ~/mTalk, honors ghqCloneLayout, and restores a single archived usable checkout",
+  "defaults clone root to ~/Velo when ~/mTalk is absent, honors ghqCloneLayout, and restores a single archived usable checkout",
   () =>
     withServices(
       Effect.gen(function* () {
@@ -3036,10 +3042,10 @@ it.effect(
           deletedAt: null,
         };
 
-        // Default clone root is ~/mTalk and honors ghqCloneLayout.
+        // Default clone root is ~/Velo when the legacy ~/mTalk root is absent, and honors ghqCloneLayout.
         yield* Effect.gen(function* () {
           const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false });
-          expect((yield* fleet.status()).config.defaultCloneRoot).toBe("~/mTalk");
+          expect((yield* fleet.status()).config.defaultCloneRoot).toBe("~/Velo");
           const preview = yield* fleet.previewCloneDestination({
             repository: "acme/app",
             remoteUrl: "https://github.com/acme/app.git",
@@ -3121,7 +3127,7 @@ it.effect(
                 status: "cloning" as const,
                 repository: input.repository,
                 projectId: ProjectId.make("project:cloned"),
-                workspaceRoot: "/Users/me/mTalk/app",
+                workspaceRoot: "/Users/me/Velo/app",
                 title: "app",
               };
             }),
@@ -3259,7 +3265,7 @@ it.effect(
         const failedSnapshot: ProjectCloneSnapshot = {
           projectId: failedProjectId,
           remoteUrl: "https://github.com/acme/private.git",
-          destinationPath: "/Users/me/mTalk/private",
+          destinationPath: "/Users/me/Velo/private",
           repository: null,
           phase: "failed",
           stage: "receiving",
@@ -3289,7 +3295,7 @@ it.effect(
                     {
                       projectId: failedProjectId,
                       title: "private",
-                      workspaceRoot: "/Users/me/mTalk/private",
+                      workspaceRoot: "/Users/me/Velo/private",
                       defaultModelSelection: null,
                       scripts: [],
                       createdAt: timestamp(0),

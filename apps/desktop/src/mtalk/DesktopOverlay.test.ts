@@ -721,7 +721,7 @@ describe("DesktopOverlay supervisor", () => {
     const shim = renderCliShim({
       target: {
         kind: "direct",
-        executable: "/Applications/mTalk.app/Contents/MacOS/mTalk",
+        executable: "/Applications/mTalk.app/Contents/MacOS/Velo",
         entry: "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
         overlay: {
           shellBuildId: "abcd1234ef567890",

@@ -12,7 +12,7 @@ import {
 } from "@t3tools/client-runtime/mtalk/fleetMachines";
 import type { EnvironmentId, HostPressure } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { part, plural, useGT, useMessages } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { use } from "react";
 
@@ -242,12 +242,12 @@ function MachineRow({
   const diskStrain =
     reading.disk.tone === "out"
       ? warningFree !== null
-        ? gt`Almost out of disk space · ${{ free: warningFree }} free where mTalk keeps its data and worktrees.`
-        : gt`Almost out of disk space where mTalk keeps its data and worktrees.`
+        ? gt`Almost out of disk space · ${{ free: warningFree }} free where Velo keeps its data and worktrees.`
+        : gt`Almost out of disk space where Velo keeps its data and worktrees.`
       : reading.disk.tone === "warn"
         ? warningFree !== null
-          ? gt`Running low on disk space · ${{ free: warningFree }} free where mTalk keeps its data and worktrees.`
-          : gt`Running low on disk space where mTalk keeps its data and worktrees.`
+          ? gt`Running low on disk space · ${{ free: warningFree }} free where Velo keeps its data and worktrees.`
+          : gt`Running low on disk space where Velo keeps its data and worktrees.`
         : null;
 
   const storage = reading.disk.storage;
@@ -385,7 +385,9 @@ function MachineRow({
                   <span className="flex min-w-0 items-baseline gap-1">
                     <span className="truncate text-foreground">{disk.displayName}</span>
                     {disk.isT3Storage ? (
-                      <span className="shrink-0 text-3xs text-muted-foreground">mTalk</span>
+                      <span className="shrink-0 text-3xs text-muted-foreground">
+                        <T>Velo</T>
+                      </span>
                     ) : null}
                   </span>
                   <span className="whitespace-nowrap text-end text-foreground/80">

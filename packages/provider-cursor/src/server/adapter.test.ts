@@ -601,9 +601,9 @@ describe("CursorAdapter", () => {
         notices = harness.turnItems(turn).filter((item) => item.type === "system_notice").length;
         const sent = sentMessages.at(-1)!;
         return {
-          orchestration: sent.includes("## mTalk orchestration"),
-          devices: sent.includes("## mTalk devices"),
-          browser: sent.includes("## mTalk browser"),
+          orchestration: sent.includes("## Velo orchestration"),
+          devices: sent.includes("## Velo devices"),
+          browser: sent.includes("## Velo browser"),
           runtime: sent.includes("<runtime_info>"),
         };
       });

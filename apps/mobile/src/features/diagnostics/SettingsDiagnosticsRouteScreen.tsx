@@ -35,7 +35,7 @@ const UNAVAILABLE_CRASH_LOG_ATOM = Atom.make(
 );
 
 function useCrashLogState(): CrashLogState {
-  // OTA updates (expo-updates) are removed in mTalk, so startup OTA crash logs are unavailable.
+  // OTA updates (expo-updates) are removed in Velo, so startup OTA crash logs are unavailable.
   const result = useAtomValue(UNAVAILABLE_CRASH_LOG_ATOM);
   return AsyncResult.isSuccess(result) ? result.value : { status: "loading" };
 }
@@ -167,7 +167,7 @@ function CrashReportsSetting() {
       <Text className="px-2 text-sm leading-normal text-foreground-muted">
         <T>
           When the app crashes or hits an error, it sends the error message, the stack trace, the
-          app version, and the device model and OS version to the mTalk team. Each launch also sends
+          app version, and the device model and OS version to the Velo team. Each launch also sends
           startup timings. Reports carry a random ID for this install.
         </T>
       </Text>
@@ -183,7 +183,7 @@ function ConnectionTracesSetting() {
         <ConnectionTracesSwitch />
       </SettingsSection>
       <Text className="px-2 text-sm leading-normal text-foreground-muted">
-        {gt`When the app connects to a computer through ${{ product: "T3 Connect" }}, it sends the mTalk team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`}
+        {gt`When the app connects to a computer through ${{ product: "T3 Connect" }}, it sends the Velo team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`}
       </Text>
     </View>
   );

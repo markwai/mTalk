@@ -721,7 +721,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     };
   };
 
-  // The lock only covers mTalk. A login can change during another login's PATCH.
+  // The lock only covers Velo. A login can change during another login's PATCH.
   const recheckExclusion = Effect.fn("HubRouting.recheckExclusion")(function* (
     hub: CliproxyHub,
     sourceId: UsageLimitSourceId,

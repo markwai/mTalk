@@ -5,7 +5,7 @@ import * as NodePath from "node:path";
 
 /** The product-facing brand map. Keep identifiers and upstream-owned names out of this map. */
 export const BRAND_MAP = {
-  productName: "mTalk",
+  productName: "Velo",
   upstreamDisplaySpellings: ["T3 Code", "T3-Code"],
   replacements: [
     { from: "T3-Code", to: "Velo" },
@@ -24,7 +24,6 @@ export const BRAND_MAP = {
     /\/Applications\/mTalk\.app\b/g,
     /\bmTalk-darwin-(?:[A-Za-z0-9_.-]+|\$\{[^}]+\})/g,
     /\bmTalk\.app\b/g,
-    /Contents\/MacOS\/mTalk\b/g,
     // Linux desktop identity remains stable so existing .desktop entries, URL handlers, and portal grants survive the rename.
     /com\.markwai\.mTalk\b/g,
     // These names are compatibility keys and legacy profile locations, not display copy.

@@ -265,7 +265,7 @@ describe("Pods deterministic rules & helpers", () => {
             status: "idle",
             pullRequests: [],
           },
-          projectTitle: "mTalk\n<evil>",
+          projectTitle: "Velo\n<evil>",
         },
       ],
     });

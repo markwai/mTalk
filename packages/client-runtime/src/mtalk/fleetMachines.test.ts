@@ -149,7 +149,7 @@ describe("deriveFleetMachineReading", () => {
     expect(olderServer.disk).toMatchObject({ percent: null, freeBytes: null });
   });
 
-  it("falls back to combined disks when primary mTalk storage fields are absent", () => {
+  it("falls back to combined disks when primary Velo storage fields are absent", () => {
     const reading = deriveFleetMachineReading({
       connected: true,
       snapshot: {
