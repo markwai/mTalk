@@ -22,27 +22,33 @@ implementation to adopt.
 
 - Keeping the Node HTTP service on Fly would retain isolate-local limits and dedupe state and would
   require a paid deployment path.
-- A Worker with in-memory Maps would lose coalescing and accepted IDs when requests move between
-  isolates.
-- A Worker Rate Limiting binding plus a SQLite-backed Durable Object supplies distributed rate
-  limiting and per-report serialization on the free plan.
+- Cloudflare Rate Limiting bindings cannot implement the old strict one-hour, account-wide quota.
+  Their short per-location windows would allow substantially more reports.
+- Two SQLite-backed Durable Objects preserve the old quota semantics and give each report its own
+  serialized dedupe record on the free plan.
 
 ## Decision
 
-Use one Request-to-Response Worker core. Cloudflare Rate Limiting bindings provide the per-IP and
-global limits. A Durable Object selected with `idFromName(reportId)` runs the GitHub search/create
-operation and stores the created issue URL in SQLite. The GitHub search remains the recovery path
-when an issue was created before the Worker could persist its result.
+Use one Request-to-Response Worker core. `RATE_LIMIT.idFromName("quota")` stores timestamp rows
+for the global and per-IP counters, prunes entries outside the configured one-hour window, and
+checks both limits before the body is read or dedupe starts. The `INBOX_IP_LIMIT`,
+`INBOX_GLOBAL_LIMIT`, and `INBOX_RATE_WINDOW_MS` overrides remain supported.
 
-Cloudflare documents Rate Limiting bindings at
-<https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/> and SQLite-backed
-Durable Objects on the free plan at
+`REPORT_DEDUPE.idFromName(reportId)` stores the created issue URL in SQLite. It checks that row
+synchronously, coalesces concurrent filing attempts with an in-flight promise, and returns the same
+502 to waiters when the first attempt fails. GitHub search remains the recovery path when an issue
+was created before the Durable Object stored its result.
+
+Cloudflare documents SQLite-backed Durable Objects on the free plan at
 <https://developers.cloudflare.com/durable-objects/platform/limits/>.
 
 ## Implementation
 
-- `services/feedback-inbox/server.mjs` is the Worker handler, validation and GitHub sink.
-- `services/feedback-inbox/wrangler.jsonc` declares the Worker, rate limit bindings, and SQLite
-  Durable Object.
-- `services/feedback-inbox/server.test.mjs` runs with Node's test runner and fakes both bindings.
-- `services/feedback-inbox/README.md` documents deployment, token rotation, and retry behavior.
+- `services/feedback-inbox/server.mjs` is the Worker handler, quota object, dedupe object,
+  validation, and GitHub sink.
+- `services/feedback-inbox/wrangler.jsonc` declares both SQLite Durable Object classes and disables
+  Wrangler metrics.
+- `services/feedback-inbox/server.test.mjs` runs with Node's test runner, uses `node:sqlite` for
+  in-memory Durable Object state, and drives the default Worker export.
+- `services/feedback-inbox/README.md` documents deployment, token rotation, quota semantics, and
+  retry behavior.

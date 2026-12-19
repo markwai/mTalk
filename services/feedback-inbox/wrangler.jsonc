@@ -1,32 +1,18 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "velo-feedback-inbox",
   "main": "server.mjs",
   "compatibility_date": "2026-12-19",
   "workers_dev": true,
+  "send_metrics": false,
   "vars": {
     "GITHUB_REPO": "markwai/velo-feedback",
   },
-  "ratelimits": [
-    {
-      "name": "IP_RATE_LIMITER",
-      "namespace_id": "4773001",
-      "simple": {
-        "limit": 30,
-        "period": 60,
-      },
-    },
-    {
-      "name": "GLOBAL_RATE_LIMITER",
-      "namespace_id": "4773002",
-      "simple": {
-        "limit": 200,
-        "period": 60,
-      },
-    },
-  ],
   "durable_objects": {
     "bindings": [
+      {
+        "name": "RATE_LIMIT",
+        "class_name": "ReportQuota",
+      },
       {
         "name": "REPORT_DEDUPE",
         "class_name": "ReportDedupe",
@@ -34,6 +20,10 @@
     ],
   },
   "exports": {
+    "ReportQuota": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
     "ReportDedupe": {
       "type": "durable-object",
       "storage": "sqlite",

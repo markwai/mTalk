@@ -48,6 +48,8 @@ node_modules/
 *.log
 .env*
 !.env.example
+.dev.vars*
+.wrangler/
 
 # pnpm content-addressable store; never belongs in the repo.
 .pnpm-store/

@@ -10,14 +10,17 @@ expired token makes every report fail. Generate a separate random inbox token wi
 manager and save it for the Velo build.
 
 Wrangler is pinned to the version used by this service. Mark runs `wrangler login` himself so the
-credentials stay in his Cloudflare account. From this directory, run the following in zsh, bash or
-sh. Paste each token at its hidden prompt and press Enter. The secret values are piped to Wrangler's
+credentials stay in his Cloudflare account. If the account has more than one Cloudflare account, set
+`CLOUDFLARE_ACCOUNT_ID` to the intended account ID before login and deploy. From this directory, run
+the following in zsh, bash or sh. Paste each token at its hidden prompt and press Enter. The secret values are piped to Wrangler's
 stdin and never appear in command arguments or shell history.
 
 ```sh
 npx wrangler@4.176.0 login
 (
+  set -e
   set +x
+  trap 'stty echo' EXIT INT TERM
   printf 'GitHub token: '; stty -echo; IFS= read -r github_token; stty echo; printf '\n'
   printf 'Inbox token: '; stty -echo; IFS= read -r inbox_token; stty echo; printf '\n'
   [ -n "$github_token" ] && [ -n "$inbox_token" ] || exit 1
@@ -43,16 +46,16 @@ Velo waits 15 seconds for the inbox. GitHub search and issue creation share one 
 A timeout leaves delivery unconfirmed. GitHub may have created the issue even if its response was
 lost. Retrying from the card sends the original report with the same ID.
 
-A SQLite-backed Durable Object is keyed by report ID. It serializes concurrent attempts and stores
-the issue URL after a successful create, so retries continue to deduplicate across Worker isolates
-and deploys. The inbox still searches GitHub and checks the exact first line because a Worker could
-lose the response after GitHub created an issue but before the Durable Object stored the result.
-GitHub search indexing is eventually consistent, so a retry during that short gap can still create a
-duplicate.
+A SQLite-backed Durable Object is keyed by report ID. It checks the stored issue URL, coalesces
+concurrent attempts with an in-flight promise, and stores the issue URL after a successful create.
+A failed attempt returns the same unavailable result to its waiters, and a later retry can try again.
+The inbox still searches GitHub and checks the exact first line because a Worker could lose the
+response after GitHub created an issue but before the Durable Object stored the result. GitHub search
+indexing is eventually consistent, so a retry during that short gap can still create a duplicate.
 
-Cloudflare Rate Limiting bindings enforce 30 requests per IP per minute and 200 requests globally
-per minute. The counters are distributed and can briefly exceed their threshold between Cloudflare
-locations.
+A SQLite-backed quota Durable Object keeps a one-hour sliding window across Worker isolates. The
+default limits are 30 requests per IP and 200 requests overall per hour. Set `INBOX_IP_LIMIT`,
+`INBOX_GLOBAL_LIMIT`, or `INBOX_RATE_WINDOW_MS` to override them.
 
 For local tests set `GITHUB_API_URL` to a fake GitHub endpoint and use a dummy token. The default is
 `https://api.github.com`. The endpoint receives the GitHub token.
@@ -65,7 +68,9 @@ to Wrangler's stdin.
 
 ```sh
 (
+  set -e
   set +x
+  trap 'stty echo' EXIT INT TERM
   printf 'Old inbox token: '; stty -echo; IFS= read -r old_token; stty echo; printf '\n'
   printf 'New inbox token: '; stty -echo; IFS= read -r new_token; stty echo; printf '\n'
   [ -n "$old_token" ] && [ -n "$new_token" ] || exit 1
@@ -77,7 +82,9 @@ After all old builds are retired, replace the value with only the new token and 
 
 ```sh
 (
+  set -e
   set +x
+  trap 'stty echo' EXIT INT TERM
   printf 'Inbox token: '; stty -echo; IFS= read -r inbox_token; stty echo; printf '\n'
   [ -n "$inbox_token" ] || exit 1
   printf '%s\n' "$inbox_token" | npx wrangler@4.176.0 secret put INBOX_TOKENS

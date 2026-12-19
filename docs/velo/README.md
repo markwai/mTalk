@@ -41,8 +41,7 @@ Each initiative gets its own folder (`docs/velo/<workstream>/`) capturing the pr
 | [project-parity](project-parity/README.md)                         | Shipped                        | Settings → Projects shows which machines have each project, on web, desktop and phone, and adds a missing project to a machine with the tracked clone. Agents get the same through the fleet tools.                                                                                   |
 | [review-gate-queue](review-gate-queue/README.md)                   | iPad simulator tested          | Fleet-backed authored SignalSpace PR queue in mobile Pull requests with conservative head matching and Slack-ready clipboard links.                                                                                                                                                   |
 | [provider-overload-recovery](provider-overload-recovery/README.md) | In progress                    | Durable, per-machine overnight retries for exhausted provider overloads, with web/mobile controls and a capped backoff.                                                                                                                                                               |
-
-| [feedback-inbox](feedback-inbox/README.md) | Built | Cloudflare Workers feedback inbox with binding-backed rate limits and SQLite Durable Object deduplication. |
+| [feedback-inbox](feedback-inbox/README.md)                         | Not deployed                   | Cloudflare Workers feedback inbox with persisted one-hour quota and SQLite Durable Object deduplication.                                                                                                                                                                              |
 
 ### Recommended Workstream Layout
 

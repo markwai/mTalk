@@ -1,4 +1,7 @@
 const MAX_BODY_BYTES = 64 * 1024;
+const DEFAULT_IP_LIMIT = 30;
+const DEFAULT_GLOBAL_LIMIT = 200;
+const DEFAULT_WINDOW_MS = 60 * 60 * 1000;
 const VALID_KINDS = new Set(["bug", "confusing", "missing_capability", "wrong_docs", "other"]);
 const VALID_SOURCES = new Set(["mcp", "cli"]);
 const TRACE_ENTRY_KEYS = new Set([
@@ -222,16 +225,83 @@ export async function fileFeedbackIssue(payload, { env = {}, fetchImpl = fetch }
   return { duplicate: false, issueUrl };
 }
 
-const DurableObjectBase = globalThis.DurableObject ?? Object;
+export class ReportQuota {
+  constructor(state) {
+    this.state = state;
+    this.initializationError = null;
+    try {
+      this.state.storage.sql.exec(
+        "CREATE TABLE IF NOT EXISTS quota (scope TEXT NOT NULL, quota_key TEXT NOT NULL, occurred_at INTEGER NOT NULL)",
+      );
+      this.state.storage.sql.exec(
+        "CREATE INDEX IF NOT EXISTS quota_occurred_at ON quota (occurred_at)",
+      );
+    } catch (error) {
+      this.initializationError = error;
+    }
+  }
 
-export class ReportDedupe extends DurableObjectBase {
+  async fetch(request) {
+    if (this.initializationError !== null) return json(502, { error: "quota_unavailable" });
+    try {
+      const body = await request.json();
+      const now = Number(body.now);
+      const windowMs = Number(body.windowMs);
+      const ipLimit = Number(body.ipLimit);
+      const globalLimit = Number(body.globalLimit);
+      if (
+        !Number.isSafeInteger(now) ||
+        !Number.isSafeInteger(windowMs) ||
+        windowMs <= 0 ||
+        !Number.isSafeInteger(ipLimit) ||
+        ipLimit <= 0 ||
+        !Number.isSafeInteger(globalLimit) ||
+        globalLimit <= 0 ||
+        typeof body.ip !== "string"
+      )
+        return json(502, { error: "quota_unavailable" });
+
+      this.state.storage.sql.exec("DELETE FROM quota WHERE occurred_at <= ?", now - windowMs);
+      const globalCount = this.state.storage.sql
+        .exec("SELECT COUNT(*) AS count FROM quota WHERE scope = 'global'")
+        .toArray()[0]?.count;
+      const ipCount = this.state.storage.sql
+        .exec("SELECT COUNT(*) AS count FROM quota WHERE scope = 'ip' AND quota_key = ?", body.ip)
+        .toArray()[0]?.count;
+      if (globalCount >= globalLimit || ipCount >= ipLimit)
+        return json(429, { error: "rate_limited" });
+
+      this.state.storage.sql.exec(
+        "INSERT INTO quota (scope, quota_key, occurred_at) VALUES ('global', 'all', ?)",
+        now,
+      );
+      this.state.storage.sql.exec(
+        "INSERT INTO quota (scope, quota_key, occurred_at) VALUES ('ip', ?, ?)",
+        body.ip,
+        now,
+      );
+      return json(200, { allowed: true });
+    } catch (error) {
+      console.error("quota operation failed", { error: String(error) });
+      return json(502, { error: "quota_unavailable" });
+    }
+  }
+}
+
+// ReportDedupe stays plain so Node tests can import this module without cloudflare:workers.
+export class ReportDedupe {
   constructor(state, env) {
-    super(state, env);
     this.state = state;
     this.env = env;
-    this.state.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS reports (report_id TEXT PRIMARY KEY, issue_url TEXT)",
-    );
+    this.inFlight = new Map();
+    this.initializationError = null;
+    try {
+      this.state.storage.sql.exec(
+        "CREATE TABLE IF NOT EXISTS reports (report_id TEXT PRIMARY KEY, issue_url TEXT)",
+      );
+    } catch (error) {
+      this.initializationError = error;
+    }
   }
 
   async fetch(request) {
@@ -241,25 +311,52 @@ export class ReportDedupe extends DurableObjectBase {
     } catch {
       return json(400, { error: "invalid_json" });
     }
-    return this.state.blockConcurrencyWhile(async () => {
-      const existing = this.state.storage.sql
+    if (this.initializationError !== null) return json(502, { error: "sink_unavailable" });
+
+    let existing;
+    try {
+      existing = this.state.storage.sql
         .exec("SELECT issue_url FROM reports WHERE report_id = ?", payload.reportId)
         .toArray()[0];
-      if (existing !== undefined) return json(200, { duplicate: true, replay: true });
+    } catch (error) {
+      console.error("dedupe lookup failed", { error: String(error) });
+      return json(502, { error: "sink_unavailable" });
+    }
+    if (existing !== undefined) return json(200, { duplicate: true, replay: true });
 
+    const pending = this.inFlight.get(payload.reportId);
+    if (pending !== undefined) {
       try {
-        const result = await fileFeedbackIssue(payload, { env: this.env });
+        await pending;
+        return json(200, { duplicate: true, replay: true });
+      } catch {
+        return json(502, { error: "sink_unavailable" });
+      }
+    }
+
+    const operation = Promise.resolve().then(async () => {
+      const result = await fileFeedbackIssue(payload, { env: this.env });
+      try {
         this.state.storage.sql.exec(
-          "INSERT INTO reports (report_id, issue_url) VALUES (?, ?)",
+          "INSERT OR IGNORE INTO reports (report_id, issue_url) VALUES (?, ?)",
           payload.reportId,
           result.issueUrl ?? null,
         );
-        return json(200, { duplicate: result.duplicate, replay: false });
       } catch (error) {
-        console.error("dedupe operation failed", { error: String(error) });
-        return json(502, { error: "sink_unavailable" });
+        throw new Error(`dedupe store failed: ${String(error)}`, { cause: error });
       }
+      return result;
     });
+    this.inFlight.set(payload.reportId, operation);
+    try {
+      const result = await operation;
+      return json(200, { duplicate: result.duplicate, replay: false });
+    } catch (error) {
+      console.error("dedupe operation failed", { error: String(error) });
+      return json(502, { error: "sink_unavailable" });
+    } finally {
+      if (this.inFlight.get(payload.reportId) === operation) this.inFlight.delete(payload.reportId);
+    }
   }
 }
 
@@ -294,22 +391,30 @@ const readBody = async (request) => {
   return decoder.decode(bytes);
 };
 
-const rateLimited = async (rateLimiters, ip) => {
+const parseLimit = (env, key, fallback) => {
+  const value = Number.parseInt(env[key] ?? "", 10);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+};
+
+const quotaAllowed = async (binding, { ip, ipLimit, globalLimit, windowMs }) => {
+  if (binding === undefined) return false;
   try {
-    if (rateLimiters.ip !== undefined && !(await rateLimiters.ip.limit({ key: ip })).success)
-      return true;
-    if (
-      rateLimiters.global !== undefined &&
-      !(await rateLimiters.global.limit({ key: "all" })).success
-    )
-      return true;
-    return false;
+    const id = binding.idFromName("quota");
+    const stub = binding.get(id);
+    const response = await stub.fetch("https://velo-feedback-inbox.internal/quota", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ip, ipLimit, globalLimit, windowMs, now: Date.now() }),
+    });
+    if (!response.ok) return false;
+    const result = await response.json();
+    return result?.allowed === true;
   } catch {
-    return true;
+    return false;
   }
 };
 
-const processWithDedupe = async (payload, { binding }) => {
+const processWithDedupe = async (payload, binding) => {
   if (binding === undefined) throw new Error("Dedupe binding is not configured");
   const id = binding.idFromName(payload.reportId);
   const stub = binding.get(id);
@@ -327,7 +432,7 @@ const processWithDedupe = async (payload, { binding }) => {
 
 export function createFeedbackInbox({
   env = {},
-  rateLimiters = { ip: env.IP_RATE_LIMITER, global: env.GLOBAL_RATE_LIMITER },
+  quotaBinding = env.RATE_LIMIT,
   dedupeBinding = env.REPORT_DEDUPE,
 } = {}) {
   const tokens = String(env.INBOX_TOKENS ?? "")
@@ -335,6 +440,9 @@ export function createFeedbackInbox({
     .map((token) => token.trim())
     .filter(Boolean);
   const disabled = () => env.INBOX_DISABLED === "1";
+  const ipLimit = parseLimit(env, "INBOX_IP_LIMIT", DEFAULT_IP_LIMIT);
+  const globalLimit = parseLimit(env, "INBOX_GLOBAL_LIMIT", DEFAULT_GLOBAL_LIMIT);
+  const windowMs = parseLimit(env, "INBOX_RATE_WINDOW_MS", DEFAULT_WINDOW_MS);
   const authorizationValid = (request) => {
     const header = request.headers.get("authorization") ?? "";
     if (!header.startsWith("Bearer ")) return false;
@@ -352,8 +460,9 @@ export function createFeedbackInbox({
       return json(404, { error: "not_found" });
     if (disabled()) return json(503, { error: "disabled" });
     if (!authorizationValid(request)) return json(401, { error: "unauthorized" });
-    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
-    if (await rateLimited(rateLimiters, ip)) return json(429, { error: "rate_limited" });
+    const ip = request.headers.get("CF-Connecting-IP")?.trim() || "unknown";
+    if (!(await quotaAllowed(quotaBinding, { ip, ipLimit, globalLimit, windowMs })))
+      return json(429, { error: "rate_limited" });
 
     let text;
     try {
@@ -371,7 +480,7 @@ export function createFeedbackInbox({
     if (!validatePayload(payload)) return json(400, { error: "invalid_payload" });
 
     try {
-      const result = await processWithDedupe(payload, { binding: dedupeBinding });
+      const result = await processWithDedupe(payload, dedupeBinding);
       const body = { accepted: true, duplicate: result.duplicate };
       return json(result.replay ? 200 : 202, body);
     } catch {
@@ -384,7 +493,7 @@ const worker = {
   fetch(request, env, _ctx) {
     return createFeedbackInbox({
       env,
-      rateLimiters: { ip: env.IP_RATE_LIMITER, global: env.GLOBAL_RATE_LIMITER },
+      quotaBinding: env.RATE_LIMIT,
       dedupeBinding: env.REPORT_DEDUPE,
     })(request);
   },

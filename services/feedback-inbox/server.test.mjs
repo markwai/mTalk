@@ -1,6 +1,7 @@
 import * as NodeAssert from "node:assert/strict";
+import * as NodeSqlite from "node:sqlite";
 import * as NodeTest from "node:test";
-import { createFeedbackInbox, fileFeedbackIssue, validatePayload } from "./server.mjs";
+import worker, { ReportDedupe, ReportQuota, validatePayload } from "./server.mjs";
 
 const payload = {
   reportId: "report-1",
@@ -16,78 +17,77 @@ const payload = {
   trace: { turns: 1, textTurns: 0, truncated: false, entries: [] },
 };
 
-const makeRateLimiters = ({ ipLimit = Infinity, globalLimit = Infinity } = {}) => {
-  const ipCounts = new Map();
-  let globalCount = 0;
+const automaticPayload = (reportId) => ({
+  reportId,
+  kind: "bug",
+  subject: "automatic",
+  userRequested: false,
+  source: "mcp",
+});
+
+const defaultGithub = async (url) =>
+  url.includes("search/issues")
+    ? Response.json({ items: [] })
+    : Response.json({ html_url: "https://github.test/issues/1" }, { status: 201 });
+
+const makeSqlState = () => {
+  const database = new NodeSqlite.DatabaseSync(":memory:");
+  const sql = {
+    exec(query, ...parameters) {
+      const statement = database.prepare(query);
+      if (/^\s*(SELECT|WITH|PRAGMA)\b/iu.test(query)) {
+        const rows = statement.all(...parameters);
+        return { toArray: () => rows };
+      }
+      statement.run(...parameters);
+      return { toArray: () => [] };
+    },
+  };
+  return { database, state: { storage: { sql } } };
+};
+
+const makeDurableObjectBinding = (Class, env, onGet = () => {}) => {
+  const instances = new Map();
+  const databases = new Set();
   return {
-    ip: {
-      limit: async ({ key }) => {
-        const count = (ipCounts.get(key) ?? 0) + 1;
-        ipCounts.set(key, count);
-        return { success: count <= ipLimit };
-      },
+    idFromName: (name) => name,
+    get(id) {
+      onGet(id);
+      let instance = instances.get(id);
+      if (instance === undefined) {
+        const { database, state } = makeSqlState();
+        databases.add(database);
+        instance = new Class(state, env);
+        instances.set(id, instance);
+      }
+      return {
+        fetch(input, init) {
+          const request = input instanceof Request ? input : new Request(input, init);
+          return instance.fetch(request);
+        },
+      };
     },
-    global: {
-      limit: async () => {
-        globalCount += 1;
-        return { success: globalCount <= globalLimit };
-      },
+    close() {
+      for (const database of databases) database.close();
     },
   };
 };
 
-const makeDedupeBinding = (env, fetchImpl) => {
-  const records = new Map();
-  const locks = new Map();
-  const binding = {
-    records,
-    idFromName: (reportId) => reportId,
-    get: (id) => ({
-      fetch: async (_url, init) => {
-        const previous = locks.get(id) ?? Promise.resolve();
-        const operation = previous.then(async () => {
-          if (records.has(id)) return Response.json({ duplicate: true, replay: true });
-          try {
-            const result = await fileFeedbackIssue(JSON.parse(init.body), { env, fetchImpl });
-            records.set(id, result.issueUrl ?? null);
-            return Response.json({ duplicate: result.duplicate, replay: false });
-          } catch {
-            return Response.json({ error: "sink_unavailable" }, { status: 502 });
-          }
-        });
-        locks.set(
-          id,
-          operation.catch(() => {}),
-        );
-        return operation;
-      },
-    }),
-  };
-  return binding;
-};
-
-async function fixture(
-  overrides = {},
-  fetchImpl = async (url) => {
-    if (url.includes("search/issues")) return Response.json({ items: [] });
-    return Response.json({}, { status: 201 });
-  },
-  limits = {},
-) {
+async function withFixture(overrides = {}, fetchImpl = defaultGithub, callback, hooks = {}) {
   const env = {
-    INBOX_TOKENS: "secret",
+    INBOX_TOKENS: "secret,other",
     GITHUB_TOKEN: "github",
     GITHUB_REPO: "owner/repo",
     ...overrides,
   };
-  const handler = createFeedbackInbox({
-    env,
-    fetchImpl,
-    rateLimiters: makeRateLimiters(limits),
-    dedupeBinding: makeDedupeBinding(env, fetchImpl),
-  });
+  if (overrides.withoutQuota === true) delete env.RATE_LIMIT;
+  if (overrides.withoutDedupe === true) delete env.REPORT_DEDUPE;
+  if (env.RATE_LIMIT === undefined && overrides.withoutQuota !== true)
+    env.RATE_LIMIT = makeDurableObjectBinding(ReportQuota, env);
+  if (env.REPORT_DEDUPE === undefined && overrides.withoutDedupe !== true)
+    env.REPORT_DEDUPE = makeDurableObjectBinding(ReportDedupe, env, hooks.dedupeOnGet);
   const request = (body = payload, options = {}) =>
-    handler(
+    worker.fetch(
       new Request(`https://inbox.test${options.path ?? "/v1/reports"}`, {
         method: "POST",
         headers: {
@@ -97,26 +97,45 @@ async function fixture(
         },
         body: typeof body === "string" ? body : JSON.stringify(body),
       }),
+      env,
     );
-  const health = () => handler(new Request("https://inbox.test/healthz"));
-  return { handler, request, health };
+  const health = () => worker.fetch(new Request("https://inbox.test/healthz"), env);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchImpl;
+  try {
+    return await callback({ env, request, health });
+  } finally {
+    globalThis.fetch = originalFetch;
+    env.RATE_LIMIT?.close?.();
+    env.REPORT_DEDUPE?.close?.();
+  }
 }
 
 NodeTest.test("auth, strict validation and body size", async () => {
-  const { request } = await fixture();
-  NodeAssert.equal(
-    (await request(payload, { headers: { authorization: "Bearer wrong" } })).status,
-    401,
-  );
-  NodeAssert.equal((await request({ ...payload, extra: true })).status, 400);
-  NodeAssert.equal((await request("x".repeat(64 * 1024 + 1))).status, 413);
+  await withFixture({}, defaultGithub, async ({ request }) => {
+    NodeAssert.equal(
+      (await request(payload, { headers: { authorization: "Bearer wrong" } })).status,
+      401,
+    );
+    NodeAssert.equal((await request({ ...payload, extra: true })).status, 400);
+    NodeAssert.equal((await request("x".repeat(64 * 1024 + 1))).status, 413);
+  });
+});
+
+NodeTest.test("accepts every configured token", async () => {
+  await withFixture({ INBOX_TOKENS: "first, second" }, defaultGithub, async ({ request }) => {
+    NodeAssert.equal(
+      (await request(payload, { headers: { authorization: "Bearer second" } })).status,
+      202,
+    );
+  });
 });
 
 NodeTest.test(
   "ignores near matches and embedded IDs, then deduplicates durable replays",
   async () => {
     const issues = [];
-    const { request } = await fixture(
+    await withFixture(
       { GITHUB_API_URL: "http://github.test/" },
       async (url, options) => {
         NodeAssert.equal(new URL(url).origin, "http://github.test");
@@ -131,175 +150,306 @@ NodeTest.test(
         issues.push(JSON.parse(options.body));
         return Response.json({ html_url: "https://github.test/issues/1" }, { status: 201 });
       },
+      async ({ request }) => {
+        NodeAssert.deepEqual(await (await request()).json(), { accepted: true, duplicate: false });
+        NodeAssert.deepEqual(await (await request()).json(), { accepted: true, duplicate: true });
+        NodeAssert.equal(issues.length, 1);
+        NodeAssert.match(issues[0].body, /^Report ID: report-1\n/u);
+      },
     );
-    NodeAssert.deepEqual(await (await request()).json(), { accepted: true, duplicate: false });
-    NodeAssert.deepEqual(await (await request()).json(), { accepted: true, duplicate: true });
-    NodeAssert.equal(issues.length, 1);
-    NodeAssert.match(issues[0].body, /^Report ID: report-1\n/u);
   },
 );
 
-NodeTest.test("accepts only an exact GitHub report ID and rate limits", async () => {
-  const { request } = await fixture(
-    {},
+NodeTest.test("uses exact first-line matches and preserves the one-hour IP override", async () => {
+  await withFixture(
+    { INBOX_IP_LIMIT: "1" },
     async (url) => {
       NodeAssert.match(url, /search\/issues/u);
       return Response.json({
         items: [{ body: "other" }, { body: "Report ID: report-1\r\nSource: mcp" }],
       });
     },
-    { ipLimit: 1 },
+    async ({ request }) => {
+      NodeAssert.deepEqual(await (await request()).json(), { accepted: true, duplicate: true });
+      NodeAssert.equal((await request({ ...payload, reportId: "report-2" })).status, 429);
+    },
   );
-  NodeAssert.deepEqual(await (await request()).json(), { accepted: true, duplicate: true });
-  NodeAssert.equal((await request({ ...payload, reportId: "report-2" })).status, 429);
 });
 
 NodeTest.test("kill switch is healthy as unavailable and never calls GitHub", async () => {
   let called = false;
-  const { request, health } = await fixture({ INBOX_DISABLED: "1" }, async () => {
-    called = true;
-    return Response.json({});
-  });
-  NodeAssert.equal((await health()).status, 200);
-  NodeAssert.equal((await request()).status, 503);
-  NodeAssert.equal(called, false);
+  await withFixture(
+    { INBOX_DISABLED: "1" },
+    async () => {
+      called = true;
+      return Response.json({});
+    },
+    async ({ request, health }) => {
+      NodeAssert.equal((await health()).status, 200);
+      NodeAssert.equal((await request()).status, 503);
+      NodeAssert.equal(called, false);
+    },
+  );
 });
 
-NodeTest.test("counts Unicode code points and keys limits safely", async () => {
+NodeTest.test("counts Unicode code points and uses CF-Connecting-IP", async () => {
   NodeAssert.equal(validatePayload({ ...payload, subject: `${"a".repeat(299)}😀` }), true);
-  const { request } = await fixture({}, undefined, { ipLimit: 1 });
-  NodeAssert.equal(
-    (await request(payload, { headers: { "CF-Connecting-IP": "one" } })).status,
-    202,
-  );
-  NodeAssert.equal(
-    (
-      await request(
-        { ...payload, reportId: "report-2" },
-        { headers: { "CF-Connecting-IP": "two" } },
-      )
-    ).status,
-    202,
-  );
-  NodeAssert.equal(
-    (
-      await request(
-        { ...payload, reportId: "report-3" },
-        { headers: { "CF-Connecting-IP": "two" } },
-      )
-    ).status,
-    429,
-  );
+  await withFixture({ INBOX_IP_LIMIT: "1" }, defaultGithub, async ({ request }) => {
+    NodeAssert.equal(
+      (await request(payload, { headers: { "CF-Connecting-IP": "one" } })).status,
+      202,
+    );
+    NodeAssert.equal(
+      (
+        await request(
+          { ...payload, reportId: "report-2" },
+          { headers: { "CF-Connecting-IP": "two" } },
+        )
+      ).status,
+      202,
+    );
+  });
 });
 
-NodeTest.test("uses CF-Connecting-IP for per-IP limits", async () => {
-  const { request } = await fixture({}, undefined, { ipLimit: 1 });
-  NodeAssert.equal(
-    (await request(payload, { headers: { "CF-Connecting-IP": "one" } })).status,
-    202,
-  );
-  NodeAssert.equal(
-    (
-      await request(
-        { ...payload, reportId: "report-2" },
-        { headers: { "CF-Connecting-IP": "two" } },
-      )
-    ).status,
-    202,
-  );
-  NodeAssert.equal(
-    (
-      await request(
-        { ...payload, reportId: "report-3" },
-        { headers: { "CF-Connecting-IP": "two" } },
-      )
-    ).status,
-    429,
-  );
+NodeTest.test("ignores spoofed x-forwarded-for", async () => {
+  await withFixture({ INBOX_IP_LIMIT: "1" }, defaultGithub, async ({ request }) => {
+    NodeAssert.equal(
+      (
+        await request(payload, {
+          headers: { "CF-Connecting-IP": "one", "x-forwarded-for": "spoofed-one" },
+        })
+      ).status,
+      202,
+    );
+    NodeAssert.equal(
+      (
+        await request(
+          { ...payload, reportId: "report-2" },
+          { headers: { "CF-Connecting-IP": "one", "x-forwarded-for": "spoofed-two" } },
+        )
+      ).status,
+      429,
+    );
+    NodeAssert.equal(
+      (
+        await request(
+          { ...payload, reportId: "report-3" },
+          { headers: { "CF-Connecting-IP": "two", "x-forwarded-for": "spoofed-one" } },
+        )
+      ).status,
+      202,
+    );
+  });
 });
 
-NodeTest.test("enforces the global rate limit across IPs", async () => {
-  const { request } = await fixture({}, undefined, { globalLimit: 1 });
-  NodeAssert.equal(
-    (await request(payload, { headers: { "CF-Connecting-IP": "one" } })).status,
-    202,
-  );
-  NodeAssert.equal(
-    (
-      await request(
-        { ...payload, reportId: "report-2" },
-        { headers: { "CF-Connecting-IP": "two" } },
-      )
-    ).status,
-    429,
-  );
+NodeTest.test("the 31st request from one IP is rejected inside the hour", async () => {
+  await withFixture({}, defaultGithub, async ({ request }) => {
+    const statuses = [];
+    for (let index = 0; index < 31; index += 1)
+      statuses.push(
+        (
+          await request(automaticPayload(`quota-${index}`), {
+            headers: { "CF-Connecting-IP": "203.0.113.9" },
+          })
+        ).status,
+      );
+    NodeAssert.equal(
+      statuses.slice(0, 30).every((status) => status === 202),
+      true,
+    );
+    NodeAssert.equal(statuses[30], 429);
+    NodeAssert.equal(
+      (
+        await request(automaticPayload("quota-other-ip"), {
+          headers: { "CF-Connecting-IP": "203.0.113.10" },
+        })
+      ).status,
+      202,
+    );
+  });
+});
+
+NodeTest.test("enforces the global quota override", async () => {
+  await withFixture({ INBOX_GLOBAL_LIMIT: "1" }, defaultGithub, async ({ request }) => {
+    NodeAssert.equal(
+      (await request(payload, { headers: { "CF-Connecting-IP": "one" } })).status,
+      202,
+    );
+    NodeAssert.equal(
+      (
+        await request(
+          { ...payload, reportId: "report-2" },
+          { headers: { "CF-Connecting-IP": "two" } },
+        )
+      ).status,
+      429,
+    );
+  });
+});
+
+NodeTest.test("fails closed when quota or dedupe bindings are unavailable", async () => {
+  await withFixture({ withoutQuota: true }, defaultGithub, async ({ request }) => {
+    NodeAssert.equal((await request()).status, 429);
+  });
+  await withFixture({ withoutDedupe: true }, defaultGithub, async ({ request }) => {
+    NodeAssert.equal((await request()).status, 502);
+  });
+  const brokenBinding = {
+    idFromName: () => "broken",
+    get: () => ({
+      fetch: async () => {
+        throw new Error("binding failed");
+      },
+    }),
+  };
+  await withFixture({ RATE_LIMIT: brokenBinding }, defaultGithub, async ({ request }) => {
+    NodeAssert.equal((await request()).status, 429);
+  });
+  await withFixture({ REPORT_DEDUPE: brokenBinding }, defaultGithub, async ({ request }) => {
+    NodeAssert.equal((await request()).status, 502);
+  });
 });
 
 NodeTest.test("coalesces concurrent requests and keeps one issue after a retry", async () => {
-  let releaseSearch;
-  let searchStarted;
-  const started = new Promise((resolve) => {
-    searchStarted = resolve;
+  let releaseCreate;
+  let resolveCreateStarted;
+  const createStarted = new Promise((resolve) => {
+    resolveCreateStarted = resolve;
   });
+  let resolveSecondDedupe;
+  const secondDedupeRequested = new Promise((resolve) => {
+    resolveSecondDedupe = resolve;
+  });
+  let dedupeGets = 0;
   const issues = [];
-  const { request } = await fixture({}, async (url, options) => {
-    if (url.includes("search/issues")) {
-      searchStarted();
+  await withFixture(
+    {},
+    async (url, options) => {
+      if (url.includes("search/issues")) return Response.json({ items: [] });
+      issues.push(JSON.parse(options.body));
+      resolveCreateStarted();
       await new Promise((resolve) => {
-        releaseSearch = resolve;
+        releaseCreate = resolve;
       });
-      return Response.json({ items: [] });
-    }
-    issues.push(JSON.parse(options.body));
-    return Response.json({ html_url: "https://github.test/issues/1" }, { status: 201 });
+      return Response.json({ html_url: "https://github.test/issues/1" }, { status: 201 });
+    },
+    async ({ request }) => {
+      const first = request();
+      await createStarted;
+      const second = request();
+      await secondDedupeRequested;
+      releaseCreate();
+      const responses = await Promise.all([first, second]);
+      NodeAssert.deepEqual(responses.map((response) => response.status).sort(), [200, 202]);
+      NodeAssert.equal((await (await request()).json()).duplicate, true);
+      NodeAssert.equal(issues.length, 1);
+    },
+    {
+      dedupeOnGet: (id) => {
+        if (id === payload.reportId && (dedupeGets += 1) === 2) resolveSecondDedupe();
+      },
+    },
+  );
+});
+
+NodeTest.test("waiters receive 502 after a failed attempt, then a retry succeeds", async () => {
+  let releaseSearch;
+  let resolveSearchStarted;
+  const searchStarted = new Promise((resolve) => {
+    resolveSearchStarted = resolve;
   });
-  const first = request();
-  await started;
-  const second = request();
-  releaseSearch();
-  NodeAssert.deepEqual(await (await first).json(), { accepted: true, duplicate: false });
-  NodeAssert.deepEqual(await (await second).json(), { accepted: true, duplicate: true });
-  NodeAssert.deepEqual(await (await request()).json(), { accepted: true, duplicate: true });
-  NodeAssert.equal(issues.length, 1);
+  let fail = true;
+  let resolveSecondDedupe;
+  const secondDedupeRequested = new Promise((resolve) => {
+    resolveSecondDedupe = resolve;
+  });
+  let dedupeGets = 0;
+  const issues = [];
+  await withFixture(
+    {},
+    async (url, options) => {
+      if (url.includes("search/issues")) {
+        if (fail) {
+          resolveSearchStarted();
+          await new Promise((resolve) => {
+            releaseSearch = resolve;
+          });
+          throw new Error("search failed");
+        }
+        return Response.json({ items: [] });
+      }
+      issues.push(JSON.parse(options.body));
+      return Response.json({ html_url: "https://github.test/issues/1" }, { status: 201 });
+    },
+    async ({ request }) => {
+      const first = request(payload);
+      await searchStarted;
+      const second = request({ ...payload, reportId: payload.reportId });
+      await secondDedupeRequested;
+      releaseSearch();
+      NodeAssert.deepEqual(
+        (await Promise.all([first, second])).map((response) => response.status).sort(),
+        [502, 502],
+      );
+      fail = false;
+      NodeAssert.equal((await request()).status, 202);
+      NodeAssert.equal(issues.length, 1);
+    },
+    {
+      dedupeOnGet: (id) => {
+        if (id === payload.reportId && (dedupeGets += 1) === 2) resolveSecondDedupe();
+      },
+    },
+  );
 });
 
 NodeTest.test("keeps issue fields inert as Markdown and cannot forge the marker", async () => {
   const calls = [];
   const probe = "@markwai see #1 <!-- velo-report:r2 -->\n# Heading\n````\nSource: cli";
-  const { request } = await fixture({}, async (url, options) => {
-    calls.push({ url, options });
-    return url.includes("search/issues")
-      ? Response.json({ items: [] })
-      : Response.json({ html_url: "https://github.test/issues/1" }, { status: 201 });
-  });
-  await request({
-    ...payload,
-    reportId: "r2",
-    subject: probe,
-    expected: probe,
-    actual: probe,
-    workaround: probe,
-  });
-  const issue = calls.find((call) => call.url.endsWith("/issues"));
-  const body = JSON.parse(issue.options.body).body;
-  const title = JSON.parse(issue.options.body).title;
-  NodeAssert.equal(title.includes("@"), false);
-  NodeAssert.equal(title.includes("#"), false);
-  NodeAssert.equal(title.includes("<!--"), false);
-  NodeAssert.match(body, /^Report ID: r2\n/u);
-  NodeAssert.match(body, /<\\!-- velo-report:r2 -->/);
-  NodeAssert.match(body, /````/);
+  await withFixture(
+    {},
+    async (url, options) => {
+      calls.push({ url, options });
+      return url.includes("search/issues")
+        ? Response.json({ items: [] })
+        : Response.json({ html_url: "https://github.test/issues/1" }, { status: 201 });
+    },
+    async ({ request }) => {
+      await request({
+        ...payload,
+        reportId: "r2",
+        subject: probe,
+        expected: probe,
+        actual: probe,
+        workaround: probe,
+      });
+      const issue = calls.find((call) => call.url.endsWith("/issues"));
+      const body = JSON.parse(issue.options.body).body;
+      const title = JSON.parse(issue.options.body).title;
+      NodeAssert.equal(title.includes("@"), false);
+      NodeAssert.equal(title.includes("#"), false);
+      NodeAssert.equal(title.includes("<!--"), false);
+      NodeAssert.match(body, /^Report ID: r2\n/u);
+      NodeAssert.match(body, /<\\!-- velo-report:r2 -->/);
+      NodeAssert.match(body, /````/);
+    },
+  );
 });
 
 NodeTest.test("returns 502 on search failure without creating an issue", async () => {
   let created = false;
-  const { request } = await fixture({}, async (url) => {
-    if (url.includes("search/issues")) return Response.json({}, { status: 500 });
-    created = true;
-    return Response.json({}, { status: 201 });
-  });
-  NodeAssert.equal((await request()).status, 502);
-  NodeAssert.equal(created, false);
+  await withFixture(
+    {},
+    async (url) => {
+      if (url.includes("search/issues")) return Response.json({}, { status: 500 });
+      created = true;
+      return Response.json({}, { status: 201 });
+    },
+    async ({ request }) => {
+      NodeAssert.equal((await request()).status, 502);
+      NodeAssert.equal(created, false);
+    },
+  );
 });
 
 NodeTest.test(
@@ -307,58 +457,77 @@ NodeTest.test(
   async () => {
     let first = true;
     const signals = [];
-    const { request } = await fixture({}, async (url, options) => {
-      signals.push(options.signal);
-      if (first) {
-        first = false;
-        throw new Error("timed out");
-      }
-      return url.includes("search/issues")
-        ? Response.json({ items: [] })
-        : Response.json({}, { status: 201 });
-    });
-    NodeAssert.equal((await request()).status, 502);
-    NodeAssert.equal((await request()).status, 202);
-    NodeAssert.equal(signals[1], signals[2]);
-    NodeAssert.notEqual(signals[0], signals[1]);
-    NodeAssert.equal(
-      signals.every((signal) => signal instanceof AbortSignal),
-      true,
+    await withFixture(
+      {},
+      async (url, options) => {
+        signals.push(options.signal);
+        if (first) {
+          first = false;
+          throw new Error("timed out");
+        }
+        return url.includes("search/issues")
+          ? Response.json({ items: [] })
+          : Response.json({}, { status: 201 });
+      },
+      async ({ request }) => {
+        NodeAssert.equal((await request()).status, 502);
+        NodeAssert.equal((await request()).status, 202);
+        NodeAssert.equal(signals[1], signals[2]);
+        NodeAssert.notEqual(signals[0], signals[1]);
+        NodeAssert.equal(
+          signals.every((signal) => signal instanceof AbortSignal),
+          true,
+        );
+      },
     );
   },
 );
 
 NodeTest.test("returns a request stream error without affecting health", async () => {
-  const { handler, health } = await fixture();
-  const body = new ReadableStream({
-    start(controller) {
-      controller.error(new Error("client aborted"));
-    },
+  await withFixture({}, defaultGithub, async ({ health, env }) => {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.error(new Error("client aborted"));
+      },
+    });
+    const response = await worker.fetch(
+      new Request("https://inbox.test/v1/reports", {
+        method: "POST",
+        headers: { authorization: "Bearer secret", "content-type": "application/json" },
+        body,
+        duplex: "half",
+      }),
+      env,
+    );
+    NodeAssert.equal(response.status, 400);
+    NodeAssert.equal((await health()).status, 200);
   });
-  const response = await handler(
-    new Request("https://inbox.test/v1/reports", {
-      method: "POST",
-      headers: { authorization: "Bearer secret", "content-type": "application/json" },
-      body,
-      duplex: "half",
-    }),
-  );
-  NodeAssert.equal(response.status, 400);
-  NodeAssert.equal((await health()).status, 200);
 });
 
-NodeTest.test("does not log request bodies", async () => {
-  const original = console.log;
+NodeTest.test("does not log request bodies on success or failure paths", async () => {
+  const originalLog = console.log;
+  const originalError = console.error;
   const lines = [];
   console.log = (...args) => lines.push(args.join(" "));
+  console.error = (...args) => lines.push(args.join(" "));
   try {
-    const { request } = await fixture();
-    await request();
+    await withFixture(
+      {},
+      async (url) => {
+        if (url.includes("search/issues")) return Response.json({}, { status: 500 });
+        return Response.json({}, { status: 201 });
+      },
+      async ({ request }) => {
+        NodeAssert.equal((await request()).status, 502);
+        NodeAssert.equal((await request("x")).status, 400);
+      },
+    );
     NodeAssert.equal(
       lines.some((line) => line.includes("an error") || line.includes("report-1")),
       false,
     );
   } finally {
-    console.log = original;
+    console.log = originalLog;
+    console.error = originalError;
   }
 });
