@@ -486,9 +486,11 @@ const AGENT_FEEDBACK_MODE_LABELS: Record<AgentFeedbackMode, string> = {
 const AGENT_FEEDBACK_MODE_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
   off: msg("Agents send no feedback."),
   "on-request": msg(
-    "When you ask, agents show you a short report about Velo for your approval. Reports stay on the host machine.",
+    "When you ask, Velo shows you a scrubbed report for your approval. If delivery is configured, nothing leaves this machine until you choose Send to the Velo maintainer. Otherwise reports stay local. Conversation text is off unless you enable it.",
   ),
-  auto: msg("Agents also record Velo problems they hit on their own, such as a tool that failed."),
+  auto: msg(
+    "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  ),
 };
 
 function AgentFeedbackRow() {

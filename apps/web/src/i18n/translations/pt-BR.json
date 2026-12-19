@@ -151,9 +151,8 @@
     " no servidor."
   ],
   "a279312cbf1d834e": "Aguardando na thread original",
-  "ba8d5d38bac36bdf": "Enviado",
+  "e99ebe9f86730b12": "Enviado para o responsável pelo Velo",
   "d9fb5f81e4193e31": "Não enviada",
-  "f41c35d5ff8f3efe": "Fechado sem enviar",
   "d71f604a01deec35": "Bug",
   "000365af57580164": "Confuso",
   "a76918a50ac00025": "Funcionalidade ausente",
@@ -1366,6 +1365,26 @@
       {
         "one": ["Tentou enviar ", ["count"], " mensagem"],
         "other": ["Tentou enviar ", ["count"], " mensagens"]
+      }
+    ]
+  ],
+  "2285ed743007c5c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Escreveu ", ["count"], " relatório de feedback do Velo"],
+        "other": ["Escreveu ", ["count"], " relatórios de feedback do Velo"]
+      }
+    ]
+  ],
+  "c9835325b77a6f5f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou escrever ", ["count"], " relatório de feedback do Velo"],
+        "other": ["Tentou escrever ", ["count"], " relatórios de feedback do Velo"]
       }
     ]
   ],
@@ -5626,6 +5645,20 @@
       }
     ]
   ],
+  "ac126844b37ce540": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Feedback do Velo escrito",
+        "declined": "Recusou escrever feedback do Velo",
+        "failed": "Falha ao escrever feedback do Velo",
+        "inProgress": "Escrevendo feedback do Velo",
+        "other": "Escrevendo feedback do Velo",
+        "stopped": "Escrita do feedback do Velo interrompida"
+      }
+    ]
+  ],
   "946012c2d263ccd3": "Pensando",
   "e9425ec49c42b470": "Raciocínio",
   "547f96861c267f10": "Leu o arquivo",
@@ -5645,7 +5678,7 @@
   "dd4c9171aa1932db": "Contexto transferido",
   "93518930036bf744": "Thread ramificada",
   "680804065f42e3a9": "Thread criada",
-  "40a7e6fe2f6fce24": "Feedback para a equipe do T3",
+  "353c17e89c9fa21b": "Feedback para o responsável pelo Velo",
   "fd895c390f33d87d": "Mover esta conversa",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Chamada de ferramenta",
@@ -23366,40 +23399,6 @@
   "f98a3eced4876b0c": "Lazer e vida",
   "99787fcc8906b220": "Emoji",
   "9f218771174cc38d": "Monograma",
-  "d181b3bad4079daa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Escreveu ", ["count"], " relatório de feedback do T3"],
-        "other": ["Escreveu ", ["count"], " relatórios de feedback do T3"]
-      }
-    ]
-  ],
-  "e7c9da1231bedb7a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou escrever ", ["count"], " relatório de feedback do T3"],
-        "other": ["Tentou escrever ", ["count"], " relatórios de feedback do T3"]
-      }
-    ]
-  ],
-  "99d5c1ebf7b55fa5": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Escreveu feedback do T3",
-        "declined": "Recusou-se a escrever feedback do T3",
-        "failed": "Falha ao escrever feedback do T3",
-        "inProgress": "Escrevendo feedback do T3",
-        "other": "Escrevendo feedback do T3",
-        "stopped": "Parou de escrever feedback do T3"
-      }
-    ]
-  ],
   "7691b8f075264bbf": [
     [
       "count",
@@ -23951,8 +23950,8 @@
   "c404674ac931b4cd": "Conectando…",
   "3a374723d809ce08": "Ver registro",
   "7ec0b13f9ec978d0": "Os agentes não enviam feedback.",
-  "4efa65eff7bdeea2": "Quando você pede, os agentes mostram um breve relatório sobre o Velo para sua aprovação. Os relatórios ficam na máquina host.",
-  "edf208c75cccc3ec": "Os agentes também registram por conta própria os problemas que encontram no Velo, como uma ferramenta que falhou.",
+  "0071c13173e73b5b": "Quando você pedir, o Velo mostrará um relatório resumido para sua aprovação. Se a entrega estiver configurada, nada sairá deste dispositivo até você escolher Enviar para o responsável pelo Velo. Caso contrário, os relatórios ficarão neste dispositivo. O texto da conversa fica desativado até você ativá-lo.",
+  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
   "28192f6efe135731": "Tentar novamente sobrecargas do provedor",
   "a7c73e2d7141807e": [
     "Trocar o host de pesquisa? ",
@@ -24339,7 +24338,7 @@
   "95ffed6a289d0928": "Config",
   "01fc9b053ea83a67": "Host de uso",
   "c85c68e8c84c1572": "Revisar este relatório de feedback?",
-  "dbdc54b1f2cfae62": "Os relatórios de feedback ficam na máquina host. O Velo não os envia.",
+  "ac09ac9cd33254d3": "Este relatório resumido é enviado para a caixa beta privada do responsável pelo Velo quando a entrega está configurada. Caso contrário, ele fica neste dispositivo. O texto da conversa fica desativado até você ativar Incluir a conversa.",
   "94029ca38f69e196": "Sign in in terminal",
   "0a81a5575e7d097c": "Parar após 5 minutos de inatividade com pouca memória ou assim que o uso terminar se o nível for crítico.",
   "fb5ee977586e11e4": ["Disco ", ["free"], " livres de ", ["total"]],
@@ -24395,6 +24394,8 @@
   "27fc97477b4bfe07": "Ainda não há contas do Codex.",
   "20a8b2334440245d": ["Substituir ", ["machine"]],
   "361101d3e17e336c": "Somente quem pode executar agentes nesta máquina pode aprovar ou recusar o relatório.",
+  "c9df937c6c6accdd": "Enviar para o responsável pelo Velo",
+  "03c1eb603c112f47": "Não enviar",
   "db9e8fb24ef23c0c": "Pasta (opcional)",
   "f922ff76358c424b": "Este dispositivo não pode vincular estas máquinas.",
   "13f8011a2d5c0d0c": "Gerencie hubs CLIProxyAPI, prioridades de contas, verificação de recursos e limites em Uso.",

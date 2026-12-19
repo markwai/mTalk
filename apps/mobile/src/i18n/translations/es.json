@@ -2205,6 +2205,8 @@
   "8a8ff278f0e01f14": "Actualizar entornos en la nube",
   "30744965b7824336": "Desactivado",
   "67b629d0f2dcabdb": "Cuando lo pida",
+  "0071c13173e73b5b": "Cuando lo pides, Velo te muestra un informe depurado para que lo apruebes. Si la entrega está configurada, nada sale de este dispositivo hasta que elijas Enviar al responsable de Velo. De lo contrario, los informes se quedan aquí. El texto de la conversación está desactivado salvo que lo habilites.",
+  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
   "7649181bd2173f19": "Automático",
   "9d05421baf6e6d4b": "Local",
   "efc2eb36edee473b": "Inherit",
@@ -3145,8 +3147,9 @@
   "22aa380db6f12f31": "Guardar de forma segura",
   "3dc0cbed875782b8": "Valor",
   "11635de46626cc0f": "Rechazar",
-  "40a7e6fe2f6fce24": "Comentarios para el equipo de T3",
   "840a2c62208b6191": "Incluir la conversación",
+  "0bd7ec0ed8dbebd1": "Enviar al responsable de Velo",
+  "931fd6b251190295": "No enviar",
   "acb2dde56f6e0bf1": "Ocultar",
   "ed0e83be5c4c238b": "Mostrar",
   "76039f6be23b0a56": "Cita",
@@ -4178,9 +4181,8 @@
     " en el servidor."
   ],
   "a279312cbf1d834e": "En espera en el hilo original",
-  "ba8d5d38bac36bdf": "Enviado",
+  "e99ebe9f86730b12": "Enviado al responsable de Velo",
   "d9fb5f81e4193e31": "No enviado",
-  "f41c35d5ff8f3efe": "Cerrado sin enviar",
   "d71f604a01deec35": "Error",
   "000365af57580164": "Confuso",
   "a76918a50ac00025": "Función ausente",
@@ -5380,6 +5382,26 @@
       {
         "one": ["Intentó enviar ", ["count"], " mensaje"],
         "other": ["Intentó enviar ", ["count"], " mensajes"]
+      }
+    ]
+  ],
+  "2285ed743007c5c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se escribió ", ["count"], " informe de comentarios de Velo"],
+        "other": ["Se escribieron ", ["count"], " informes de comentarios de Velo"]
+      }
+    ]
+  ],
+  "c9835325b77a6f5f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se intentó escribir ", ["count"], " informe de comentarios de Velo"],
+        "other": ["Se intentaron escribir ", ["count"], " informes de comentarios de Velo"]
       }
     ]
   ],
@@ -9594,6 +9616,20 @@
       }
     ]
   ],
+  "ac126844b37ce540": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Se escribieron comentarios de Velo",
+        "declined": "Se rechazó enviar comentarios de Velo",
+        "failed": "No se pudieron escribir comentarios de Velo",
+        "inProgress": "Escribiendo comentarios de Velo",
+        "other": "Escribiendo comentarios de Velo",
+        "stopped": "Se detuvo la escritura de comentarios de Velo"
+      }
+    ]
+  ],
   "e9425ec49c42b470": "Razonamiento",
   "547f96861c267f10": "Archivo leído",
   "7e2c9d593ebbeb07": [["path"], " y ", ["count"], " más"],
@@ -9611,6 +9647,7 @@
   "dd4c9171aa1932db": "Contexto traspasado",
   "93518930036bf744": "Hilo bifurcado",
   "680804065f42e3a9": "Hilo creado",
+  "353c17e89c9fa21b": "Comentarios para el responsable de Velo",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Llamada a herramienta",
   "91fd96002f12aebc": "Plan actualizado",
@@ -11757,6 +11794,7 @@
   "2c1b72057929c0eb": ["Quitar ", ["item"]],
   "c8c52fccfab3ed12": "Días de inactividad",
   "bd1801b4c1402c9f": "Los valores predeterminados de resolución automática difieren",
+  "1e802718c104a75f": "El informe que pidas se muestra primero en una tarjeta. Elige Enviar al responsable de Velo para entregarlo. Activa Incluir la conversación para añadir los mensajes de los turnos relacionados.",
   "dd96626316161779": ["¿Descargar ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -13730,40 +13768,6 @@
   "025dcc42eb22e58a": "Abrir los hilos en tu último mensaje",
   "3b2d9ef9d4799c03": "Abrir hilos",
   "a4b4399b75cd2179": "Muestra tu último mensaje arriba con la respuesta debajo, en lugar de saltar al final.",
-  "d181b3bad4079daa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Redactó ", ["count"], " informe de comentarios de T3"],
-        "other": ["Redactó ", ["count"], " informes de comentarios de T3"]
-      }
-    ]
-  ],
-  "e7c9da1231bedb7a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Intentó redactar ", ["count"], " informe de comentarios de T3"],
-        "other": ["Intentó redactar ", ["count"], " informes de comentarios de T3"]
-      }
-    ]
-  ],
-  "99d5c1ebf7b55fa5": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Redactó comentarios de T3",
-        "declined": "Se rechazó redactar comentarios de T3",
-        "failed": "No se pudieron redactar comentarios de T3",
-        "inProgress": "Redactando comentarios de T3",
-        "other": "Redactando comentarios de T3",
-        "stopped": "Se dejó de redactar comentarios de T3"
-      }
-    ]
-  ],
   "7691b8f075264bbf": [
     [
       "count",
@@ -14015,7 +14019,6 @@
   "16168a57b56cd61b": "Conflictos de fusión",
   "73b1aa696f4ed731": ["Restaura el proyecto archivado en ", ["path"], "."],
   "969c6dfdfacd5f51": "Requiere atención",
-  "b3b64259d6648e1d": "Rechazar",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
   "fcd56eda29ef3caa": "Not available on this Mac",
   "e13f15eefd3f1e3c": "No se pudo descargar Parakeet. Comprueba tu conexión e inténtalo de nuevo.",
@@ -14068,7 +14071,6 @@
   "eb2762ced90b31fa": "Deshecho",
   "b32489d36ab4fd8a": "Los cambios hechos por un chat de ajustes o la CLI de mtalk aparecen aquí durante 30 días, con Deshacer.",
   "576fc5842c874e67": "Copiar enlaces listos",
-  "dbac604f9339f484": "Los informes se quedan en la máquina anfitriona. Los que solicitas se te muestran primero en una tarjeta, con un resumen de los turnos recientes. Activa «Incluir la conversación» ahí para añadir los mensajes de los turnos de los que trata el informe.",
   "9c3a1614eb20c7b5": "Adelantar la limpieza si falta memoria",
   "cc6ad6b467a0dcc3": [["count"], " en ejecución"],
   "43d7f8064441a530": [
@@ -14203,7 +14205,7 @@
     "\". Quítalo para enviar."
   ],
   "c85c68e8c84c1572": "¿Revisar este informe de comentarios?",
-  "dbdc54b1f2cfae62": "Los informes de comentarios se quedan en la máquina anfitriona. Velo no los envía.",
+  "ac09ac9cd33254d3": "Este informe depurado se envía a la bandeja beta privada del responsable de Velo cuando la entrega está configurada. De lo contrario, se queda en este dispositivo. El texto de la conversación está desactivado salvo que habilites Incluir la conversación.",
   "419309f8a00fca56": ["Sincronizado ", ["synced"]],
   "6e1e547426706487": "Tarjetas de los hilos",
   "d5841ca951e154b3": [
@@ -14837,8 +14839,6 @@
   "e107903826a07521": "Nunca sincronizado",
   "4e7bd9c54634315a": "Hecho. Actualiza si la lista aún no se ha actualizado.",
   "2692cb4cd2e746cf": "Editar los Mac",
-  "879a0292ebec226d": "Cuando lo pides, ves un breve informe para que lo apruebes. Los informes se quedan en la máquina anfitriona.",
-  "218b3310204e0d73": "Los agentes también registran por su cuenta los problemas que encuentran en Velo.",
   "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
   "3536211e16662d06": "Requiere un dispositivo más nuevo",
   "e36e6f5a7af9948d": ["Reconectando con ", ["machine"]],

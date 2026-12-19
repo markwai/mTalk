@@ -121,7 +121,11 @@ function PendingFeedbackRequest(props: {
           <T>Review this feedback report?</T>
         </Text>
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>Feedback reports stay on the host machine. Velo does not send them.</T>
+          <T>
+            This scrubbed report goes to the Velo maintainer&apos;s private beta inbox when delivery
+            is configured. Otherwise it stays on this machine. Conversation text is off unless you
+            enable Include the conversation.
+          </T>
         </Text>
       </View>
       {props.item.conversationTrace !== undefined ? (
@@ -153,14 +157,14 @@ function PendingFeedbackRequest(props: {
         </Text>
       ) : null}
       <Button
-        label={gt`Approve`}
+        label={gt`Send to the Velo maintainer`}
         tone="primary"
         fullWidth
         disabled={submitting || !canAnswer}
         onPress={() => void send("send")}
       />
       <Button
-        label={gt`Decline`}
+        label={gt`Don't send`}
         tone="text"
         disabled={submitting || !canAnswer}
         onPress={() => void send("decline")}

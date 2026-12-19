@@ -127,7 +127,7 @@ export const feedbackCommand = Command.make("feedback", {
   ),
   subject: Flag.String("subject").pipe(
     Flag.withDescription(
-      "The T3 tool name, velo command such as `velo thread send`, or `general`.",
+      "The Velo tool name, velo command such as `velo thread send`, or `general`.",
     ),
   ),
   expected: Flag.String("expected").pipe(Flag.withDescription("What you expected.")),
@@ -138,7 +138,7 @@ export const feedbackCommand = Command.make("feedback", {
   ),
 }).pipe(
   Command.withDescription(
-    "Send feedback about Velo to the T3 team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
+    "Send feedback about Velo to the Velo maintainer's beta inbox. Needs Agent feedback set to Automatic in Settings > Labs; to send a report on request, ask your agent in a thread and choose Send on the card.",
   ),
   Command.withHandler(({ baseDir, kind, subject, expected, actual, workaround }) =>
     withThreadTools(

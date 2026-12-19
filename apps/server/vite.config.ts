@@ -169,6 +169,12 @@ export default mergeConfig(
         __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_TOKEN__: JSON.stringify(
           repoEnv.T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN?.trim() ?? "",
         ),
+        __VELO_BUILD_FEEDBACK_INBOX_URL__: JSON.stringify(
+          repoEnv.VELO_FEEDBACK_INBOX_URL?.trim() ?? "",
+        ),
+        __VELO_BUILD_FEEDBACK_INBOX_TOKEN__: JSON.stringify(
+          repoEnv.VELO_FEEDBACK_INBOX_TOKEN?.trim() ?? "",
+        ),
       },
     },
     test: {

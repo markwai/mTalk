@@ -46,6 +46,7 @@ import * as Providers from "../provider/ProviderRegistry.ts";
 import * as Settings from "../serverSettings.ts";
 import * as Analytics from "../telemetry/AnalyticsService.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
+import * as Delivery from "./FeedbackDeliveryService.ts";
 import { listFeedbackReports } from "./FeedbackList.ts";
 import { FEEDBACK_AWAITING_APPROVAL_NOTE, FeedbackInput } from "./FeedbackReport.ts";
 import * as Feedback from "./FeedbackService.ts";
@@ -251,6 +252,9 @@ const withHarness = <A, E>(
     | Providers.ProviderRegistry
     | ProjectionStore.ProjectionStoreV2
   >,
+  options: {
+    readonly deliveryLayer?: Layer.Layer<Delivery.FeedbackDeliveryService>;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const telemetry = yield* Ref.make(true);
@@ -360,7 +364,11 @@ const withHarness = <A, E>(
       NodeCrypto.layerSecureRandom,
       ToolFailures.layer,
     );
-    const layerStore = Layer.fresh(Store.layer).pipe(Layer.provideMerge(layerBase));
+    const layerStore = Layer.fresh(
+      options.deliveryLayer === undefined
+        ? Store.layer
+        : Store.layerWithDelivery(options.deliveryLayer),
+    ).pipe(Layer.provideMerge(layerBase));
     const layerFeedback = Feedback.layer(() => ["t3_thread_read", "t3_feedback"]).pipe(
       Layer.provideMerge(layerStore),
     );
@@ -757,7 +765,7 @@ it.effect(
           "Agent feedback is set to When I ask: send a report only when the user asks for one.",
         );
         expect(yield* refused({}, { source: "cli" })).toBe(
-          "Agent feedback is set to When I ask: ask your agent in a thread to send it, so you can approve what is sent.",
+          "Agent feedback is set to When I ask: ask your agent in a thread to send it, then choose Send to the Velo maintainer on the card.",
         );
         yield* setMode("auto");
         expect(yield* Ref.get(events)).toEqual([]);
@@ -1012,6 +1020,41 @@ it.effect("returns as the card is shown, and stores and sends it only on Send, o
       }
     }),
   ),
+);
+
+it.effect("keeps failed deliveries pending, retries them, and lets the user decline", () =>
+  Effect.gen(function* () {
+    const attempts = yield* Ref.make(0);
+    const deliveryLayer = Layer.succeed(
+      Delivery.FeedbackDeliveryService,
+      Delivery.FeedbackDeliveryService.of({
+        deliver: () =>
+          Ref.updateAndGet(attempts, (count) => count + 1).pipe(
+            Effect.map((count) => ({ configured: true, sent: count === 2 })),
+          ),
+      }),
+    );
+
+    yield* withHarness(
+      ({ cards, setActiveRun }) =>
+        Effect.gen(function* () {
+          const first = yield* show(cards, requested);
+          expect((yield* Effect.flip(answer(first, "send"))).reason).toBe("delivery_failed");
+          expect(yield* Queue.size(cards)).toBe(0);
+
+          yield* answer(first, "send");
+          expect((yield* Queue.take(cards)).feedbackStatus).toBe("sent");
+
+          yield* setActiveRun(RunId.make("run:2"));
+          const second = yield* show(cards, requested);
+          expect((yield* Effect.flip(answer(second, "send"))).reason).toBe("delivery_failed");
+          yield* answer(second, "decline");
+          expect((yield* Queue.take(cards)).feedbackStatus).toBe("declined");
+          expect(yield* Ref.get(attempts)).toBe(3);
+        }),
+      { deliveryLayer },
+    );
+  }),
 );
 
 it.effect("Send works after the turn stopped, while a later turn runs, and after a restart", () =>

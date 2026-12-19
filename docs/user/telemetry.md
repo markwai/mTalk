@@ -1,31 +1,24 @@
 # Product usage data and diagnostics
 
-Velo sends lightweight product usage events and relay connection traces to keep the app reliable and fast. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
+Velo sends no product analytics or relay connection telemetry. Prompts, responses, file contents, and credentials stay local unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached.
 
 ## Product usage events
 
-The server sends usage events to `ingest.t3.codes` under a hashed random install ID (plus a hashed T3 Connect account ID when signed in, and random client device IDs). Events contain provider, catalog model name (non-catalog models report as custom), reasoning effort, permission mode, turn/request outcome, duration, release channel, and token counts.
+Velo does not send product usage events. The analytics service is permanently disabled.
 
 ## Disable telemetry
 
-- **Server / CLI**: Set `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` before starting (`DO_NOT_TRACK=1` takes precedence). CI environments (`CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, `JENKINS_URL`) disable telemetry by default unless `T3CODE_TELEMETRY_ENABLED=true`.
-- **Desktop app**: Export `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` in your shell profile (macOS/Linux) or user environment variables (Windows) and restart.
-- **Managed policy**: Administrators can set `"telemetry": false` in [managed policy](./managed-policy.md#other-capabilities) for servers and desktop apps.
-- **Mobile app**: Toggle **Send crash reports** and **Send connection traces** separately in **Settings → About Velo → Diagnostics**.
-
-## Relay connection diagnostics
-
-T3 Connect sends connection timings, request paths, environment/thread IDs, and error types (no addresses, logs, or stack frames) to Axiom. Disabled by the server telemetry opt-outs above or by `T3CODE_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED`.
+There is no product analytics setting to disable. Velo's server analytics service is a no-op.
 
 ## Agent feedback
 
-Optional tool for agents to report Velo bugs or missing capabilities. Configure in **Settings → Labs → Agent feedback**:
+Agent feedback is separate from analytics and is off by default. Configure it in **Settings → Labs → Agent feedback**:
 
-- **Off** (default): Feedback tools and `t3 feedback` are disabled.
-- **When I ask**: Agents submit a report only when you ask, shown as an interactive approval card before anything leaves your machine.
-- **Automatic**: Also sends minimal automated reports (problem kind + tool/command name only—no text or conversation) when an agent hits a T3 tool failure; enables `t3 feedback` CLI reporting (up to 10/hour).
+- **Off** (default): Feedback tools and `velo feedback` are disabled.
+- **When I ask**: When you ask, Velo shows a scrubbed report for your approval. If delivery is configured, nothing leaves this machine until you choose **Send to the Velo maintainer**. Otherwise reports stay local. Conversation text is off unless you enable it on the card.
+- **Automatic**: When delivery is configured, sends short, scrubbed problem reports to the Velo maintainer's private beta inbox. Otherwise automatic reports stay local. Reports contain the category, normalized subject, failure code, source, and provider/model. They contain no messages, replies, conversation trace, or report prose. Reports you ask for still show an approval card.
 
-Approval cards show exact payloads (expected/actual/workaround, turn outline with no text, and optional **Include the conversation** up to 16 KB). File paths, usernames, hostnames, git remotes, and secret-like strings are scrubbed before saving, and reports use one-off random IDs. Inspect local reports with `t3 feedback list [--json]`.
+Approval cards show the exact scrubbed report that will be sent. They include expected, actual, workaround, and a turn outline. Enable **Include the conversation** to add scrubbed message text, capped at 16 KB. File paths, usernames, hostnames, git remotes, and secret-like strings are scrubbed before saving. If the beta inbox is unavailable, the report stays local and the card remains pending until you retry or choose **Don't send**. Existing saved reports are never uploaded automatically. Inspect local reports with `velo feedback list [--json]`.
 
 ## Agent activity for mobile notifications
 

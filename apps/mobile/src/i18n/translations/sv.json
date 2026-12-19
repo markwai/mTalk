@@ -2191,6 +2191,8 @@
   "8a8ff278f0e01f14": "Uppdatera molnmiljöer",
   "30744965b7824336": "Av",
   "67b629d0f2dcabdb": "När jag ber om det",
+  "0071c13173e73b5b": "När du ber om det visar Velo en rensad rapport som du får godkänna. Om leverans är konfigurerad lämnar inget den här enheten förrän du väljer Skicka till Velo-underhållaren. Annars stannar rapporterna här. Samtalstext är avstängd tills du aktiverar den.",
+  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
   "7649181bd2173f19": "Automatisk",
   "9d05421baf6e6d4b": "Local",
   "efc2eb36edee473b": "Inherit",
@@ -3123,8 +3125,9 @@
   "22aa380db6f12f31": "Spara säkert",
   "3dc0cbed875782b8": "Värde",
   "11635de46626cc0f": "Avböj",
-  "40a7e6fe2f6fce24": "Återkoppling till T3-teamet",
   "840a2c62208b6191": "Ta med konversationen",
+  "0bd7ec0ed8dbebd1": "Skicka till Velo-underhållaren",
+  "931fd6b251190295": "Skicka inte",
   "acb2dde56f6e0bf1": "Dölj",
   "ed0e83be5c4c238b": "Visa",
   "76039f6be23b0a56": "Citat",
@@ -4158,9 +4161,8 @@
     " på servern."
   ],
   "a279312cbf1d834e": "Väntar i den ursprungliga tråden",
-  "ba8d5d38bac36bdf": "Skickat",
+  "e99ebe9f86730b12": "Skickat till Velo-underhållaren",
   "d9fb5f81e4193e31": "Inte skickat",
-  "f41c35d5ff8f3efe": "Stängd utan att skickas",
   "d71f604a01deec35": "Bugg",
   "000365af57580164": "Otydligt",
   "a76918a50ac00025": "Funktion saknas",
@@ -5350,6 +5352,26 @@
       {
         "one": ["Försökte skicka ", ["count"], " meddelande"],
         "other": ["Försökte skicka ", ["count"], " meddelanden"]
+      }
+    ]
+  ],
+  "2285ed743007c5c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Skrev ", ["count"], " Velo-feedbackrapport"],
+        "other": ["Skrev ", ["count"], " Velo-feedbackrapporter"]
+      }
+    ]
+  ],
+  "c9835325b77a6f5f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte skriva ", ["count"], " Velo-feedbackrapport"],
+        "other": ["Försökte skriva ", ["count"], " Velo-feedbackrapporter"]
       }
     ]
   ],
@@ -9544,6 +9566,20 @@
       }
     ]
   ],
+  "ac126844b37ce540": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Skrev Velo-feedback",
+        "declined": "Avstod från att skriva Velo-feedback",
+        "failed": "Det gick inte att skriva Velo-feedback",
+        "inProgress": "Skriver Velo-feedback",
+        "other": "Skriver Velo-feedback",
+        "stopped": "Slutade skriva Velo-feedback"
+      }
+    ]
+  ],
   "e9425ec49c42b470": "Tanke",
   "547f96861c267f10": "Läste fil",
   "7e2c9d593ebbeb07": [["path"], " +", ["count"], " till"],
@@ -9561,6 +9597,7 @@
   "dd4c9171aa1932db": "Kontext överlämnad",
   "93518930036bf744": "Tråden forkades",
   "680804065f42e3a9": "Tråden skapades",
+  "353c17e89c9fa21b": "Feedback till Velo-underhållaren",
   "804788512db53b4b": ["Länka ", ["target"]],
   "3731506899160dae": "Verktygsanrop",
   "91fd96002f12aebc": "Planen uppdaterades",
@@ -11676,6 +11713,7 @@
   "2c1b72057929c0eb": ["Ta bort ", ["item"]],
   "c8c52fccfab3ed12": "Inaktiva dagar",
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
+  "1e802718c104a75f": "Rapporten du ber om visas först i ett kort. Välj Skicka till Velo-underhållaren för att leverera den. Aktivera Inkludera samtalet för att lägga till meddelanden från de berörda turerna.",
   "dd96626316161779": ["Ladda ned ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -13616,40 +13654,6 @@
   "025dcc42eb22e58a": "Öppna trådar vid ditt senaste meddelande",
   "3b2d9ef9d4799c03": "Öppna trådar",
   "a4b4399b75cd2179": "Visar ditt senaste meddelande överst med svaret under, i stället för att hoppa till slutet.",
-  "d181b3bad4079daa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Skrev ", ["count"], " T3-feedbackrapport"],
-        "other": ["Skrev ", ["count"], " T3-feedbackrapporter"]
-      }
-    ]
-  ],
-  "e7c9da1231bedb7a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Försökte skriva ", ["count"], " T3-feedbackrapport"],
-        "other": ["Försökte skriva ", ["count"], " T3-feedbackrapporter"]
-      }
-    ]
-  ],
-  "99d5c1ebf7b55fa5": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Skrev T3-feedback",
-        "declined": "Avböjde att skriva T3-feedback",
-        "failed": "Kunde inte skriva T3-feedback",
-        "inProgress": "Skriver T3-feedback",
-        "other": "Skriver T3-feedback",
-        "stopped": "Slutade skriva T3-feedback"
-      }
-    ]
-  ],
   "7691b8f075264bbf": [
     [
       "count",
@@ -13896,7 +13900,6 @@
   "16168a57b56cd61b": "Sammanfogningskonflikter",
   "73b1aa696f4ed731": ["Återställer arkiverat projekt i ", ["path"], "."],
   "969c6dfdfacd5f51": "Behöver uppmärksamhet",
-  "b3b64259d6648e1d": "Avböj",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
   "fcd56eda29ef3caa": "Not available on this Mac",
   "e13f15eefd3f1e3c": "Parakeet kunde inte laddas ned. Kontrollera anslutningen och försök igen.",
@@ -13949,7 +13952,6 @@
   "eb2762ced90b31fa": "Ångrad",
   "b32489d36ab4fd8a": "Ändringar som görs av en inställningschatt eller mtalk-CLI visas här i 30 dagar, med Ångra.",
   "576fc5842c874e67": "Kopiera redo länkar",
-  "dbac604f9339f484": "Rapporter stannar på värddatorn. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
   "9c3a1614eb20c7b5": "Rensa tidigare vid minnestryck",
   "cc6ad6b467a0dcc3": [["count"], " kör"],
   "43d7f8064441a530": [
@@ -14084,7 +14086,7 @@
     "”. Ta bort den för att skicka."
   ],
   "c85c68e8c84c1572": "Granska den här återkopplingsrapporten?",
-  "dbdc54b1f2cfae62": "Återkopplingsrapporter stannar på värddatorn. Velo skickar dem inte.",
+  "ac09ac9cd33254d3": "Den här rensade rapporten skickas till Velo-underhållarens privata betainkorg när leverans är konfigurerad. Annars stannar den på den här enheten. Samtalstext är avstängd tills du aktiverar Inkludera samtalet.",
   "419309f8a00fca56": ["Synkad ", ["synced"]],
   "6e1e547426706487": "Trådkort",
   "d5841ca951e154b3": [
@@ -14684,8 +14686,6 @@
   "e107903826a07521": "Aldrig synkad",
   "4e7bd9c54634315a": "Klart. Uppdatera om listan inte har uppdaterats än.",
   "2692cb4cd2e746cf": "Redigera Mac-datorer",
-  "879a0292ebec226d": "När du ber om det visas en kort rapport för ditt godkännande. Rapporter stannar på värddatorn.",
-  "218b3310204e0d73": "Agenter registrerar även problem med Velo som de själva stöter på.",
   "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
   "3536211e16662d06": "Kräver en nyare enhet",
   "e36e6f5a7af9948d": ["Återansluter till ", ["machine"]],

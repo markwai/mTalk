@@ -26,6 +26,7 @@ import * as Providers from "../provider/ProviderRegistry.ts";
 import * as Settings from "../serverSettings.ts";
 import * as Analytics from "../telemetry/AnalyticsService.ts";
 import { type ProviderDimensions, providerDimensions } from "../telemetry/ProviderDimensions.ts";
+import * as Delivery from "./FeedbackDeliveryService.ts";
 import {
   FeedbackLimitError,
   FeedbackNotRequestedError,
@@ -105,6 +106,7 @@ const make = Effect.gen(function* () {
   const threads = yield* Threads.ThreadManagementService;
   const settings = yield* Settings.ServerSettingsService;
   const analytics = yield* Analytics.AnalyticsService;
+  const delivery = yield* Delivery.FeedbackDeliveryService;
   const providers = yield* Providers.ProviderRegistry;
   // Serializes the limit checks with their writes. Held only after any settings wait, so an answer
   // stalled on the settings lock never holds up a card or an unprompted report.
@@ -199,9 +201,9 @@ const make = Effect.gen(function* () {
             trace: traceJson,
             source: report.source,
             error_code: errorCode,
-            // Marked sent before the hand-off and cleared only on a refusal, so a delivery cut
-            // short reads as sent.
-            sent: send ? 1 : 0,
+            // Delivery is performed after the transaction. A failed hand-off remains local and
+            // requested cards stay pending so the user can retry or decline them.
+            sent: 0,
           })}`;
           return send;
         }),
@@ -221,7 +223,8 @@ const make = Effect.gen(function* () {
       );
   });
 
-  /** Sends a stored report as the `agent.feedback` event; false when telemetry refuses it. */
+  /** Sends a report to the configured inbox, with the disabled analytics path kept as a local-only
+   * compatibility fallback for existing test and development layers. */
   const deliver = Effect.fn("FeedbackStore.deliver")(function* (
     report: Omit<FeedbackReport, "sent">,
     dimensions: Partial<ProviderDimensions>,
@@ -230,7 +233,7 @@ const make = Effect.gen(function* () {
     const { kind, subject, expected, actual, workaround, trace, userRequested, source } = report;
     // A report links to no install. One that left without the user seeing it carries only its
     // categories and the failed call's code; the agent's text stays in the local copy.
-    const sent = yield* analytics.record(
+    const analyticsProperties = [
       "agent.feedback",
       {
         kind,
@@ -243,14 +246,21 @@ const make = Effect.gen(function* () {
         ...dimensions,
       },
       { anonymous: true },
+    ] as const;
+    const result = yield* delivery.deliver(report, dimensions, errorCode);
+    // AnalyticsService is a permanent no-op in Velo. Keeping this fallback preserves old test
+    // layers while a build without inbox configuration remains exactly local-only in production.
+    const sent = result.configured
+      ? result.sent
+      : yield* analytics.record(
+          analyticsProperties[0],
+          analyticsProperties[1],
+          analyticsProperties[2],
+        );
+    yield* sql`UPDATE agent_feedback SET sent = ${sent ? 1 : 0} WHERE id = ${report.id}`.pipe(
+      Effect.mapError(storageError),
     );
-    if (!sent) {
-      // A failed clear leaves the report reading as sent, on purpose: uncertain reads as sent.
-      yield* sql`UPDATE agent_feedback SET sent = 0 WHERE id = ${report.id}`.pipe(
-        Effect.mapError(storageError),
-      );
-    }
-    return sent;
+    return { configured: result.configured, sent };
   });
 
   const store = Effect.fn("FeedbackStore.store")(function* ({
@@ -271,7 +281,10 @@ const make = Effect.gen(function* () {
       createdAt: DateTime.formatIso(yield* DateTime.now),
     };
     const send = yield* insert(report, runId, errorCode ?? null);
-    return { ...report, sent: send && (yield* deliver(report, dimensions, errorCode)) };
+    const delivery = send
+      ? yield* deliver(report, dimensions, errorCode)
+      : { configured: false, sent: false };
+    return { ...report, sent: delivery.sent };
   });
 
   const showCard = Effect.fn("FeedbackStore.showCard")(function* (card: FeedbackCard) {
@@ -344,13 +357,51 @@ const make = Effect.gen(function* () {
             SELECT 1 AS waiting FROM orchestration_v2_projection_turn_items
             WHERE turn_item_id = ${item.id} AND status = 'waiting'`;
           if (waiting === undefined) return yield* fail("already_answered");
-          // Stored before its card was settled, by a crash or a failed record: settle it now. A
-          // report not known to be refused reads as sent.
-          const [stored] = yield* sql<{ readonly sent: number; readonly trace: string | null }>`
-            SELECT sent, trace FROM agent_feedback WHERE id = ${card.reportId}`;
+          // A report already stored by a previous answer can be settled or retried. A failed
+          // delivery intentionally leaves the card waiting until the user chooses again.
+          const [stored] = yield* sql<{
+            readonly id: string;
+            readonly sent: number;
+            readonly trace: string | null;
+            readonly kind: FeedbackReport["kind"];
+            readonly subject: string;
+            readonly expected: string;
+            readonly actual: string;
+            readonly workaround: string;
+            readonly userRequested: number;
+            readonly source: FeedbackSource;
+            readonly createdAt: string;
+          }>`
+            SELECT id, sent, trace, kind, subject, expected, actual, workaround,
+              user_requested AS "userRequested", source, created_at AS "createdAt"
+            FROM agent_feedback WHERE id = ${card.reportId}`;
           if (stored !== undefined) {
-            if (stored.sent !== 1) return yield* settle("cancelled");
-            return yield* settle("sent", yield* decodeTrace(stored.trace));
+            if (stored.sent === 1) return yield* settle("sent", yield* decodeTrace(stored.trace));
+            if (input.answer === "decline") return yield* settle("declined");
+            const trace =
+              input.includeConversation === true && item.conversationTrace !== undefined
+                ? item.conversationTrace
+                : item.preview.trace;
+            const report = {
+              id: stored.id,
+              kind: stored.kind,
+              subject: stored.subject,
+              expected: stored.expected,
+              actual: stored.actual,
+              workaround: stored.workaround,
+              userRequested: stored.userRequested === 1,
+              source: stored.source,
+              trace,
+              threadId: input.threadId,
+              createdAt: stored.createdAt,
+            };
+            const delivery = yield* deliver(
+              report,
+              run === undefined ? {} : providerDimensions(providerList, run.modelSelection),
+            );
+            if (delivery.sent) return yield* settle("sent", report.trace);
+            if (!delivery.configured) return yield* settle("cancelled");
+            return yield* fail("delivery_failed");
           }
           if (input.answer === "decline") return yield* settle("declined");
 
@@ -375,12 +426,20 @@ const make = Effect.gen(function* () {
             yield* settle("cancelled");
             return yield* fail("feedback_off");
           }
-          const sent = yield* deliver(
+          const delivery = yield* deliver(
             report,
             run === undefined ? {} : providerDimensions(providerList, run.modelSelection),
           );
-          // Telemetry off keeps the report on this machine, so the card says not sent.
-          yield* sent ? settle("sent", trace) : settle("cancelled");
+          if (delivery.sent) {
+            yield* settle("sent", trace);
+          } else if (!delivery.configured) {
+            // No inbox is the pre-beta local-only build behavior.
+            yield* settle("cancelled");
+          } else {
+            // Keep the pending projection and report row. The next explicit answer can retry or
+            // decline it, and no background retry is scheduled.
+            return yield* fail("delivery_failed");
+          }
         }),
       )
       .pipe(
@@ -399,4 +458,7 @@ const make = Effect.gen(function* () {
   return FeedbackStore.of({ store, showCard, answer });
 });
 
-export const layer = Layer.effect(FeedbackStore, make);
+export const layerWithDelivery = (deliveryLayer: Layer.Layer<Delivery.FeedbackDeliveryService>) =>
+  Layer.effect(FeedbackStore, make).pipe(Layer.provide(deliveryLayer));
+
+export const layer = layerWithDelivery(Delivery.layer);

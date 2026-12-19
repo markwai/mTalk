@@ -51,6 +51,23 @@ describe("loadRepoEnv", () => {
       VITE_T3CODE_RELAY_URL: "https://ci.example.test",
     });
   });
+
+  it("loads Velo feedback inbox values from the rename-specific env files", () => {
+    const repoRoot = makeTemporaryDirectory();
+    NodeFS.writeFileSync(
+      NodePath.join(repoRoot, ".env.mtalk.local"),
+      "VELO_FEEDBACK_INBOX_URL=https://legacy.example.test\nVELO_FEEDBACK_INBOX_TOKEN=legacy-token\n",
+    );
+    NodeFS.writeFileSync(
+      NodePath.join(repoRoot, ".env.velo.local"),
+      "VELO_FEEDBACK_INBOX_URL=https://velo.example.test\nVELO_FEEDBACK_INBOX_TOKEN=velo-token\n",
+    );
+
+    expect(loadRepoEnv({ baseEnv: {}, repoRoot })).toMatchObject({
+      VELO_FEEDBACK_INBOX_URL: "https://velo.example.test",
+      VELO_FEEDBACK_INBOX_TOKEN: "velo-token",
+    });
+  });
 });
 
 function makeTemporaryDirectory() {

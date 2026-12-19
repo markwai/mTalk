@@ -1,0 +1,296 @@
+import * as NodeCrypto from "node:crypto";
+import * as NodeHttp from "node:http";
+
+export const MAX_BODY_BYTES = 64 * 1024;
+const DEFAULT_IP_LIMIT = 30;
+const DEFAULT_GLOBAL_LIMIT = 200;
+const DEFAULT_WINDOW_MS = 60 * 60 * 1000;
+const VALID_KINDS = new Set(["bug", "confusing", "missing_capability", "wrong_docs", "other"]);
+const VALID_SOURCES = new Set(["mcp", "cli"]);
+const TRACE_ENTRY_KEYS = new Set([
+  "turn",
+  "type",
+  "tool",
+  "outcome",
+  "durationMs",
+  "length",
+  "text",
+]);
+
+const json = (response, status, value) => {
+  response.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+  });
+  response.end(JSON.stringify(value));
+};
+
+const hasOnly = (value, keys) =>
+  value &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  Object.keys(value).every((key) => keys.has(key));
+
+const stringField = (value, max = 300) => typeof value === "string" && value.length <= max;
+
+function validTrace(trace) {
+  if (!hasOnly(trace, new Set(["turns", "textTurns", "truncated", "entries"]))) return false;
+  if (
+    !Number.isInteger(trace.turns) ||
+    trace.turns < 1 ||
+    !Number.isInteger(trace.textTurns) ||
+    trace.textTurns < 0 ||
+    typeof trace.truncated !== "boolean" ||
+    !Array.isArray(trace.entries) ||
+    trace.entries.length > 80
+  )
+    return false;
+  return trace.entries.every((entry) => {
+    if (
+      !hasOnly(entry, TRACE_ENTRY_KEYS) ||
+      !Number.isInteger(entry.turn) ||
+      entry.turn < 1 ||
+      !["user", "assistant", "tool"].includes(entry.type)
+    )
+      return false;
+    if (entry.tool !== undefined && !stringField(entry.tool, 200)) return false;
+    if (entry.outcome !== undefined && !["ok", "error", "unfinished"].includes(entry.outcome))
+      return false;
+    if (
+      entry.durationMs !== undefined &&
+      (!Number.isInteger(entry.durationMs) || entry.durationMs < 0)
+    )
+      return false;
+    if (entry.length !== undefined && (!Number.isInteger(entry.length) || entry.length < 0))
+      return false;
+    return entry.text === undefined || stringField(entry.text, 1000);
+  });
+}
+
+export function validatePayload(value) {
+  const keys = new Set([
+    "reportId",
+    "kind",
+    "subject",
+    "userRequested",
+    "source",
+    "provider",
+    "model",
+    "errorCode",
+    "expected",
+    "actual",
+    "workaround",
+    "trace",
+  ]);
+  if (
+    !hasOnly(value, keys) ||
+    !stringField(value.reportId, 200) ||
+    !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/.test(value.reportId)
+  )
+    return false;
+  if (
+    !VALID_KINDS.has(value.kind) ||
+    !stringField(value.subject, 300) ||
+    typeof value.userRequested !== "boolean" ||
+    !VALID_SOURCES.has(value.source)
+  )
+    return false;
+  for (const key of ["provider", "model", "errorCode"])
+    if (value[key] !== undefined && !stringField(value[key], 200)) return false;
+  if (value.userRequested) {
+    if (
+      !stringField(value.expected) ||
+      !stringField(value.actual) ||
+      !stringField(value.workaround)
+    )
+      return false;
+    if (value.trace !== undefined && (value.trace === null || !validTrace(value.trace)))
+      return false;
+    return true;
+  }
+  return (
+    value.expected === undefined &&
+    value.actual === undefined &&
+    value.workaround === undefined &&
+    value.trace === undefined
+  );
+}
+
+const tokenEqual = (left, right) => {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && NodeCrypto.timingSafeEqual(a, b);
+};
+
+const parseLimit = (env, key, fallback) => {
+  const value = Number.parseInt(env[key] ?? "", 10);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+};
+
+const issueMarker = (id) => `<!-- velo-report:${id} -->`;
+
+function issueBody(payload) {
+  const lines = [
+    issueMarker(payload.reportId),
+    `Source: ${payload.source}`,
+    `Requested by user: ${payload.userRequested ? "yes" : "no"}`,
+    `Kind: ${payload.kind}`,
+    `Subject: ${payload.subject}`,
+    payload.provider === undefined ? undefined : `Provider: ${payload.provider}`,
+    payload.model === undefined ? undefined : `Model: ${payload.model}`,
+    payload.errorCode === undefined ? undefined : `Failure code: ${payload.errorCode}`,
+    "",
+    payload.expected === undefined ? undefined : `Expected: ${payload.expected}`,
+    payload.actual === undefined ? undefined : `Happened: ${payload.actual}`,
+    payload.workaround === undefined ? undefined : `Workaround: ${payload.workaround}`,
+    payload.trace === undefined
+      ? undefined
+      : `Trace:\n\`\`\`json\n${JSON.stringify(payload.trace)}\n\`\`\``,
+  ].filter((line) => line !== undefined);
+  return lines.join("\n");
+}
+
+export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {}) {
+  const tokens = String(env.INBOX_TOKENS ?? "")
+    .split(",")
+    .map((token) => token.trim())
+    .filter(Boolean);
+  const repo = String(env.GITHUB_REPO ?? "").trim();
+  const githubToken = String(env.GITHUB_TOKEN ?? "").trim();
+  const disabled = () => env.INBOX_DISABLED === "1";
+  const ipLimit = parseLimit(env, "INBOX_IP_LIMIT", DEFAULT_IP_LIMIT);
+  const globalLimit = parseLimit(env, "INBOX_GLOBAL_LIMIT", DEFAULT_GLOBAL_LIMIT);
+  const windowMs = parseLimit(env, "INBOX_RATE_WINDOW_MS", DEFAULT_WINDOW_MS);
+  const ipBuckets = new Map();
+  const globalBucket = [];
+  const seen = new Map();
+  const inFlight = new Map();
+
+  const prune = (bucket, now) => {
+    while (bucket.length > 0 && bucket[0] <= now - windowMs) bucket.shift();
+  };
+  const limited = (ip, now) => {
+    prune(globalBucket, now);
+    const bucket = ipBuckets.get(ip) ?? [];
+    prune(bucket, now);
+    ipBuckets.set(ip, bucket);
+    if (globalBucket.length >= globalLimit || bucket.length >= ipLimit) return true;
+    globalBucket.push(now);
+    bucket.push(now);
+    return false;
+  };
+  const remember = (id, result) => {
+    seen.delete(id);
+    seen.set(id, result);
+    while (seen.size > 1000) seen.delete(seen.keys().next().value);
+  };
+  const authorizationValid = (request) => {
+    const header = request.headers.authorization ?? "";
+    if (!header.startsWith("Bearer ")) return false;
+    const supplied = header.slice(7);
+    return tokens.some((token) => tokenEqual(supplied, token));
+  };
+
+  const findExisting = async (payload) => {
+    const query = encodeURIComponent(`repo:${repo} in:body "${issueMarker(payload.reportId)}"`);
+    const response = await fetchImpl(`https://api.github.com/search/issues?q=${query}`, {
+      headers: {
+        authorization: `Bearer ${githubToken}`,
+        accept: "application/vnd.github+json",
+        "user-agent": "velo-feedback-inbox",
+      },
+    });
+    if (!response.ok) return false;
+    const body = await response.json().catch(() => ({}));
+    return Array.isArray(body.items) && body.items.length > 0;
+  };
+
+  const fileIssue = async (payload) => {
+    if (!repo || !githubToken) throw new Error("GitHub sink is not configured");
+    if (await findExisting(payload)) return { duplicate: true };
+    const response = await fetchImpl(`https://api.github.com/repos/${repo}/issues`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${githubToken}`,
+        accept: "application/vnd.github+json",
+        "content-type": "application/json",
+        "user-agent": "velo-feedback-inbox",
+      },
+      body: JSON.stringify({
+        title: `[${payload.kind}] ${payload.subject}`.slice(0, 200),
+        body: issueBody(payload),
+        labels: [`feedback:${payload.kind}`, `source:${payload.source}`],
+      }),
+    });
+    if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
+    return { duplicate: false };
+  };
+
+  const readBody = async (request) => {
+    const declared = Number.parseInt(request.headers["content-length"] ?? "", 10);
+    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of request) {
+      size += Buffer.byteLength(chunk);
+      if (size > MAX_BODY_BYTES) return null;
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  };
+
+  const handler = async (request, response) => {
+    if (request.method === "GET" && request.url === "/healthz") {
+      return json(response, disabled() ? 503 : 200, { ok: !disabled() });
+    }
+    if (request.method !== "POST" || request.url !== "/v1/reports")
+      return json(response, 404, { error: "not_found" });
+    if (disabled()) return json(response, 503, { error: "disabled" });
+    if (!authorizationValid(request)) return json(response, 401, { error: "unauthorized" });
+    const ip = request.socket.remoteAddress ?? "unknown";
+    if (limited(ip, Date.now())) return json(response, 429, { error: "rate_limited" });
+    const text = await readBody(request);
+    if (text === null) return json(response, 413, { error: "body_too_large" });
+    let payload;
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      return json(response, 400, { error: "invalid_json" });
+    }
+    if (!validatePayload(payload)) return json(response, 400, { error: "invalid_payload" });
+    const existing = seen.get(payload.reportId);
+    if (existing !== undefined) return json(response, 200, existing);
+    const pending = inFlight.get(payload.reportId);
+    if (pending !== undefined) {
+      try {
+        return json(response, 200, await pending);
+      } catch {
+        return json(response, 502, { error: "sink_unavailable" });
+      }
+    }
+    const operation = (async () => {
+      const result = await fileIssue(payload);
+      return result.duplicate
+        ? { accepted: true, duplicate: true }
+        : { accepted: true, duplicate: false };
+    })();
+    inFlight.set(payload.reportId, operation);
+    try {
+      const responseBody = await operation;
+      remember(payload.reportId, responseBody);
+      return json(response, 202, responseBody);
+    } catch {
+      return json(response, 502, { error: "sink_unavailable" });
+    } finally {
+      inFlight.delete(payload.reportId);
+    }
+  };
+  return { handler, server: () => NodeHttp.createServer(handler) };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const port = Number.parseInt(process.env.PORT ?? "8080", 10);
+  createFeedbackInbox()
+    .server()
+    .listen(port, "0.0.0.0", () => {});
+}

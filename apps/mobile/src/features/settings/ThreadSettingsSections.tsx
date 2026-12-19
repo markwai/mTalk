@@ -416,13 +416,15 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
     mode: "on-request",
     label: msg("When I ask"),
     description: msg(
-      "When you ask, you see a short report for your approval. Reports stay on the host machine.",
+      "When you ask, Velo shows you a scrubbed report for your approval. If delivery is configured, nothing leaves this machine until you choose Send to the Velo maintainer. Otherwise reports stay local. Conversation text is off unless you enable it.",
     ),
   },
   {
     mode: "auto",
     label: msg("Automatic"),
-    description: msg("Agents also record Velo problems they hit on their own."),
+    description: msg(
+      "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+    ),
   },
 ];
 
@@ -481,9 +483,9 @@ function AgentFeedbackSection() {
       })}
       <Text className="px-2 text-sm text-foreground-muted">
         <T>
-          Reports stay on the host machine. A report you ask for is shown to you first in a card,
-          with an outline of recent turns. Turn on Include the conversation there to add the
-          messages of the turns the report is about.
+          A report you ask for is shown to you first in a card. Choose Send to the Velo maintainer
+          to deliver it. Turn on Include the conversation there to add the messages of the turns the
+          report is about.
         </T>
       </Text>
     </View>

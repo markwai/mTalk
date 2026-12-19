@@ -12,7 +12,7 @@ export const FEEDBACK_TRACE_TURNS = 5;
 
 const reportFields = {
   kind: AgentFeedbackKind,
-  subject: Schema.String.annotate({ description: "T3 tool name, `t3` command, or `general`." }),
+  subject: Schema.String.annotate({ description: "Velo tool name, `velo` command, or `general`." }),
   expected: FeedbackText,
   actual: FeedbackText,
   workaround: FeedbackText.annotate({ description: "What you did instead, or empty." }),
@@ -50,8 +50,8 @@ export const FeedbackReport = Schema.Struct({
 
 export const automaticFeedbackNote = (sent: boolean) =>
   sent
-    ? "Queued metadata for delivery, including kind and subject. The report text (expected, actual, workaround), threadId, id and createdAt stayed local. No conversation was sent."
-    : "Saved locally. Nothing was sent.";
+    ? "Sent a scrubbed report to the Velo maintainer's beta inbox. Report text and conversation stayed local."
+    : "Saved locally. Nothing was sent because the beta inbox was unavailable.";
 
 /** The local report and delivery status for automatic feedback. */
 export const FeedbackSubmitResult = Schema.Struct({
@@ -62,7 +62,7 @@ export const FeedbackSubmitResult = Schema.Struct({
 });
 
 export const FEEDBACK_AWAITING_APPROVAL_NOTE =
-  "The user sees this report in a card and chooses there whether to send it and whether to include the conversation. Nothing is sent until they do, and you will not learn their choice. Do not wait for it or send it another way. Call again only if the user asks to change it; that shows a new card.";
+  "The user sees this report in a card and chooses there whether to send it to the Velo maintainer when delivery is configured, and whether to include the conversation of the turns you set. Nothing is sent until they do, and you will not learn their choice. Do not wait for it or send it another way. Call this when asked without asking first, and never paste the conversation into it.";
 
 /** What `t3_feedback` answers for a requested report: shown to the user, not yet sent. */
 export const FeedbackAwaitingApproval = Schema.Struct({
@@ -116,7 +116,7 @@ export class FeedbackNotRequestedError extends Schema.TaggedError<FeedbackNotReq
 ) {
   override get message() {
     return this.source === "cli"
-      ? "Agent feedback is set to When I ask: ask your agent in a thread to send it, so you can approve what is sent."
+      ? "Agent feedback is set to When I ask: ask your agent in a thread to send it, then choose Send to the Velo maintainer on the card."
       : "Agent feedback is set to When I ask: send a report only when the user asks for one.";
   }
 }

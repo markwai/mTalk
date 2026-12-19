@@ -15,6 +15,8 @@ export interface T3CodePublicConfig {
   readonly relayClientOtlpTracesUrl: string | undefined;
   readonly relayClientOtlpTracesDataset: string | undefined;
   readonly relayClientOtlpTracesToken: string | undefined;
+  readonly feedbackInboxUrl: string | undefined;
+  readonly feedbackInboxToken: string | undefined;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -30,7 +32,11 @@ export function loadRepoEnv({
 } = {}): Record<string, string | undefined> {
   const rootEnv = readEnvFile(NodePath.join(repoRoot, ".env"));
   const localEnv = readEnvFile(NodePath.join(repoRoot, ".env.local"));
-  const config = resolvePublicConfig(baseEnv, localEnv, rootEnv);
+  // Velo builds historically used both names while the repository was being renamed. Keep both
+  // in the same precedence chain as the other public build configuration.
+  const legacyMtalkEnv = readEnvFile(NodePath.join(repoRoot, ".env.mtalk.local"));
+  const veloEnv = readEnvFile(NodePath.join(repoRoot, ".env.velo.local"));
+  const config = resolvePublicConfig(baseEnv, veloEnv, legacyMtalkEnv, localEnv, rootEnv);
 
   return {
     ...rootEnv,
@@ -98,6 +104,8 @@ export function loadRepoEnv({
           VITE_RELAY_OTLP_TRACES_TOKEN: config.relayClientOtlpTracesToken,
         }
       : {}),
+    ...(config.feedbackInboxUrl ? { VELO_FEEDBACK_INBOX_URL: config.feedbackInboxUrl } : {}),
+    ...(config.feedbackInboxToken ? { VELO_FEEDBACK_INBOX_TOKEN: config.feedbackInboxToken } : {}),
   };
 }
 
@@ -151,6 +159,8 @@ function resolvePublicConfig(...sources: readonly Environment[]): T3CodePublicCo
       "T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN",
       "VITE_RELAY_OTLP_TRACES_TOKEN",
     ),
+    feedbackInboxUrl: firstNonEmpty(sources, "VELO_FEEDBACK_INBOX_URL"),
+    feedbackInboxToken: firstNonEmpty(sources, "VELO_FEEDBACK_INBOX_TOKEN"),
   };
 }
 

@@ -2110,6 +2110,8 @@
   "8a8ff278f0e01f14": "刷新云环境",
   "30744965b7824336": "关闭",
   "67b629d0f2dcabdb": "当我要求时",
+  "0071c13173e73b5b": "你提出请求后，Velo 会显示一份经过清理的报告供你批准。如果已配置传送，在你选择发送给 Velo 维护者之前，不会有任何内容离开此设备。否则报告会保留在此设备上。除非启用，否则不会包含对话文本。",
+  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
   "7649181bd2173f19": "自动",
   "9d05421baf6e6d4b": "Local",
   "efc2eb36edee473b": "Inherit",
@@ -2976,8 +2978,9 @@
   "22aa380db6f12f31": "安全保存",
   "3dc0cbed875782b8": "值",
   "11635de46626cc0f": "拒绝",
-  "40a7e6fe2f6fce24": "给 T3 团队的反馈",
   "840a2c62208b6191": "包含对话",
+  "0bd7ec0ed8dbebd1": "发送给 Velo 维护者",
+  "931fd6b251190295": "不发送",
   "acb2dde56f6e0bf1": "隐藏",
   "ed0e83be5c4c238b": "显示",
   "76039f6be23b0a56": "引用",
@@ -3961,9 +3964,8 @@
     "。"
   ],
   "a279312cbf1d834e": "正在原始对话中等待",
-  "ba8d5d38bac36bdf": "已发送",
+  "e99ebe9f86730b12": "已发送给 Velo 维护者",
   "d9fb5f81e4193e31": "未发送",
-  "f41c35d5ff8f3efe": "已关闭，未发送",
   "d71f604a01deec35": "错误",
   "000365af57580164": "难以理解",
   "a76918a50ac00025": "缺少功能",
@@ -5018,6 +5020,26 @@
       "plural",
       {
         "other": ["尝试发送 ", ["count"], " 条消息"]
+      }
+    ]
+  ],
+  "2285ed743007c5c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["已写入 ", ["count"], " 份 Velo 反馈报告"],
+        "other": ["已写入 ", ["count"], " 份 Velo 反馈报告"]
+      }
+    ]
+  ],
+  "c9835325b77a6f5f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["尝试写入 ", ["count"], " 份 Velo 反馈报告"],
+        "other": ["尝试写入 ", ["count"], " 份 Velo 反馈报告"]
       }
     ]
   ],
@@ -8868,6 +8890,20 @@
       }
     ]
   ],
+  "ac126844b37ce540": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "已写入 Velo 反馈",
+        "declined": "已拒绝写入 Velo 反馈",
+        "failed": "写入 Velo 反馈失败",
+        "inProgress": "正在写入 Velo 反馈",
+        "other": "正在写入 Velo 反馈",
+        "stopped": "已停止写入 Velo 反馈"
+      }
+    ]
+  ],
   "e9425ec49c42b470": "已思考",
   "547f96861c267f10": "已读取文件",
   "7e2c9d593ebbeb07": [["path"], " 及另外 ", ["count"], " 个"],
@@ -8885,6 +8921,7 @@
   "dd4c9171aa1932db": "上下文已移交",
   "93518930036bf744": "会话已分叉",
   "680804065f42e3a9": "会话已创建",
+  "353c17e89c9fa21b": "发送给 Velo 维护者的反馈",
   "804788512db53b4b": ["关联 ", ["target"]],
   "3731506899160dae": "工具调用",
   "91fd96002f12aebc": "计划已更新",
@@ -10798,6 +10835,7 @@
   "2c1b72057929c0eb": ["移除", ["item"]],
   "c8c52fccfab3ed12": "不活跃天数",
   "bd1801b4c1402c9f": "自动搞定默认值不一致",
+  "1e802718c104a75f": "你请求的报告会先显示在卡片中。选择发送给 Velo 维护者即可传送。启用包含对话后，会加入相关轮次的消息。",
   "dd96626316161779": ["下载 ", ["model"], "？"],
   "99efdf5c165f63db": [["environment"], " 将下载 ", ["size"], " 并将其用作转写模型。"],
   "75aebd806f505fd2": "无法下载模型",
@@ -12667,38 +12705,6 @@
   "025dcc42eb22e58a": "在你的最后一条消息处打开线程",
   "3b2d9ef9d4799c03": "打开线程",
   "a4b4399b75cd2179": "将你最后发送的消息显示在顶部、回复显示在其下方，而不是跳到末尾。",
-  "d181b3bad4079daa": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["已撰写 ", ["count"], " 份 T3 反馈"]
-      }
-    ]
-  ],
-  "e7c9da1231bedb7a": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"]
-      }
-    ]
-  ],
-  "99d5c1ebf7b55fa5": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "已撰写 T3 反馈",
-        "declined": "已拒绝撰写 T3 反馈",
-        "failed": "撰写 T3 反馈失败",
-        "inProgress": "正在撰写 T3 反馈",
-        "other": "正在撰写 T3 反馈",
-        "stopped": "已停止撰写 T3 反馈"
-      }
-    ]
-  ],
   "7691b8f075264bbf": [
     [
       "count",
@@ -12929,7 +12935,6 @@
   "16168a57b56cd61b": "合并冲突",
   "73b1aa696f4ed731": ["恢复位于 ", ["path"], " 的已归档项目。"],
   "969c6dfdfacd5f51": "需要处理",
-  "b3b64259d6648e1d": "拒绝",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
   "fcd56eda29ef3caa": "Not available on this Mac",
   "e13f15eefd3f1e3c": "无法下载 Parakeet。请检查网络连接后重试。",
@@ -12982,7 +12987,6 @@
   "eb2762ced90b31fa": "已撤销",
   "b32489d36ab4fd8a": "由设置聊天或 velo CLI 所做的更改会在此显示 30 天，并可撤销。",
   "576fc5842c874e67": "复制就绪链接",
-  "dbac604f9339f484": "报告保留在主机上。你要求的报告会先以卡片形式展示给你，并附上最近几轮的概要。在卡片中打开“包含对话”即可加入报告所涉及轮次的消息正文。",
   "9c3a1614eb20c7b5": "内存压力较大时提前清理",
   "cc6ad6b467a0dcc3": [["count"], " 个运行中"],
   "43d7f8064441a530": [
@@ -13116,7 +13120,7 @@
     "”。请将其移除后再发送。"
   ],
   "c85c68e8c84c1572": "查看这份反馈报告？",
-  "dbdc54b1f2cfae62": "反馈报告保留在主机上。Velo 不会发送这些报告。",
+  "ac09ac9cd33254d3": "配置传送后，这份经过清理的报告会发送到 Velo 维护者的私有测试版收件箱。否则会保留在此设备上。除非启用包含对话，否则不会包含对话文本。",
   "419309f8a00fca56": ["同步于 ", ["synced"]],
   "6e1e547426706487": "对话卡片",
   "d5841ca951e154b3": ["截至 ", ["time"], " · ", ["mac"], " 已暂停检查（已锁定、使用电池或空闲）"],
@@ -13672,8 +13676,6 @@
   "e107903826a07521": "从未同步",
   "4e7bd9c54634315a": "已完成。如果列表尚未更新，请刷新。",
   "2692cb4cd2e746cf": "编辑 Mac",
-  "879a0292ebec226d": "当你要求时，会看到一份简短报告，供你批准。报告保留在主机上。",
-  "218b3310204e0d73": "智能体还会主动记录自己遇到的 Velo 问题。",
   "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
   "3536211e16662d06": "需要更新的设备",
   "e36e6f5a7af9948d": ["正在重新连接 ", ["machine"]],

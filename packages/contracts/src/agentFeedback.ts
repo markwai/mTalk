@@ -64,6 +64,8 @@ const AGENT_FEEDBACK_REQUEST_FAILURE_MESSAGES = {
   not_found: "This feedback report no longer exists.",
   already_answered: "This feedback report was already answered.",
   feedback_off: "Agent feedback is off, so this report was not sent.",
+  delivery_failed:
+    "Could not reach the Velo maintainer's beta inbox. The report is saved here. Try again or choose Don't send.",
   record_failed: "Could not record your answer.",
 } as const;
 
