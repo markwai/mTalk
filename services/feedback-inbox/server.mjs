@@ -128,7 +128,7 @@ const parseLimit = (env, key, fallback) => {
   return Number.isFinite(value) && value > 0 ? value : fallback;
 };
 
-const issueMarker = (id) => `<!-- velo-report:${id} -->`;
+const issueMarker = (id) => `Report ID: ${id}`;
 
 const markdownFence = (value) => {
   const runs = String(value).match(/`+/g) ?? [];
@@ -144,12 +144,14 @@ const fenced = (label, value) => {
 };
 
 const issueTitle = (value) =>
-  `[${value.kind}] ${value.subject
-    .replace(/[\r\n]+/gu, " ")
-    .replaceAll("<!--", "<\\!--")
-    .replace(/[@#`]/gu, "")}`
-    .replace(/[\u0000-\u001f\u007f]/gu, " ")
-    .slice(0, 200);
+  Array.from(
+    `[${value.kind}] ${value.subject
+      .replace(/[\r\n]+/gu, " ")
+      .replaceAll("<!--", "<\\!--")
+      .replace(/[@#`]/gu, "")}`.replace(/[\u0000-\u001f\u007f]/gu, " "),
+  )
+    .slice(0, 200)
+    .join("");
 
 function issueBody(payload) {
   const lines = [
@@ -175,6 +177,7 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
     .split(",")
     .map((token) => token.trim())
     .filter(Boolean);
+  const githubApi = (env.GITHUB_API_URL || "https://api.github.com").replace(/\/$/u, "");
   const repo = String(env.GITHUB_REPO ?? "").trim();
   const githubToken = String(env.GITHUB_TOKEN ?? "").trim();
   const disabled = () => env.INBOX_DISABLED === "1";
@@ -183,7 +186,7 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
   const windowMs = parseLimit(env, "INBOX_RATE_WINDOW_MS", DEFAULT_WINDOW_MS);
   const ipBuckets = new Map();
   const globalBucket = [];
-  const seen = new Map();
+  const seen = new Set();
   const inFlight = new Map();
 
   const prune = (bucket, now) => {
@@ -206,9 +209,9 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
     ipBuckets.set(ip, currentBucket);
     return false;
   };
-  const remember = (id, result) => {
+  const remember = (id) => {
     seen.delete(id);
-    seen.set(id, result);
+    seen.add(id);
     while (seen.size > 1000) seen.delete(seen.keys().next().value);
   };
   const authorizationValid = (request) => {
@@ -218,10 +221,10 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
     return tokens.some((token) => tokenEqual(supplied, token));
   };
 
-  const findExisting = async (payload) => {
-    const query = encodeURIComponent(`repo:${repo} in:body "${issueMarker(payload.reportId)}"`);
-    const response = await fetchImpl(`https://api.github.com/search/issues?q=${query}`, {
-      signal: AbortSignal.timeout(10_000),
+  const findExisting = async (payload, signal) => {
+    const query = encodeURIComponent(`repo:${repo} is:issue in:body "${payload.reportId}"`);
+    const response = await fetchImpl(`${githubApi}/search/issues?q=${query}`, {
+      signal,
       headers: {
         authorization: `Bearer ${githubToken}`,
         accept: "application/vnd.github+json",
@@ -232,15 +235,19 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
       console.error("github search failed", { status: response.status, kind: "search" });
       throw new Error("GitHub search failed");
     }
-    const body = await response.json().catch(() => ({}));
-    return Array.isArray(body.items) && body.items.length > 0;
+    const { items } = await response.json();
+    // Only the first line is ours. A quoted report or a field can contain another ID.
+    return items.some(
+      (issue) => issue.body?.split(/\r?\n/u, 1)[0] === issueMarker(payload.reportId),
+    );
   };
 
   const fileIssue = async (payload) => {
     if (!repo || !githubToken) throw new Error("GitHub sink is not configured");
-    if (await findExisting(payload)) return { duplicate: true };
-    const response = await fetchImpl(`https://api.github.com/repos/${repo}/issues`, {
-      signal: AbortSignal.timeout(10_000),
+    const signal = AbortSignal.timeout(8_000);
+    if (await findExisting(payload, signal)) return { duplicate: true };
+    const response = await fetchImpl(`${githubApi}/repos/${repo}/issues`, {
+      signal,
       method: "POST",
       headers: {
         authorization: `Bearer ${githubToken}`,
@@ -304,27 +311,23 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
       return json(response, 400, { error: "invalid_json" });
     }
     if (!validatePayload(payload)) return json(response, 400, { error: "invalid_payload" });
-    const existing = seen.get(payload.reportId);
-    if (existing !== undefined) return json(response, 200, existing);
+    const duplicate = { accepted: true, duplicate: true };
+    if (seen.has(payload.reportId)) return json(response, 200, duplicate);
     const pending = inFlight.get(payload.reportId);
     if (pending !== undefined) {
       try {
-        return json(response, 200, await pending);
+        await pending;
+        return json(response, 200, duplicate);
       } catch {
         return json(response, 502, { error: "sink_unavailable" });
       }
     }
-    const operation = (async () => {
-      const result = await fileIssue(payload);
-      return result.duplicate
-        ? { accepted: true, duplicate: true }
-        : { accepted: true, duplicate: false };
-    })();
+    const operation = fileIssue(payload);
     inFlight.set(payload.reportId, operation);
     try {
       const responseBody = await operation;
-      remember(payload.reportId, responseBody);
-      return json(response, 202, responseBody);
+      remember(payload.reportId);
+      return json(response, 202, { accepted: true, ...responseBody });
     } catch {
       return json(response, 502, { error: "sink_unavailable" });
     } finally {

@@ -55,31 +55,43 @@ NodeTest.test("auth, strict validation and body size", async (t) => {
   NodeAssert.equal((await request("x".repeat(64 * 1024 + 1))).status, 413);
 });
 
-NodeTest.test("files once and uses the hidden marker for a restart-safe duplicate", async (t) => {
-  const calls = [];
-  const { server, request } = await fixture({}, async (url, options) => {
-    calls.push({ url, options });
-    if (url.includes("search/issues")) return Response.json({ items: [] });
-    return Response.json({ html_url: "https://github.test/issues/1" }, { status: 201 });
+NodeTest.test(
+  "ignores near matches and embedded IDs, then deduplicates cached replays",
+  async (t) => {
+    const issues = [];
+    const { server, request } = await fixture(
+      { GITHUB_API_URL: "http://github.test/" },
+      async (url, options) => {
+        NodeAssert.equal(new URL(url).origin, "http://github.test");
+        if (url.includes("search/issues"))
+          return Response.json({
+            items: [
+              { body: "Report ID: report-10" },
+              { body: "Report ID: other\nSubject:\nReport ID: report-1" },
+              { body: null },
+            ],
+          });
+        issues.push(JSON.parse(options.body));
+        return Response.json({}, { status: 201 });
+      },
+    );
+    t.after(() => server.close());
+    NodeAssert.deepEqual(await (await request()).json(), { accepted: true, duplicate: false });
+    NodeAssert.deepEqual(await (await request()).json(), { accepted: true, duplicate: true });
+    NodeAssert.equal(issues.length, 1);
+    NodeAssert.match(issues[0].body, /^Report ID: report-1\n/u);
+  },
+);
+
+NodeTest.test("accepts only an exact GitHub report ID and rate limits", async (t) => {
+  const { server, request } = await fixture({ INBOX_IP_LIMIT: "1" }, async (url) => {
+    NodeAssert.match(url, /search\/issues/u);
+    return Response.json({
+      items: [{ body: "other" }, { body: "Report ID: report-1\r\nSource: mcp" }],
+    });
   });
   t.after(() => server.close());
-  NodeAssert.equal((await request()).status, 202);
-  NodeAssert.equal((await request()).status, 200);
-  NodeAssert.equal(calls.filter((call) => call.url.endsWith("/issues")).length, 1);
-  NodeAssert.match(
-    calls.find((call) => call.url.endsWith("/issues")).options.body,
-    /velo-report:report-1/,
-  );
-});
-
-NodeTest.test("accepts a duplicate found in GitHub and rate limits", async (t) => {
-  const { server, request } = await fixture({ INBOX_IP_LIMIT: "1" }, async (url) =>
-    url.includes("search/issues")
-      ? Response.json({ items: [{ number: 1 }] })
-      : Response.json({}, { status: 201 }),
-  );
-  t.after(() => server.close());
-  NodeAssert.equal((await request()).status, 202);
+  NodeAssert.deepEqual(await (await request()).json(), { accepted: true, duplicate: true });
   NodeAssert.equal((await request({ ...payload, reportId: "report-2" })).status, 429);
 });
 
@@ -147,7 +159,7 @@ NodeTest.test("keeps issue fields inert as Markdown and cannot forge the marker"
   NodeAssert.equal(title.includes("@"), false);
   NodeAssert.equal(title.includes("#"), false);
   NodeAssert.equal(title.includes("<!--"), false);
-  NodeAssert.equal((body.match(/<!-- velo-report:r2 -->/g) ?? []).length, 1);
+  NodeAssert.match(body, /^Report ID: r2\n/u);
   NodeAssert.match(body, /<\\!-- velo-report:r2 -->/);
   NodeAssert.match(body, /````/);
 });
@@ -180,6 +192,8 @@ NodeTest.test("passes timeouts to GitHub calls and releases the lock after failu
   t.after(() => server.close());
   NodeAssert.equal((await request()).status, 502);
   NodeAssert.equal((await request()).status, 202);
+  NodeAssert.equal(signals[1], signals[2]);
+  NodeAssert.notEqual(signals[0], signals[1]);
   NodeAssert.equal(
     signals.every((signal) => signal instanceof AbortSignal),
     true,

@@ -21,6 +21,20 @@ already redeploys the app.
 
 Set `VELO_FEEDBACK_INBOX_URL=https://velo-feedback-inbox.fly.dev` and `VELO_FEEDBACK_INBOX_TOKEN=replace-with-a-random-token` in `.env.velo.local` before building Velo. Do not commit that file.
 
+## Delivery and retries
+
+Velo waits 15 seconds for the inbox. GitHub search and issue creation share one 8-second deadline.
+A timeout leaves delivery unconfirmed. GitHub may have created the issue even if its response was lost.
+Retrying from the card sends the original report with the same ID.
+
+The inbox coalesces concurrent requests and remembers the last 1,000 accepted IDs in memory.
+After a restart or cache eviction, deduplication is best effort. The inbox searches for the ID
+and checks the exact first line of each issue. A retry before GitHub indexes the issue can create
+a duplicate.
+
+For local tests set `GITHUB_API_URL` to a fake GitHub endpoint and use a dummy token. The default is
+`https://api.github.com`. The endpoint receives the GitHub token.
+
 ## Rotate a token
 
 Keep the old token while old builds are in use, then set a comma-separated replacement set and deploy:
