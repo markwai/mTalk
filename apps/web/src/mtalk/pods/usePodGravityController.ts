@@ -300,9 +300,9 @@ export function usePodGravityController(input: {
           [memberKey]: visitedAt,
         },
       }));
-      if (selectedThreadKey === memberKey) {
-        clearSelection();
-      }
+      setSelectedState((prev) =>
+        prev.groupId === groupId && prev.key === memberKey ? { groupId, key: null } : prev,
+      );
       setReceiptState({
         groupId,
         receipt: { label: gt`Marked read: ${{ title: member.title }}`, targetRef: ref },

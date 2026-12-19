@@ -1917,6 +1917,7 @@ export function useComposerSend(input: ComposerSendInput) {
       transcribeVoiceClips,
     });
     if (multipleModelSelections !== null) {
+      onBeforeNativeSend?.();
       await sendToMultipleModels({
         threadId: threadIdForSend,
         project: activeProject,

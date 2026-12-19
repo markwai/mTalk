@@ -489,14 +489,24 @@ function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }
 
   const markMemberRead = (member: (typeof members)[number]) => {
     const visitedAt = new Date().toISOString();
+    const memberKey = podMemberKey(member);
     void runAtomCommand(
       appAtomRegistry,
       threadEnvironment.visit,
       { environmentId: member.environmentId, input: { threadId: member.id, visitedAt } },
       { reportFailure: false },
-    );
-    if (selectedThreadKey === podMemberKey(member)) setSelectedThreadKey(null);
-    setReceipt(gt`Marked read: ${{ title: member.title }}`);
+    ).then((result) => {
+      if (result._tag !== "Success") {
+        Dialog.alert(
+          gt`Could not mark thread read`,
+          errorDisplayMessage(squashAtomCommandFailure(result), m) ??
+            gt`Check your connection and try again.`,
+        );
+        return;
+      }
+      setSelectedThreadKey((prev) => (prev === memberKey ? null : prev));
+      setReceipt(gt`Marked read: ${{ title: member.title }}`);
+    });
   };
 
   const handleSend = async (): Promise<MessageId | null> => {

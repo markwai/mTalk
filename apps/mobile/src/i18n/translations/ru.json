@@ -15305,6 +15305,7 @@
     ["label"],
     " yet. Configure a provider in Settings first."
   ],
+  "188b7096ddb4ef91": "Could not mark thread read",
   "59cf09b9b14904b3": ["Marked read: ", ["title"]],
   "d49f4b0a85aa3b74": "Cannot send",
   "2ea25446220d7be4": "You do not have operate access on that machine.",
