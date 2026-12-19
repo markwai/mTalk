@@ -236,6 +236,9 @@ export class ReportQuota {
       this.state.storage.sql.exec(
         "CREATE INDEX IF NOT EXISTS quota_occurred_at ON quota (occurred_at)",
       );
+      this.state.storage.sql.exec(
+        "CREATE INDEX IF NOT EXISTS quota_scope_key_time ON quota (scope, quota_key, occurred_at)",
+      );
     } catch (error) {
       this.initializationError = error;
     }
@@ -261,26 +264,39 @@ export class ReportQuota {
       )
         return json(502, { error: "quota_unavailable" });
 
-      this.state.storage.sql.exec("DELETE FROM quota WHERE occurred_at <= ?", now - windowMs);
-      const globalCount = this.state.storage.sql
-        .exec("SELECT COUNT(*) AS count FROM quota WHERE scope = 'global'")
-        .toArray()[0]?.count;
-      const ipCount = this.state.storage.sql
-        .exec("SELECT COUNT(*) AS count FROM quota WHERE scope = 'ip' AND quota_key = ?", body.ip)
-        .toArray()[0]?.count;
-      if (globalCount >= globalLimit || ipCount >= ipLimit)
-        return json(429, { error: "rate_limited" });
+      const result = this.state.storage.transactionSync(() => {
+        this.state.storage.sql.exec("DELETE FROM quota WHERE occurred_at <= ?", now - windowMs);
+        const globalCount = Number(
+          this.state.storage.sql
+            .exec(
+              "SELECT COUNT(*) AS count FROM quota WHERE scope = 'global' AND quota_key = 'all' AND occurred_at > ?",
+              now - windowMs,
+            )
+            .toArray()[0]?.count,
+        );
+        const ipCount = Number(
+          this.state.storage.sql
+            .exec(
+              "SELECT COUNT(*) AS count FROM quota WHERE scope = 'ip' AND quota_key = ? AND occurred_at > ?",
+              body.ip,
+              now - windowMs,
+            )
+            .toArray()[0]?.count,
+        );
+        if (globalCount >= globalLimit || ipCount >= ipLimit) return { allowed: false };
 
-      this.state.storage.sql.exec(
-        "INSERT INTO quota (scope, quota_key, occurred_at) VALUES ('global', 'all', ?)",
-        now,
-      );
-      this.state.storage.sql.exec(
-        "INSERT INTO quota (scope, quota_key, occurred_at) VALUES ('ip', ?, ?)",
-        body.ip,
-        now,
-      );
-      return json(200, { allowed: true });
+        this.state.storage.sql.exec(
+          "INSERT INTO quota (scope, quota_key, occurred_at) VALUES ('global', 'all', ?)",
+          now,
+        );
+        this.state.storage.sql.exec(
+          "INSERT INTO quota (scope, quota_key, occurred_at) VALUES ('ip', ?, ?)",
+          body.ip,
+          now,
+        );
+        return { allowed: true };
+      });
+      return json(result.allowed ? 200 : 429, { allowed: result.allowed });
     } catch (error) {
       console.error("quota operation failed", { error: String(error) });
       return json(502, { error: "quota_unavailable" });
@@ -343,7 +359,7 @@ export class ReportDedupe {
           result.issueUrl ?? null,
         );
       } catch (error) {
-        throw new Error(`dedupe store failed: ${String(error)}`, { cause: error });
+        console.error("dedupe store failed", { error: String(error) });
       }
       return result;
     });
@@ -397,7 +413,10 @@ const parseLimit = (env, key, fallback) => {
 };
 
 const quotaAllowed = async (binding, { ip, ipLimit, globalLimit, windowMs }) => {
-  if (binding === undefined) return false;
+  if (binding === undefined) {
+    console.error("quota check failed", { status: 503 });
+    return false;
+  }
   try {
     const id = binding.idFromName("quota");
     const stub = binding.get(id);
@@ -406,10 +425,18 @@ const quotaAllowed = async (binding, { ip, ipLimit, globalLimit, windowMs }) => 
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ip, ipLimit, globalLimit, windowMs, now: Date.now() }),
     });
-    if (!response.ok) return false;
+    if (!response.ok) {
+      console.error("quota check failed", { status: response.status });
+      return false;
+    }
     const result = await response.json();
-    return result?.allowed === true;
+    if (result?.allowed !== true) {
+      console.error("quota check failed", { status: 502 });
+      return false;
+    }
+    return true;
   } catch {
+    console.error("quota check failed", { status: 502 });
     return false;
   }
 };

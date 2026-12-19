@@ -30,14 +30,16 @@ implementation to adopt.
 ## Decision
 
 Use one Request-to-Response Worker core. `RATE_LIMIT.idFromName("quota")` stores timestamp rows
-for the global and per-IP counters, prunes entries outside the configured one-hour window, and
-checks both limits before the body is read or dedupe starts. The `INBOX_IP_LIMIT`,
+for the global and per-IP counters, prunes entries outside the configured window, and checks both
+limits in one SQLite transaction before the body is read or dedupe starts. A covering index on
+`(scope, quota_key, occurred_at)` keeps both count queries indexed. The `INBOX_IP_LIMIT`,
 `INBOX_GLOBAL_LIMIT`, and `INBOX_RATE_WINDOW_MS` overrides remain supported.
 
 `REPORT_DEDUPE.idFromName(reportId)` stores the created issue URL in SQLite. It checks that row
 synchronously, coalesces concurrent filing attempts with an in-flight promise, and returns the same
-502 to waiters when the first attempt fails. GitHub search remains the recovery path when an issue
-was created before the Durable Object stored its result.
+502 to waiters when the first attempt fails. If GitHub has accepted or found the issue but the
+Durable Object write fails, the successful filing result is still returned. GitHub search remains
+the recovery path when an issue was created before the Durable Object stored its result.
 
 Cloudflare documents SQLite-backed Durable Objects on the free plan at
 <https://developers.cloudflare.com/durable-objects/platform/limits/>.

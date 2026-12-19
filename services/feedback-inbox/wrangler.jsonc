@@ -1,7 +1,7 @@
 {
   "name": "velo-feedback-inbox",
   "main": "server.mjs",
-  "compatibility_date": "2026-12-19",
+  "compatibility_date": "2026-12-16",
   "workers_dev": true,
   "send_metrics": false,
   "vars": {

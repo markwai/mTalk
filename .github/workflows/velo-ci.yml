@@ -18,4 +18,4 @@ jobs:
         run: node scripts/velo/invariants.ts
       - name: Test feedback inbox Worker
         working-directory: services/feedback-inbox
-        run: node --test server.test.mjs
+        run: node --test --test-timeout=30000 server.test.mjs

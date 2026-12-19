@@ -20,13 +20,23 @@ npx wrangler@4.176.0 login
 (
   set -e
   set +x
-  trap 'stty echo' EXIT INT TERM
-  printf 'GitHub token: '; stty -echo; IFS= read -r github_token; stty echo; printf '\n'
-  printf 'Inbox token: '; stty -echo; IFS= read -r inbox_token; stty echo; printf '\n'
+  trap 'stty echo' EXIT
+  trap 'exit 130' INT TERM
+  stty -echo
+  printf 'GitHub token: '
+  IFS= read -r github_token
+  stty echo
+  printf '\n'
+  stty -echo
+  printf 'Inbox token: '
+  IFS= read -r inbox_token
+  stty echo
+  printf '\n'
   [ -n "$github_token" ] && [ -n "$inbox_token" ] || exit 1
-  printf '%s\n' "$github_token" | npx wrangler@4.176.0 secret put GITHUB_TOKEN
-  printf '%s\n' "$inbox_token" | npx wrangler@4.176.0 secret put INBOX_TOKENS
-) && npx wrangler@4.176.0 deploy
+  printf '%s\n' "$github_token" | npx wrangler@4.176.0 secret put GITHUB_TOKEN &&
+    printf '%s\n' "$inbox_token" | npx wrangler@4.176.0 secret put INBOX_TOKENS &&
+    npx wrangler@4.176.0 deploy
+)
 ```
 
 Wrangler prints the Worker URL after deployment. It has this shape, with your account's Workers
@@ -47,11 +57,13 @@ A timeout leaves delivery unconfirmed. GitHub may have created the issue even if
 lost. Retrying from the card sends the original report with the same ID.
 
 A SQLite-backed Durable Object is keyed by report ID. It checks the stored issue URL, coalesces
-concurrent attempts with an in-flight promise, and stores the issue URL after a successful create.
-A failed attempt returns the same unavailable result to its waiters, and a later retry can try again.
-The inbox still searches GitHub and checks the exact first line because a Worker could lose the
-response after GitHub created an issue but before the Durable Object stored the result. GitHub search
-indexing is eventually consistent, so a retry during that short gap can still create a duplicate.
+concurrent attempts with an in-flight promise, and stores the issue URL after a successful filing.
+If GitHub has created or found the issue but the Durable Object write fails, the filing still counts
+as delivered and its result is shared with waiters. A failed GitHub attempt returns the same
+unavailable result to its waiters, and a later retry can try again. The inbox still searches GitHub
+and checks the exact first line because a Worker could lose the response after GitHub created an
+issue but before the Durable Object stored the result. GitHub search indexing is eventually
+consistent, so a retry during that short gap can still create a duplicate.
 
 A SQLite-backed quota Durable Object keeps a one-hour sliding window across Worker isolates. The
 default limits are 30 requests per IP and 200 requests overall per hour. Set `INBOX_IP_LIMIT`,
@@ -70,12 +82,22 @@ to Wrangler's stdin.
 (
   set -e
   set +x
-  trap 'stty echo' EXIT INT TERM
-  printf 'Old inbox token: '; stty -echo; IFS= read -r old_token; stty echo; printf '\n'
-  printf 'New inbox token: '; stty -echo; IFS= read -r new_token; stty echo; printf '\n'
+  trap 'stty echo' EXIT
+  trap 'exit 130' INT TERM
+  stty -echo
+  printf 'Old inbox token: '
+  IFS= read -r old_token
+  stty echo
+  printf '\n'
+  stty -echo
+  printf 'New inbox token: '
+  IFS= read -r new_token
+  stty echo
+  printf '\n'
   [ -n "$old_token" ] && [ -n "$new_token" ] || exit 1
-  printf '%s,%s\n' "$old_token" "$new_token" | npx wrangler@4.176.0 secret put INBOX_TOKENS
-) && npx wrangler@4.176.0 deploy
+  printf '%s,%s\n' "$old_token" "$new_token" | npx wrangler@4.176.0 secret put INBOX_TOKENS &&
+    npx wrangler@4.176.0 deploy
+)
 ```
 
 After all old builds are retired, replace the value with only the new token and deploy again.
@@ -84,11 +106,17 @@ After all old builds are retired, replace the value with only the new token and 
 (
   set -e
   set +x
-  trap 'stty echo' EXIT INT TERM
-  printf 'Inbox token: '; stty -echo; IFS= read -r inbox_token; stty echo; printf '\n'
+  trap 'stty echo' EXIT
+  trap 'exit 130' INT TERM
+  stty -echo
+  printf 'Inbox token: '
+  IFS= read -r inbox_token
+  stty echo
+  printf '\n'
   [ -n "$inbox_token" ] || exit 1
-  printf '%s\n' "$inbox_token" | npx wrangler@4.176.0 secret put INBOX_TOKENS
-) && npx wrangler@4.176.0 deploy
+  printf '%s\n' "$inbox_token" | npx wrangler@4.176.0 secret put INBOX_TOKENS &&
+    npx wrangler@4.176.0 deploy
+)
 ```
 
 ## Kill switch
