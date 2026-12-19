@@ -27,8 +27,8 @@ return that result. Distinguish "already prepared locally" from "already on orig
 
 ## Plan only
 
-Read `mtalk/FORK-CHANGELOG.md`, including "Last synced", `mtalk/HUMAN-DECISIONS.md` and
-`mtalk/upstream-skips.txt` **at the fetched fork revision**. Check
+Read `velo/FORK-CHANGELOG.md`, including "Last synced", `velo/HUMAN-DECISIONS.md` and
+`velo/upstream-skips.txt` **at the fetched fork revision**. Check
 `git log --grep='^chore(sync)' "$fork"`. A newer session or another Mac may already have resolved
 the same questions.
 
@@ -57,7 +57,7 @@ sync in progress. Use the Node version in that revision's `package.json` for eac
 ```sh
 test "$(git rev-parse HEAD)" = "$fork" && test "$(git rev-parse upstream/main)" = "$upstream" &&
   fnm exec --using="$(node -p 'require("./package.json").engines.node')" \
-    node scripts/mtalk/sync-upstream.ts --dry-run --no-fetch --upstream-sha="$upstream"
+    node scripts/velo/sync-upstream.ts --dry-run --no-fetch --upstream-sha="$upstream"
 git -c merge.renameLimit=200000 merge-tree --write-tree --name-only "$fork" "$upstream"
 base=$(git merge-base "$fork" "$upstream")
 git -c diff.renameLimit=200000 diff -M --name-status "$base" "$upstream"
@@ -105,14 +105,14 @@ reset an existing branch. Never use `--in-place`.
 test -z "$(git status --porcelain)" &&
   test "$(git rev-parse HEAD)" = "$fork" &&
   test "$(git rev-parse origin/main)" = "$fork" &&
-  git grep -q '"upstream-sha"' HEAD -- scripts/mtalk/sync-upstream.ts &&
+  git grep -q '"upstream-sha"' HEAD -- scripts/velo/sync-upstream.ts &&
   fnm exec --using="$(node -p 'require("./package.json").engines.node')" \
-    node scripts/mtalk/sync-upstream.ts --no-fetch --upstream-sha="$upstream"
+    node scripts/velo/sync-upstream.ts --no-fetch --upstream-sha="$upstream"
 ```
 
 The runner creates `sync/upstream-<UTC date>-<short SHA>`. If it exists, inspect the existing
 work and report it to the parent. Never reset it. The runner strips excluded paths and writes
-ignored `mtalk/SYNC-REPORT.md`.
+ignored `velo/SYNC-REPORT.md`.
 Exit 2 means content conflicts remain, 3 means invariant failures. Diagnose any other failure.
 Check `HEAD` and `MERGE_HEAD` against the approved pair before resolving or committing.
 
@@ -121,15 +121,15 @@ Check `HEAD` and `MERGE_HEAD` against the approved pair before resolving or comm
    when Git merged it cleanly. Return unresolved changes in behavior to the parent.
 2. Keep upstream logic and dependencies with the fork's bundle ID, scheme, CLI, state paths, port
    and exclusions. Start with upstream's lockfile, then run `vp i`. The runner applies
-   `scripts/mtalk/brand.ts` to product source, catalogs, and user docs. Use
+   `scripts/velo/brand.ts` to product source, catalogs, and user docs. Use
    `vp run brand:apply -- <paths>` for remaining brand copy, while preserving protected wire IDs,
    `~/.t3`, `migrate:t3`, and references to a separate T3 Code install. Keep real translations over
    English placeholders.
-3. Check each entry in `mtalk/upstream-skips.txt` and undo any newly introduced skipped changes.
-   The runner only reminds you. Set `apps/server/src/mtalk/upstreamVersion.ts` to the version from
+3. Check each entry in `velo/upstream-skips.txt` and undo any newly introduced skipped changes.
+   The runner only reminds you. Set `apps/server/src/velo/upstreamVersion.ts` to the version from
    `git show "$upstream":apps/server/package.json`.
 4. Update "Last synced", moved hooks, missing features and obsolete entries in the changelog.
-   Reconcile the runner's generated conflict rows in `mtalk/HUMAN-DECISIONS.md`, retaining prior
+   Reconcile the runner's generated conflict rows in `velo/HUMAN-DECISIONS.md`, retaining prior
    decisions, recording actual choices and keeping genuinely unresolved items open. Keep the
    per-path record in the report.
 5. The stripper edits files on disk. Review and stage its changes, including deletions, along
@@ -142,7 +142,7 @@ Check `HEAD` and `MERGE_HEAD` against the approved pair before resolving or comm
 ## Verification and review fixes
 
 Use the merged tree's pinned Node in every shell, for example
-`fnm exec --using="$(node -p 'require("./package.json").engines.node')" vp run check:mtalk`.
+`fnm exec --using="$(node -p 'require("./package.json").engines.node')" vp run check:velo`.
 Keep the tested revision stable during each run and record the SHA, command, exit status and log.
 If code changes mid-run, repeat affected checks on the final revision.
 
@@ -153,7 +153,7 @@ If code changes mid-run, repeat affected checks on the final revision.
   restore real losses on upstream's code, and confirm fork-added tests still exist (port them if
   upstream rewrote the test file). Keep Velo's `0.0.1` package versions; don't adopt upstream's
   release version bumps.
-- Require `vp run check:mtalk`. Run `vp run check:changed` plus project checks for touched packages,
+- Require `vp run check:velo`. Run `vp run check:changed` plus project checks for touched packages,
   translations and affected builds. The changed-file selector can compare against upstream and
   miss relevant tests.
 - For a full sync, run `vp run test` across the workspace. Velo has no CI covering this merge.
@@ -164,7 +164,7 @@ If code changes mid-run, repeat affected checks on the final revision.
   behavior. Flag concurrent work for its owner. Separate verified baseline failures, new failures,
   flaky reruns and untested cases. A passing subset does not make a failed suite green.
 - Record per-feature evidence, per-path resolutions, commands, remaining gaps and review fixes in
-  `mtalk/SYNC-REPORT.md`. Include the fork-edited and conflicted path lists for the parent to
+  `velo/SYNC-REPORT.md`. Include the fork-edited and conflicted path lists for the parent to
   give an independent reviewer. Reserve real-client checks for the parent.
 
 Return the checkout, branch, final SHA, report path, check results and any decisions or blockers.

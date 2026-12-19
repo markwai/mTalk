@@ -1,4 +1,4 @@
-import { selectUsageHost } from "@t3tools/shared/mtalk/usage/host";
+import { selectUsageHost } from "@t3tools/shared/velo/usage/host";
 import {
   applyServerProviderCheckStamps,
   applyUsageLimitSourceCheckStamps,

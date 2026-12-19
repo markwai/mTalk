@@ -61,7 +61,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   if (Option.isNone(runtime)) {
     const installHint =
       platform === "darwin"
-        ? "curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh"
+        ? "curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/velo/install-mac-release.sh | sh"
         : "https://github.com/markwai/mTalk/releases";
     return yield* new CliInstallError({
       reason: `Only the standalone velo CLI can install itself. Use \`${installHint}\`, or Settings in the desktop app.`,

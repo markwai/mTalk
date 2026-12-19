@@ -37,21 +37,21 @@
       "types": "./src/markdownFileIcon.ts",
       "import": "./src/markdownFileIcon.ts"
     },
-    "./mtalk/pods": {
-      "types": "./src/mtalk/pods.ts",
-      "import": "./src/mtalk/pods.ts"
+    "./velo/pods": {
+      "types": "./src/velo/pods.ts",
+      "import": "./src/velo/pods.ts"
     },
-    "./mtalk/hubRouting": {
-      "types": "./src/mtalk/hubRouting.ts",
-      "import": "./src/mtalk/hubRouting.ts"
+    "./velo/hubRouting": {
+      "types": "./src/velo/hubRouting.ts",
+      "import": "./src/velo/hubRouting.ts"
     },
-    "./mtalk/fleetSettings": {
-      "types": "./src/mtalk/fleetSettings.ts",
-      "import": "./src/mtalk/fleetSettings.ts"
+    "./velo/fleetSettings": {
+      "types": "./src/velo/fleetSettings.ts",
+      "import": "./src/velo/fleetSettings.ts"
     },
-    "./mtalk/overlay": {
-      "types": "./src/mtalk/overlay.ts",
-      "import": "./src/mtalk/overlay.ts"
+    "./velo/overlay": {
+      "types": "./src/velo/overlay.ts",
+      "import": "./src/velo/overlay.ts"
     },
     "./png": {
       "types": "./src/png.ts",
@@ -389,9 +389,9 @@
       "types": "./src/triagePrompt.ts",
       "import": "./src/triagePrompt.ts"
     },
-    "./mtalk/githubApp": {
-      "types": "./src/mtalk/githubApp.ts",
-      "import": "./src/mtalk/githubApp.ts"
+    "./velo/githubApp": {
+      "types": "./src/velo/githubApp.ts",
+      "import": "./src/velo/githubApp.ts"
     },
     "./pullRequestComposerTrigger": {
       "types": "./src/pullRequestComposerTrigger.ts",
@@ -797,13 +797,13 @@
       "types": "./src/assistantInsights.ts",
       "import": "./src/assistantInsights.ts"
     },
-    "./mtalk/usage/host": {
-      "types": "./src/mtalk/usage/host.ts",
-      "import": "./src/mtalk/usage/host.ts"
+    "./velo/usage/host": {
+      "types": "./src/velo/usage/host.ts",
+      "import": "./src/velo/usage/host.ts"
     },
-    "./mtalk/usage/sources": {
-      "types": "./src/mtalk/usage/sources.ts",
-      "import": "./src/mtalk/usage/sources.ts"
+    "./velo/usage/sources": {
+      "types": "./src/velo/usage/sources.ts",
+      "import": "./src/velo/usage/sources.ts"
     },
     "./hostRequest": {
       "types": "./src/hostRequest.ts",

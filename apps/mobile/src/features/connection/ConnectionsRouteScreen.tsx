@@ -1,4 +1,4 @@
-import { GitHubFleetSection } from "../../mtalk/GitHubFleetSection";
+import { GitHubFleetSection } from "../../velo/GitHubFleetSection";
 import { useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 

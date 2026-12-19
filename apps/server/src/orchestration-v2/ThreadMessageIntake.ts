@@ -14,7 +14,7 @@ import { extractedTextPath } from "../attachmentPaths.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import { rpcAuthorizationError } from "../auth/RpcAuthorization.ts";
 import * as ServerConfig from "../config.ts";
-import { sanitizeIncomingVoiceClipAttachments } from "../mtalk/voice/sanitizeAttachments.ts";
+import { sanitizeIncomingVoiceClipAttachments } from "../velo/voice/sanitizeAttachments.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 
 import * as AttachmentClaims from "./AttachmentClaims.ts";

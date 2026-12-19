@@ -229,7 +229,7 @@ export function PullRequestsScreen(
           environmentId: environment.environmentId,
           connected: environment.connectionState === "connected",
           reviewGateRepository: configs.get(environment.environmentId)?.settings
-            .mtalkReviewGateRepository,
+            .veloReviewGateRepository,
         })),
       ),
     [configs, environments],
@@ -249,7 +249,7 @@ export function PullRequestsScreen(
           if (config === undefined) return false;
           if (
             queueMode &&
-            normalizeReviewGateRepository(config.settings.mtalkReviewGateRepository) !==
+            normalizeReviewGateRepository(config.settings.veloReviewGateRepository) !==
               reviewGateRepository
           ) {
             return false;

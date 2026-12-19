@@ -1,9 +1,9 @@
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
-import { filterThreadsForPodsView } from "@t3tools/shared/mtalk/pods";
+import { filterThreadsForPodsView } from "@t3tools/shared/velo/pods";
 import {
   collectPodOrchestrators,
   summarizePodHeadingsBySection,
-} from "@t3tools/client-runtime/mtalk/pods";
+} from "@t3tools/client-runtime/velo/pods";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -68,9 +68,9 @@ import {
 } from "../../native/native-layout-metrics";
 import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-list-insets";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
-import { FleetSearchSection } from "../../mtalk/FleetSearchSection";
-import { PodSegmentedSwitch } from "../../mtalk/pods/PodSegmentedSwitch";
-import { mobileChatsViewAtom, podsEnabledAtom, podSortOrderAtom } from "../../mtalk/pods/state";
+import { FleetSearchSection } from "../../velo/FleetSearchSection";
+import { PodSegmentedSwitch } from "../../velo/pods/PodSegmentedSwitch";
+import { mobileChatsViewAtom, podsEnabledAtom, podSortOrderAtom } from "../../velo/pods/state";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
 import {
@@ -137,7 +137,7 @@ import {
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
-import { isMtalkAppProject, withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
+import { isVeloAppProject, withoutIdleVeloAppProjects } from "@t3tools/client-runtime/velo/app";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
@@ -403,7 +403,7 @@ export function HomeScreen(props: HomeScreenProps) {
   });
 
   const { projects, selectedEnvironmentId, projectGroupingMode } = props;
-  const listedProjects = withoutIdleMtalkAppProjects(projects, props.threads);
+  const listedProjects = withoutIdleVeloAppProjects(projects, props.threads);
   const projectScopes = useMemo(
     () =>
       buildHomeProjectScopes(
@@ -979,7 +979,7 @@ export function HomeScreen(props: HomeScreenProps) {
   );
   const emptyState = deriveHomeEmptyState(
     discovering ? { ...props.catalogState, isLoadingConnections: true } : props.catalogState,
-    props.projects.filter((project) => !isMtalkAppProject(project)).length,
+    props.projects.filter((project) => !isVeloAppProject(project)).length,
     m,
   );
   const bottomNotice = (

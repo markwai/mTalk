@@ -11,7 +11,7 @@ import {
 import type { EnvironmentId, ProjectId, ScopedProjectRef } from "@t3tools/contracts";
 import type { SidebarProjectSortOrder } from "@t3tools/contracts/settings";
 import { Atom } from "effect/reactivity";
-import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
+import { withoutIdleVeloAppProjects } from "@t3tools/client-runtime/velo/app";
 import { useMessages } from "gt-react";
 
 import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
@@ -168,7 +168,7 @@ export function sortLogicalProjectsByRanks<
 
 export function useSidebarProjectGroups() {
   // Your Velo App's project is listed only while it has an open thread.
-  const projects = withoutIdleMtalkAppProjects(useProjects(), useQuietThreadShells());
+  const projects = withoutIdleVeloAppProjects(useProjects(), useQuietThreadShells());
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const sortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
   const ranks = useProjectSortRanks(sortOrder, "visible");

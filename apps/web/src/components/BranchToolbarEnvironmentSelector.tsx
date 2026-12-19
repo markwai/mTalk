@@ -25,7 +25,7 @@ import {
   MachineLoadDot,
   MachineLoadPill,
   useMachineLoadSummary,
-} from "../mtalk/machines/MachineLoadIndicator";
+} from "../velo/machines/MachineLoadIndicator";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import {

@@ -94,8 +94,8 @@ vi.mock("../../components/ui/AppText", () => ({
 }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert }));
-vi.mock("../../mtalk/fleetState", () => ({
-  mtalkFleetEnvironment: {
+vi.mock("../../velo/fleetState", () => ({
+  veloFleetEnvironment: {
     statusCommand: "fleet-status",
     updateConfig: "fleet-update-config",
   },
@@ -180,7 +180,7 @@ vi.mock("./settings-environment-filter", () => ({
   }),
 }));
 
-import { filterMobileScopedFleetWrites } from "../../mtalk/settings/fleetSettingsStore";
+import { filterMobileScopedFleetWrites } from "../../velo/settings/fleetSettingsStore";
 import {
   SettingsEnvironmentMaintenanceRouteScreen,
   SettingsThreadsRouteScreen,

@@ -19,7 +19,7 @@ import * as Schema from "effect/Schema";
 
 import { isServerOwnershipHeld } from "../serverOwnership.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
-import { ensureAppRuntime } from "../mtalk/service/appRuntime.ts";
+import { ensureAppRuntime } from "../velo/service/appRuntime.ts";
 
 import { LAUNCHD_LABEL } from "@t3tools/shared/productIdentity";
 

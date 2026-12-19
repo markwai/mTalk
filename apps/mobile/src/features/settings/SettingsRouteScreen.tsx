@@ -34,7 +34,7 @@ import { filterSettingsSections } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
 import { useGT, useMessages } from "gt-react-native";
 import { useAppWindowId } from "../../lib/appWindows";
-import { useMtalkAppSettingsRows } from "../../mtalk/app/settingsSection";
+import { useVeloAppSettingsRows } from "../../velo/app/settingsSection";
 
 export function SettingsRouteScreen() {
   const list = useSettingsListPlacement();
@@ -151,7 +151,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
   const overflowRows = useOverflowRows();
   const indexSections = useSettingsIndexSections();
-  const { askRows, historyRows } = useMtalkAppSettingsRows();
+  const { askRows, historyRows } = useVeloAppSettingsRows();
   const sections = filterSettingsSections(
     [
       { title: gt`Your Velo App`, rows: askRows },

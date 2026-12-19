@@ -1,5 +1,5 @@
-import { usePodPaletteGroups } from "../mtalk/pods/palette";
-import { useMtalkAppPaletteGroups } from "../mtalk/app/palette";
+import { usePodPaletteGroups } from "../velo/pods/palette";
+import { useVeloAppPaletteGroups } from "../velo/app/palette";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
@@ -275,7 +275,7 @@ import {
   CommandPaletteThreadQueryContext,
   useCommandPaletteThreadItems,
 } from "./CommandPaletteThreadItems";
-import { useFleetPaletteGroups } from "../mtalk/useFleetPaletteGroups";
+import { useFleetPaletteGroups } from "../velo/useFleetPaletteGroups";
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
 import {
@@ -2319,14 +2319,14 @@ function OpenCommandPaletteDialog(props: {
     enabled: !isLinkedThreadSearch,
   });
   const podPaletteGroups = usePodPaletteGroups(threadSearchQuery);
-  const mtalkAppPaletteGroups = useMtalkAppPaletteGroups(
+  const veloAppPaletteGroups = useVeloAppPaletteGroups(
     isActionsOnly ? deferredQuery.slice(1) : threadSearchQuery,
   );
   const filteredGroups = [
     ...baseFilteredGroups,
     ...fleetPaletteGroups,
     ...(currentView === null && !isActionsOnly && !isLinkedThreadSearch ? podPaletteGroups : []),
-    ...(currentView === null && !isLinkedThreadSearch ? mtalkAppPaletteGroups : []),
+    ...(currentView === null && !isLinkedThreadSearch ? veloAppPaletteGroups : []),
   ];
 
   function captureProjectViewCurrent(): () => boolean {

@@ -58,7 +58,7 @@ describe("RPC authorization scopes", () => {
   });
 
   it("keeps Pod auto-grouping and opt-out writes behind operate scope", () => {
-    for (const method of [WS_METHODS.mtalkPodsOrganize, WS_METHODS.mtalkPodsRecordOptOut]) {
+    for (const method of [WS_METHODS.veloPodsOrganize, WS_METHODS.veloPodsRecordOptOut]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
     }
   });
@@ -975,13 +975,13 @@ it.effect("requires both provider and settings permissions for hub account comma
           tag,
         ): tag is Exclude<
           keyof typeof RPC_REQUIRED_SCOPES,
-          typeof WS_METHODS.mtalkHubAccountsCommand
-        > => tag !== WS_METHODS.mtalkHubAccountsCommand,
+          typeof WS_METHODS.veloHubAccountsCommand
+        > => tag !== WS_METHODS.veloHubAccountsCommand,
       ),
     );
     const sourceId = UsageLimitSourceId.make("hub");
     let handled = 0;
-    const handler = group.toLayerHandler(WS_METHODS.mtalkHubAccountsCommand, () =>
+    const handler = group.toLayerHandler(WS_METHODS.veloHubAccountsCommand, () =>
       Effect.sync(() => {
         handled += 1;
         return {
@@ -1007,7 +1007,7 @@ it.effect("requires both provider and settings permissions for hub account comma
       const client = yield* RpcTest.makeClient(group).pipe(
         Effect.provide(Layer.mergeAll(handler, RpcAuthorization.layer(scopes))),
       );
-      yield* client[WS_METHODS.mtalkHubAccountsCommand](input).pipe(Effect.flip);
+      yield* client[WS_METHODS.veloHubAccountsCommand](input).pipe(Effect.flip);
     }
     expect(handled).toBe(0);
     const owner = yield* RpcTest.makeClient(group).pipe(
@@ -1018,15 +1018,15 @@ it.effect("requires both provider and settings permissions for hub account comma
         ),
       ),
     );
-    yield* owner[WS_METHODS.mtalkHubAccountsCommand](input);
+    yield* owner[WS_METHODS.veloHubAccountsCommand](input);
     expect(handled).toBe(1);
   }),
 );
 
 it.effect("guards fleet Codex identity reads and requires settings write to change targets", () =>
   Effect.gen(function* () {
-    const read = WS_METHODS.mtalkCodexFleetAccountsGet;
-    const save = WS_METHODS.mtalkCodexFleetAccountsSave;
+    const read = WS_METHODS.veloCodexFleetAccountsGet;
+    const save = WS_METHODS.veloCodexFleetAccountsSave;
     const group = WsRpcGroup.omit(
       ...[...WsRpcGroup.requests.keys()].filter(
         (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, typeof read | typeof save> =>
@@ -1071,14 +1071,14 @@ it.effect("guards fleet Codex identity reads and requires settings write to chan
 
 it.effect("requires both provider and settings permissions for hub routing save and run", () =>
   Effect.gen(function* () {
-    const kept = new Set<string>([WS_METHODS.mtalkHubRoutingSave, WS_METHODS.mtalkHubRoutingRun]);
+    const kept = new Set<string>([WS_METHODS.veloHubRoutingSave, WS_METHODS.veloHubRoutingRun]);
     const group = WsRpcGroup.omit(
       ...[...WsRpcGroup.requests.keys()].filter(
         (
           tag,
         ): tag is Exclude<
           keyof typeof RPC_REQUIRED_SCOPES,
-          typeof WS_METHODS.mtalkHubRoutingSave | typeof WS_METHODS.mtalkHubRoutingRun
+          typeof WS_METHODS.veloHubRoutingSave | typeof WS_METHODS.veloHubRoutingRun
         > => !kept.has(tag),
       ),
     );
@@ -1099,12 +1099,12 @@ it.effect("requires both provider and settings permissions for hub routing save 
       hubs: [],
     };
     const handlers = group.toLayer({
-      [WS_METHODS.mtalkHubRoutingSave]: () =>
+      [WS_METHODS.veloHubRoutingSave]: () =>
         Effect.sync(() => {
           handled += 1;
           return emptySnapshot;
         }),
-      [WS_METHODS.mtalkHubRoutingRun]: () =>
+      [WS_METHODS.veloHubRoutingRun]: () =>
         Effect.sync(() => {
           handled += 1;
           return emptySnapshot;
@@ -1119,8 +1119,8 @@ it.effect("requires both provider and settings permissions for hub routing save 
       const client = yield* RpcTest.makeClient(group).pipe(
         Effect.provide(Layer.mergeAll(handlers, RpcAuthorization.layer(scopes))),
       );
-      yield* client[WS_METHODS.mtalkHubRoutingSave](saveInput).pipe(Effect.flip);
-      yield* client[WS_METHODS.mtalkHubRoutingRun]({}).pipe(Effect.flip);
+      yield* client[WS_METHODS.veloHubRoutingSave](saveInput).pipe(Effect.flip);
+      yield* client[WS_METHODS.veloHubRoutingRun]({}).pipe(Effect.flip);
     }
     expect(handled).toBe(0);
     const owner = yield* RpcTest.makeClient(group).pipe(
@@ -1131,8 +1131,8 @@ it.effect("requires both provider and settings permissions for hub routing save 
         ),
       ),
     );
-    yield* owner[WS_METHODS.mtalkHubRoutingSave](saveInput);
-    yield* owner[WS_METHODS.mtalkHubRoutingRun]({});
+    yield* owner[WS_METHODS.veloHubRoutingSave](saveInput);
+    yield* owner[WS_METHODS.veloHubRoutingRun]({});
     expect(handled).toBe(2);
   }),
 );

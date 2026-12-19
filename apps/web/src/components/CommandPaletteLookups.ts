@@ -9,7 +9,7 @@ import { useGT, useMessages } from "gt-react";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useClientSettings } from "../hooks/useSettings";
 import { getProjectOrderKey } from "@t3tools/client-runtime/state/project-grouping";
-import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
+import { withoutIdleVeloAppProjects } from "@t3tools/client-runtime/velo/app";
 import {
   hasMultipleEnvironmentsAtom,
   isClientHostEnvironment,
@@ -104,7 +104,7 @@ export function useSortedProjectGroups(environmentLabelById: ReadonlyMap<Environ
   const resolve = useMessages();
   const threads = useQuietThreadShells();
   // Your Velo App has its own palette group; list it here only while it has an open thread.
-  const projects = withoutIdleMtalkAppProjects(useProjects(), threads);
+  const projects = withoutIdleVeloAppProjects(useProjects(), threads);
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
   const ranks = useProjectSortRanks(clientSettings.sidebarProjectSortOrder, "all");

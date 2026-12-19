@@ -1,9 +1,9 @@
-import { ProjectParityList } from "../../mtalk/projects/ProjectParityList";
+import { ProjectParityList } from "../../velo/projects/ProjectParityList";
 import {
   ProjectParityCheckouts,
   ProjectParityCheckoutCount,
-} from "../../mtalk/projects/ProjectParityCheckouts";
-import { useProjectParity, type MobileProjectParity } from "../../mtalk/projects/useProjectParity";
+} from "../../velo/projects/ProjectParityCheckouts";
+import { useProjectParity, type MobileProjectParity } from "../../velo/projects/useProjectParity";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -14,7 +14,7 @@ import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
-import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { isVeloAppProject } from "@t3tools/client-runtime/velo/app";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -202,7 +202,7 @@ function ProjectOverviewContent(props: {
     props.connectedTargets.some((target) => target.environmentId === member.environmentId),
   );
   // Your Velo App is reserved: no rename, archive or removal (A12).
-  const reserved = allMembers.some(isMtalkAppProject);
+  const reserved = allMembers.some(isVeloAppProject);
   const writableEnvironments = useEnvironmentsWithScope(allMembers, AuthOrchestrationOperateScope);
   const canRemoveGroup = props.members.every((member) =>
     writableEnvironments.has(member.environmentId),

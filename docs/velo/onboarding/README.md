@@ -1,0 +1,42 @@
+# Streamlined Onboarding
+
+**Status:** Built (signed off 2026-12-18).
+
+## Problem & Goal
+
+On a fresh install, upstream's `WelcomePage` feels like a developer CLI checklist before the user can even see Velo: multiple agents, CLI-on-PATH setup, and a blocking project-history importer sit ahead of the first prompt. Worse, someone who already has `claude` or `codex` signed in on their Mac still lands on `/welcome`.
+
+**Goal:** A new Mac user installs Velo, signs into one AI account (or skips automatically if Claude or Codex is already signed in), and lands straight on _"What should we work on? Add a project, or start without one."_ Optional setup (connecting another Mac, importing past projects/threads, adding `velo` to terminal PATH) moves into a single, one-click-dismissible sidebar card.
+
+**Out of scope:** Hosted proxy / free-prompt trial backend, mobile native onboarding changes (mobile stays pairing-based), and a macOS Full Disk Access prompt (native folder picking handles TCC-protected folders on demand).
+
+## Upstream Prior Art
+
+Checked `pingdotgg/t3code` PRs and issues on 2026-12-18:
+
+- `#53013`, `#52999`, `#52365`, `#51760`, `#50355`, `#56934`: ongoing fixes to the existing single-page `WelcomePage` (prerequisites, project import, reopening, OpenCode install).
+- No upstream PR auto-skips `/welcome` when a CLI is already ready or moves optional setup into a dismissible sidebar card.
+
+We preserve upstream `WelcomePage` (and its `#projects:`, `#agents:`, and `?setup=` deep links) and put Velo's onboarding state and post-onboarding sidebar card in `apps/web/src/velo/onboarding/` so `sync:upstream` stays low-conflict.
+
+## Decisions (Revised After 4-Model Plan Check)
+
+Reviewed before implementation by GPT 6.3 Astra, Claude Opus 5.5, Claude Fable 5.2, and Gemini 4 Neon.
+
+| #      | Decision                                | Choice                                                                                                                                                                                                                                                                                                                                                                               | Why                                                                                                                                                                                                                                                                       |
+| ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **D1** | Where the 0-step fast path lives        | Run inside bare first-run `/welcome`, not `FirstRunGate`                                                                                                                                                                                                                                                                                                                             | `FirstRunGate` times out after 4s into a "Still connecting" recovery screen, whereas cold CLI probes on a clean Mac can take 5–25s. Visiting `/welcome` also sets `returningFromWelcome = true` in `__root.tsx`, suppressing accidental bootstrap-thread navigation.      |
+| **D2** | Step 2 ("Pick a project or No project") | Reuse `NoProjectsHero` at `/`                                                                                                                                                                                                                                                                                                                                                        | `NoProjectsHero` already renders _"What should we work on? Add a project, or start without one."_ with the full Command Palette picker and scratch availability checks. Completing Step 1 simply persists `onboardingCompletedAt` and navigates to `/` (`replace: true`). |
+| **D3** | Auto-advance during manual setup        | Never auto-advance after user clicks `Set up` / `Set up all`                                                                                                                                                                                                                                                                                                                         | Unmounting `useWelcomeSetup` aborts queued setups, and auto-advancing on `readyCount > 0` breaks `#agents:` and `?setup=` deep links. Auto-skip fires only on bare first-run before any user setup action; otherwise the user clicks **Continue**.                        |
+| **D4** | Who sees the optional sidebar card      | Fresh installs completing onboarding after this ships (via `localStorage` flag), one-click `×` dismiss                                                                                                                                                                                                                                                                               | Avoids surprising existing installs on upgrade, keeps `packages/contracts/src/settings.ts` untouched, and Settings already provides a way back to every item.                                                                                                             |
+| **D5** | Sidebar card items & gates              | (1) **Connect another Mac** (`/settings/connections`, hidden once `environments.length > 1`), (2) **Import past projects** (`/welcome#projects:<envId>`, only when an `AgentSessionSource` provider is `installed` and user can write), (3) **Add `velo` to PATH** (Electron only, gated on `state.pathSetup && !state.pathSetup.added` because `onPath` stays stale until restart). | Fixes stale `onPath` and always-true `enabled` checks; drops "Add another account" so the sidebar footer never subscribes to live usage/provider churn.                                                                                                                   |
+| **D6** | Antigravity hint & default state        | Keep Antigravity disabled by default; show a subtle _"Free with a personal Google account"_ hint on Step 1.                                                                                                                                                                                                                                                                          | Packaged `Velo.app` runs the server via `ELECTRON_RUN_AS_NODE=1` (`HostProcess.IsExecutable === false`), so `resolveNodeExecutable` resolves Electron's bundled Node runtime without requiring a separate Node install.                                                   |
+
+## Implementation
+
+- `apps/web/src/velo/onboarding/postOnboarding.logic.ts` — Pure visibility rules and `localStorage` persistence (`velo.onboarding.postCard.v1`) for the optional post-onboarding sidebar card, plus the bare first-run auto-skip predicate.
+- `apps/web/src/velo/onboarding/PostOnboardingCard.tsx` — Compact dismissible card mounted in `SidebarChromeFooter`.
+- `apps/web/src/components/onboarding/WelcomePage.tsx` — Streamlined first-run sign-in view (hiding blocking `Projects` and `CliPathSetup`, showing the Antigravity personal-Google hint, relabeling `Start` → `Continue`, `Start without an agent` → `Skip for now`, and auto-skipping on bare first-run when an agent is already ready before user interaction). Keeps `#projects:`, `#agents:`, and `?setup=` deep links intact.
+- `apps/web/src/components/onboarding/WelcomeAgentSetup.tsx` — Optional `notSetUpHint` prop on `SetupAgentRow`.
+- `apps/web/src/components/settings/CliCommandSettingsRow.tsx` — Fixed `t3` → `velo` user-facing copy.
+- `apps/web/src/components/sidebar/SidebarChrome.tsx` — Mounted `<PostOnboardingCard />` in `SidebarChromeFooter`.

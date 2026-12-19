@@ -5,8 +5,8 @@
  * harness capture supplies the prompt and native tools; a cheap model plays the shell. See
  * README.md for how to run it and add cases.
  */
-import { FleetToolkit } from "../../apps/server/src/mtalk/fleet/FleetMcpToolkit.ts";
-import { AppToolkit } from "../../apps/server/src/mtalk/app/AppMcpToolkit.ts";
+import { FleetToolkit } from "../../apps/server/src/velo/fleet/FleetMcpToolkit.ts";
+import { AppToolkit } from "../../apps/server/src/velo/app/AppMcpToolkit.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeUtil from "node:util";

@@ -32,7 +32,7 @@ import {
 } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { toastManager } from "./ui/toast";
-import { recordPodOptOut } from "../mtalk/pods/state";
+import { recordPodOptOut } from "../velo/pods/state";
 import { ThreadGroupIcon } from "./ProjectFavicon";
 
 // The full Lucide set loads only when a group is edited.

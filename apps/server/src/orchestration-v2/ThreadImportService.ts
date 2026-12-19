@@ -32,7 +32,7 @@ import * as Schema from "effect/Schema";
 import * as ServerConfig from "../config.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as AttachmentClaims from "./AttachmentClaims.ts";
-import { sanitizeIncomingVoiceClipAttachments } from "../mtalk/voice/sanitizeAttachments.ts";
+import { sanitizeIncomingVoiceClipAttachments } from "../velo/voice/sanitizeAttachments.ts";
 import { CanAutoDownloadSpeechModel } from "./CommandPolicy.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as EventSink from "./EventSink.ts";

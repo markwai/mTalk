@@ -33,7 +33,7 @@ import * as ProviderTurnStartService from "./ProviderTurnStartService.ts";
 import * as RuntimeRequestService from "./RuntimeRequestService.ts";
 import * as ThreadTitleRegenerationService from "./ThreadTitleRegenerationService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
-import * as VoiceClipTranscriber from "../mtalk/voice/VoiceClipTranscriber.ts";
+import * as VoiceClipTranscriber from "../velo/voice/VoiceClipTranscriber.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { continueRestartedRun } from "./RestartContinuation.ts";
 

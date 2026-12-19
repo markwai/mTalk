@@ -11,7 +11,7 @@ import {
   NodeId,
   linkOriginIsFenced,
   MessageId,
-  MTALK_APP_PROJECT_ID,
+  VELO_APP_PROJECT_ID,
   OrchestratorMcpFailure,
   type OrchestrationV2ThreadProjection,
   PeerLinkError,
@@ -63,7 +63,7 @@ import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
-import * as FleetService from "../../mtalk/fleet/FleetService.ts";
+import * as FleetService from "../../velo/fleet/FleetService.ts";
 import * as ProjectCloneTracker from "../../project/ProjectCloneTracker.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
@@ -401,7 +401,7 @@ const serveBox = (
       McpHttpServer.layerOrchestratorToolkit,
       McpHttpServer.layerProjectRegistration,
       McpHttpServer.layerAttachmentToolkit,
-      McpHttpServer.layerMtalkFleetToolkit,
+      McpHttpServer.layerVeloFleetToolkit,
     ).pipe(
       Layer.provide(fleetLayer ?? layerFleet()),
       Layer.provide(HandoffImport.layer.pipe(Layer.provide(HandoffGit.layer))),
@@ -1205,12 +1205,12 @@ it.live(
           boxFolder,
           path.join(root, "box-state"),
           turns,
-          [projectAt("project:box", boxFolder), projectAt(MTALK_APP_PROJECT_ID, boxFolder)],
+          [projectAt("project:box", boxFolder), projectAt(VELO_APP_PROJECT_ID, boxFolder)],
           oldBox,
         );
         const a = yield* makeLaptop(laptopFolder, turns, undefined, undefined, undefined, [
           projectAt("project:laptop", laptopFolder),
-          projectAt(MTALK_APP_PROJECT_ID, laptopFolder),
+          projectAt(VELO_APP_PROJECT_ID, laptopFolder),
         ]);
         yield* linkTo(a.links, b, "full-access");
         yield* seedThread(a, laptopFolder);
@@ -1228,7 +1228,7 @@ it.live(
         );
         expect(oldRefused.message).toContain("Update Velo on Box");
 
-        // Upgrading peer still refuses MTALK_APP_PROJECT_ID as destination.
+        // Upgrading peer still refuses VELO_APP_PROJECT_ID as destination.
         yield* Ref.set(
           b.descriptor,
           descriptorOf("environment-box", "Box", {
@@ -1240,7 +1240,7 @@ it.live(
           a.handoff.start({
             threadId,
             environmentId: oldBox.environmentId,
-            projectId: MTALK_APP_PROJECT_ID,
+            projectId: VELO_APP_PROJECT_ID,
             conversationOnly: true,
           }),
         );
@@ -1274,14 +1274,14 @@ it.live(
             },
             {
               environmentId: oldBox.environmentId,
-              projectId: MTALK_APP_PROJECT_ID,
+              projectId: VELO_APP_PROJECT_ID,
               continuationPrompt: "Continue",
             },
           ),
         );
         expect(proposeTargetRefused.message).toContain("Your Velo App");
 
-        // A thread inside MTALK_APP_PROJECT_ID is classified as reserved_app and refused.
+        // A thread inside VELO_APP_PROJECT_ID is classified as reserved_app and refused.
         const appThreadId = ThreadId.make("thread:mtalk-app");
         yield* a.orchestrator.dispatch({
           type: "thread.create",
@@ -1289,7 +1289,7 @@ it.live(
           creationSource: "web",
           commandId: CommandId.make("command:create:mtalk-app"),
           threadId: appThreadId,
-          projectId: MTALK_APP_PROJECT_ID,
+          projectId: VELO_APP_PROJECT_ID,
           title: "App thread",
           modelSelection,
           runtimeMode: "full-access",

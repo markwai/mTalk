@@ -16,7 +16,7 @@ import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useDeadlinePassed } from "../hooks/useDeadline";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
-import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { isVeloAppProject } from "@t3tools/client-runtime/velo/app";
 import {
   readProject,
   useAllEnvironmentShellsBootstrapped,
@@ -71,7 +71,7 @@ function IndexDraftLanding() {
   const timedOut = useDeadlinePassed(waitingForPrimary ? deadline : null);
 
   const recentProjects = sortScopedProjectsForSidebar(
-    projects.filter((project) => project.archivedAt == null && !isMtalkAppProject(project)),
+    projects.filter((project) => project.archivedAt == null && !isVeloAppProject(project)),
     threads,
     "updated_at",
   );

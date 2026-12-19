@@ -83,4 +83,4 @@ Android artwork is instead rendered by `vp run icons:export:android`:
 - `apps/mobile/assets/android-icon-foreground-prod.png` and `android-icon-background-prod.png`: the
   painted track and paper layers from `prod/app-icon.icon`
 
-Rerun the export after changing a layer or `prod/mark.svg`. The painter for the production layers lives in [docs/mtalk/brand](../docs/mtalk/brand/README.md).
+Rerun the export after changing a layer or `prod/mark.svg`. The painter for the production layers lives in [docs/velo/brand](../docs/velo/brand/README.md).

@@ -1,0 +1,1353 @@
+import { carriesLinkCredentials } from "@t3tools/shared/hostClassification";
+import { useAtomValue } from "@effect/atom-react";
+import { needsFleetConnection } from "@t3tools/client-runtime/velo/usage/fleet";
+import { FleetUsage } from "./usage/FleetUsage";
+import { VeloFleetLogToggle } from "./VeloUpdateLogPanel";
+import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  VeloProfileStartDeviceAuthResult,
+  VeloProfileStatus,
+  VeloPublishedEnvironment,
+  VeloTunnelStatus,
+} from "@t3tools/contracts";
+import { sortPublishedEndpoints } from "@t3tools/client-runtime/velo/remote";
+import {
+  buildCreateConfigRepoUrl,
+  buildGitHubAppInstallUrl,
+  DEFAULT_VELO_CONFIG_REPO_NAME,
+} from "@t3tools/shared/velo/githubApp";
+import { T, useGT, Var } from "gt-react";
+import {
+  CheckCircle2Icon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CloudIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  GithubIcon,
+  Link2Icon,
+  LogOutIcon,
+  RefreshCwIcon,
+  Settings2Icon,
+  Trash2Icon,
+  UnplugIcon,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { EnvironmentHereBadge } from "../components/EnvironmentName";
+import { MachineLoadPill } from "./machines/MachineLoadIndicator";
+import { SettingsRow, SettingsSection } from "../components/settings/settingsLayout";
+import { ITEM_ROW_CLASSNAME } from "../components/settings/itemRows";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Switch } from "../components/ui/switch";
+import { toastManager } from "../components/ui/toast";
+import { requestConfirmDialog } from "../confirmDialog";
+import { connectPairing as connectPairingAtom } from "../connection/onboarding";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { clientHostEnvironmentAtom } from "../state/clientHostEnvironment";
+import { useEnvironment, useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
+import { serverEnvironment } from "../state/server";
+import { useEnvironmentScope } from "../state/session";
+import { useAtomCommand } from "../state/use-atom-command";
+import { veloRemoteEnvironment } from "./remoteState";
+
+const CLOUDFLARE_TOKENS_URL = "https://dash.cloudflare.com/profile/api-tokens";
+
+function formatSyncTime(iso: string | null, neverLabel: string): string {
+  if (!iso) return neverLabel;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+}
+
+function inferDomainFromFleet(
+  environments: ReadonlyArray<VeloPublishedEnvironment>,
+  currentHostname: string | null,
+): string {
+  const candidates: Array<string> = [];
+  if (currentHostname) candidates.push(currentHostname);
+  for (const env of environments) {
+    for (const ep of env.endpoints) {
+      if (ep.kind !== "cloudflare") continue;
+      try {
+        candidates.push(new URL(ep.url).hostname);
+      } catch {
+        // Ignore malformed URL.
+      }
+    }
+  }
+  for (const host of candidates) {
+    const clean = host.trim().toLowerCase();
+    const firstDot = clean.indexOf(".");
+    if (firstDot > 0) {
+      const rest = clean.slice(firstDot + 1);
+      if (rest.includes(".")) return rest;
+    }
+  }
+  return "";
+}
+
+function previewTunnelHostname(domain: string, slug: string): string | null {
+  const cleanDomain = domain
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "")
+    .replace(/^\.+|\.+$/g, "");
+  const cleanSlug = slug
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:velo|mtalk)-/, "")
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!cleanDomain || !cleanDomain.includes(".") || !cleanSlug) return null;
+  return `velo-${cleanSlug}.${cleanDomain}`;
+}
+
+function failCommand(cause: unknown): never {
+  throw new Error(String(cause));
+}
+
+export function RemoteFleetPanel() {
+  const gt = useGT();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const primaryIsClientHost = useAtomValue(clientHostEnvironmentAtom(primaryEnvironmentId));
+  const primaryEnvironment = useEnvironment(primaryEnvironmentId);
+  const canWriteSettings = useEnvironmentScope(primaryEnvironmentId, AuthSettingsWriteScope);
+  const { environments: connectedEnvironments } = useEnvironments();
+
+  const fetchTunnelStatus = useAtomCommand(veloRemoteEnvironment.tunnelStatusCommand, {
+    reportFailure: false,
+  });
+  const configureTunnel = useAtomCommand(veloRemoteEnvironment.tunnelConfigure, {
+    reportFailure: false,
+  });
+  const disconnectTunnel = useAtomCommand(veloRemoteEnvironment.tunnelDisconnect, {
+    reportFailure: false,
+  });
+
+  const fetchProfileStatus = useAtomCommand(veloRemoteEnvironment.profileStatusCommand, {
+    reportFailure: false,
+  });
+  const startDeviceAuth = useAtomCommand(veloRemoteEnvironment.profileStartDeviceAuth, {
+    reportFailure: false,
+  });
+  const pollDeviceAuth = useAtomCommand(veloRemoteEnvironment.profilePollDeviceAuth, {
+    reportFailure: false,
+  });
+  const configureProfile = useAtomCommand(veloRemoteEnvironment.profileConfigure, {
+    reportFailure: false,
+  });
+  const syncProfileNow = useAtomCommand(veloRemoteEnvironment.profileSyncNow, {
+    reportFailure: false,
+  });
+  const signOutProfile = useAtomCommand(veloRemoteEnvironment.profileSignOut, {
+    reportFailure: false,
+  });
+  const removeFleetEnvironment = useAtomCommand(veloRemoteEnvironment.profileRemoveEnvironment, {
+    reportFailure: false,
+  });
+  const rejoinFleet = useAtomCommand(veloRemoteEnvironment.profileRejoinFleet, {
+    reportFailure: false,
+  });
+  const mintRemotePairing = useAtomCommand(veloRemoteEnvironment.profileMintRemotePairing, {
+    reportFailure: false,
+  });
+  const updateServerSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    reportFailure: false,
+  });
+  const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
+
+  const [tunnel, setTunnel] = useState<VeloTunnelStatus | null>(null);
+  const [profile, setProfile] = useState<VeloProfileStatus | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  // Guided setup form state
+  const [showSetupEditor, setShowSetupEditor] = useState(false);
+  const [showCustomGithubApp, setShowCustomGithubApp] = useState(false);
+  const [tunnelSetupMode, setTunnelSetupMode] = useState<"auto" | "api" | "manual">("auto");
+
+  const [cfApiToken, setCfApiToken] = useState("");
+  const [cfDomain, setCfDomain] = useState("");
+  const [cfSlug, setCfSlug] = useState("");
+  const [manualHostname, setManualHostname] = useState("");
+  const [manualToken, setManualToken] = useState("");
+  const [tunnelBusy, setTunnelBusy] = useState(false);
+
+  const [githubClientId, setGithubClientId] = useState("");
+  const [githubAppSlug, setGithubAppSlug] = useState("");
+  const [deviceAuth, setDeviceAuth] = useState<VeloProfileStartDeviceAuthResult | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [removingEnvId, setRemovingEnvId] = useState<string | null>(null);
+  const [rejoining, setRejoining] = useState(false);
+  const [fleetLinksBusy, setFleetLinksBusy] = useState(false);
+  const [connectingEnvId, setConnectingEnvId] = useState<string | null>(null);
+  const [connectingAll, setConnectingAll] = useState(false);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads tunnel and profile status over RPC on mount and after mutations
+  useEffect(() => {
+    if (!primaryEnvironmentId || refreshTick < 0) return;
+    let cancelled = false;
+    void Promise.all([
+      fetchTunnelStatus({ environmentId: primaryEnvironmentId, input: {} }),
+      fetchProfileStatus({ environmentId: primaryEnvironmentId, input: {} }),
+    ])
+      .then(([t, p]) => {
+        if (cancelled) return;
+        const nextTunnel = t._tag === "Success" ? t.value : null;
+        const nextProfile = p._tag === "Success" ? p.value : null;
+        if (nextTunnel) {
+          setTunnel(nextTunnel);
+          if (nextTunnel.suggestedSlug) {
+            setCfSlug((prev) => prev || nextTunnel.suggestedSlug || "");
+          }
+          if (nextTunnel.detectedDomain) {
+            setCfDomain((prev) => prev || nextTunnel.detectedDomain || "");
+          }
+        }
+        if (nextProfile) {
+          setProfile(nextProfile);
+          setGithubClientId((prev) => prev || nextProfile.githubClientId || "");
+          setGithubAppSlug((prev) => prev || nextProfile.githubAppSlug || "");
+        }
+        const inferred = inferDomainFromFleet(
+          nextProfile?.environments ?? [],
+          nextTunnel?.hostname ?? null,
+        );
+        if (inferred) {
+          setCfDomain((prev) => prev || inferred);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [primaryEnvironmentId, fetchTunnelStatus, fetchProfileStatus, refreshTick]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls GitHub Device Flow authorization with slow_down backoff while pending
+  useEffect(() => {
+    if (!primaryEnvironmentId || !deviceAuth) return;
+    let cancelled = false;
+    let timer: number | null = null;
+    let intervalSec = Math.max(6, deviceAuth.interval + 1);
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      timer = window.setTimeout(() => {
+        void pollDeviceAuth({
+          environmentId: primaryEnvironmentId,
+          input: {
+            deviceCode: deviceAuth.deviceCode,
+            ...(githubClientId.trim() ? { githubClientId: githubClientId.trim() } : {}),
+          },
+        }).then((res) => {
+          if (cancelled) return;
+          if (res._tag === "Failure") {
+            scheduleNext();
+            return;
+          }
+          if (res.value.status === "authorized") {
+            setDeviceAuth(null);
+            if (res.value.profile) setProfile(res.value.profile);
+            toastManager.add({ type: "success", title: gt`Signed in with GitHub` });
+            setRefreshTick((tick) => tick + 1);
+            return;
+          }
+          if (res.value.status === "slow_down") {
+            intervalSec = Math.max(intervalSec + 5, (res.value.interval ?? 10) + 1);
+            scheduleNext();
+            return;
+          }
+          if (res.value.status === "expired" || res.value.status === "denied") {
+            setDeviceAuth(null);
+            toastManager.add({
+              type: "error",
+              title:
+                res.value.status === "expired"
+                  ? gt`GitHub sign-in expired`
+                  : gt`GitHub sign-in denied`,
+            });
+            return;
+          }
+          scheduleNext();
+        });
+      }, intervalSec * 1000);
+    };
+
+    scheduleNext();
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [primaryEnvironmentId, deviceAuth, githubClientId, pollDeviceAuth, gt]);
+
+  if (!primaryEnvironmentId) return null;
+
+  const remoteDiscovered = profile?.environments ?? [];
+  const selectedRepo = profile?.availableRepos.find(
+    (repo) =>
+      repo.isPrivate &&
+      repo.fullName === profile.configRepo?.fullName &&
+      repo.repositoryId === profile.configRepo.repositoryId,
+  );
+  const step1Done = Boolean(profile?.signedIn && selectedRepo);
+  const step2Done = Boolean(tunnel?.configured && tunnel?.enabled);
+  const allSetupDone = step1Done && step2Done;
+  const hasBakedClientId = Boolean(profile?.githubClientId?.trim());
+  const previewHostname = previewTunnelHostname(cfDomain, cfSlug);
+
+  const handleConfigureTunnel = async () => {
+    setTunnelBusy(true);
+    try {
+      const input =
+        tunnelSetupMode === "auto"
+          ? {
+              mode: "cloudflared_auto" as const,
+              ...(cfSlug.trim() ? { slug: cfSlug.trim() } : {}),
+              ...(cfDomain.trim() ? { domain: cfDomain.trim() } : {}),
+            }
+          : tunnelSetupMode === "api"
+            ? {
+                mode: "cloudflare_api" as const,
+                apiToken: cfApiToken.trim(),
+                domain: cfDomain.trim(),
+                slug: cfSlug.trim(),
+              }
+            : {
+                mode: "manual_token" as const,
+                hostname: manualHostname.trim(),
+                tunnelToken: manualToken.trim(),
+              };
+      const res = await configureTunnel({ environmentId: primaryEnvironmentId, input });
+      if (res._tag === "Failure") {
+        failCommand(res.cause);
+      }
+      setTunnel(res.value);
+      setCfApiToken("");
+      setManualToken("");
+      toastManager.add({
+        type: "success",
+        title: gt`Remote access enabled`,
+        description: res.value.publicUrl ?? undefined,
+      });
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      toastManager.add({
+        type: "error",
+        title: gt`Cloudflare Tunnel setup failed`,
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
+
+    setTunnelBusy(false);
+  };
+
+  const handleDisconnectTunnel = async () => {
+    setTunnelBusy(true);
+    await (async () => {
+      const res = await disconnectTunnel({ environmentId: primaryEnvironmentId, input: {} });
+      if (res._tag === "Success") {
+        setTunnel(res.value);
+        toastManager.add({ type: "success", title: gt`Cloudflare Tunnel disconnected` });
+      }
+    })().finally(() => {
+      setTunnelBusy(false);
+    });
+  };
+
+  const handleStartGitHubSignIn = async () => {
+    setAuthBusy(true);
+    try {
+      const activeClientId = githubClientId.trim() || profile?.githubClientId?.trim() || "";
+      const res = await startDeviceAuth({
+        environmentId: primaryEnvironmentId,
+        input: {
+          ...(activeClientId ? { githubClientId: activeClientId } : {}),
+          ...(githubAppSlug.trim() ? { githubAppSlug: githubAppSlug.trim() } : {}),
+        },
+      });
+      if (res._tag === "Failure") {
+        failCommand(res.cause);
+      }
+      setDeviceAuth(res.value);
+      void navigator.clipboard?.writeText(res.value.userCode).catch(() => {});
+      window.open(res.value.verificationUri, "_blank", "noopener,noreferrer");
+      toastManager.add({
+        type: "success",
+        title: gt`Code copied to clipboard`,
+        description: res.value.userCode,
+      });
+    } catch (err) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not start GitHub sign-in`,
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
+
+    setAuthBusy(false);
+  };
+
+  const refreshSharedProfile = () => {
+    if (!primaryEnvironmentId) return;
+    appAtomRegistry.refresh(
+      veloRemoteEnvironment.profileStatus({ environmentId: primaryEnvironmentId, input: {} }),
+    );
+  };
+
+  const handleSyncNow = async () => {
+    setSyncBusy(true);
+    try {
+      const res = await syncProfileNow({ environmentId: primaryEnvironmentId, input: {} });
+      if (res._tag === "Success") {
+        setProfile(res.value);
+        refreshSharedProfile();
+        if (res.value.lastSyncError) {
+          toastManager.add({
+            type: "error",
+            title: gt`Sync failed`,
+            description: res.value.lastSyncError,
+          });
+        } else {
+          toastManager.add({
+            type: "success",
+            title: gt`Fleet synced with GitHub`,
+            description: res.value.configRepo?.fullName ?? undefined,
+          });
+        }
+      } else {
+        failCommand(res.cause);
+      }
+    } catch (err) {
+      toastManager.add({
+        type: "error",
+        title: gt`Sync failed`,
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
+    setSyncBusy(false);
+  };
+
+  const handleSignOut = async () => {
+    const confirmed =
+      (await requestConfirmDialog(
+        gt`Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.`,
+        { variant: "destructive" },
+      )) ?? false;
+    if (!confirmed) return;
+    const res = await signOutProfile({ environmentId: primaryEnvironmentId, input: {} });
+    if (res._tag === "Success") {
+      setProfile(res.value);
+      setDeviceAuth(null);
+      refreshSharedProfile();
+      toastManager.add({
+        type: "success",
+        title: gt`Removed from fleet and signed out of GitHub`,
+      });
+    }
+  };
+
+  const handleRemoveFleetMac = async (environmentId: EnvironmentId, label: string) => {
+    const isSelf = environmentId === primaryEnvironmentId;
+    const confirmed =
+      (await requestConfirmDialog(
+        isSelf
+          ? gt`Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.`
+          : gt`Remove ${{ label }} from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync.`,
+        { variant: "destructive" },
+      )) ?? false;
+    if (!confirmed) return;
+    setRemovingEnvId(environmentId);
+    try {
+      const res = await removeFleetEnvironment({
+        environmentId: primaryEnvironmentId,
+        input: { environmentId },
+      });
+      if (res._tag === "Failure") {
+        failCommand(res.cause);
+      }
+      setProfile(res.value);
+      refreshSharedProfile();
+      toastManager.add({
+        type: "success",
+        title: isSelf
+          ? gt`Removed this Mac from the fleet`
+          : gt`Removed ${{ label }} from the fleet`,
+      });
+      setRefreshTick((tick) => tick + 1);
+    } catch (err) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not remove ${{ label }}`,
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
+    setRemovingEnvId(null);
+  };
+
+  const handleRejoinFleet = async () => {
+    setRejoining(true);
+    try {
+      const res = await rejoinFleet({ environmentId: primaryEnvironmentId, input: {} });
+      if (res._tag === "Failure") {
+        failCommand(res.cause);
+      }
+      setProfile(res.value);
+      refreshSharedProfile();
+      toastManager.add({ type: "success", title: gt`Rejoined the fleet` });
+      setRefreshTick((tick) => tick + 1);
+    } catch (err) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not rejoin the fleet`,
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
+    setRejoining(false);
+  };
+
+  const linkedEnvironmentsEnabled =
+    primaryEnvironment?.serverConfig?.settings.linkedEnvironmentsEnabled ?? true;
+
+  const handleToggleFleetLinks = async (checked: boolean) => {
+    setFleetLinksBusy(true);
+    const res = await updateServerSettings({
+      environmentId: primaryEnvironmentId,
+      input: { patch: { linkedEnvironmentsEnabled: checked } },
+    });
+    if (res._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not update fleet links setting`,
+        description: String(res.cause),
+      });
+    }
+    setFleetLinksBusy(false);
+  };
+
+  const handleSelectRepo = async (fullName: string) => {
+    const res = await configureProfile({
+      environmentId: primaryEnvironmentId,
+      input: { configRepoFullName: fullName },
+    });
+    if (res._tag === "Success") {
+      setProfile(res.value);
+      toastManager.add({ type: "success", title: gt`Selected config repository` });
+      await handleSyncNow();
+    }
+  };
+
+  const connectSingleDiscovered = async (
+    env: VeloPublishedEnvironment,
+  ): Promise<{ readonly ok: boolean; readonly error: string | null }> => {
+    if (!needsFleetConnection(env.environmentId, connectedEnvironments))
+      return { ok: true, error: null };
+    const ordered = sortPublishedEndpoints(env.endpoints).filter((endpoint) =>
+      carriesLinkCredentials(endpoint.url),
+    );
+    let lastError: string | null = null;
+    for (const ep of ordered) {
+      const minted = await mintRemotePairing({
+        environmentId: primaryEnvironmentId,
+        input: {
+          targetBaseUrl: ep.url,
+          expectedEnvironmentId: env.environmentId,
+          clientLabel: gt`Velo Desktop`,
+          purpose: "client",
+        },
+      });
+      if (minted._tag === "Failure") {
+        lastError = String(minted.cause);
+        continue;
+      }
+      const connected = await connectPairing({
+        host: ep.url,
+        pairingCode: minted.value.pairingCode,
+        expectedEnvironmentId: env.environmentId,
+      });
+      if (connected._tag === "Failure") {
+        lastError = String(connected.cause);
+        continue;
+      }
+      return { ok: true, error: null };
+    }
+    return { ok: false, error: lastError };
+  };
+
+  const handleConnectDiscovered = async (env: VeloPublishedEnvironment) => {
+    setConnectingEnvId(env.environmentId);
+    await (async () => {
+      const result = await connectSingleDiscovered(env);
+      if (result.ok) {
+        toastManager.add({
+          type: "success",
+          title: gt`Connected to ${{ label: env.label }}`,
+        });
+      } else {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not connect to ${{ label: env.label }}`,
+          description:
+            result.error ??
+            gt`Make sure the machine is online and signed into the same GitHub account.`,
+        });
+      }
+    })().finally(() => {
+      setConnectingEnvId(null);
+    });
+  };
+
+  const handleConnectAllDiscovered = async () => {
+    const pending = remoteDiscovered.filter((env) =>
+      needsFleetConnection(env.environmentId, connectedEnvironments),
+    );
+    if (pending.length === 0) return;
+    setConnectingAll(true);
+    let connectedCount = 0;
+    let lastError: string | null = null;
+    await (async () => {
+      for (const env of pending) {
+        setConnectingEnvId(env.environmentId);
+        const result = await connectSingleDiscovered(env);
+        if (result.ok) connectedCount += 1;
+        else lastError = result.error ?? lastError;
+      }
+      toastManager.add({
+        type: connectedCount > 0 ? "success" : "error",
+        title:
+          connectedCount > 0
+            ? gt`Connected ${{ count: connectedCount }} of ${{ total: pending.length }} Macs`
+            : gt`Could not connect to any Mac in your fleet`,
+        ...(connectedCount === 0 && lastError !== null ? { description: lastError } : {}),
+      });
+    })().finally(() => {
+      setConnectingEnvId(null);
+      setConnectingAll(false);
+    });
+  };
+
+  const tunnelStatusText =
+    tunnel?.phase === "running"
+      ? gt`Online (${{ count: tunnel.readyConnections ?? 0 }} edge connections)`
+      : tunnel?.phase === "starting"
+        ? gt`Connecting…`
+        : tunnel?.phase === "error"
+          ? gt`Error`
+          : gt`Not enabled`;
+
+  const unlinkedCount = remoteDiscovered.filter((e) =>
+    needsFleetConnection(e.environmentId, connectedEnvironments),
+  ).length;
+
+  return (
+    <SettingsSection
+      id="fleet"
+      title={allSetupDone && !showSetupEditor ? gt`Your Velo fleet` : gt`Fleet setup`}
+      description={
+        allSetupDone && !showSetupEditor ? (
+          <T>
+            Signed in as{" "}
+            <span className="font-mono text-foreground">
+              @<Var>{profile?.ownerLogin}</Var>
+            </span>
+            {" · "}
+            <span className="font-mono text-foreground">
+              <Var>{tunnel?.hostname}</Var>
+            </span>
+            {" ("}
+            <Var>{tunnelStatusText}</Var>
+            {")"}
+          </T>
+        ) : (
+          <T>Connect this Mac once and every other Mac and iPhone discovers it automatically.</T>
+        )
+      }
+      headerAction={
+        allSetupDone ? (
+          <>
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={syncBusy}
+              onClick={() => void handleSyncNow()}
+            >
+              <RefreshCwIcon className={`size-3.5 ${syncBusy ? "animate-spin" : ""}`} />
+              <T>Sync</T>
+            </Button>
+            <Button variant="ghost" size="xs" onClick={() => setShowSetupEditor((v) => !v)}>
+              <Settings2Icon className="size-3.5" />
+              {showSetupEditor ? <T>Done</T> : <T>Edit setup</T>}
+            </Button>
+          </>
+        ) : null
+      }
+    >
+      {!allSetupDone || showSetupEditor ? (
+        <>
+          <div className={`space-y-2 wrap-anywhere ${ITEM_ROW_CLASSNAME}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {step1Done ? (
+                  <CheckCircle2Icon className="size-5 shrink-0 text-success" />
+                ) : (
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground">
+                    1
+                  </span>
+                )}
+                <span className="text-sm font-medium text-foreground">
+                  <T>Sign in with GitHub</T>
+                </span>
+                {profile?.signedIn && profile.ownerLogin ? (
+                  <span className="text-xs text-muted-foreground">
+                    @{profile.ownerLogin}
+                    {profile.configRepo ? ` · ${profile.configRepo.fullName}` : ""}
+                  </span>
+                ) : null}
+              </div>
+              {profile?.signedIn ? (
+                <Button variant="ghost" size="xs" onClick={() => void handleSignOut()}>
+                  <LogOutIcon className="size-3.5" />
+                  <T>Sign out</T>
+                </Button>
+              ) : null}
+            </div>
+
+            {!profile?.signedIn ? (
+              <div className="space-y-2.5 pl-7">
+                {!deviceAuth ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      <T>
+                        Uses your private{" "}
+                        <span className="font-mono text-foreground">
+                          <Var>{DEFAULT_VELO_CONFIG_REPO_NAME}</Var>
+                        </span>{" "}
+                        repository as your personal fleet directory, with zero Velo servers or
+                        accounts.
+                      </T>
+                    </p>
+
+                    {!hasBakedClientId || showCustomGithubApp ? (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <label className="text-2xs font-medium text-muted-foreground">
+                            <T>GitHub App Client ID</T>
+                          </label>
+                          <Input
+                            value={githubClientId}
+                            onChange={(e) => setGithubClientId(e.target.value)}
+                            placeholder={gt`Iv23...`}
+                            size="sm"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-2xs font-medium text-muted-foreground">
+                            <T>App slug (optional)</T>
+                          </label>
+                          <Input
+                            value={githubAppSlug}
+                            onChange={(e) => setGithubAppSlug(e.target.value)}
+                            placeholder="velo-fleet"
+                            size="sm"
+                          />
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="xs"
+                        disabled={authBusy || (!hasBakedClientId && !githubClientId.trim())}
+                        onClick={() => void handleStartGitHubSignIn()}
+                      >
+                        <GithubIcon className="size-3.5" />
+                        {authBusy ? <T>Starting sign-in…</T> : <T>Sign in with GitHub</T>}
+                      </Button>
+                      {hasBakedClientId ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
+                          onClick={() => setShowCustomGithubApp((v) => !v)}
+                        >
+                          {showCustomGithubApp ? (
+                            <ChevronDownIcon className="size-3" />
+                          ) : (
+                            <ChevronRightIcon className="size-3" />
+                          )}
+                          <T>Use custom GitHub App</T>
+                        </button>
+                      ) : null}
+                    </div>
+                  </>
+                ) : (
+                  <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      <T>Paste this code in the GitHub tab that just opened:</T>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <code className="rounded bg-background px-3 py-1.5 font-mono text-base font-semibold tracking-widest text-foreground">
+                        {deviceAuth.userCode}
+                      </code>
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(deviceAuth.userCode);
+                          toastManager.add({ type: "success", title: gt`Code copied` });
+                        }}
+                      >
+                        <CopyIcon className="size-3.5" />
+                        <T>Copy</T>
+                      </Button>
+                      <a
+                        href={deviceAuth.verificationUri}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                      >
+                        <T>Open github.com/login/device</T>
+                        <ExternalLinkIcon className="size-3" />
+                      </a>
+                    </div>
+                    <p className="text-2xs text-muted-foreground">
+                      <T>Waiting for approval… this advances automatically.</T>
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : profile.availableRepos.length === 0 ? (
+              <div className="space-y-2 pl-7">
+                <p className="text-xs text-warning">
+                  <T>
+                    Signed in as @<Var>{profile.ownerLogin}</Var>, but the GitHub App does not have
+                    access to a{" "}
+                    <span className="font-mono">
+                      <Var>{DEFAULT_VELO_CONFIG_REPO_NAME}</Var>
+                    </span>{" "}
+                    repo yet.
+                  </T>
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={buildCreateConfigRepoUrl()}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
+                  >
+                    <T>Create private velo-config repo</T>
+                    <ExternalLinkIcon className="size-3" />
+                  </a>
+                  {profile.githubAppSlug ? (
+                    <a
+                      href={buildGitHubAppInstallUrl(profile.githubAppSlug)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
+                    >
+                      <T>Grant app access</T>
+                      <ExternalLinkIcon className="size-3" />
+                    </a>
+                  ) : null}
+                  <Button size="xs" disabled={syncBusy} onClick={() => void handleSyncNow()}>
+                    <RefreshCwIcon className={`size-3.5 ${syncBusy ? "animate-spin" : ""}`} />
+                    <T>Re-check</T>
+                  </Button>
+                </div>
+              </div>
+            ) : profile.availableRepos.length > 1 || !selectedRepo ? (
+              <div className="flex items-center gap-2 pl-7 text-xs">
+                <span className="text-muted-foreground">
+                  <T>Repository:</T>
+                </span>
+                <select
+                  className="rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
+                  disabled={syncBusy}
+                  value={selectedRepo?.fullName ?? ""}
+                  onChange={(e) => void handleSelectRepo(e.target.value)}
+                >
+                  {!selectedRepo && (
+                    <option disabled value="">
+                      {gt`Select`}
+                    </option>
+                  )}
+                  {profile.availableRepos
+                    .filter((repo) => repo.isPrivate)
+                    .map((repo) => (
+                      <option key={repo.fullName} value={repo.fullName}>
+                        {repo.fullName}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            ) : null}
+          </div>
+
+          {/* STEP 2: Personal Cloudflare Tunnel */}
+          <div
+            className={`space-y-2 wrap-anywhere ${ITEM_ROW_CLASSNAME} ${
+              !step1Done ? "opacity-75" : ""
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {step2Done ? (
+                  <CheckCircle2Icon className="size-5 shrink-0 text-success" />
+                ) : (
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground">
+                    2
+                  </span>
+                )}
+                <span className="text-sm font-medium text-foreground">
+                  <T>Remote access with Cloudflare Tunnel</T>
+                </span>
+              </div>
+              {step2Done ? (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled={tunnelBusy}
+                  onClick={() => void handleDisconnectTunnel()}
+                >
+                  <UnplugIcon className="size-3.5" />
+                  <T>Disconnect</T>
+                </Button>
+              ) : null}
+            </div>
+
+            {step2Done && tunnel ? (
+              <div className="pl-7 text-xs text-muted-foreground">
+                <span className="font-mono text-foreground">{tunnel.publicUrl}</span>
+                {" · "}
+                <span>{tunnelStatusText}</span>
+              </div>
+            ) : (
+              <div className="space-y-3 pl-7">
+                {tunnelSetupMode === "auto" ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      {tunnel?.cloudflaredCertPresent && tunnel.detectedDomain ? (
+                        <T>
+                          Cloudflare is already authorized for{" "}
+                          <span className="font-mono text-foreground">
+                            <Var>{tunnel.detectedDomain}</Var>
+                          </span>
+                          . One click creates a free tunnel and DNS record automatically.
+                        </T>
+                      ) : (
+                        <T>
+                          Opens Cloudflare in your browser once so you can pick your domain, then
+                          creates a free tunnel and DNS record automatically. No API tokens needed.
+                        </T>
+                      )}
+                    </p>
+
+                    <div className="max-w-xs space-y-1">
+                      <label className="text-2xs font-medium text-muted-foreground">
+                        <T>This Mac&apos;s short name</T>
+                      </label>
+                      <Input
+                        value={cfSlug}
+                        onChange={(e) => setCfSlug(e.target.value)}
+                        placeholder="mbp"
+                        size="sm"
+                      />
+                    </div>
+
+                    {previewHostname ? (
+                      <p className="text-2xs text-muted-foreground">
+                        <T>
+                          Public URL:{" "}
+                          <span className="font-mono text-foreground">
+                            https://<Var>{previewHostname}</Var>
+                          </span>
+                        </T>
+                      </p>
+                    ) : null}
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        size="xs"
+                        disabled={tunnelBusy}
+                        onClick={() => void handleConfigureTunnel()}
+                      >
+                        <CloudIcon className="size-3.5" />
+                        {tunnelBusy ? (
+                          tunnel?.cloudflaredCertPresent ? (
+                            <T>Creating tunnel…</T>
+                          ) : (
+                            <T>Waiting for Cloudflare login…</T>
+                          )
+                        ) : tunnel?.cloudflaredCertPresent ? (
+                          <T>Enable remote access</T>
+                        ) : (
+                          <T>Connect with Cloudflare</T>
+                        )}
+                      </Button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setTunnelSetupMode("manual")}
+                      >
+                        <ChevronRightIcon className="size-3" />
+                        <T>Advanced: paste tunnel or API token</T>
+                      </button>
+                    </div>
+                  </>
+                ) : tunnelSetupMode === "api" ? (
+                  <>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="text-2xs font-medium text-muted-foreground">
+                          <T>Your Cloudflare domain</T>
+                        </label>
+                        <Input
+                          value={cfDomain}
+                          onChange={(e) => setCfDomain(e.target.value)}
+                          placeholder="example.com"
+                          size="sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-2xs font-medium text-muted-foreground">
+                          <T>This Mac&apos;s short name</T>
+                        </label>
+                        <Input
+                          value={cfSlug}
+                          onChange={(e) => setCfSlug(e.target.value)}
+                          placeholder="mbp"
+                          size="sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="text-2xs font-medium text-muted-foreground">
+                          <T>Cloudflare API Token (used once, never stored)</T>
+                        </label>
+                        <a
+                          href={CLOUDFLARE_TOKENS_URL}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-2xs font-medium text-primary hover:underline"
+                        >
+                          <T>Create token (Tunnel:Edit + DNS:Edit)</T>
+                          <ExternalLinkIcon className="size-3" />
+                        </a>
+                      </div>
+                      <Input
+                        type="password"
+                        value={cfApiToken}
+                        onChange={(e) => setCfApiToken(e.target.value)}
+                        placeholder={gt`Paste Cloudflare API token`}
+                        size="sm"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        size="xs"
+                        disabled={
+                          tunnelBusy || !cfApiToken.trim() || !cfDomain.trim() || !cfSlug.trim()
+                        }
+                        onClick={() => void handleConfigureTunnel()}
+                      >
+                        {tunnelBusy ? (
+                          <T>Provisioning tunnel…</T>
+                        ) : (
+                          <T>Create &amp; Connect Tunnel</T>
+                        )}
+                      </Button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setTunnelSetupMode("auto")}
+                      >
+                        <ChevronDownIcon className="size-3" />
+                        <T>Back to 1-click Cloudflare</T>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="text-2xs font-medium text-muted-foreground">
+                          <T>Tunnel hostname</T>
+                        </label>
+                        <Input
+                          value={manualHostname}
+                          onChange={(e) => setManualHostname(e.target.value)}
+                          placeholder="velo-mac.example.com"
+                          size="sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-2xs font-medium text-muted-foreground">
+                          <T>Tunnel token</T>
+                        </label>
+                        <Input
+                          type="password"
+                          value={manualToken}
+                          onChange={(e) => setManualToken(e.target.value)}
+                          placeholder="eyJhIjoi..."
+                          size="sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        size="xs"
+                        disabled={tunnelBusy || !manualHostname.trim() || !manualToken.trim()}
+                        onClick={() => void handleConfigureTunnel()}
+                      >
+                        {tunnelBusy ? <T>Connecting…</T> : <T>Connect Tunnel</T>}
+                      </Button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setTunnelSetupMode("api")}
+                      >
+                        <ChevronRightIcon className="size-3" />
+                        <T>Use API token</T>
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setTunnelSetupMode("auto")}
+                      >
+                        <ChevronDownIcon className="size-3" />
+                        <T>Back to 1-click Cloudflare</T>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {tunnel?.lastError ? (
+              <p className="pl-7 text-xs text-destructive">{tunnel.lastError}</p>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+
+      <SettingsRow
+        id="fleet-links-toggle"
+        title={gt`Fleet links on this Mac`}
+        description={
+          <T>
+            Let fleet Macs link here automatically and let agents here work on other fleet Macs.
+            While off, nothing new starts over a link; running tasks finish.
+          </T>
+        }
+        control={
+          <Switch
+            checked={linkedEnvironmentsEnabled}
+            disabled={!canWriteSettings || fleetLinksBusy}
+            onCheckedChange={(checked) => void handleToggleFleetLinks(Boolean(checked))}
+            aria-label={gt`Fleet links on this Mac`}
+          />
+        }
+      />
+
+      {profile?.signedIn && profile.removedFromFleet ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/5 px-3.5 py-2.5">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-medium text-foreground">
+              <T>This Mac was removed from the fleet</T>
+            </p>
+            <p className="text-2xs text-muted-foreground">
+              <T>
+                It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear
+                its removal marker and relink automatically.
+              </T>
+            </p>
+          </div>
+          <Button size="xs" disabled={rejoining} onClick={() => void handleRejoinFleet()}>
+            {rejoining ? <T>Joining…</T> : <T>Join fleet</T>}
+          </Button>
+        </div>
+      ) : null}
+
+      {/* STEP 3 / Fleet Devices List */}
+      {profile?.signedIn && profile.configRepo ? (
+        <div className={`space-y-3 ${ITEM_ROW_CLASSNAME}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {!allSetupDone ? (
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-semibold text-muted-foreground">
+                  3
+                </span>
+              ) : null}
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  <T>Macs in your fleet</T>
+                </p>
+                <p className="text-2xs text-muted-foreground">
+                  <T>
+                    Last synced: <Var>{formatSyncTime(profile.lastSyncedAt, gt`Never`)}</Var>
+                  </T>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {unlinkedCount > 0 ? (
+                <Button
+                  size="xs"
+                  disabled={connectingAll || connectingEnvId !== null}
+                  onClick={() => void handleConnectAllDiscovered()}
+                >
+                  <Link2Icon className="size-3.5" />
+                  {connectingAll ? (
+                    <T>Connecting all…</T>
+                  ) : (
+                    <T>
+                      Connect all (<Var>{unlinkedCount}</Var>)
+                    </T>
+                  )}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          {profile.lastSyncError ? (
+            <p className="text-xs text-destructive">{profile.lastSyncError}</p>
+          ) : null}
+
+          {remoteDiscovered.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              <T>
+                No other Macs published yet. Open Velo on another Mac and complete Steps 1–2, or
+                open Velo on iPhone and tap Sign in with GitHub.
+              </T>
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {remoteDiscovered.map((env) => {
+                const isSelf = env.environmentId === primaryEnvironmentId;
+                const alreadySaved = !needsFleetConnection(
+                  env.environmentId,
+                  connectedEnvironments,
+                );
+                const bestEndpoint = sortPublishedEndpoints(env.endpoints)[0];
+                const autoLinkStatus =
+                  profile.autoLinkStatuses?.find(
+                    (entry) => entry.environmentId === env.environmentId,
+                  ) ?? null;
+                const isConnected = connectedEnvironments.some(
+                  (entry) =>
+                    entry.environmentId === env.environmentId &&
+                    entry.connection.phase === "connected",
+                );
+                return (
+                  <div
+                    key={env.environmentId}
+                    className="space-y-2 rounded-md border border-border bg-card/50 px-3 py-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
+                          <span className="min-w-0 truncate">
+                            {env.label}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              ({env.platform})
+                              {isSelf && !primaryIsClientHost ? ` · ${gt`This Mac`}` : ""}
+                            </span>
+                          </span>
+                          <EnvironmentHereBadge
+                            environmentId={env.environmentId}
+                            alwaysShowWhenSingle
+                          />
+                          <MachineLoadPill environmentId={env.environmentId} />
+                        </p>
+                        <p className="truncate font-mono text-2xs text-muted-foreground">
+                          {bestEndpoint
+                            ? `${bestEndpoint.kind}: ${bestEndpoint.url}`
+                            : gt`No endpoints`}
+                        </p>
+                        {!isSelf && autoLinkStatus?.reason ? (
+                          <p
+                            className={`text-2xs ${
+                              autoLinkStatus.state === "error"
+                                ? "text-destructive"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {autoLinkStatus.reason}
+                          </p>
+                        ) : null}
+                        <FleetUsage
+                          environmentId={env.environmentId}
+                          writerId={primaryEnvironmentId}
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {alreadySaved ? null : (
+                          <Button
+                            size="xs"
+                            disabled={
+                              connectingEnvId === env.environmentId || env.endpoints.length === 0
+                            }
+                            onClick={() => void handleConnectDiscovered(env)}
+                          >
+                            <Link2Icon className="size-3.5" />
+                            {connectingEnvId === env.environmentId ? (
+                              <T>Connecting…</T>
+                            ) : (
+                              <T>Connect</T>
+                            )}
+                          </Button>
+                        )}
+
+                        <Button
+                          size="xs"
+                          variant="destructive-outline"
+                          disabled={removingEnvId === env.environmentId}
+                          onClick={() => void handleRemoveFleetMac(env.environmentId, env.label)}
+                        >
+                          <Trash2Icon className="size-3.5" />
+                          {removingEnvId === env.environmentId ? (
+                            <T>Removing…</T>
+                          ) : isSelf ? (
+                            <T>Remove this Mac from fleet</T>
+                          ) : (
+                            <T>Remove</T>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                    {env.platform === "darwin" && alreadySaved ? (
+                      <VeloFleetLogToggle
+                        environmentId={env.environmentId}
+                        connected={isConnected}
+                      />
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="space-y-1 text-2xs text-muted-foreground">
+            <p>
+              <T>
+                On iPhone: open Velo → Add environment → tap Sign in with GitHub → Connect all Macs.
+              </T>
+            </p>
+            <p>
+              <T>
+                Lost or stolen Mac? Remove it here or from your phone, then revoke the Velo GitHub
+                app on GitHub and sign in again on your remaining Macs and phone.
+              </T>
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </SettingsSection>
+  );
+}

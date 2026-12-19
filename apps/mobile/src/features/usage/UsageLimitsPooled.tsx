@@ -1,9 +1,9 @@
-import { selectUsageLimits } from "@t3tools/client-runtime/mtalk/usage/filterLimits";
-import { isUsageCardDriver } from "@t3tools/client-runtime/mtalk/usage/rows";
-import { selectUsageHost } from "@t3tools/shared/mtalk/usage/host";
-import { UsageHostNotice } from "../../mtalk/usage/UsageHostNotice";
-import { UsageCardControls } from "../../mtalk/usage/UsageCardControls";
-import { UsageAccountRows } from "../../mtalk/usage/AccountRows";
+import { selectUsageLimits } from "@t3tools/client-runtime/velo/usage/filterLimits";
+import { isUsageCardDriver } from "@t3tools/client-runtime/velo/usage/rows";
+import { selectUsageHost } from "@t3tools/shared/velo/usage/host";
+import { UsageHostNotice } from "../../velo/usage/UsageHostNotice";
+import { UsageCardControls } from "../../velo/usage/UsageCardControls";
+import { UsageAccountRows } from "../../velo/usage/AccountRows";
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";

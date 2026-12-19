@@ -1,4 +1,4 @@
-import { POD_ORGANIZE_INSTRUCTIONS } from "../mtalk/pods/podPrompts.ts";
+import { POD_ORGANIZE_INSTRUCTIONS } from "../velo/pods/podPrompts.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import { ANTIGRAVITY_DEFAULT_MODEL, ProviderInstanceId } from "@t3tools/contracts";

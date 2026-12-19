@@ -33,7 +33,7 @@ import { Toolbar } from "../../components/ui/Toolbar";
 import {
   useFoldedDuoThreadFitToScreen,
   useToggleFoldedDuoThreadFitToScreen,
-} from "../../mtalk/duoRailLayout";
+} from "../../velo/duoRailLayout";
 import { useCanSpanRail, useSpannedRail } from "../../native/native-layout-metrics";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { ThreadRailVisibilityContext } from "./ThreadRailVisibilityContext";

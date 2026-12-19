@@ -28,7 +28,7 @@ import {
 } from "./baseSchemas.ts";
 import { canonicalJsonDigest } from "./canonicalDigest.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
-import { HubRoutingPolicy, HubRoutingWritePolicy } from "./mtalk/usage/hubRouting.ts";
+import { HubRoutingPolicy, HubRoutingWritePolicy } from "./velo/usage/hubRouting.ts";
 import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
 import { containsSecretReference, SettingsSecretValue } from "./settingsSecretValue.ts";
@@ -1839,12 +1839,12 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   // User-chosen ids preserve rows across edits; undecodable entries round-trip untouched.
-  mtalkUsageOwnAgySignIn: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  mtalkHubRoutingPaused: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  mtalkHubRoutingLocalPolicy: Schema.NullOr(HubRoutingPolicy).pipe(
+  veloUsageOwnAgySignIn: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  veloHubRoutingPaused: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  veloHubRoutingLocalPolicy: Schema.NullOr(HubRoutingPolicy).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
-  mtalkReviewGateRepository: Schema.NullOr(TrimmedNonEmptyString).pipe(
+  veloReviewGateRepository: Schema.NullOr(TrimmedNonEmptyString).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
   usageLimitSources: Schema.Record(UsageLimitSourceId, UsageLimitSourceConfig).pipe(
@@ -2529,6 +2529,11 @@ export const ServerSettingsPatch = Schema.Struct({
   // Replace whole maps to avoid half-merged driver configs.
   providerInstances: Schema.optionalKey(Schema.Record(ProviderInstanceId, ProviderInstanceConfig)),
   // Merge per source to avoid racing other edits; null removes an entry.
+  veloUsageOwnAgySignIn: Schema.optionalKey(Schema.Boolean),
+  veloHubRoutingPaused: Schema.optionalKey(Schema.Boolean),
+  veloHubRoutingLocalPolicy: Schema.optionalKey(Schema.NullOr(HubRoutingWritePolicy)),
+  veloReviewGateRepository: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
+  // Legacy wire patch aliases accepted from older desktop/mobile clients during rolling upgrades.
   mtalkUsageOwnAgySignIn: Schema.optionalKey(Schema.Boolean),
   mtalkHubRoutingPaused: Schema.optionalKey(Schema.Boolean),
   mtalkHubRoutingLocalPolicy: Schema.optionalKey(Schema.NullOr(HubRoutingWritePolicy)),
@@ -2605,6 +2610,9 @@ export function requiredScopesForServerSettingsPatch(
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
     if (
+      key === "veloUsageOwnAgySignIn" ||
+      key === "veloHubRoutingPaused" ||
+      key === "veloHubRoutingLocalPolicy" ||
       key === "mtalkUsageOwnAgySignIn" ||
       key === "mtalkHubRoutingPaused" ||
       key === "mtalkHubRoutingLocalPolicy"
@@ -2616,6 +2624,9 @@ export function requiredScopesForServerSettingsPatch(
       key === "providers" ||
       key === "providerInstances" ||
       key === "usageLimitSources" ||
+      key === "veloUsageOwnAgySignIn" ||
+      key === "veloHubRoutingPaused" ||
+      key === "veloHubRoutingLocalPolicy" ||
       key === "mtalkUsageOwnAgySignIn" ||
       key === "mtalkHubRoutingPaused" ||
       key === "mtalkHubRoutingLocalPolicy" ||

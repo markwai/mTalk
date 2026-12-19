@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import { MOBILE } from "../e2e.config.ts";
 import { environmentId, runPromise } from "./t3.ts";
 import { IOS, test } from "./t3-mobile.ts";
-import { DEV_CLIENT } from "../mtalk/mobile-identity.ts";
+import { DEV_CLIENT } from "../velo/mobile-identity.ts";
 
 test(
   "A latched terminal ctrl key reads as selected to iOS accessibility",

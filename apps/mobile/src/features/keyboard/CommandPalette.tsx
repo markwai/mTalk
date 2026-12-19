@@ -86,12 +86,12 @@ import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
-import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
+import { withoutIdleVeloAppProjects } from "@t3tools/client-runtime/velo/app";
 import {
   openAppWindow,
   threadWindowPath,
   useCanOpenAppWindows,
-} from "../../mtalk/windows/appWindowRoutes";
+} from "../../velo/windows/appWindowRoutes";
 
 const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
@@ -258,7 +258,7 @@ export function CommandPalette(props: {
   const runCommand = props.onCommand;
   const threads = useVisibleThreadShells();
   // Your Velo App is listed only while it has an open thread (D7).
-  const projects = withoutIdleMtalkAppProjects(useProjects(), threads);
+  const projects = withoutIdleVeloAppProjects(useProjects(), threads);
   const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
   const activeThreadRef = parseActiveThreadPath(props.pathname);
   const activeThread = useThreadShell(activeThreadRef);

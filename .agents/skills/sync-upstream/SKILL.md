@@ -28,7 +28,7 @@ test counts in the linked report. Never forward raw worker output as the answer.
 
 ## Delegate one phase at a time
 
-Branding is deterministic. `scripts/mtalk/brand.ts` is the fork's name map and
+Branding is deterministic. `scripts/velo/brand.ts` is the fork's name map and
 `vp run brand:apply -- <paths>` reapplies it to product source, catalogs, and user docs. The sync
 runner resolves a conflict automatically when the fork side equals the map-applied merge base,
 then reapplies the map to cleanly merged upstream files. Preserve protected wire IDs and explicit
@@ -88,7 +88,7 @@ If the scope changes, pause only the affected work and bring the decision back t
 ## Review and hand back
 
 Give a fresh read-only reviewer the conflicted and fork-edited diffs, both path lists and
-`mtalk/FORK-CHANGELOG.md`. Ask which features or invariants regressed. Verify findings,
+`velo/FORK-CHANGELOG.md`. Ask which features or invariants regressed. Verify findings,
 fix real issues and rerun affected checks. Check the final revision and results yourself.
 Lead with what is ready locally, what remains unverified and what has actually shipped.
 Give the branch and SHA, highlights, **Calls I made**, review outcome and any failed or

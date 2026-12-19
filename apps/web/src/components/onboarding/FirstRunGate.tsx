@@ -26,7 +26,7 @@ import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../../state/s
 import { allEnvironmentShellsBootstrappedAtom, environmentShell } from "../../state/shell";
 import { environmentThreadShells } from "../../state/threads";
 import { Button } from "../ui/button";
-import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { isVeloAppProject } from "@t3tools/client-runtime/velo/app";
 
 /** Pending blocks all rendering, including EventRouter welcome navigation. */
 
@@ -68,7 +68,7 @@ const SETTLED_PROJECTS_ATOM = Atom.make<ReadonlyArray<EnvironmentProject>>(Objec
 
 // The server adds Your Velo App on its own, so it never makes a fresh install look used.
 const firstRunProjectsAtom = Atom.make((get) =>
-  get(environmentProjects.projectsAtom).filter((project) => !isMtalkAppProject(project)),
+  get(environmentProjects.projectsAtom).filter((project) => !isVeloAppProject(project)),
 ).pipe(Atom.withLabel("web-onboarding-projects"));
 
 const environmentCatalogReadyAtom = Atom.make(

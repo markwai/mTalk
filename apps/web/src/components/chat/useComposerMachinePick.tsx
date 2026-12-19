@@ -60,7 +60,7 @@ import {
   dismissedThreadHandoffsAtom,
   threadHandoffEnvironment,
 } from "~/state/threadHandoff";
-import { fleetClonePreviewsAtom } from "~/mtalk/fleetState";
+import { fleetClonePreviewsAtom } from "~/velo/fleetState";
 import { unfinishedProjectClonesByEnvironmentAtom } from "~/state/projectClones";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";

@@ -9,7 +9,7 @@ import {
   useFoldedDuoRailEdge,
   useNativeLayoutMetrics,
 } from "./native-layout-metrics";
-import { useFoldedDuoThreadFitToScreen } from "../mtalk/duoRailLayout";
+import { useFoldedDuoThreadFitToScreen } from "../velo/duoRailLayout";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 import { NativeLayoutObserver } from "./NativeLayoutObserver";
 import {

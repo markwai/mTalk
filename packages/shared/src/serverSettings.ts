@@ -30,7 +30,7 @@ import {
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import { currentMcpToolName } from "./legacyIdentity.ts";
+import { currentMcpToolName, migrateLegacyVeloSettingsKeys } from "./legacyIdentity.ts";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
@@ -419,6 +419,7 @@ export function applyServerSettingsPatch(
 ): ServerSettings {
   const patch = translateLegacyProjectOverridePatch(current, rawPatch);
   const selectionPatch = patch.textGenerationModelSelection;
+  const normalizedPatch = migrateLegacyVeloSettingsKeys(patch);
   const {
     migrateModelPreferences,
     setModelFavorites,
@@ -439,7 +440,7 @@ export function applyServerSettingsPatch(
     usageModelAliases: usageModelAliasesPatch,
     usageCard: usageCardPatch,
     usageAccountOrder: usageAccountOrderPatch,
-    mtalkHubRoutingLocalPolicy: mtalkHubRoutingLocalPolicyPatch,
+    veloHubRoutingLocalPolicy: veloHubRoutingLocalPolicyPatch,
     mcpServers: mcpServersPatch,
     removeProjectMcpServer,
     rememberCodexMcpToolApproval,
@@ -451,7 +452,7 @@ export function applyServerSettingsPatch(
     projectAutoPullOverrides: _legacyAutoPull,
     projectScriptOverrides: _legacyScripts,
     ...patchForMerge
-  } = patch;
+  } = normalizedPatch;
   let codexMcpToolApprovals = current.codexMcpToolApprovals;
   // An older client may name a tool by its pre-rename name; match and store the current one.
   const currentApprovalKey = (approval: CodexMcpToolApproval) =>
@@ -565,10 +566,10 @@ export function applyServerSettingsPatch(
     ...next,
     usageCard: usageCardPatch ?? current.usageCard,
     usageAccountOrder: usageAccountOrderPatch ?? current.usageAccountOrder,
-    mtalkHubRoutingLocalPolicy:
-      mtalkHubRoutingLocalPolicyPatch === undefined
-        ? current.mtalkHubRoutingLocalPolicy
-        : mtalkHubRoutingLocalPolicyPatch,
+    veloHubRoutingLocalPolicy:
+      veloHubRoutingLocalPolicyPatch === undefined
+        ? current.veloHubRoutingLocalPolicy
+        : veloHubRoutingLocalPolicyPatch,
     disabledAgentMcpServers:
       !setAgentMcpServerOff ||
       disabled.includes(setAgentMcpServerOff.name) === setAgentMcpServerOff.off

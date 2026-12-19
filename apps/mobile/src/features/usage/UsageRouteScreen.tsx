@@ -4,7 +4,7 @@ import {
   cacheHitRate,
   costPerMillionTokens,
   mergeAnsweredUsage,
-} from "@t3tools/client-runtime/mtalk/usage/breakdown";
+} from "@t3tools/client-runtime/velo/usage/breakdown";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SymbolView } from "../../components/ui/AppSymbol";

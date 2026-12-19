@@ -4,7 +4,7 @@ import type {
   UnifiedSettings,
   UsageLimitSourceId,
 } from "@t3tools/contracts";
-import { usageSourceDraft } from "@t3tools/client-runtime/mtalk/usage/sources";
+import { usageSourceDraft } from "@t3tools/client-runtime/velo/usage/sources";
 import { T, useGT, Var } from "gt-react";
 import { useId, useState } from "react";
 

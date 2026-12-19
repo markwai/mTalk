@@ -76,7 +76,7 @@ import {
   makeFileSimulatorOwnershipStore,
   makeSimulatorCleanup,
   type CleanupHost,
-} from "../mtalk/simulatorCleanup.ts";
+} from "../velo/simulatorCleanup.ts";
 import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
 import { NativeTelemetryClient } from "../resourceTelemetry/NativeTelemetryClient.ts";
 import * as ServerSettings from "../serverSettings.ts";

@@ -20,8 +20,8 @@ import {
 } from "@t3tools/contracts";
 
 import * as DateTime from "effect/DateTime";
-import { selectUsageHost } from "./mtalk/usage/host.ts";
-import { usageHubOriginsMatch } from "./mtalk/usage/sources.ts";
+import { selectUsageHost } from "./velo/usage/host.ts";
+import { usageHubOriginsMatch } from "./velo/usage/sources.ts";
 
 import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
 
@@ -182,7 +182,7 @@ export type LimitPresentations = ReadonlyMap<
     readonly connection?: { readonly phase: string };
     readonly entry: { readonly target: { readonly label: string } };
     readonly serverConfig: {
-      readonly settings?: Pick<ServerSettings, "usageLimitSources" | "mtalkUsageOwnAgySignIn">;
+      readonly settings?: Pick<ServerSettings, "usageLimitSources" | "veloUsageOwnAgySignIn">;
       readonly mtalkUsageHost?: unknown;
       readonly mtalkFleetUsage?: unknown;
       readonly mtalkUsageGathering?: boolean;

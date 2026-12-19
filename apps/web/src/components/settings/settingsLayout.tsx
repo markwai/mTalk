@@ -39,8 +39,8 @@ import {
   type SettingField,
 } from "./scopedSettings";
 import { useClearProjectOverrides, useClearScopedSettings } from "./useScopedSettings";
-import { FleetSettingOverridePill } from "../../mtalk/settings/FleetSettingOverridePill";
-import { useFleetSettingsSnapshots } from "../../mtalk/settings/fleetSettingsStore";
+import { FleetSettingOverridePill } from "../../velo/settings/FleetSettingOverridePill";
+import { useFleetSettingsSnapshots } from "../../velo/settings/fleetSettingsStore";
 import {
   isEnvironmentSettingCustomized,
   SettingInheritance,

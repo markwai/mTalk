@@ -33,7 +33,7 @@ The latter uses the open thread's project or the first project from a draft.
   home. Confirm that `showcase` streams thinking, a plan, tool calls, approval and Markdown.
   Approve, wait for completion and send a follow-up. Open the command palette and every Settings
   section. Check for errors and leftover upstream branding.
-- Walk each app-dependent "Still works when" in `mtalk/FORK-CHANGELOG.md`, including machine
+- Walk each app-dependent "Still works when" in `velo/FORK-CHANGELOG.md`, including machine
   selection, environments, updates and sidebar controls. Use `bench-stream` for the Working
   shelf. A turn awaiting approval belongs under Needs you. Hide the sidebar before comparing
   Comfortable and Wide. No project requires the composer (⌥⌘N) and can cost one title request.

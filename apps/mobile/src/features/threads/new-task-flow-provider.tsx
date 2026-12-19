@@ -79,7 +79,7 @@ import {
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
 import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
-import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
+import { withoutIdleVeloAppProjects } from "@t3tools/client-runtime/velo/app";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -264,7 +264,7 @@ export function NewTaskFlowProvider(
     scopes: buildHomeProjectScopes(
       {
         // Ask Velo stamps Your Velo App on its draft; the picker lists it only while it is in use.
-        projects: withoutIdleMtalkAppProjects(projects, threads),
+        projects: withoutIdleVeloAppProjects(projects, threads),
         environmentId: null,
         projectGroupingMode: groupingSettings.sidebarProjectGroupingMode,
       },

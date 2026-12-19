@@ -26,6 +26,13 @@ import {
   type SecretReference,
   withIdleCompaction,
 } from "@t3tools/contracts";
+import {
+  currentMcpToolName,
+  hasLegacyVeloSettingsKey,
+  LEGACY_HOME_DIRNAME,
+  migrateLegacyVeloSettingsKeys,
+  projectLegacyServerSettingsRecord,
+} from "@t3tools/shared/legacyIdentity";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -33,9 +40,8 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
-import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/mtalk/fleetSettings";
+import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/velo/fleetSettings";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
-import { currentMcpToolName } from "@t3tools/shared/legacyIdentity";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -64,7 +70,7 @@ import {
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
-import { makeUsageValidator } from "./mtalk/usage/validateSources.ts";
+import { makeUsageValidator } from "./velo/usage/validateSources.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
@@ -96,7 +102,8 @@ export {
 } from "@t3tools/shared/serverSettings";
 
 const encodeServerSettings = Schema.encodeEffect(ServerSettings);
-const encodeServerSettingsJson = Schema.encodeUnknownEffect(fromJsonStringPretty(ServerSettings));
+const encodeServerSettingsValue = Schema.encodeUnknownEffect(ServerSettings);
+const encodePrettyJson = Schema.encodeUnknownEffect(fromJsonStringPretty(Schema.Unknown));
 const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 
 const textEncoder = new TextEncoder();
@@ -687,7 +694,8 @@ export const readRawPersistedSettings = Effect.gen(function* () {
       reason: "settings.json must be a JSON object.",
     } satisfies RawPersistedSettingsRead;
   }
-  const normalizedInput = readInstanceBinaryPaths(readMcpServerSnippets(parsed));
+  const migrated = migrateLegacyVeloSettingsKeys(parsed);
+  const normalizedInput = readInstanceBinaryPaths(readMcpServerSnippets(migrated));
   const decodedExit = decodePersistedServerSettingsExit(normalizedInput);
   if (Exit.isFailure(decodedExit)) {
     const squashed = Cause.squash(decodedExit.cause);
@@ -702,7 +710,7 @@ export const readRawPersistedSettings = Effect.gen(function* () {
   );
   return {
     status: "ok" as const,
-    rawKeys: new Set(Object.keys(parsed)),
+    rawKeys: new Set(Object.keys(migrated)),
     settings: forceThreadGroupsEnabled(settings),
   } satisfies RawPersistedSettingsRead;
 }).pipe(Effect.withSpan("ServerSettings.readRawPersistedSettings"));
@@ -827,10 +835,15 @@ function decodeSettingsFile(
   managed: ManagedPolicy.ManagedPolicy["Service"]["settings"],
 ) {
   const parsed = decodeSettingsFileJsonExit(raw);
+  const hadLegacyVeloKeys = Exit.isSuccess(parsed) && hasLegacyVeloSettingsKey(parsed.value);
   const decoded = Exit.isFailure(parsed)
     ? parsed
     : decodePersistedServerSettingsExit(
-        managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        managed.withDefaults(
+          readInstanceBinaryPaths(
+            readMcpServerSnippets(migrateLegacyVeloSettingsKeys(parsed.value)),
+          ),
+        ),
       );
   const legacy = decodeLegacyProviderSettingsJsonExit(raw);
   const failure = Exit.isFailure(decoded)
@@ -854,7 +867,12 @@ function decodeSettingsFile(
           sidebarAutoSettleOnMerge: false,
           promptSuggestionsEnabled: false,
         };
-  return { settings, legacy: Exit.isSuccess(legacy) ? legacy.value : undefined, failure };
+  return {
+    settings,
+    legacy: Exit.isSuccess(legacy) ? legacy.value : undefined,
+    failure,
+    hadLegacyVeloKeys,
+  };
 }
 
 const LEGACY_BITBUCKET_SECRET_NAMES: Readonly<Record<string, string>> = {
@@ -1139,7 +1157,7 @@ function foldLegacyProjectSettings(
 
 const make = Effect.gen(function* () {
   const validateUsage = yield* makeUsageValidator;
-  const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const { baseDir, settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
@@ -1195,18 +1213,25 @@ const make = Effect.gen(function* () {
   const readStoredSettings = Effect.gen(function* () {
     if (!(yield* readConfigExists)) return undefined;
     const parsed = decodeSettingsFileJsonExit(yield* readRawConfig);
-    return Exit.isSuccess(parsed) ? parsed.value : undefined;
+    return Exit.isSuccess(parsed) ? migrateLegacyVeloSettingsKeys(parsed.value) : undefined;
   });
+
+  // Pre-rename installs (legacy state dir or a file that already stored legacy keys) mirror the
+  // four renamed keys onto their legacy twins so rolling back to an older backend stays lossless.
+  let preserveLegacyVeloSettingsKeys = pathService.basename(baseDir) === LEGACY_HOME_DIRNAME;
 
   const writeSettingsAtomically = Effect.fnUntraced(
     function* (settings: ServerSettings) {
       const stripped = stripDefaultServerSettings(settings, managed.defaults) ?? {};
-      const sparseSettingsJson = yield* encodeServerSettingsJson(
+      const encoded = yield* encodeServerSettingsValue(
         managed.keepStored === undefined
           ? stripped
           : managed.keepStored(stripped, settings, yield* readStoredSettings, (key) =>
               ATOMIC_SETTINGS_KEYS.has(key),
             ),
+      );
+      const sparseSettingsJson = yield* encodePrettyJson(
+        preserveLegacyVeloSettingsKeys ? projectLegacyServerSettingsRecord(encoded) : encoded,
       );
 
       return yield* writeFileStringAtomically({
@@ -1282,6 +1307,9 @@ const make = Effect.gen(function* () {
 
     if (yield* readConfigExists) {
       const file = decodeSettingsFile(yield* readRawConfig, managed);
+      if (file.hadLegacyVeloKeys) {
+        preserveLegacyVeloSettingsKeys = true;
+      }
       if (file.legacy !== undefined) {
         legacyProviders = file.legacy.providers;
         legacySourceControl = { bitbucket: file.legacy.bitbucket, github: file.legacy.github };

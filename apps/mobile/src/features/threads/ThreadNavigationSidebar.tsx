@@ -116,14 +116,14 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadSearchHistory } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
-import { filterThreadsForPodsView, findPodOrchestrator } from "@t3tools/shared/mtalk/pods";
+import { filterThreadsForPodsView } from "@t3tools/shared/velo/pods";
 import {
   collectPodOrchestrators,
   summarizePodHeadingsBySection,
-} from "@t3tools/client-runtime/mtalk/pods";
-import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
-import { PodSegmentedSwitch } from "../../mtalk/pods/PodSegmentedSwitch";
-import { mobileChatsViewAtom, podsEnabledAtom, podSortOrderAtom } from "../../mtalk/pods/state";
+} from "@t3tools/client-runtime/velo/pods";
+import { withoutIdleVeloAppProjects } from "@t3tools/client-runtime/velo/app";
+import { PodSegmentedSwitch } from "../../velo/pods/PodSegmentedSwitch";
+import { mobileChatsViewAtom, podsEnabledAtom, podSortOrderAtom } from "../../velo/pods/state";
 
 type SidebarListItem =
   | ThreadListRowItem
@@ -247,7 +247,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           )
         ? [options.selectedEnvironmentId]
         : [];
-  const listedProjects = withoutIdleMtalkAppProjects(projects, threads);
+  const listedProjects = withoutIdleVeloAppProjects(projects, threads);
   const projectScopes = useMemo(
     () =>
       buildHomeProjectScopes(
@@ -749,21 +749,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             onOpenOrchestrator={
               inPodsView
                 ? (heading) => {
-                    const existing = findPodOrchestrator(rawThreads, heading.group.id);
-                    if (existing) {
-                      selectDetail({
-                        name: "Thread",
-                        params: {
-                          environmentId: String(existing.environmentId),
-                          threadId: String(existing.id),
-                        },
-                      });
-                    } else {
-                      selectDetail({
-                        name: "PodOrchestratorDraft",
-                        params: { groupId: heading.group.id },
-                      });
-                    }
+                    selectDetail({
+                      name: "PodOrchestratorDraft",
+                      params: { groupId: heading.group.id },
+                    });
                   }
                 : undefined
             }

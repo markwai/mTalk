@@ -17,7 +17,7 @@ import {
   ATTACH_SESSION_LABEL,
   isAttachSession,
   isLocalServiceOrigin,
-} from "../mtalk/DesktopServiceAttach.ts";
+} from "../velo/DesktopServiceAttach.ts";
 
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";

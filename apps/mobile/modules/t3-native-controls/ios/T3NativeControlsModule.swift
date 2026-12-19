@@ -286,7 +286,7 @@ public final class T3NativeControlsModule: Module {
       ?? UIApplication.shared.connectedScenes.first {
         $0.activationState == .foregroundActive && ($0 as? UIWindowScene)?.keyWindow != nil
       }
-    return MtalkAppWindows.open(path: path, from: requestingScene)
+    return VeloAppWindows.open(path: path, from: requestingScene)
   }
 
   @JS
