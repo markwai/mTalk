@@ -1157,7 +1157,7 @@ function foldLegacyProjectSettings(
 
 const make = Effect.gen(function* () {
   const validateUsage = yield* makeUsageValidator;
-  const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const { baseDir, settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
@@ -1213,12 +1213,12 @@ const make = Effect.gen(function* () {
   const readStoredSettings = Effect.gen(function* () {
     if (!(yield* readConfigExists)) return undefined;
     const parsed = decodeSettingsFileJsonExit(yield* readRawConfig);
-    return Exit.isSuccess(parsed) ? parsed.value : undefined;
+    return Exit.isSuccess(parsed) ? migrateLegacyVeloSettingsKeys(parsed.value) : undefined;
   });
 
   // Pre-rename installs (legacy state dir or a file that already stored legacy keys) mirror the
   // four renamed keys onto their legacy twins so rolling back to an older backend stays lossless.
-  let preserveLegacyVeloSettingsKeys = settingsPath.split(/[\\/]/).includes(LEGACY_HOME_DIRNAME);
+  let preserveLegacyVeloSettingsKeys = pathService.basename(baseDir) === LEGACY_HOME_DIRNAME;
 
   const writeSettingsAtomically = Effect.fnUntraced(
     function* (settings: ServerSettings) {

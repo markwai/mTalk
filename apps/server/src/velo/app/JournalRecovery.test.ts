@@ -153,7 +153,24 @@ it.layer(appTestLayer)("journal crash recovery", (it) => {
             afterExists: true,
           },
         };
+        const legacyFinished: VeloConfigChange = {
+          changeId: "legacy-finished",
+          actor: "test",
+          tier: "tier1",
+          appliedAt: now,
+          revertedAt: null,
+          diff: {
+            scope: "serverSettings",
+            path: "mtalkUsageOwnAgySignIn",
+            before: false,
+            after: true,
+            beforeExists: true,
+            afterExists: true,
+          },
+        };
         yield* Effect.sync(() => {
+          journal.intent(legacyFinished);
+          journal.finish(legacyFinished);
           journal.intent(legacyIntent);
           journal.stage({
             pendingId: "legacy-pending",
@@ -197,6 +214,16 @@ it.layer(appTestLayer)("journal crash recovery", (it) => {
           ...legacyIntent,
           diff: { ...legacyIntent.diff, path: "veloHubRoutingPaused" },
         });
+        expect(result.recovered.changes).toContainEqual({
+          ...legacyFinished,
+          diff: { ...legacyFinished.diff, path: "veloUsageOwnAgySignIn" },
+        });
+        expect(result.recovered.pending).toContainEqual(
+          expect.objectContaining({
+            pendingId: "legacy-pending",
+            diff: expect.objectContaining({ path: "veloReviewGateRepository" }),
+          }),
+        );
         expect(result.confirmed.status).toBe("applied");
         expect(result.readRepo.value).toBe("acme/confirmed-repo");
       }),

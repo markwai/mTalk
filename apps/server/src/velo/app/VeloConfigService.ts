@@ -153,11 +153,17 @@ const same = (a: unknown, b: unknown): boolean => {
     )
   );
 };
-const safeDiff = (diff: VeloConfigDiff): VeloConfigDiff => ({
-  ...diff,
-  before: redactPathValue(diff.before, diff.path, diff.scope),
-  after: redactPathValue(diff.after, diff.path, diff.scope),
-});
+const normalizeScopePath = (scope: VeloConfigScope, rawPath: string): string =>
+  scope === "serverSettings" ? normalizeLegacyServerSettingsPath(rawPath) : rawPath;
+const safeDiff = (diff: VeloConfigDiff): VeloConfigDiff => {
+  const path = normalizeScopePath(diff.scope, diff.path);
+  return {
+    ...diff,
+    path,
+    before: redactPathValue(diff.before, path, diff.scope),
+    after: redactPathValue(diff.after, path, diff.scope),
+  };
+};
 const safeChange = (change: VeloConfigChange): VeloConfigChange => ({
   ...change,
   diff: safeDiff(change.diff),
@@ -229,8 +235,6 @@ const make = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     yield* attempt(() => db.prune(now));
   });
-  const normalizeScopePath = (scope: VeloConfigScope, rawPath: string): string =>
-    scope === "serverSettings" ? normalizeLegacyServerSettingsPath(rawPath) : rawPath;
   const read = Effect.fn("VeloConfigService.read")(function* (input: {
     readonly scope: VeloConfigScope;
     readonly path?: string;
