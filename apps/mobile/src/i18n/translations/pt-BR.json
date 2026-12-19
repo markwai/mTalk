@@ -14470,6 +14470,8 @@
   "170a65c89426fe11": "Could not start thread",
   "42893af8162f8c55": "Unable to open workspace.",
   "e59fe9111727fbbe": ["Started new thread in ", ["pod"]],
+  "0dc6c754576e5b3a": "Machine unavailable",
+  "0959e26046100455": "Connect the Pod chat's machine with operate access to send a message.",
   "c70d2975a88f7d38": "Could not send to Pod chat",
   "62c20c441832a96e": "Could not auto-group Pods",
   "440b3cc8c3bdae96": "Pods updated",

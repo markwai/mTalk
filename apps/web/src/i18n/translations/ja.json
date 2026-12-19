@@ -22998,6 +22998,7 @@
   "16e3b60684cb55cb": "Show the Pods tab in the sidebar with collapsible thread groups, automatic topic grouping, and a top-level orchestrator chat for each Pod. Saved on this device.",
   "51f4586ea1728398": "Connect a machine to choose Auto or Manual topic grouping.",
   "efcf1ad3ba06ef97": "Open Pod orchestrator",
+  "188b7096ddb4ef91": "Could not mark thread read",
   "59cf09b9b14904b3": ["Marked read: ", ["title"]],
   "7284760db57dcab7": "No operable machine connected",
   "147ea26e51434031": ["Cannot send to ", ["title"]],

@@ -34,6 +34,7 @@ import {
   resolveEnvironmentMachineKind,
   type PodThreadDigest,
   type ScopedThreadRef,
+  type ServerProvider,
   type ThreadGroup,
 } from "@t3tools/contracts";
 import {
@@ -41,8 +42,8 @@ import {
   isPodOrchestratorThread,
   podOrchestratorThreadId,
 } from "@t3tools/shared/mtalk/pods";
-import type { StaticScreenProps } from "@react-navigation/native";
-import { AsyncResult } from "effect/reactivity";
+import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -58,6 +59,7 @@ import { useWorkspaceBackNavigation } from "../../features/layout/workspace/useA
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { draftThreadShell } from "../../features/threads/draft-thread-shell";
 import { PendingApprovalCard } from "../../features/threads/PendingApprovalCard";
+import type { ExistingThreadSettingsRouteParams } from "../../features/threads/ThreadSettingsSheet";
 import {
   ThreadScreenBinding,
   ThreadScreenFallback,
@@ -99,6 +101,7 @@ import {
 } from "./state";
 
 const EMPTY_MOBILE_DIGESTS: ReadonlyMap<string, PodThreadDigest> = new Map();
+const EMPTY_MOBILE_PROVIDERS_ATOM = Atom.make<ReadonlyArray<ServerProvider>>([]);
 const PLACEHOLDER_PROJECT_ID = ProjectId.make("pod-placeholder");
 
 export type PodOrchestratorDraftScreenProps = StaticScreenProps<{
@@ -175,6 +178,9 @@ function MobilePodThreadCard({
 
   return (
     <Pressable
+      accessible={!selected}
+      accessibilityRole={selected ? undefined : "button"}
+      accessibilityLabel={selected ? undefined : node.thread.title}
       onPress={onSelect}
       className={`rounded-2xl border p-3 ${
         selected
@@ -297,6 +303,7 @@ function MobilePodThreadCard({
 function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }) {
   const gt = useGT();
   const m = useMessages();
+  const navigation = useNavigation();
   const goBack = useWorkspaceBackNavigation();
   const selectDetail = useSelectWorkspaceDetail();
   const threads = useAtomValue(environmentThreadShells.quietThreadShellsAtom);
@@ -323,6 +330,9 @@ function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }
 
   const serverConfig = useEnvironmentServerConfig(targetEnvId);
   const environmentRuntime = useRemoteEnvironmentRuntime(targetEnvId);
+  const targetProviders = useAtomValue(
+    targetEnvId ? serverEnvironment.providersValueAtom(targetEnvId) : EMPTY_MOBILE_PROVIDERS_ATOM,
+  );
   const draftKey = `pod-home:${groupId}`;
   const draft = useComposerDraft(draftKey);
   const promptInputRef = useRef<ComposerEditorHandle | null>(null);
@@ -394,9 +404,7 @@ function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }
 
   const targetSettings =
     presentationById.get(targetEnvId)?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS;
-  const targetProviders =
-    appAtomRegistry.get(serverEnvironment.providersValueAtom(targetEnvId)) ?? [];
-  const fallbackModel = resolvePodFallbackModel(targetSettings, targetProviders);
+  const fallbackModel = resolvePodFallbackModel(targetSettings, targetProviders ?? []);
   const envLabel = presentationById.get(targetEnvId)?.entry.target.label ?? String(targetEnvId);
   const connectionState = environmentRuntime?.connectionState ?? "offline";
   const layout = computePodGravityLayout(members);
@@ -450,14 +458,28 @@ function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }
     projects.find(isOperableProject) ??
     null;
 
+  const defaultPodModelSelection =
+    existing && existing.environmentId === targetEnvId ? existing.modelSelection : fallbackModel;
+  const defaultPodRuntimeMode =
+    existing && existing.environmentId === targetEnvId
+      ? existing.runtimeMode
+      : targetSettings.defaultRuntimeMode;
+  const defaultPodInteractionMode =
+    existing && existing.environmentId === targetEnvId
+      ? existing.interactionMode
+      : DEFAULT_PROVIDER_INTERACTION_MODE;
+  const effectiveModelSelection = draft.modelSelection ?? defaultPodModelSelection;
+  const effectiveRuntimeMode = draft.runtimeMode ?? defaultPodRuntimeMode;
+  const effectiveInteractionMode = draft.interactionMode ?? defaultPodInteractionMode;
+
   const syntheticThread = draftThreadShell(
     {
       environmentId: targetEnvId,
       projectId: fallbackProject?.id ?? PLACEHOLDER_PROJECT_ID,
       threadId: existing?.id ?? ThreadId.make(podOrchestratorThreadId(group.id, "draft")),
-      modelSelection: draft.modelSelection ?? fallbackModel,
-      runtimeMode: draft.runtimeMode ?? targetSettings.defaultRuntimeMode,
-      interactionMode: draft.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
+      modelSelection: effectiveModelSelection,
+      runtimeMode: effectiveRuntimeMode,
+      interactionMode: effectiveInteractionMode,
       branch: null,
       worktreePath: null,
       createdAt: draftCreatedAt,
@@ -598,6 +620,13 @@ function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }
         setSelectedThreadKey(null);
         setReceipt(gt`Started new thread in ${{ pod: group.name }}`);
       } else if (existing) {
+        if (!operable.has(existing.environmentId)) {
+          Dialog.alert(
+            gt`Machine unavailable`,
+            gt`Connect the Pod chat's machine with operate access to send a message.`,
+          );
+          return null;
+        }
         // Cross-Pod synthesis routes to the existing Pod orchestrator thread
         const queued = await settlePromise(() =>
           enqueueThreadOutboxMessage({
@@ -660,6 +689,7 @@ function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }
             interactionMode: snapshot.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
             creation: {
               projectId: scratch.value.id,
+              ...(scratch.value.workspaceRoot ? { projectCwd: scratch.value.workspaceRoot } : {}),
               workspaceMode: "local",
               branch: null,
               worktreePath: null,
@@ -750,6 +780,7 @@ function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }
     >
       {/* Always-on Pod Brief (Summary + What's Latest + What's Next) */}
       <Pressable
+        accessible={false}
         onPress={() => setSelectedThreadKey(null)}
         className="gap-2 rounded-2xl border border-border bg-surface p-3"
       >
@@ -838,7 +869,7 @@ function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }
       </Pressable>
 
       {/* Mobile Gravity Well tiers (Near -> Mid -> Far -> Overflow) */}
-      <Pressable onPress={() => setSelectedThreadKey(null)} className="gap-3">
+      <Pressable accessible={false} onPress={() => setSelectedThreadKey(null)} className="gap-3">
         {renderTierSection(gt`Near · Needs you`, nearNodes)}
         {renderTierSection(gt`Mid · Working`, midNodes)}
         {renderTierSection(gt`Far · Quiet`, farNodes)}
@@ -915,6 +946,21 @@ function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }
         sendBlockedReason: submitting ? gt`Sending…` : null,
         interactionLocked: submitting,
         autoStartVoiceToken: null,
+        onOpenSettings: () => {
+          navigation.dispatch(
+            StackActions.push("ThreadSettingsSheet", {
+              environmentId: targetEnvId,
+              threadId: syntheticThread.id,
+              draftKey,
+              draftFallback: {
+                projectId: fallbackProject?.id ?? null,
+                cwd: fallbackProject?.workspaceRoot ?? null,
+                modelSelection: effectiveModelSelection,
+                runtimeMode: effectiveRuntimeMode,
+              },
+            } satisfies ExistingThreadSettingsRouteParams),
+          );
+        },
       }}
       machineChip={{
         environmentId: targetEnvId,
@@ -999,7 +1045,10 @@ function PodOrchestratorHomeController({ groupId }: { readonly groupId: string }
 export function PodOrchestratorDraftScreen(props: PodOrchestratorDraftScreenProps) {
   return (
     <ThreadScreenHost>
-      <PodOrchestratorHomeController groupId={props.route.params.groupId} />
+      <PodOrchestratorHomeController
+        key={props.route.params.groupId}
+        groupId={props.route.params.groupId}
+      />
     </ThreadScreenHost>
   );
 }

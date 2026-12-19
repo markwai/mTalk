@@ -720,13 +720,14 @@ export function useComposerSend(input: ComposerSendInput) {
       records: ReadonlyArray<ThreadContextRecord>,
       // A message that moves the thread is read there, so its chips are checked there.
       pick: HeldMachinePick | null = null,
+      targetEnvironmentId: EnvironmentId = environmentId,
     ) => {
       const stranded =
         pick === null
           ? (threadContextsOutsideEnvironment({
               text,
               records,
-              environmentId,
+              environmentId: targetEnvironmentId,
               linkedEnvironments,
             }).map((thread) => ({ thread, unchecked: false }))[0] ?? null)
           : strandedThreadForMove({
@@ -771,7 +772,17 @@ export function useComposerSend(input: ComposerSendInput) {
           sendCtx.threadContexts.length +
           sendCtx.environmentContexts.length,
       });
-      if (!hasSendableContent || warnStrandedThreadContext(prompt, sendCtx.threadContexts)) return;
+      if (
+        !hasSendableContent ||
+        warnStrandedThreadContext(
+          prompt,
+          sendCtx.threadContexts,
+          null,
+          resolvedRedirect.environmentId,
+        )
+      ) {
+        return;
+      }
       const snapshot = snapshotComposerSend({
         ...sendCtx,
         prompt,
@@ -857,13 +868,6 @@ export function useComposerSend(input: ComposerSendInput) {
         composerRef.current?.resetCursorState({ prompt });
       }
       return;
-    }
-    if (
-      onBeforeNativeSend &&
-      promptAtSend.trim().length > 0 &&
-      !promptAtSend.trim().startsWith("/")
-    ) {
-      onBeforeNativeSend();
     }
     if (onSideChat && sendCtx && sideChatCommand && sideChatDisabledReason === null) {
       const replyTo =
@@ -2112,6 +2116,7 @@ export function useComposerSend(input: ComposerSendInput) {
         baseBranchForWorktree === undefined && !sendQueuesBehindSetup && isCurrentRouteThread()
           ? beginWorktreeSetup({ environmentId, threadId: threadIdForSend }, true)
           : undefined;
+      onBeforeNativeSend?.();
       const launch = startThreadTurn({
         environmentId,
         input: {

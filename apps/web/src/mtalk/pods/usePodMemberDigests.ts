@@ -5,10 +5,9 @@ import {
   podMemberKey,
 } from "@t3tools/client-runtime/mtalk/podGravity";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { PodThreadDigest } from "@t3tools/contracts";
+import type { EnvironmentId, PodThreadDigest } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 
-import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { podCommands } from "./state";
 
@@ -20,8 +19,8 @@ const EMPTY_DIGESTS: ReadonlyMap<string, PodThreadDigest> = new Map();
  */
 export function usePodMemberDigests(
   members: readonly EnvironmentThreadShell[],
+  connectedIds: readonly EnvironmentId[],
 ): ReadonlyMap<string, PodThreadDigest> {
-  const connectedIds = useConnectedEnvironmentIds();
   const readDigest = useAtomCommand(podCommands.digest, { reportFailure: false });
   const [digestsByKey, setDigestsByKey] =
     useState<ReadonlyMap<string, PodThreadDigest>>(EMPTY_DIGESTS);

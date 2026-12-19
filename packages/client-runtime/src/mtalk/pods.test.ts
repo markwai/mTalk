@@ -6,6 +6,7 @@ import {
   __resetObservedPodDoneTimestampsForTests,
   isPodThreadAttention,
   isPodThreadWorking,
+  resolvePodFallbackModel,
   sortPodsActiveThreads,
   summarizePodHeading,
   summarizePodHeadingsBySection,
@@ -246,5 +247,57 @@ describe("Pods sorting and attention rules", () => {
       attentionCount: 1,
       allWorking: false,
     });
+  });
+
+  it("validates saved defaultModelSelection against target providers and skips disabled/unauthenticated ones", () => {
+    const disabledSaved = {
+      instanceId: "codex",
+      enabled: false,
+      installed: true,
+      status: "disabled",
+      auth: { status: "authenticated" },
+      models: [{ slug: "gpt-6.3-astra", isLegacy: false }],
+    } as never;
+    const unauthed = {
+      instanceId: "cursor",
+      enabled: true,
+      installed: true,
+      status: "ready",
+      auth: { status: "unauthenticated" },
+      models: [{ slug: "grok", isLegacy: false }],
+    } as never;
+    const healthy = {
+      instanceId: "claudeAgent",
+      enabled: true,
+      installed: true,
+      status: "ready",
+      auth: { status: "authenticated" },
+      models: [
+        { slug: "claude-old", isLegacy: true },
+        { slug: "claude-opus-5-5", isLegacy: false, isDefault: true },
+      ],
+    } as never;
+
+    const picked = resolvePodFallbackModel(
+      { defaultModelSelection: { instanceId: "codex", model: "gpt-6.3-astra" } } as never,
+      [disabledSaved, unauthed, healthy],
+    );
+    expect(picked).toEqual({ instanceId: "claudeAgent", model: "claude-opus-5-5" });
+
+    // Healthy saved model is preserved
+    const kept = resolvePodFallbackModel(
+      { defaultModelSelection: { instanceId: "claudeAgent", model: "claude-opus-5-5" } } as never,
+      [disabledSaved, healthy],
+    );
+    expect(kept).toEqual({ instanceId: "claudeAgent", model: "claude-opus-5-5" });
+
+    // Returns null when no provider on the target machine is usable
+    expect(
+      resolvePodFallbackModel(
+        { defaultModelSelection: { instanceId: "codex", model: "gpt-6.3-astra" } } as never,
+        [disabledSaved, unauthed],
+        { instanceId: "codex", model: "gpt-6.3-astra" } as never,
+      ),
+    ).toBeNull();
   });
 });

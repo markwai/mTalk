@@ -147,19 +147,22 @@ function ContextualThreadBriefCard({
   const leftPct = (clampedX / POD_GRAVITY_STAGE.width) * 100;
   const caretX = Math.max(24, Math.min(cardW - 24, node.x - (clampedX - cardW / 2)));
 
-  // Anchor safely inside the 432px stage so buttons never clip off the bottom edge.
+  // Anchor safely inside the 432px stage so buttons never clip off the bottom edge,
+  // while keeping the outer card unclipped so the caret and notification badge stay visible.
+  const midTop = Math.max(16, Math.min(82, Math.round(node.y - 84)));
+  const farTop = Math.min(118, Math.round(node.y + 32));
   const positionStyle: React.CSSProperties =
     node.tier === "near"
       ? { left: `${leftPct}%`, bottom: 12 }
       : node.tier === "mid"
-        ? {
-            left: `${leftPct}%`,
-            top: Math.max(16, Math.min(82, Math.round(node.y - 84))),
-          }
-        : {
-            left: `${leftPct}%`,
-            top: Math.min(118, Math.round(node.y + 32)),
-          };
+        ? { left: `${leftPct}%`, top: midTop }
+        : { left: `${leftPct}%`, top: farTop };
+  const bodyMaxHeight =
+    node.tier === "near"
+      ? POD_GRAVITY_STAGE.height - 28
+      : node.tier === "mid"
+        ? Math.max(180, POD_GRAVITY_STAGE.height - midTop - 12)
+        : Math.max(180, POD_GRAVITY_STAGE.height - farTop - 12);
 
   return (
     <div
@@ -169,7 +172,7 @@ function ContextualThreadBriefCard({
       onClick={(event) => event.stopPropagation()}
     >
       <div
-        className="relative flex max-h-[372px] w-[340px] max-w-[calc(100vw-3rem)] flex-col gap-2 overflow-y-auto rounded-2xl border-2 border-primary bg-card p-3 shadow-lg ring-2 ring-primary/20"
+        className="relative w-[340px] max-w-[calc(100vw-3rem)] rounded-2xl border-2 border-primary bg-card shadow-lg ring-2 ring-primary/20"
         style={{ borderLeftWidth: 3.5, borderLeftColor: node.color }}
       >
         {node.tier === "far" ? (
@@ -181,132 +184,137 @@ function ContextualThreadBriefCard({
         ) : null}
 
         {hasAsk ? (
-          <PodNotificationCountBadge count={1} className="absolute -top-2 -right-2" />
+          <PodNotificationCountBadge count={1} className="absolute -top-2 -right-2 z-10" />
         ) : null}
 
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 font-mono text-3xs text-muted-foreground">
-              #{node.spokeNumber}
-            </span>
-            <span className="truncate text-xs font-semibold text-foreground">
-              {node.thread.title}
-            </span>
-            {host ? (
-              <span className="shrink-0 rounded border border-border bg-secondary px-1 py-px font-mono text-3xs font-semibold text-foreground">
-                {host}
+        <div
+          className="flex flex-col gap-2 overflow-y-auto p-3"
+          style={{ maxHeight: bodyMaxHeight }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0 font-mono text-3xs text-muted-foreground">
+                #{node.spokeNumber}
               </span>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            aria-label={gt`Close thread brief`}
-            onClick={() => controller.clearSelection()}
-            className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <XIcon className="size-3" />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-          <span
-            className={
-              node.status === "approval" || node.status === "input" || node.status === "request"
-                ? "font-medium text-warning"
-                : node.status === "failed" || node.status === "limited"
-                  ? "font-medium text-destructive"
-                  : node.tier === "near"
-                    ? "font-medium text-success"
-                    : ""
-            }
-          >
-            {brief.statusLabel}
-          </span>
-          {age ? (
-            <>
-              <span>·</span>
-              <span>{age}</span>
-            </>
-          ) : null}
-          {node.thread.branch ? (
-            <>
-              <span>·</span>
-              <span className="truncate font-mono">{node.thread.branch}</span>
-            </>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-1.5 text-xs">
-          <div className="rounded-lg border border-border/70 bg-background px-2 py-1.5 leading-snug">
-            <span className="mr-1.5 font-mono text-3xs font-semibold tracking-wide text-muted-foreground uppercase">
-              <T>About</T>
-            </span>
-            <span className="text-foreground">{brief.about}</span>
-          </div>
-
-          <div className="rounded-lg border border-border/70 bg-background px-2 py-1.5 leading-snug">
-            <span className="mr-1.5 font-mono text-3xs font-semibold tracking-wide text-muted-foreground uppercase">
-              <T>Latest</T>
-            </span>
-            <span className="text-foreground">{brief.latest}</span>
-            {brief.runningSubagents.length > 0 ? (
-              <div className="mt-1 flex flex-col gap-0.5 border-t border-dashed border-border pt-1 text-2xs text-muted-foreground">
-                {brief.runningSubagents.slice(0, 3).map((sub) => (
-                  <span key={sub.id} className="truncate">
-                    ↳ {sub.label}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="rounded-lg border border-border/70 bg-background px-2 py-1.5 leading-snug">
-            <span className="mr-1.5 font-mono text-3xs font-semibold tracking-wide text-muted-foreground uppercase">
-              <T>Next</T>
-            </span>
-            <span className="text-foreground">{brief.next}</span>
-          </div>
-        </div>
-
-        {node.thread.hasPendingApprovals ? (
-          <PodMemberInlineApprovals
-            threadRef={scopeThreadRef(node.thread.environmentId, node.thread.id)}
-          />
-        ) : null}
-
-        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {node.tier === "near" && !node.thread.hasPendingApprovals ? (
-              <button
-                type="button"
-                onClick={() => controller.markMemberRead(node.thread)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-2xs font-medium text-foreground transition-colors hover:bg-secondary"
-              >
-                <CheckIcon className="size-3" />
-                <T>Mark read</T>
-              </button>
-            ) : null}
+              <span className="truncate text-xs font-semibold text-foreground">
+                {node.thread.title}
+              </span>
+              {host ? (
+                <span className="shrink-0 rounded border border-border bg-secondary px-1 py-px font-mono text-3xs font-semibold text-foreground">
+                  {host}
+                </span>
+              ) : null}
+            </div>
             <button
               type="button"
-              onClick={() => controller.selectThread(node.key, true)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-2xs font-semibold text-foreground transition-colors hover:bg-primary/20"
+              aria-label={gt`Close thread brief`}
+              onClick={() => controller.clearSelection()}
+              className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:text-foreground"
             >
-              <T>Reply here</T>
-              <ArrowDownIcon className="size-3" />
+              <XIcon className="size-3" />
             </button>
           </div>
-          <button
-            type="button"
-            onClick={(event) =>
-              controller.openMember(node.thread, {
-                inMain: event.metaKey || event.ctrlKey,
-              })
-            }
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <T>Open</T>
-            <ArrowUpRightIcon className="size-3" />
-          </button>
+
+          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
+            <span
+              className={
+                node.status === "approval" || node.status === "input" || node.status === "request"
+                  ? "font-medium text-warning"
+                  : node.status === "failed" || node.status === "limited"
+                    ? "font-medium text-destructive"
+                    : node.tier === "near"
+                      ? "font-medium text-success"
+                      : ""
+              }
+            >
+              {brief.statusLabel}
+            </span>
+            {age ? (
+              <>
+                <span>·</span>
+                <span>{age}</span>
+              </>
+            ) : null}
+            {node.thread.branch ? (
+              <>
+                <span>·</span>
+                <span className="truncate font-mono">{node.thread.branch}</span>
+              </>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-1.5 text-xs">
+            <div className="rounded-lg border border-border/70 bg-background px-2 py-1.5 leading-snug">
+              <span className="mr-1.5 font-mono text-3xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <T>About</T>
+              </span>
+              <span className="text-foreground">{brief.about}</span>
+            </div>
+
+            <div className="rounded-lg border border-border/70 bg-background px-2 py-1.5 leading-snug">
+              <span className="mr-1.5 font-mono text-3xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <T>Latest</T>
+              </span>
+              <span className="text-foreground">{brief.latest}</span>
+              {brief.runningSubagents.length > 0 ? (
+                <div className="mt-1 flex flex-col gap-0.5 border-t border-dashed border-border pt-1 text-2xs text-muted-foreground">
+                  {brief.runningSubagents.slice(0, 3).map((sub) => (
+                    <span key={sub.id} className="truncate">
+                      ↳ {sub.label}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="rounded-lg border border-border/70 bg-background px-2 py-1.5 leading-snug">
+              <span className="mr-1.5 font-mono text-3xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <T>Next</T>
+              </span>
+              <span className="text-foreground">{brief.next}</span>
+            </div>
+          </div>
+
+          {node.thread.hasPendingApprovals ? (
+            <PodMemberInlineApprovals
+              threadRef={scopeThreadRef(node.thread.environmentId, node.thread.id)}
+            />
+          ) : null}
+
+          <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {node.tier === "near" && !node.thread.hasPendingApprovals ? (
+                <button
+                  type="button"
+                  onClick={() => controller.markMemberRead(node.thread)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-2xs font-medium text-foreground transition-colors hover:bg-secondary"
+                >
+                  <CheckIcon className="size-3" />
+                  <T>Mark read</T>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => controller.selectThread(node.key, true)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-2xs font-semibold text-foreground transition-colors hover:bg-primary/20"
+              >
+                <T>Reply here</T>
+                <ArrowDownIcon className="size-3" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={(event) =>
+                controller.openMember(node.thread, {
+                  inMain: event.metaKey || event.ctrlKey,
+                })
+              }
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <T>Open</T>
+              <ArrowUpRightIcon className="size-3" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -361,6 +369,7 @@ export function PodGravityWellHome({
         return;
       }
       if (isEditing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (target?.closest('[role="dialog"], [role="alertdialog"]')) return;
       if (event.key >= "1" && event.key <= "8") {
         const index = Number(event.key) - 1;
         const targetNode = current.layout.nodes[index];
@@ -753,12 +762,48 @@ export function PodGravityWellHome({
               return null;
             }
 
-            const baseNodeClass = `absolute z-[2] -translate-x-1/2 -translate-y-1/2 transition-all duration-200 ${
+            const baseNodeClass = `absolute z-[2] -translate-x-1/2 -translate-y-1/2 transition-all duration-200 hover:z-10 focus-within:z-10 ${
               dimmed ? "opacity-35 hover:opacity-90" : ""
             } ${isSelected ? "z-10" : ""}`;
 
             if (node.tier === "near") {
-              const capsuleWidth = nearCount > 2 ? "w-[216px]" : "w-[242px]";
+              // Full capsule when only one thread needs attention; compact Near chips when multiple
+              // threads compete on adjacent spokes so cards never overlap each other.
+              if (nearCount > 1) {
+                return (
+                  <div
+                    key={node.key}
+                    className={baseNodeClass}
+                    style={{ left: `${node.xPct}%`, top: `${node.yPct}%` }}
+                  >
+                    <button
+                      type="button"
+                      data-thread-hit={node.key}
+                      aria-label={`${node.thread.title} (#${node.spokeNumber})`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        controller.selectThread(node.key, false);
+                      }}
+                      className={`relative flex max-w-[168px] cursor-pointer items-center gap-1.5 rounded-full border bg-card px-2.5 py-1.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/70 hover:shadow-md ${
+                        isPred ? "border-success ring-2 ring-success/25" : "border-destructive/55"
+                      }`}
+                    >
+                      <PodNotificationCountBadge count={1} className="absolute -top-2 -right-1.5" />
+                      <span
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: node.color }}
+                      />
+                      <span className="truncate text-2xs font-semibold text-foreground">
+                        {node.shortTitle}
+                      </span>
+                      <span className="shrink-0 font-mono text-3xs text-muted-foreground">
+                        #{node.spokeNumber}
+                      </span>
+                    </button>
+                  </div>
+                );
+              }
+
               return (
                 <div
                   key={node.key}
@@ -780,7 +825,7 @@ export function PodGravityWellHome({
                         controller.selectThread(node.key, false);
                       }
                     }}
-                    className={`relative flex ${capsuleWidth} cursor-pointer flex-col gap-1.5 rounded-2xl border bg-card px-3 py-2.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/70 hover:shadow-md ${
+                    className={`relative flex w-[242px] cursor-pointer flex-col gap-1.5 rounded-2xl border bg-card px-3 py-2.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/70 hover:shadow-md ${
                       isPred ? "border-success ring-2 ring-success/25" : "border-destructive/45"
                     }`}
                   >

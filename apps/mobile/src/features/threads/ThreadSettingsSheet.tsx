@@ -315,6 +315,12 @@ export type ExistingThreadSettingsRouteParams = {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly draftKey: string;
+  readonly draftFallback?: {
+    readonly projectId: ProjectId | null;
+    readonly cwd: string | null;
+    readonly modelSelection: ModelSelection;
+    readonly runtimeMode: RuntimeMode;
+  };
 };
 
 type ThreadSettingsSessionValue = {
@@ -1327,6 +1333,50 @@ export function ExistingThreadSettingsRouteScreen({
   const draftSettings = useComposerDraftSettings(draftKey);
   const threadDraftSettings = useComposerDraftSettings(threadKey);
   const prompt = useComposerDraft(draftKey).text;
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
+  const draftFallback = route.params.draftFallback ?? null;
+
+  if (draftFallback) {
+    const rawConfig = serverConfigs.get(route.params.environmentId) ?? null;
+    const serverConfig = serverConfigForCwd(rawConfig, draftFallback.cwd);
+    const modelSelection = draftSettings.modelSelection ?? draftFallback.modelSelection;
+    const modelOptions = buildModelOptions(
+      serverConfig,
+      modelSelection,
+      undefined,
+      draftFallback.projectId,
+    );
+
+    return (
+      <ThreadSettingsPickerScreen
+        key={draftKey}
+        environmentId={route.params.environmentId}
+        projectId={draftFallback.projectId}
+        cwd={draftFallback.cwd}
+        providerGroups={groupByProvider(modelOptions)}
+        selectedModel={modelSelection}
+        prompt={prompt}
+        onPromptChange={(text) => setComposerDraftText(draftKey, text)}
+        onSelectModel={(option) => {
+          const selection = withStoredThreadModelOptions(option, modelSelection);
+          rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+          updateComposerDraftSettings(draftKey, { modelSelection: selection });
+        }}
+        restoreSelection={withRememberedModelOptions}
+        onUpdateOptionSelections={(options) => {
+          rememberModelOptions(modelSelection.instanceId, modelSelection.model, options ?? []);
+          updateComposerDraftSettings(draftKey, {
+            modelSelection: { ...modelSelection, options },
+          });
+        }}
+        runtimeMode={draftSettings.runtimeMode ?? draftFallback.runtimeMode}
+        onUpdateRuntimeMode={(runtimeMode) =>
+          updateComposerDraftSettings(draftKey, { runtimeMode })
+        }
+        onClose={() => navigation.goBack()}
+      />
+    );
+  }
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;

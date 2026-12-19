@@ -174,6 +174,7 @@ export interface ComposerMachineChipModel {
 
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
+  readonly onOpenSettings?: () => void;
   readonly machineChip?: ComposerMachineChipModel | null;
   readonly canOperateThread: boolean;
   readonly placeholder: string;
@@ -319,6 +320,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onPresent: () => {
       if (settingsRoutePresentedRef.current) return;
       settingsRoutePresentedRef.current = true;
+      if (props.onOpenSettings) {
+        props.onOpenSettings();
+        return;
+      }
       // The draft composer edits the new-task flow, which owns its own settings route.
       navigation.dispatch(
         props.isDraft

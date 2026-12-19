@@ -309,6 +309,34 @@ export function createNewThreadHandler(router: AnyRouter) {
         ? getDraftThread(currentRouteTarget.threadRef)
         : getDraftSession(currentRouteTarget.draftId)
       : null;
+    if (wantsPodOrchestrator && reusableStoredDraftThread && !emptyStoredDraftThread) {
+      return (async () => {
+        if (group) {
+          setLogicalProjectDraftThreadId(
+            logicalProjectKey,
+            projectRef,
+            reusableStoredDraftThread.draftId,
+            { threadId: reusableStoredDraftThread.threadId, group },
+          );
+        }
+        const opened = {
+          draftId: reusableStoredDraftThread.draftId,
+          threadId: reusableStoredDraftThread.threadId,
+        };
+        if (
+          currentRouteTarget?.kind === "draft" &&
+          currentRouteTarget.draftId === reusableStoredDraftThread.draftId
+        ) {
+          return opened;
+        }
+        await router.navigate({
+          to: "/draft/$draftId",
+          params: { draftId: reusableStoredDraftThread.draftId },
+          replace: options?.replace ?? false,
+        });
+        return opened;
+      })();
+    }
     if (emptyStoredDraftThread) {
       return (async () => {
         const isDraftAlreadyOpen =

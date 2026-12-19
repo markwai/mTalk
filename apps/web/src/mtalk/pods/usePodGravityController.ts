@@ -40,7 +40,6 @@ import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
-import { resolveThreadLastVisitedAt } from "../../components/Sidebar.logic";
 import { toastManager } from "../../components/ui/toast";
 import { useComposerDraftStore, type ComposerThreadTarget } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -112,8 +111,8 @@ const EMPTY_CONFIGS_ATOM = Atom.make<ReadonlyMap<EnvironmentId, ServerConfig>>(n
 const EMPTY_PROVIDERS_ATOM = Atom.make<ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>>(
   new Map(),
 );
-const EMPTY_LAST_VISITED: Record<string, string> = {};
 const EMPTY_MEMBERS: readonly EnvironmentThreadShell[] = [];
+const EMPTY_VISITED_BY_KEY: Readonly<Record<string, string>> = {};
 
 export function usePodGravityController(input: {
   readonly enabled: boolean;
@@ -148,9 +147,6 @@ export function usePodGravityController(input: {
   const providersByEnv = useAtomValue(
     active ? environmentPresentations.providersByEnvironmentAtom : EMPTY_PROVIDERS_ATOM,
   );
-  const threadLastVisitedAtById = useUiStateStore((state) =>
-    active ? state.threadLastVisitedAtById : EMPTY_LAST_VISITED,
-  );
 
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const visitThread = useOrchestrationCommand(threadEnvironment.visit, { reportFailure: false });
@@ -172,12 +168,18 @@ export function usePodGravityController(input: {
     readonly groupId: string | null;
     readonly receipt: PodRouteReceipt | null;
   }>({ groupId: null, receipt: null });
+  const [visitedState, setVisitedState] = useState<{
+    readonly groupId: string | null;
+    readonly byKey: Readonly<Record<string, string>>;
+  }>({ groupId: null, byKey: EMPTY_VISITED_BY_KEY });
 
-  const selectedThreadKey = selectedState.groupId === groupId ? selectedState.key : null;
+  const rawSelectedThreadKey = selectedState.groupId === groupId ? selectedState.key : null;
   const viewMode: PodHomeViewMode = viewModeState.groupId === groupId ? viewModeState.mode : "well";
   const ghostSpokes: ReadonlySet<number> =
     ghostState.groupId === groupId ? ghostState.spokes : new Set();
   const receipt = receiptState.groupId === groupId ? receiptState.receipt : null;
+  const optimisticVisitedByKey =
+    visitedState.groupId === groupId ? visitedState.byKey : EMPTY_VISITED_BY_KEY;
 
   const members: readonly EnvironmentThreadShell[] = groupId
     ? threads
@@ -193,21 +195,27 @@ export function usePodGravityController(input: {
             ),
         )
         .map((thread) => {
-          const localVisited = threadLastVisitedAtById[podMemberKey(thread)];
-          const mergedVisited =
-            resolveThreadLastVisitedAt(thread.lastVisitedAt, localVisited) ?? null;
-          return mergedVisited === thread.lastVisitedAt
-            ? thread
-            : { ...thread, lastVisitedAt: mergedVisited };
+          const optimisticVisited = optimisticVisitedByKey[podMemberKey(thread)];
+          if (
+            !optimisticVisited ||
+            (thread.lastVisitedAt != null && thread.lastVisitedAt >= optimisticVisited)
+          ) {
+            return thread;
+          }
+          return { ...thread, lastVisitedAt: optimisticVisited };
         })
     : EMPTY_MEMBERS;
 
-  const digestsByKey = usePodMemberDigests(members);
+  const digestsByKey = usePodMemberDigests(members, connectedIds);
 
   if (!active || !input.group || !groupId) return null;
   const activeGroup = input.group;
 
   const layout = computePodGravityLayout(members);
+  const selectedThreadKey =
+    rawSelectedThreadKey && layout.nodes.some((node) => node.key === rawSelectedThreadKey)
+      ? rawSelectedThreadKey
+      : null;
   const brief = buildPodBrief({
     groupName: activeGroup.name,
     layout,
@@ -271,18 +279,34 @@ export function usePodGravityController(input: {
 
   const markMemberRead = (member: EnvironmentThreadShell) => {
     const visitedAt = new Date().toISOString();
+    const memberKey = podMemberKey(member);
     const ref = scopeThreadRef(member.environmentId, member.id);
-    useUiStateStore.getState().markThreadVisited(podMemberKey(member), visitedAt);
     void visitThread({
       environmentId: member.environmentId,
       input: { threadId: member.id, visitedAt },
-    });
-    if (selectedThreadKey === podMemberKey(member)) {
-      clearSelection();
-    }
-    setReceiptState({
-      groupId,
-      receipt: { label: gt`Marked read: ${{ title: member.title }}`, targetRef: ref },
+    }).then((result) => {
+      if (result._tag !== "Success") {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not mark thread read`,
+        });
+        return;
+      }
+      useUiStateStore.getState().markThreadVisited(memberKey, visitedAt);
+      setVisitedState((prev) => ({
+        groupId,
+        byKey: {
+          ...(prev.groupId === groupId ? prev.byKey : EMPTY_VISITED_BY_KEY),
+          [memberKey]: visitedAt,
+        },
+      }));
+      if (selectedThreadKey === memberKey) {
+        clearSelection();
+      }
+      setReceiptState({
+        groupId,
+        receipt: { label: gt`Marked read: ${{ title: member.title }}`, targetRef: ref },
+      });
     });
   };
 
