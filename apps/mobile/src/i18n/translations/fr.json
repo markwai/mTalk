@@ -15063,11 +15063,12 @@
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte.",
   "91d178671f83ee03": "Lorsque vous le demandez, Velo vous montre un rapport nettoyé à approuver. Les rapports restent sur cette machine. Le texte de la conversation est désactivé, sauf si vous l’activez.",
-  "2a9fdcbb0351d91a": "Enregistre automatiquement sur cette machine de courts rapports de problèmes Velo nettoyés. Ils contiennent la catégorie, le sujet, le code d’erreur et le fournisseur/modèle, sans messages, conversation ni texte du rapport. Les rapports que vous demandez affichent toujours une carte d’approbation.",
   "1f56c1e099952ab1": "Ce rapport reste sur cette machine. Le texte de la conversation est désactivé, sauf si vous activez Inclure la conversation.",
   "f28325b11e5a600a": "Enregistrer le rapport",
   "98516e7b275d2211": "Le rapport que vous demandez est enregistré sur cette machine. Activez Inclure la conversation dans la carte pour ajouter les messages des tours concernés.",
   "1c8c9e70a08b4a49": "Enregistré sur cette machine",
   "02126d487e084a1b": "Impossible de confirmer la livraison. Le rapport est enregistré sur cette machine. Réessayez ou choisissez « Ne pas envoyer ».",
-  "d6acaa1d85024e2a": "Seules les personnes qui peuvent exécuter des agents sur cette machine peuvent répondre à cette carte."
+  "d6acaa1d85024e2a": "Seules les personnes qui peuvent exécuter des agents sur cette machine peuvent répondre à cette carte.",
+  "8935ab0198b1d91a": "Aucune nouvelle tentative",
+  "ae4958134fdf3b1f": "Enregistre automatiquement sur cet ordinateur les rapports de problèmes Velo nettoyés, y compris le texte du rapport. Ils ne contiennent ni messages ni historique de conversation. Rien n’est envoyé. Les rapports que vous demandez affichent toujours une carte d’approbation."
 }

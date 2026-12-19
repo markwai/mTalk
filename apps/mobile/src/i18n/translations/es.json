@@ -15010,11 +15010,12 @@
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta.",
   "91d178671f83ee03": "Cuando lo pides, Velo te muestra un informe depurado para que lo apruebes. Los informes permanecen en esta máquina. El texto de la conversación está desactivado salvo que lo habilites.",
-  "2a9fdcbb0351d91a": "Guarda automáticamente en esta máquina informes breves y depurados de problemas de Velo. Incluyen categoría, asunto, código de error y proveedor/modelo, sin mensajes, conversación ni texto del informe. Los informes que pides siguen mostrando una tarjeta de aprobación.",
   "1f56c1e099952ab1": "Este informe permanece en esta máquina. El texto de la conversación está desactivado salvo que habilites Incluir la conversación.",
   "f28325b11e5a600a": "Guardar informe",
   "98516e7b275d2211": "El informe que pides se guarda en esta máquina. Activa Incluir la conversación en la tarjeta para añadir los mensajes de los turnos relacionados.",
   "1c8c9e70a08b4a49": "Guardado en esta máquina",
   "02126d487e084a1b": "No se pudo confirmar la entrega. El informe está guardado en esta máquina. Inténtalo de nuevo o elige «No enviar».",
-  "d6acaa1d85024e2a": "Solo quien pueda ejecutar agentes en esta máquina puede responder a esta tarjeta."
+  "d6acaa1d85024e2a": "Solo quien pueda ejecutar agentes en esta máquina puede responder a esta tarjeta.",
+  "8935ab0198b1d91a": "No se volvió a intentar",
+  "ae4958134fdf3b1f": "Guarda automáticamente en este ordenador los informes depurados de problemas de Velo, incluido el texto del informe. No incluyen mensajes ni el historial de la conversación. No se envía nada. Los informes que pides siguen mostrando una tarjeta de aprobación."
 }

@@ -14,6 +14,7 @@ import {
   type ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -43,7 +44,7 @@ import {
 
 type CardUpdate = Pick<
   Extract<OrchestrationV2InternalCommand, { type: "feedback_request.record" }>,
-  "conversationTrace" | "deliveryAttempt" | "savedLocally"
+  "conversationTrace" | "deliveryAttempt" | "deliveryConfigured" | "savedLocally"
 >;
 
 const CARD_PREFIX = "turn-item:feedback-request:";
@@ -116,9 +117,11 @@ const make = Effect.gen(function* () {
   // Serializes the limit checks with their writes. Held only after any settings wait, so an answer
   // stalled on the settings lock never holds up a card or an unprompted report.
   const lock = yield* Semaphore.make(1);
-  // Serializes answers, each from its claim through settling its card. Order: answers, settings,
+  // Serializes answers to the same card through settlement. Order: answers, settings,
   // SQL. Nothing that holds the settings lock or `lock` takes this one.
-  const answering = yield* Semaphore.make(1);
+  const answering = yield* KeyedLock.make<TurnItemId>();
+  const withCardLock = <A, E, R>(effect: Effect.Effect<A, E, R>, input: AgentFeedbackAnswerInput) =>
+    answering.withLock(input.turnItemId, effect);
 
   const record = (
     card: Omit<FeedbackCard, "conversationTrace">,
@@ -136,7 +139,6 @@ const make = Effect.gen(function* () {
         nodeId: card.nodeId,
         turnItemId: TurnItemId.make(`${CARD_PREFIX}${card.reportId}`),
         preview: card.preview,
-        deliveryConfigured: delivery.configured,
         ...update,
         feedbackStatus,
       })
@@ -236,7 +238,6 @@ const make = Effect.gen(function* () {
       );
   });
 
-  /** The report and its trace are immutable after insertion. */
   const deliver = Effect.fn("FeedbackStore.deliver")(function* (
     report: Omit<FeedbackReport, "sent">,
     dimensions: Partial<ProviderDimensions>,
@@ -293,11 +294,10 @@ const make = Effect.gen(function* () {
         if ((shown?.count ?? 0) >= MAX_REPORTS_PER_TURN) {
           return yield* new FeedbackLimitError({ scope: "cards" });
         }
-        yield* record(
-          card,
-          "pending",
-          card.conversationTrace ? { conversationTrace: card.conversationTrace } : {},
-        );
+        yield* record(card, "pending", {
+          deliveryConfigured: delivery.configured,
+          ...(card.conversationTrace ? { conversationTrace: card.conversationTrace } : {}),
+        });
       }),
     );
   });
@@ -337,11 +337,16 @@ const make = Effect.gen(function* () {
       runId: item.runId,
       nodeId: item.nodeId,
     };
+    const configuration =
+      item.deliveryConfigured === undefined ? {} : { deliveryConfigured: item.deliveryConfigured };
     // Settles the card with the trace it sent. Without one, it keeps only the outline.
     const settle = (status: AgentFeedbackRequestStatus, trace = item.preview.trace) =>
-      record({ ...card, preview: { ...item.preview, trace } }, status);
-    const saveLocally = () =>
-      record({ ...card, preview: item.preview }, "cancelled", { savedLocally: true });
+      record({ ...card, preview: { ...item.preview, trace } }, status, configuration);
+    const saveLocally = (status: "cancelled" | "declined" = "cancelled") =>
+      record({ ...card, preview: item.preview }, status, {
+        ...configuration,
+        savedLocally: true,
+      });
     yield* Effect.gen(function* () {
       // A report already stored by a previous answer can be settled or retried. A failed
       // delivery intentionally leaves the card waiting until the user chooses again.
@@ -362,14 +367,18 @@ const make = Effect.gen(function* () {
         FROM agent_feedback WHERE id = ${card.reportId}`;
       if (stored?.sent === 1) return yield* settle("sent", yield* decodeTrace(stored.trace));
       if (input.answer === "decline") {
+        if (item.deliveryAttempt) return yield* saveLocally("declined");
         if (stored) yield* sql`DELETE FROM agent_feedback WHERE id = ${stored.id}`;
         return yield* settle("declined");
       }
-      const trace = stored
-        ? yield* decodeTrace(stored.trace)
-        : input.includeConversation === true && item.conversationTrace !== undefined
-          ? item.conversationTrace
-          : item.preview.trace;
+      // A saved row can predate the attempt record. Until the card locks the switch,
+      // only the current answer authorizes including conversation text.
+      const trace =
+        stored && item.deliveryAttempt
+          ? yield* decodeTrace(stored.trace)
+          : input.includeConversation === true && item.conversationTrace !== undefined
+            ? item.conversationTrace
+            : item.preview.trace;
       const report = {
         kind: stored?.kind ?? item.preview.kind,
         subject: stored?.subject ?? item.preview.subject,
@@ -399,13 +408,22 @@ const make = Effect.gen(function* () {
         Effect.catchTags({ FeedbackOffError: () => Effect.succeed(true) }),
       );
       if (off) {
-        yield* settle("cancelled");
+        if (stored) yield* saveLocally();
+        else yield* settle("cancelled");
         return yield* fail("feedback_off");
+      }
+      if (stored && !item.deliveryAttempt) {
+        const traceJson = yield* encodeTrace(trace);
+        yield* sql`UPDATE agent_feedback SET trace = ${traceJson} WHERE id = ${stored.id} AND sent = 0`;
       }
       if (!delivery.configured || item.deliveryConfigured !== true || input.deliver !== true) {
         return yield* saveLocally();
       }
       let attempt = item.deliveryAttempt;
+      // Another client may still show an unlocked card while this one is already frozen.
+      if (attempt?.includeConversation && input.includeConversation !== true) {
+        return yield* fail("delivery_failed");
+      }
       if (!attempt) {
         const { runs } = yield* threads
           .getThreadRecords(input.threadId, ["runs"], { runIds: [card.runId] })
@@ -418,6 +436,7 @@ const make = Effect.gen(function* () {
             : providerDimensions(yield* providers.getProviders, run.modelSelection)),
         };
         yield* record({ ...card, preview: item.preview }, "pending", {
+          ...configuration,
           deliveryAttempt: attempt,
           ...(item.conversationTrace ? { conversationTrace: item.conversationTrace } : {}),
         });
@@ -437,7 +456,7 @@ const make = Effect.gen(function* () {
         FeedbackNotRequestedError: Effect.die,
       }),
     );
-  }, answering.withPermit);
+  }, withCardLock);
 
   return FeedbackStore.of({ store, showCard, answer });
 });

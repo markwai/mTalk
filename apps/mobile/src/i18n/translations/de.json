@@ -15048,11 +15048,12 @@
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
   "91d178671f83ee03": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Berichte bleiben auf diesem Rechner. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
-  "2a9fdcbb0351d91a": "Speichert kurze, bereinigte Velo-Problemberichte automatisch auf diesem Rechner. Sie enthalten Kategorie, Betreff, Fehlercode und Anbieter/Modell, ohne Nachrichten, Gesprächsverlauf oder Berichtstext. Berichte, um die du bittest, zeigen weiterhin eine Bestätigungskarte.",
   "1f56c1e099952ab1": "Dieser Bericht bleibt auf diesem Rechner. Gesprächstext ist deaktiviert, sofern du „Gespräch einbeziehen“ nicht aktivierst.",
   "f28325b11e5a600a": "Bericht speichern",
   "98516e7b275d2211": "Der Bericht, um den du bittest, wird auf diesem Rechner gespeichert. Aktiviere „Gespräch einbeziehen“ in der Karte, um die Nachrichten der betreffenden Turns hinzuzufügen.",
   "1c8c9e70a08b4a49": "Auf diesem Rechner gespeichert",
   "02126d487e084a1b": "Die Zustellung konnte nicht bestätigt werden. Der Bericht ist auf diesem Rechner gespeichert. Versuch es erneut oder wähle „Nicht senden“.",
-  "d6acaa1d85024e2a": "Nur wer auf diesem Rechner Agenten ausführen kann, kann diese Karte beantworten."
+  "d6acaa1d85024e2a": "Nur wer auf diesem Rechner Agenten ausführen kann, kann diese Karte beantworten.",
+  "8935ab0198b1d91a": "Nicht erneut versucht",
+  "ae4958134fdf3b1f": "Speichert bereinigte Velo-Problemberichte einschließlich des Berichtstexts automatisch auf diesem Rechner. Nachrichten und Gesprächsverläufe sind nicht enthalten. Es wird nichts gesendet. Für Berichte, um die du bittest, siehst du weiterhin eine Bestätigungskarte."
 }

@@ -1,5 +1,6 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
+import * as NodeURL from "node:url";
 
 export const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_IP_LIMIT = 30;
@@ -345,7 +346,7 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
   return { handler, server: () => NodeHttp.createServer(handler) };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === NodeURL.pathToFileURL(process.argv[1]).href) {
   const port = Number.parseInt(process.env.PORT ?? "8080", 10);
   createFeedbackInbox()
     .server()

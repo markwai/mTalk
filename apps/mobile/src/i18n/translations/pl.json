@@ -16112,11 +16112,12 @@
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "184a922d82984a2b": "Te instrukcje umiejętności sprawiłyby, że wiadomość byłaby zbyt długa do wysłania. Skróć wersję roboczą lub wybierz krótszą umiejętność.",
   "91d178671f83ee03": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Raporty pozostają na tej maszynie. Tekst rozmowy jest wyłączony, chyba że go włączysz.",
-  "2a9fdcbb0351d91a": "Automatycznie zapisuje na tej maszynie krótkie, oczyszczone raporty problemów Velo. Zawierają kategorię, temat, kod błędu i dostawcę/model, bez wiadomości, śladu rozmowy ani treści raportu. Raporty, o które poprosisz, nadal pokazują kartę zatwierdzenia.",
   "1f56c1e099952ab1": "Ten raport pozostaje na tej maszynie. Tekst rozmowy jest wyłączony, chyba że włączysz opcję Dołącz rozmowę.",
   "f28325b11e5a600a": "Zapisz raport",
   "98516e7b275d2211": "Raport, o który poprosisz, zostanie zapisany na tej maszynie. Włącz Dołącz rozmowę na karcie, aby dodać wiadomości z odpowiednich tur.",
   "1c8c9e70a08b4a49": "Zapisano na tej maszynie",
   "02126d487e084a1b": "Nie udało się potwierdzić dostarczenia. Raport zapisano na tej maszynie. Spróbuj ponownie lub wybierz „Nie wysyłaj”.",
-  "d6acaa1d85024e2a": "Na tę kartę może odpowiedzieć tylko osoba, która może uruchamiać agentów na tej maszynie."
+  "d6acaa1d85024e2a": "Na tę kartę może odpowiedzieć tylko osoba, która może uruchamiać agentów na tej maszynie.",
+  "8935ab0198b1d91a": "Nie ponowiono próby",
+  "ae4958134fdf3b1f": "Automatycznie zapisuje na tym komputerze oczyszczone raporty o problemach z Velo wraz z treścią raportu. Raporty nie zawierają wiadomości ani historii rozmowy. Nic nie jest wysyłane. Przy raportach, o które poprosisz, nadal pojawi się karta zatwierdzenia."
 }

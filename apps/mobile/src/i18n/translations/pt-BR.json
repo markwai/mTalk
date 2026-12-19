@@ -14998,11 +14998,12 @@
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta.",
   "91d178671f83ee03": "Quando você pedir, o Velo mostrará um relatório sanitizado para sua aprovação. Os relatórios ficam nesta máquina. O texto da conversa fica desativado, a menos que você o ative.",
-  "2a9fdcbb0351d91a": "Salva automaticamente nesta máquina relatórios curtos e sanitizados de problemas do Velo. Eles contêm a categoria, o assunto, o código de falha e o provedor/modelo, sem mensagens, conversa ou texto do relatório. Os relatórios solicitados continuam mostrando um cartão de aprovação.",
   "1f56c1e099952ab1": "Este relatório fica nesta máquina. O texto da conversa fica desativado, a menos que você ative Incluir a conversa.",
   "f28325b11e5a600a": "Salvar relatório",
   "98516e7b275d2211": "O relatório que você pedir será salvo nesta máquina. Ative Incluir a conversa no cartão para adicionar as mensagens dos turnos relacionados.",
   "1c8c9e70a08b4a49": "Salvo nesta máquina",
   "02126d487e084a1b": "Não foi possível confirmar a entrega. O relatório está salvo nesta máquina. Tente de novo ou escolha “Não enviar”.",
-  "d6acaa1d85024e2a": "Só quem pode executar agentes nesta máquina pode responder a este cartão."
+  "d6acaa1d85024e2a": "Só quem pode executar agentes nesta máquina pode responder a este cartão.",
+  "8935ab0198b1d91a": "Sem nova tentativa",
+  "ae4958134fdf3b1f": "Salva automaticamente neste computador os relatórios de problemas do Velo com os dados sensíveis removidos, incluindo o texto do relatório. Os relatórios não contêm mensagens nem histórico de conversas. Nada é enviado. Os relatórios que você solicita continuam exibindo um cartão de aprovação."
 }

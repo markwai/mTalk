@@ -59,11 +59,11 @@ export const automaticFeedbackNote = (
 ) => {
   switch (reason) {
     case "sent": {
-      const fields = ["category", "subject", "source"];
-      if (errorCode !== undefined) fields.push("failure code");
+      const fields = ["kind", "subject", "source", "userRequested", "id as reportId"];
+      if (errorCode !== undefined) fields.push("errorCode");
       if (dimensions.provider !== undefined) fields.push("provider");
       if (dimensions.model !== undefined) fields.push("model");
-      return `Sent the ${new Intl.ListFormat("en").format(fields)} to the Velo maintainer's beta inbox. The thread ID, report text and conversation stayed local.`;
+      return `Sent ${new Intl.ListFormat("en").format(fields)} to the Velo maintainer's beta inbox. The report text (expected, actual, workaround), threadId, createdAt and conversation stayed local.`;
     }
     case "duplicate":
       return "Saved locally. A matching report was sent recently or is still being sent.";
@@ -136,7 +136,7 @@ export class FeedbackNotRequestedError extends Schema.TaggedError<FeedbackNotReq
 ) {
   override get message() {
     return this.source === "cli"
-      ? "Agent feedback is set to When I ask: ask your agent in a thread to send it, then choose Send to the Velo maintainer on the card."
+      ? "Agent feedback is set to When I ask. Ask your agent in a thread to prepare a report, then review it on the card."
       : "Agent feedback is set to When I ask: send a report only when the user asks for one.";
   }
 }

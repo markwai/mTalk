@@ -433,7 +433,7 @@ const AGENT_FEEDBACK_LOCAL_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
     "When you ask, Velo shows you a scrubbed report for your approval. Reports stay on this machine. Conversation text is off unless you enable it.",
   ),
   auto: msg(
-    "Automatically saves short, scrubbed Velo problem reports on this machine. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+    "Automatically saves scrubbed Velo problem reports, including the report text, on this machine. No messages or conversation traces are included. Nothing is sent. Reports you ask for still show an approval card.",
   ),
 };
 

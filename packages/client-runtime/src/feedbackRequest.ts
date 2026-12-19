@@ -30,7 +30,11 @@ export function feedbackRequestDisplay(
         label: resolve(msg("Sent to the Velo maintainer")),
       };
     case "declined":
-      return { kind: "answered", outcome: "not-sent", label: resolve(msg("Not sent")) };
+      return {
+        kind: "answered",
+        outcome: "not-sent",
+        label: resolve(item.savedLocally === true ? msg("Not retried") : msg("Not sent")),
+      };
     case "cancelled":
       return {
         kind: "answered",

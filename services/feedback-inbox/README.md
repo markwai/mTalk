@@ -4,22 +4,34 @@ This small HTTPS service accepts scrubbed Velo beta feedback and files it in a p
 
 ## Deploy on Fly.io
 
-Run these commands from this directory after logging in to Fly:
+Create a fine-grained GitHub token scoped only to the private feedback repository, with Issues
+read/write and Metadata read permissions. Set an expiry and calendar a renewal reminder. An
+expired token makes every report fail. Generate a separate random inbox token with a password
+manager and save it for the Velo build.
 
-```sh
+From this directory, run the following in Bash. Paste each token at its hidden prompt and
+press Enter. The subshell passes the secrets to Fly on standard input and discards the variables
+when it exits. Change the repository name if needed.
+
+```bash
 fly auth login
 fly apps create velo-feedback-inbox
-fly secrets set GITHUB_TOKEN=... GITHUB_REPO=markwai/velo-feedback INBOX_TOKENS=replace-with-a-random-token
-fly deploy --ha=false
+(
+  set +x
+  read -rsp 'GitHub token: ' github_token && printf '\n'
+  read -rsp 'Inbox token: ' inbox_token && printf '\n'
+  [[ -n "$github_token" && -n "$inbox_token" ]] || exit 1
+  printf 'GITHUB_TOKEN=%s\nGITHUB_REPO=markwai/velo-feedback\nINBOX_TOKENS=%s\n' \
+    "$github_token" "$inbox_token" | fly secrets import --stage
+) && fly deploy --ha=false
 ```
 
-Use a fine-grained GitHub token scoped only to the private feedback repository, with Issues
-read/write and Metadata read permissions. Set an expiry and calendar a renewal reminder. An
-expired token makes every report fail. Keep this service on one machine because rate limits and
-deduplication are in memory (`fly deploy --ha=false`, or `fly scale count 1`). `fly secrets set`
-already redeploys the app.
+Keep this service on one machine because rate limits and deduplication are in memory
+(`fly deploy --ha=false`, or `fly scale count 1`).
 
-Set `VELO_FEEDBACK_INBOX_URL=https://velo-feedback-inbox.fly.dev` and `VELO_FEEDBACK_INBOX_TOKEN=replace-with-a-random-token` in `.env.velo.local` before building Velo. Do not commit that file.
+Before building Velo, set `VELO_FEEDBACK_INBOX_URL=https://velo-feedback-inbox.fly.dev`
+and `VELO_FEEDBACK_INBOX_TOKEN` to the inbox token in `.env.velo.local`. Keep the GitHub
+token out of that file and never commit it.
 
 ## Delivery and retries
 

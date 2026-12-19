@@ -757,7 +757,10 @@ it.effect("names the failed call a report follows, and sends each problem once a
         .pipe(Effect.map((stored) => "sent" in stored && stored.sent));
 
       failures.note(threadId, "t3_thread_read", "thread_not_found", 0);
-      expect(yield* report).toBe(true);
+      expect(yield* feedback.submit(input, fromThread)).toMatchObject({
+        sent: true,
+        note: expect.stringContaining("errorCode, provider, and model"),
+      });
       // The agent's kind does not make a new problem, and neither does a new turn.
       expect(yield* feedback.submit({ ...input, kind: "confusing" }, fromThread)).toMatchObject({
         sent: false,
@@ -811,7 +814,7 @@ it.effect(
           "Agent feedback is set to When I ask: send a report only when the user asks for one.",
         );
         expect(yield* refused({}, { source: "cli" })).toBe(
-          "Agent feedback is set to When I ask: ask your agent in a thread to send it, then choose Send to the Velo maintainer on the card.",
+          "Agent feedback is set to When I ask. Ask your agent in a thread to prepare a report, then review it on the card.",
         );
         yield* setMode("auto");
         expect(yield* Ref.get(events)).toEqual([]);
@@ -1087,7 +1090,9 @@ it.effect("requires both a delivery card and explicit consent from the answering
         turnItemId: TurnItemId.make("turn-item:feedback-request:legacy"),
       });
       yield* answer(yield* Queue.take(cards), "send");
-      expect(yield* Queue.take(cards)).toMatchObject({
+      const settled = yield* Queue.take(cards);
+      expect(settled.deliveryConfigured).toBeUndefined();
+      expect(settled).toMatchObject({
         feedbackStatus: "cancelled",
         savedLocally: true,
       });
@@ -1097,6 +1102,36 @@ it.effect("requires both a delivery card and explicit consent from the answering
       const { closed } = yield* approved(cards, requested);
       expect(closed.feedbackStatus).toBe("sent");
       expect(yield* Ref.get(events)).toHaveLength(1);
+    }),
+  ),
+);
+
+it.effect("uses the current conversation choice after an interrupted attempt record", () =>
+  withHarness(({ cards, events, shownCards, deliveryLayer }) =>
+    Effect.gen(function* () {
+      const card = yield* show(cards, requested);
+      const threads = yield* Threads.ThreadManagementService;
+      const interrupted = yield* answer(card, "send", true).pipe(
+        Effect.provide(Layer.fresh(Store.layerWithDelivery(deliveryLayer))),
+        Effect.provideService(Threads.ThreadManagementService, {
+          ...threads,
+          dispatch: () => Effect.interrupt,
+        }),
+        Effect.exit,
+      );
+      expect(interrupted._tag).toBe("Failure");
+      expect(card.conversationTrace?.entries.some((entry) => entry.text !== undefined)).toBe(true);
+      expect(yield* listFeedbackReports).toMatchObject([
+        { sent: false, trace: card.conversationTrace },
+      ]);
+      expect((yield* shownCards)[0]?.deliveryAttempt).toBeUndefined();
+      expect(yield* Ref.get(events)).toEqual([]);
+
+      yield* answer(card, "send", false);
+      expect((yield* Ref.get(events))[0]?.[1]?.trace).toEqual(card.preview.trace);
+      const [stored] = yield* listFeedbackReports;
+      expect(stored?.sent).toBe(true);
+      expect(stored?.trace).toEqual(card.preview.trace);
     }),
   ),
 );
@@ -1141,9 +1176,17 @@ it.effect("keeps failed deliveries pending, retries them, and lets the user decl
 
           yield* setActiveRun(RunId.make("run:2"));
           const second = yield* show(cards, requested);
+          expect((yield* Effect.flip(answer(second, "send", true))).reason).toBe("delivery_failed");
+          // A stale client still showing the switch off cannot retry the frozen conversation.
           expect((yield* Effect.flip(answer(second, "send"))).reason).toBe("delivery_failed");
           yield* answer(second, "decline");
-          expect((yield* Queue.take(cards)).feedbackStatus).toBe("declined");
+          expect(yield* Queue.take(cards)).toMatchObject({
+            feedbackStatus: "declined",
+            savedLocally: true,
+          });
+          expect(yield* listFeedbackReports).toContainEqual(
+            expect.objectContaining({ sent: false, trace: second.conversationTrace }),
+          );
           expect(yield* Ref.get(attempts)).toBe(3);
         }),
       { deliveryLayer },
@@ -1171,7 +1214,10 @@ it.effect("does not retry a stored report after Agent feedback switches Off", ()
           expect((yield* Effect.flip(answer(card, "send"))).reason).toBe("delivery_failed");
           yield* setMode("off");
           expect((yield* Effect.flip(answer(card, "send"))).reason).toBe("feedback_off");
-          expect((yield* Queue.take(cards)).feedbackStatus).toBe("cancelled");
+          expect(yield* Queue.take(cards)).toMatchObject({
+            feedbackStatus: "cancelled",
+            savedLocally: true,
+          });
           expect(yield* Ref.get(attempts)).toBe(1);
         }),
       { deliveryLayer },
@@ -1213,7 +1259,7 @@ it.effect("releases failed and interrupted Automatic reservations immediately", 
           yield* Fiber.interrupt(fiber);
           expect(yield* submit).toMatchObject({
             sent: true,
-            note: expect.stringContaining("category, subject, and source"),
+            note: expect.stringContaining("kind, subject, source"),
           });
         }),
       { deliveryLayer },
@@ -1229,7 +1275,7 @@ it.effect("expires a stranded Automatic reservation without expiring successful 
       const submit = feedback.submit(input, { source: "mcp" });
       expect(yield* submit).toMatchObject({
         sent: true,
-        note: "Sent the category, subject, and source to the Velo maintainer's beta inbox. The thread ID, report text and conversation stayed local.",
+        note: "Sent kind, subject, source, userRequested, and id as reportId to the Velo maintainer's beta inbox. The report text (expected, actual, workaround), threadId, createdAt and conversation stayed local.",
       });
       yield* sql`UPDATE agent_feedback SET sent = 2`;
       expect(yield* submit).toMatchObject({ sent: false });

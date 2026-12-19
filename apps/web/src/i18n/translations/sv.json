@@ -24694,10 +24694,11 @@
   "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
   "306fb262b8700014": "Från Delning och åtkomst där, eller velo pair",
   "91d178671f83ee03": "När du ber om det visar Velo en rensad rapport för ditt godkännande. Rapporterna stannar på den här datorn. Samtalstext är avstängd tills du aktiverar den.",
-  "2a9fdcbb0351d91a": "Sparar automatiskt korta, rensade Velo-problemrapporter på den här datorn. De innehåller kategori, ämne, felkod och leverantör/modell, utan meddelanden, samtalsspår eller rapporttext. Rapporter du ber om visar fortfarande ett godkännandekort.",
   "1f56c1e099952ab1": "Den här rapporten stannar på den här datorn. Samtalstext är avstängd tills du aktiverar Inkludera samtalet.",
   "f0a959a6492cee56": "Spara rapport",
   "1c8c9e70a08b4a49": "Sparad på den här datorn",
   "02126d487e084a1b": "Det gick inte att bekräfta leveransen. Rapporten är sparad på den här datorn. Försök igen eller välj ”Skicka inte”.",
-  "d6acaa1d85024e2a": "Bara den som kan köra agenter på den här datorn kan svara på det här kortet."
+  "d6acaa1d85024e2a": "Bara den som kan köra agenter på den här datorn kan svara på det här kortet.",
+  "8935ab0198b1d91a": "Inget nytt försök",
+  "ae4958134fdf3b1f": "Sparar automatiskt rensade problemrapporter för Velo på den här datorn, inklusive rapporttexten. Meddelanden och konversationshistorik ingår inte. Inget skickas. För rapporter du ber om visas fortfarande ett kort för godkännande."
 }
