@@ -426,7 +426,7 @@ const quotaAllowed = async (binding, { ip, ipLimit, globalLimit, windowMs }) => 
       body: JSON.stringify({ ip, ipLimit, globalLimit, windowMs, now: Date.now() }),
     });
     if (!response.ok) {
-      console.error("quota check failed", { status: response.status });
+      if (response.status !== 429) console.error("quota check failed", { status: response.status });
       return false;
     }
     const result = await response.json();

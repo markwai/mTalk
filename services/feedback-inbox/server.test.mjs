@@ -30,7 +30,7 @@ const defaultGithub = async (url) =>
     ? Response.json({ items: [] })
     : Response.json({ html_url: "https://github.test/issues/1" }, { status: 201 });
 
-const makeSqlState = ({ beforeExec } = {}) => {
+const makeSqlState = (beforeExec) => {
   const database = new NodeSqlite.DatabaseSync(":memory:");
   const sql = {
     exec(query, ...parameters) {
@@ -199,6 +199,7 @@ NodeTest.test("ReportQuota uses the explicit clock and honors a custom window", 
     for (let index = 0; index < 30; index += 1) NodeAssert.equal((await call(base)).status, 200);
     NodeAssert.equal((await call(base)).status, 429);
     NodeAssert.equal((await call({ ...base, now: base.now + base.windowMs })).status, 200);
+    NodeAssert.equal(database.prepare("SELECT COUNT(*) AS count FROM quota").get().count, 2);
   } finally {
     database.close();
   }
@@ -227,6 +228,27 @@ NodeTest.test("ReportQuota uses the explicit clock and honors a custom window", 
   } finally {
     customDatabase.close();
   }
+});
+
+NodeTest.test("forwards INBOX_RATE_WINDOW_MS to the quota", async () => {
+  const forwarded = [];
+  const RATE_LIMIT = {
+    idFromName: (name) => name,
+    get: () => ({
+      async fetch(_input, init) {
+        forwarded.push(JSON.parse(init.body).windowMs);
+        return Response.json({ allowed: true });
+      },
+    }),
+  };
+  await withFixture(
+    { INBOX_RATE_WINDOW_MS: "100", RATE_LIMIT },
+    defaultGithub,
+    async ({ request }) => {
+      NodeAssert.equal((await request()).status, 202);
+    },
+  );
+  NodeAssert.deepEqual(forwarded, [100]);
 });
 
 NodeTest.test(
