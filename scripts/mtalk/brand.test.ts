@@ -95,3 +95,49 @@ it("protects a package command without masking later copy on the same line", () 
     "Run `npm install foo` then `velo serve`. Install with `npm install -g @opencode/cli`. Velo's update button works.",
   );
 });
+
+it("brands the Velo CLI and browser setup hints without changing package identifiers", () => {
+  const pair =
+    "pairCommand: `npx t3@${target.descriptor.serverVersion} pair${baseDirArgs}`\n" +
+    "`Pair with the matching CLI instead: \\`${this.pairCommand}\\`.`,";
+  const brandedPair = applyBrandToText(pair, "apps/server/src/cli/pair.ts");
+  expect(brandedPair).toContain("pairCommand: `velo pair${baseDirArgs}`");
+  expect(brandedPair).toContain("Use the Velo CLI from Velo ${this.serverVersion}");
+  expect(applyBrandToText(brandedPair, "apps/server/src/cli/pair.ts")).toBe(brandedPair);
+
+  expect(
+    applyBrandToText(
+      'return { need: "sandbox", command: "sudo npx t3 browser setup" };',
+      "packages/client-runtime/src/preview/serverBrowserStream.ts",
+    ),
+  ).toBe('return { need: "sandbox", command: "sudo velo browser setup" };');
+
+  const widget = applyBrandToText(
+    'refresh: "Open T3 to refresh", tapToConnect: "Tap to connect in T3", app: "T3"',
+    "apps/mobile/src/widgets/SubscriptionUsage.tsx",
+  );
+  expect(widget).toBe(
+    'refresh: "Open Velo to refresh", tapToConnect: "Tap to connect in Velo", app: "T3"',
+  );
+  expect(
+    applyBrandToText(
+      'refresh: msg`Open ${{ app: "T3" }} to refresh`',
+      "apps/mobile/src/widgets/subscriptionUsageSnapshot.ts",
+    ),
+  ).toBe('refresh: msg`Open ${{ app: "Velo" }} to refresh`');
+  expect(applyBrandToText(widget, "apps/mobile/src/widgets/SubscriptionUsage.tsx")).toBe(widget);
+});
+
+it("removes the unavailable Connect example from Velo up help", () => {
+  const source = [
+    'description: "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",',
+    'description: "Ask nothing. Keep the access settings; a new machine gets T3 Connect. A restart stops running agent turns.",',
+    '{ command: "t3 up --connect", description: "Turn on T3 Connect. Keep other settings." },',
+    'userMessage: "T3 Connect is unavailable in this build.",',
+  ].join("\n");
+  const branded = applyBrandToText(source, "apps/server/src/cli/up.ts");
+  expect(branded).toContain("T3 Connect is unavailable in Velo");
+  expect(branded).toContain("Keep the access settings. A restart");
+  expect(branded).not.toContain('--connect", description: "Turn on');
+  expect(applyBrandToText(branded, "apps/server/src/cli/up.ts")).toBe(branded);
+});

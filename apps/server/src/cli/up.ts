@@ -261,7 +261,8 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
   if (before.connect === null && Option.getOrElse(flags.connect, () => false)) {
     return yield* new CliError.UserError({
       cause: "connect",
-      userMessage: "T3 Connect is unavailable in this build.",
+      userMessage:
+        "T3 Connect is unavailable in Velo because this build has no cloud relay. Use --lan for local access, Tailscale or SSH for remote access.",
     });
   }
 
@@ -481,7 +482,7 @@ export const upCommand = Command.make("up", {
   ...projectLocationFlags,
   connect: Flag.Boolean("connect").pipe(
     Flag.withDescription(
-      "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",
+      "T3 Connect is unavailable in Velo. Use --lan, Tailscale or SSH for remote access.",
     ),
     Flag.optional,
   ),
@@ -493,7 +494,7 @@ export const upCommand = Command.make("up", {
   ),
   yes: Flag.Boolean("yes").pipe(
     Flag.withDescription(
-      "Ask nothing. Keep the access settings; a new machine gets T3 Connect. A restart stops running agent turns.",
+      "Ask nothing. Keep the access settings. A restart stops running agent turns.",
     ),
     Flag.withDefault(false),
   ),
@@ -505,7 +506,6 @@ export const upCommand = Command.make("up", {
   ),
   Command.withExamples([
     { command: "velo up", description: "Choose remote access." },
-    { command: "velo up --connect", description: "Turn on T3 Connect. Keep other settings." },
     { command: "velo up --lan", description: "Allow LAN access with pairing codes." },
     { command: "velo up --no-lan", description: "Stop LAN access." },
     { command: "velo up --yes", description: "Take the defaults with no questions." },

@@ -317,8 +317,8 @@ export function ServerUpdateAction({
         type: "success",
         title: updatesInstall ? gt`Update command copied` : gt`Relaunch command copied`,
         description: updatesInstall
-          ? gt`Run \`${{ command }}\` on ${{ serverLabel }}, then restart t3 with your usual options.`
-          : gt`Stop t3 on ${{ serverLabel }}, then relaunch with \`${{ command }}\` using the same subcommand and options. This does not update an installed t3 command.`,
+          ? gt`Run \`${{ command }}\` on ${{ serverLabel }}, then restart Velo with your usual options.`
+          : gt`Stop Velo on ${{ serverLabel }}, then relaunch with \`${{ command }}\` using the same subcommand and options. This does not update an installed velo command.`,
       });
     },
     onError: (error) => {

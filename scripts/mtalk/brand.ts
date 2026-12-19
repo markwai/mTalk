@@ -37,6 +37,265 @@ export const BRAND_MAP = {
       ],
     },
     {
+      path: /^apps\/server\/src\/cli\/pair\.ts$/,
+      beforeProtection: true,
+      replacements: [
+        {
+          from: "pairCommand: `npx t3@${target.descriptor.serverVersion} pair${baseDirArgs}`",
+          to: "pairCommand: `velo pair${baseDirArgs}`",
+        },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/cli\/install\.ts$/,
+      beforeProtection: true,
+      replacements: [
+        {
+          from: "reason: `A t3.cmd cannot run ${executable}, because the path has % or non-ASCII characters. Keep using npx t3.`,",
+          to: "reason: `A velo.cmd cannot run ${executable}, because the path has % or non-ASCII characters. Keep using the velo command that came with the app.`,",
+        },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/cli\/pair\.ts$/,
+      replacements: [
+        {
+          from: "`Pair with the matching CLI instead: \\`${this.pairCommand}\\`.`,",
+          to: "`Use the Velo CLI from Velo ${this.serverVersion}: \\`${this.pairCommand}\\`.`,",
+        },
+        {
+          from: "This URL works only from this machine's local network. From elsewhere, re-run with --tailscale or use T3 Connect.",
+          to: "This URL works only from this machine's local network. From elsewhere, re-run with --tailscale or use SSH.",
+        },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/cli\/environment\.ts$/,
+      replacements: [
+        {
+          from: "Where the other environment answers: its T3 Connect, Tailscale, LAN or loopback address.",
+          to: "Where the other environment answers: its tunnel, Tailscale, LAN or loopback address.",
+        },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/cli\/auth\.ts$/,
+      replacements: [
+        {
+          from: "Revoke an active session. A T3 Connect device's session takes the device's trust and other sessions with it; if approval for new devices is off, the device can connect again on its own.",
+          to: "Revoke an active session.",
+        },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/cli\/up\.ts$/,
+      replacements: [
+        {
+          from: "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",
+          to: "T3 Connect is unavailable in Velo. Use --lan, Tailscale or SSH for remote access.",
+        },
+        {
+          from: "Ask nothing. Keep the access settings; a new machine gets T3 Connect. A restart stops running agent turns.",
+          to: "Ask nothing. Keep the access settings. A restart stops running agent turns.",
+        },
+        {
+          from: '{ command: "velo up --connect", description: "Turn on T3 Connect. Keep other settings." },',
+          to: "",
+        },
+        {
+          from: 'userMessage: "T3 Connect is unavailable in this build.",',
+          to: 'userMessage: "T3 Connect is unavailable in Velo because this build has no cloud relay. Use --lan for local access, Tailscale or SSH for remote access.",',
+        },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/preview\/(?:ServerBrowserStream|PreviewBrowserHost|ServerBrowser|PreviewBrowser)\.ts$/,
+      beforeProtection: true,
+      replacements: [
+        { from: "T3's browser", to: "Velo's browser" },
+        { from: "T3's headless browser", to: "Velo's headless browser" },
+        { from: "T3's home directory", to: "Velo's home directory" },
+        { from: "T3 server", to: "Velo server" },
+        { from: "Run T3 as", to: "Run Velo as" },
+        { from: "T3 could not install", to: "Velo could not install" },
+        { from: "T3 is installing", to: "Velo is installing" },
+        { from: "sudo npx t3 browser setup", to: "sudo velo browser setup" },
+        { from: "`t3 browser setup`", to: "`velo browser setup`" },
+        { from: "\\`t3 browser setup\\`", to: "\\`velo browser setup\\`" },
+        {
+          from: "T3CODE_SERVER_BROWSER_SANDBOX=0 t3 serve",
+          to: "T3CODE_SERVER_BROWSER_SANDBOX=0 velo serve",
+        },
+        { from: "T3's browser runs", to: "Velo's browser runs" },
+        { from: "T3 could not", to: "Velo could not" },
+      ],
+    },
+    {
+      path: /^packages\/client-runtime\/src\/preview\/serverBrowserStream\.ts$/,
+      replacements: [{ from: "sudo npx t3 browser setup", to: "sudo velo browser setup" }],
+    },
+    {
+      path: /^apps\/web\/src\/components\/auth\/ConnectAgentSurface\.tsx$/,
+      replacements: [{ from: "t3 auth pairing create", to: "velo auth pairing create" }],
+    },
+    {
+      path: /^apps\/web\/src\/components\/onboarding\/WelcomePage\.tsx$/,
+      replacements: [
+        {
+          from: "The desktop app links `t3` on a fresh install",
+          to: "The desktop app links `velo` on a fresh install",
+        },
+        {
+          from: '<code className="font-mono">t3</code>',
+          to: '<code className="font-mono">velo</code>',
+        },
+      ],
+    },
+    {
+      path: /^apps\/web\/src\/components\/onboarding\/FirstRunGate\.tsx$/,
+      replacements: [{ from: "npx t3 users see onboarding", to: "Velo users see onboarding" }],
+    },
+    {
+      path: /^packages\/client-runtime\/src\/state\/device\.ts$/,
+      replacements: [{ from: "T3 server chooses", to: "Velo server chooses" }],
+    },
+    {
+      path: /^packages\/contracts\/src\/device\.ts$/,
+      replacements: [{ from: "on the T3 server's PATH", to: "on the Velo server's PATH" }],
+    },
+    {
+      path: /^apps\/server\/src\/device\/DeviceToolchain\.ts$/,
+      replacements: [{ from: "on the T3 server's PATH", to: "on the Velo server's PATH" }],
+    },
+    {
+      path: /^apps\/web\/src\/(?:connection\/platform\.ts|components\/settings\/(?:DiagnosticsSettings|AcpSessionManagementSection|ResourceTelemetryDiagnostics|CodexSetupSection)\.tsx)$/,
+      replacements: [
+        { from: "Restart the T3 server", to: "Restart the Velo server" },
+        { from: "the T3 Server", to: "the Velo server" },
+        { from: "the T3 server", to: "the Velo server" },
+        { from: "T3 server", to: "Velo server" },
+        { from: "T3 process", to: "Velo process" },
+        { from: "T3 system footprint", to: "Velo system footprint" },
+        { from: "known T3 operations", to: "known Velo operations" },
+        { from: "T3 threads", to: "Velo threads" },
+        { from: "T3 desktop", to: "Velo desktop" },
+      ],
+    },
+    {
+      path: /^packages\/shared\/src\/speechCopy\.ts$/,
+      replacements: [
+        { from: "T3 requests zero data retention", to: "Velo requests zero data retention" },
+      ],
+    },
+    {
+      path: /^packages\/client-runtime\/src\/t3ToolSummary\.ts$/,
+      replacements: [
+        { from: "Searched T3 tools", to: "Searched Velo tools" },
+        { from: "Tried to search T3 tools", to: "Tried to search Velo tools" },
+      ],
+    },
+    {
+      path: /^packages\/shared\/src\/t3McpToolPresentationCopy\.ts$/,
+      replacements: [
+        { from: 'msg("Create T3 threads")', to: 'msg("Create Velo threads")' },
+        { from: 'msg("Start a T3 thread")', to: 'msg("Start a Velo thread")' },
+        { from: 'msg("List T3 threads")', to: 'msg("List Velo threads")' },
+        { from: 'msg("Read a T3 thread")', to: 'msg("Read a Velo thread")' },
+        { from: 'msg("Send to a T3 thread")', to: 'msg("Send to a Velo thread")' },
+        { from: 'msg("Wait for a T3 thread")', to: 'msg("Wait for a Velo thread")' },
+        { from: 'msg("Interrupt a T3 thread")', to: 'msg("Interrupt a Velo thread")' },
+        { from: 'msg("Update T3 thread metadata")', to: 'msg("Update Velo thread metadata")' },
+      ],
+    },
+    {
+      path: /^packages\/client-runtime\/src\/work-log\/t3ToolSentences\.ts$/,
+      replacements: [
+        {
+          from: /("(?:Creating|Created|Failed to create|Declined to create|Stopped creating) )T3 threads/g,
+          to: "$1Velo threads",
+        },
+        {
+          from: /("(?:Listing|Listed|Failed to list|Declined to list|Stopped listing) )T3 threads/g,
+          to: "$1Velo threads",
+        },
+        {
+          from: /("(?:Starting|Started|Failed to start|Declined to start|Stopped starting|Reading|Read|Failed to read|Declined to read|Stopped reading|Sending|Sent|Failed to send|Declined to send|Stopped sending|Waiting|Waited|Failed to wait|Declined to wait|Stopped waiting|Interrupting|Requested an interrupt of|Failed to interrupt|Declined to interrupt|Stopped interrupting) )a T3 thread/g,
+          to: "$1a Velo thread",
+        },
+        {
+          from: /("(?:Updating|Updated|Failed to update|Declined to update|Stopped updating) )T3 thread metadata/g,
+          to: "$1Velo thread metadata",
+        },
+        {
+          from: /("(?:Searching|Searched|Failed to search|Declined to search|Stopped searching) )T3 tools/g,
+          to: "$1Velo tools",
+        },
+      ],
+    },
+    {
+      path: /^apps\/web\/src\/(?:state\/desktopCliCommand\.ts|components\/settings\/BranchNamingSettings\.tsx|components\/ServerUpdateAction\.tsx)$/,
+      replacements: [
+        { from: "The t3 command", to: "The velo command" },
+        { from: "the t3 command", to: "the velo command" },
+        { from: "t3 or t3/ produces t3/add-search", to: "velo or velo/ produces velo/add-search" },
+        { from: "restart t3 with", to: "restart Velo with" },
+        { from: "Stop t3 on", to: "Stop Velo on" },
+        { from: "installed t3 command", to: "installed velo command" },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/(?:diagnostics\/ProcessDiagnostics|persistence\/DatabaseMaintenance|cloud\/ConnectReachability)\.ts$/,
+      replacements: [
+        { from: "the T3 server process", to: "the Velo server process" },
+        { from: "t3 commands on this machine", to: "velo commands on this machine" },
+        {
+          from: "reach the T3 server on this machine",
+          to: "reach the Velo server on this machine",
+        },
+        { from: "signalable T3 backend descendant", to: "signalable Velo backend descendant" },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/device\/SimlockDeviceHost\.ts$/,
+      replacements: [{ from: "answer T3 could not read", to: "answer Velo could not read" }],
+    },
+    {
+      path: /^apps\/server\/src\/provider\/AcpRegistrySessions\.ts$/,
+      replacements: [{ from: "T3 thread", to: "Velo thread" }],
+    },
+    {
+      path: /^apps\/server\/src\/environment\/ServerEnvironmentLabel\.ts$/,
+      replacements: [{ from: '"T3 environment"', to: '"Velo environment"' }],
+    },
+    {
+      path: /^packages\/client-runtime\/src\/errors\/transport\.ts$/,
+      replacements: [
+        {
+          from: "Unable to connect to the T3 server WebSocket.",
+          to: "Unable to connect to the Velo server WebSocket.",
+        },
+        { from: "T3 server WebSocket", to: "Velo server WebSocket" },
+      ],
+    },
+    {
+      path: /^apps\/web\/src\/components\/chat\/McpAppFrame\.tsx$/,
+      replacements: [
+        {
+          from: "T3 could not ask for approval here.",
+          to: "Velo could not ask for approval here.",
+        },
+      ],
+    },
+    {
+      path: /^apps\/mobile\/src\/features\/settings\/SettingsThreadRowsRouteScreen\.tsx$/,
+      beforeProtection: true,
+      replacements: [
+        { from: 'title: "t3code"', to: 'title: "velo"' },
+        { from: 'text: "T3"', to: 'text: "V"' },
+        { from: 'branch: "t3/mobile-workflows"', to: 'branch: "velo/mobile-workflows"' },
+      ],
+    },
+    {
       path: /^apps\/server\/src\/cli\/uninstall\.ts$/,
       beforeProtection: true,
       replacements: [
@@ -57,6 +316,17 @@ export const BRAND_MAP = {
     {
       path: /^apps\/web\/src\/components\/settings\/LinkEnvironmentDialog\.browser\.test\.tsx$/,
       replacements: [{ from: "t3 pair", to: "velo pair" }],
+    },
+    {
+      path: /^apps\/mobile\/src\/widgets\/SubscriptionUsage(?:\.android)?\.tsx$/,
+      replacements: [
+        { from: "Open T3", to: "Open Velo" },
+        { from: "in T3", to: "in Velo" },
+      ],
+    },
+    {
+      path: /^apps\/mobile\/src\/widgets\/subscriptionUsageSnapshot\.ts$/,
+      replacements: [{ from: 'app: "T3"', to: 'app: "Velo"' }],
     },
   ],
   protectedPatterns: [
