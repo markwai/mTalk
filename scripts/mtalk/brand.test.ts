@@ -138,6 +138,15 @@ it("brands the separate headless browser warning", () => {
   expect(applyBrandToText(branded, "apps/server/src/preview/ServerBrowser.ts")).toBe(branded);
 });
 
+it("brands managed policy command help", () => {
+  expect(
+    applyBrandToText(
+      'Run "t3 policy check" on a policy file.',
+      "apps/server/src/policy/policyTemplates.ts",
+    ),
+  ).toBe('Run "velo policy check" on a policy file.');
+});
+
 it("removes the unavailable Connect example from Velo up help", () => {
   const source = [
     'description: "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",',

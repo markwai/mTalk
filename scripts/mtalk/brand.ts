@@ -257,6 +257,10 @@ export const BRAND_MAP = {
       ],
     },
     {
+      path: /^apps\/server\/src\/policy\/policyTemplates\.ts$/,
+      replacements: [{ from: 'Run "t3 policy check"', to: 'Run "velo policy check"' }],
+    },
+    {
       path: /^apps\/server\/src\/device\/SimlockDeviceHost\.ts$/,
       replacements: [{ from: "answer T3 could not read", to: "answer Velo could not read" }],
     },
