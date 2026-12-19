@@ -991,6 +991,9 @@ describe("MessagesTimeline work rows", () => {
       await screen
         .getByRole("button", { name: configured ? "Send to the Velo maintainer" : "Save report" })
         .click();
+      expect(
+        screen.getByRole("button", { name: configured ? "Don't send" : "Don't save" }),
+      ).toBeDefined();
       expect(answer).toHaveBeenCalledOnce();
       expect(answer.mock.lastCall?.[1].input.deliver).toBe(configured ? true : undefined);
       if (configured) {

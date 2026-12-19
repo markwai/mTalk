@@ -65,6 +65,7 @@ const AGENT_FEEDBACK_REQUEST_FAILURE_MESSAGES = {
   load_failed: "Could not load the feedback report.",
   not_found: "This feedback report no longer exists.",
   already_answered: "This feedback report was already answered.",
+  feedback_changed: "This feedback card changed. Review it again before sending.",
   feedback_off: "Agent feedback is off, so this report was not sent.",
   delivery_failed:
     "Couldn't confirm delivery. The report is saved on this machine. Try again or choose Don't send.",

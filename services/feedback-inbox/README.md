@@ -52,10 +52,25 @@ For local tests set `GITHUB_API_URL` to a fake GitHub endpoint and use a dummy t
 Keep the old token while old builds are in use, then set a comma-separated replacement set and deploy:
 
 ```sh
-fly secrets set INBOX_TOKENS=old-token,new-token
+(
+  set +x
+  read -rsp 'Old inbox token: ' old_token && printf '\n'
+  read -rsp 'New inbox token: ' new_token && printf '\n'
+  [[ -n "$old_token" && -n "$new_token" ]] || exit 1
+  printf 'INBOX_TOKENS=%s,%s\n' "$old_token" "$new_token" | fly secrets import --stage
+) && fly deploy --ha=false
 ```
 
 After all old builds are retired, remove the old value and deploy again.
+
+```sh
+(
+  set +x
+  read -rsp 'Inbox token: ' inbox_token && printf '\n'
+  [[ -n "$inbox_token" ]] || exit 1
+  printf 'INBOX_TOKENS=%s\n' "$inbox_token" | fly secrets import --stage
+) && fly deploy --ha=false
+```
 
 ## Kill switch
 

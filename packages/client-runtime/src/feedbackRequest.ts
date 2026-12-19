@@ -14,7 +14,7 @@ export type FeedbackRequestDisplay =
   | { readonly kind: "answered"; readonly outcome: "sent" | "not-sent"; readonly label: string };
 
 export function feedbackRequestDisplay(
-  item: Pick<FeedbackRequestItem, "feedbackStatus" | "savedLocally">,
+  item: Pick<FeedbackRequestItem, "feedbackStatus" | "savedLocally" | "deliveryConfigured">,
   visibility: "local" | "inherited" | "synthetic",
   resolve: M = mSource,
 ): FeedbackRequestDisplay {
@@ -33,7 +33,13 @@ export function feedbackRequestDisplay(
       return {
         kind: "answered",
         outcome: "not-sent",
-        label: resolve(item.savedLocally === true ? msg("Not retried") : msg("Not sent")),
+        label: resolve(
+          item.savedLocally === true
+            ? msg("Not retried")
+            : item.deliveryConfigured !== true
+              ? msg("Not saved")
+              : msg("Not sent"),
+        ),
       };
     case "cancelled":
       return {
@@ -173,6 +179,9 @@ export function feedbackRequestFailureMessage(failure: unknown, resolve: M = mSo
           "Couldn't confirm delivery. The report is saved on this machine. Try again or choose Don't send.",
         ),
       );
+    }
+    if ("reason" in failure && failure.reason === "feedback_changed") {
+      return resolve(msg("This feedback card changed. Review it again before sending."));
     }
     if ("message" in failure && typeof failure.message === "string") return failure.message;
   }

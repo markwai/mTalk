@@ -421,8 +421,8 @@ const make = Effect.gen(function* () {
       }
       let attempt = item.deliveryAttempt;
       // Another client may still show an unlocked card while this one is already frozen.
-      if (attempt?.includeConversation && input.includeConversation !== true) {
-        return yield* fail("delivery_failed");
+      if (attempt && attempt.includeConversation !== (input.includeConversation === true)) {
+        return yield* fail("feedback_changed");
       }
       if (!attempt) {
         const { runs } = yield* threads

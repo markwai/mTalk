@@ -24474,6 +24474,7 @@
   "20a8b2334440245d": ["Substituir ", ["machine"]],
   "c9df937c6c6accdd": "Enviar para o responsável pelo Velo",
   "03c1eb603c112f47": "Não enviar",
+  "e04df0aa4c7bceef": "Não salvar",
   "db9e8fb24ef23c0c": "Pasta (opcional)",
   "f922ff76358c424b": "Este dispositivo não pode vincular estas máquinas.",
   "13f8011a2d5c0d0c": "Gerencie hubs CLIProxyAPI, prioridades de contas, verificação de recursos e limites em Uso.",
@@ -24886,7 +24887,9 @@
   "f0a959a6492cee56": "Salvar relatório",
   "1c8c9e70a08b4a49": "Salvo nesta máquina",
   "02126d487e084a1b": "Não foi possível confirmar a entrega. O relatório está salvo nesta máquina. Tente de novo ou escolha “Não enviar”.",
+  "07c93320ef371db2": "Este cartão de feedback mudou. Revise-o novamente antes de enviá-lo.",
   "d6acaa1d85024e2a": "Só quem pode executar agentes nesta máquina pode responder a este cartão.",
   "8935ab0198b1d91a": "Sem nova tentativa",
+  "58f04cd10c2f65f4": "Não salvo",
   "ae4958134fdf3b1f": "Salva automaticamente neste computador os relatórios de problemas do Velo com os dados sensíveis removidos, incluindo o texto do relatório. Os relatórios não contêm mensagens nem histórico de conversas. Nada é enviado. Os relatórios que você solicita continuam exibindo um cartão de aprovação."
 }

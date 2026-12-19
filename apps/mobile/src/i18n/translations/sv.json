@@ -3128,6 +3128,7 @@
   "840a2c62208b6191": "Ta med konversationen",
   "0bd7ec0ed8dbebd1": "Skicka till Velo-underhållaren",
   "931fd6b251190295": "Skicka inte",
+  "9d0b4fc88b00d724": "Spara inte",
   "acb2dde56f6e0bf1": "Dölj",
   "ed0e83be5c4c238b": "Visa",
   "76039f6be23b0a56": "Citat",
@@ -11752,7 +11753,7 @@
   "2c1b72057929c0eb": ["Ta bort ", ["item"]],
   "c8c52fccfab3ed12": "Inaktiva dagar",
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
-  "1e802718c104a75f": "Rapporten du ber om visas först i ett kort. Välj Skicka till Velo-underhållaren för att leverera den. Aktivera Inkludera samtalet för att lägga till meddelanden från de berörda turerna.",
+  "1e802718c104a75f": "Rapporten du ber om visas först i ett kort. Välj Skicka till Velo-underhållaren för att leverera den. Aktivera Ta med konversationen för att lägga till meddelanden från de berörda turerna.",
   "dd96626316161779": ["Ladda ned ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -14126,7 +14127,7 @@
     "”. Ta bort den för att skicka."
   ],
   "c85c68e8c84c1572": "Granska den här återkopplingsrapporten?",
-  "69d25ec32f0d6bdf": "Den här rensade rapporten skickas till Velo-underhållarens privata betainkorg. Samtalstext är avstängd tills du aktiverar Inkludera samtalet.",
+  "69d25ec32f0d6bdf": "Den här rensade rapporten skickas till Velo-underhållarens privata betainkorg. Samtalstext är avstängd tills du aktiverar Ta med konversationen.",
   "419309f8a00fca56": ["Synkad ", ["synced"]],
   "6e1e547426706487": "Trådkort",
   "d5841ca951e154b3": [
@@ -14857,12 +14858,14 @@
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet.",
   "91d178671f83ee03": "När du ber om det visar Velo en rensad rapport för ditt godkännande. Rapporterna stannar på den här datorn. Samtalstext är avstängd tills du aktiverar den.",
-  "1f56c1e099952ab1": "Den här rapporten stannar på den här datorn. Samtalstext är avstängd tills du aktiverar Inkludera samtalet.",
+  "1f56c1e099952ab1": "Den här rapporten stannar på den här datorn. Samtalstext är avstängd tills du aktiverar Ta med konversationen.",
   "f28325b11e5a600a": "Spara rapport",
-  "98516e7b275d2211": "Rapporten du ber om sparas på den här datorn. Aktivera Inkludera samtalet på kortet för att lägga till meddelanden från berörda turer.",
+  "98516e7b275d2211": "Rapporten du ber om sparas på den här datorn. Aktivera Ta med konversationen på kortet för att lägga till meddelanden från berörda turer.",
   "1c8c9e70a08b4a49": "Sparad på den här datorn",
   "02126d487e084a1b": "Det gick inte att bekräfta leveransen. Rapporten är sparad på den här datorn. Försök igen eller välj ”Skicka inte”.",
+  "07c93320ef371db2": "Det här feedbackkortet har ändrats. Granska det igen innan du skickar det.",
   "d6acaa1d85024e2a": "Bara den som kan köra agenter på den här datorn kan svara på det här kortet.",
   "8935ab0198b1d91a": "Inget nytt försök",
+  "58f04cd10c2f65f4": "Inte sparat",
   "ae4958134fdf3b1f": "Sparar automatiskt rensade problemrapporter för Velo på den här datorn, inklusive rapporttexten. Meddelanden och konversationshistorik ingår inte. Inget skickas. För rapporter du ber om visas fortfarande ett kort för godkännande."
 }

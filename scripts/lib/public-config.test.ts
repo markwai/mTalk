@@ -63,10 +63,29 @@ describe("loadRepoEnv", () => {
       "VELO_FEEDBACK_INBOX_URL=https://velo.example.test\nVELO_FEEDBACK_INBOX_TOKEN=velo-token\n",
     );
 
-    expect(loadRepoEnv({ baseEnv: {}, repoRoot })).toMatchObject({
+    expect(loadRepoEnv({ baseEnv: {}, repoRoot, includeFeedbackInbox: true })).toMatchObject({
       VELO_FEEDBACK_INBOX_URL: "https://velo.example.test",
       VELO_FEEDBACK_INBOX_TOKEN: "velo-token",
     });
+  });
+
+  it("keeps feedback inbox credentials out of the dev-runner environment", () => {
+    const repoRoot = makeTemporaryDirectory();
+    NodeFS.writeFileSync(
+      NodePath.join(repoRoot, ".env.velo.local"),
+      "VELO_FEEDBACK_INBOX_URL=https://velo.example.test\nVELO_FEEDBACK_INBOX_TOKEN=velo-token\n",
+    );
+
+    const devRunnerEnv = loadRepoEnv({
+      baseEnv: {
+        VELO_FEEDBACK_INBOX_URL: "https://process.example.test",
+        VELO_FEEDBACK_INBOX_TOKEN: "process-token",
+      },
+      includeFeedbackInbox: false,
+      repoRoot,
+    });
+    expect(devRunnerEnv).not.toHaveProperty("VELO_FEEDBACK_INBOX_URL");
+    expect(devRunnerEnv).not.toHaveProperty("VELO_FEEDBACK_INBOX_TOKEN");
   });
 });
 

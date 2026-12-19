@@ -26,9 +26,12 @@ const REPO_ROOT = NodePath.resolve(NodeURL.fileURLToPath(import.meta.url), "../.
 export function loadRepoEnv({
   baseEnv = process.env,
   repoRoot = REPO_ROOT,
+  includeFeedbackInbox = false,
 }: {
   readonly baseEnv?: Environment;
   readonly repoRoot?: string;
+  /** Keep the write-only inbox credential out of generic build and dev environments. */
+  readonly includeFeedbackInbox?: boolean;
 } = {}): Record<string, string | undefined> {
   const rootEnv = readEnvFile(NodePath.join(repoRoot, ".env"));
   const localEnv = readEnvFile(NodePath.join(repoRoot, ".env.local"));
@@ -37,11 +40,14 @@ export function loadRepoEnv({
   const legacyMtalkEnv = readEnvFile(NodePath.join(repoRoot, ".env.mtalk.local"));
   const veloEnv = readEnvFile(NodePath.join(repoRoot, ".env.velo.local"));
   const config = resolvePublicConfig(baseEnv, veloEnv, legacyMtalkEnv, localEnv, rootEnv);
+  const safeRootEnv = withoutFeedbackInbox(rootEnv);
+  const safeLocalEnv = withoutFeedbackInbox(localEnv);
+  const safeBaseEnv = withoutFeedbackInbox(baseEnv);
 
   return {
-    ...rootEnv,
-    ...localEnv,
-    ...baseEnv,
+    ...safeRootEnv,
+    ...safeLocalEnv,
+    ...safeBaseEnv,
     ...(config.clerkPublishableKey
       ? {
           T3CODE_CLERK_PUBLISHABLE_KEY: config.clerkPublishableKey,
@@ -104,9 +110,18 @@ export function loadRepoEnv({
           VITE_RELAY_OTLP_TRACES_TOKEN: config.relayClientOtlpTracesToken,
         }
       : {}),
-    ...(config.feedbackInboxUrl ? { VELO_FEEDBACK_INBOX_URL: config.feedbackInboxUrl } : {}),
-    ...(config.feedbackInboxToken ? { VELO_FEEDBACK_INBOX_TOKEN: config.feedbackInboxToken } : {}),
+    ...(includeFeedbackInbox && config.feedbackInboxUrl
+      ? { VELO_FEEDBACK_INBOX_URL: config.feedbackInboxUrl }
+      : {}),
+    ...(includeFeedbackInbox && config.feedbackInboxToken
+      ? { VELO_FEEDBACK_INBOX_TOKEN: config.feedbackInboxToken }
+      : {}),
   };
+}
+
+function withoutFeedbackInbox(environment: Environment): Record<string, string | undefined> {
+  const { VELO_FEEDBACK_INBOX_URL: _url, VELO_FEEDBACK_INBOX_TOKEN: _token, ...safe } = environment;
+  return safe;
 }
 
 function resolvePublicConfig(...sources: readonly Environment[]): T3CodePublicConfig {

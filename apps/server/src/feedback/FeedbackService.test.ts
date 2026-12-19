@@ -1168,7 +1168,9 @@ it.effect("keeps failed deliveries pending, retries them, and lets the user decl
           expect(yield* Queue.size(cards)).toBe(0);
 
           expect((yield* shownCards)[0]?.deliveryAttempt?.includeConversation).toBe(false);
-          yield* answer(first, "send", true).pipe(
+          expect((yield* Effect.flip(answer(first, "send", true))).reason).toBe("feedback_changed");
+          expect(yield* Ref.get(attempts)).toBe(1);
+          yield* answer(first, "send", false).pipe(
             Effect.provide(Layer.fresh(Store.layerWithDelivery(deliveryLayer))),
           );
           expect(payloads[1]).toEqual(payloads[0]);
@@ -1177,8 +1179,8 @@ it.effect("keeps failed deliveries pending, retries them, and lets the user decl
           yield* setActiveRun(RunId.make("run:2"));
           const second = yield* show(cards, requested);
           expect((yield* Effect.flip(answer(second, "send", true))).reason).toBe("delivery_failed");
-          // A stale client still showing the switch off cannot retry the frozen conversation.
-          expect((yield* Effect.flip(answer(second, "send"))).reason).toBe("delivery_failed");
+          // A stale client showing the switch off cannot retry the frozen conversation.
+          expect((yield* Effect.flip(answer(second, "send"))).reason).toBe("feedback_changed");
           yield* answer(second, "decline");
           expect(yield* Queue.take(cards)).toMatchObject({
             feedbackStatus: "declined",

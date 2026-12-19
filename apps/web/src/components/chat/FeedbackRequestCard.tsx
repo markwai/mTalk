@@ -189,7 +189,7 @@ function PendingFeedbackRequest(props: {
             disabled={disabled}
             onClick={() => void send("decline")}
           >
-            <T>Don&apos;t send</T>
+            {configured ? <T>Don&apos;t send</T> : <T>Don&apos;t save</T>}
           </Button>
         </div>
       </div>
