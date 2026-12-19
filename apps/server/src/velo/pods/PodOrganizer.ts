@@ -70,8 +70,9 @@ function isQuotaRejection(error: unknown): boolean {
 
 /**
  * Reconciles stored auto-placements against current thread groups. Only a placement previously
- * observed applied (`confirmed = true`) is promoted to an opt-out when ungrouped; unconfirmed
- * placements that were skipped, failed, or raced are deleted without opting out the thread.
+ * observed applied (`confirmed = true`) is promoted to an opt-out when ungrouped or moved to
+ * another group; unconfirmed placements that were skipped, failed, or raced are deleted without
+ * opting out the thread.
  */
 export function reconcilePodPlacements(
   prevPlacements: ReadonlyMap<string, StoredPodPlacement>,

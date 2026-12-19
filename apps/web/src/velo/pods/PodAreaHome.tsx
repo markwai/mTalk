@@ -12,10 +12,11 @@ import {
   type PodGravityNode,
 } from "@t3tools/client-runtime/velo/podGravity";
 import { collectPodOrchestrators } from "@t3tools/client-runtime/velo/pods";
+import { filterThreadsForPodsView } from "@t3tools/shared/velo/pods";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, LayersIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ThreadGroupIcon } from "../../components/ProjectFavicon";
 import { Button } from "../../components/ui/button";
@@ -61,11 +62,25 @@ export function PodAreaHome({ areaId }: { readonly areaId: string }) {
     readonly byKey: Readonly<Record<string, string>>;
   }>({ areaId, byKey: EMPTY_VISITED_BY_KEY });
 
-  const [now] = useState(() => new Date().toISOString());
+  const [now, setNow] = useState(() => new Date().toISOString());
+  const nextWakeAtMs = threads.reduce<number | null>((earliest, thread) => {
+    if (!thread.snoozedUntil) return earliest;
+    const ms = Date.parse(thread.snoozedUntil);
+    if (!Number.isFinite(ms) || ms <= Date.parse(now)) return earliest;
+    return earliest === null || ms < earliest ? ms : earliest;
+  }, null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- wakes snoozed Area threads at their next snooze expiry without polling
+  useEffect(() => {
+    if (nextWakeAtMs === null) return;
+    const delay = Math.max(250, Math.min(2_147_483_647, nextWakeAtMs - Date.now() + 50));
+    const timer = window.setTimeout(() => setNow(new Date().toISOString()), delay);
+    return () => window.clearTimeout(timer);
+  }, [nextWakeAtMs]);
+
   const optimisticVisitedByKey =
     visitedState.areaId === areaId ? visitedState.byKey : EMPTY_VISITED_BY_KEY;
 
-  const activeThreads = threads
+  const activeThreads = filterThreadsForPodsView(threads, true)
     .filter(
       (t) =>
         t.archivedAt === null &&
