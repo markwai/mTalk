@@ -13,14 +13,14 @@ From this directory, run the following in Bash. Paste each token at its hidden p
 press Enter. The subshell passes the secrets to Fly on standard input and discards the variables
 when it exits. Change the repository name if needed.
 
-```bash
+```sh
 fly auth login
 fly apps create velo-feedback-inbox
 (
   set +x
-  read -rsp 'GitHub token: ' github_token && printf '\n'
-  read -rsp 'Inbox token: ' inbox_token && printf '\n'
-  [[ -n "$github_token" && -n "$inbox_token" ]] || exit 1
+  printf 'GitHub token: '; stty -echo; IFS= read -r github_token; stty echo; printf '\n'
+  printf 'Inbox token: '; stty -echo; IFS= read -r inbox_token; stty echo; printf '\n'
+  [ -n "$github_token" ] && [ -n "$inbox_token" ] || exit 1
   printf 'GITHUB_TOKEN=%s\nGITHUB_REPO=markwai/velo-feedback\nINBOX_TOKENS=%s\n' \
     "$github_token" "$inbox_token" | fly secrets import --stage
 ) && fly deploy --ha=false
@@ -49,14 +49,14 @@ For local tests set `GITHUB_API_URL` to a fake GitHub endpoint and use a dummy t
 
 ## Rotate a token
 
-Keep the old token while old builds are in use, then set a comma-separated replacement set and deploy:
+These snippets work in zsh, bash and sh. Keep the old token while old builds are in use, then set a comma-separated replacement set and deploy:
 
 ```sh
 (
   set +x
-  read -rsp 'Old inbox token: ' old_token && printf '\n'
-  read -rsp 'New inbox token: ' new_token && printf '\n'
-  [[ -n "$old_token" && -n "$new_token" ]] || exit 1
+  printf 'Old inbox token: '; stty -echo; IFS= read -r old_token; stty echo; printf '\n'
+  printf 'New inbox token: '; stty -echo; IFS= read -r new_token; stty echo; printf '\n'
+  [ -n "$old_token" ] && [ -n "$new_token" ] || exit 1
   printf 'INBOX_TOKENS=%s,%s\n' "$old_token" "$new_token" | fly secrets import --stage
 ) && fly deploy --ha=false
 ```
@@ -66,8 +66,8 @@ After all old builds are retired, remove the old value and deploy again.
 ```sh
 (
   set +x
-  read -rsp 'Inbox token: ' inbox_token && printf '\n'
-  [[ -n "$inbox_token" ]] || exit 1
+  printf 'Inbox token: '; stty -echo; IFS= read -r inbox_token; stty echo; printf '\n'
+  [ -n "$inbox_token" ] || exit 1
   printf 'INBOX_TOKENS=%s\n' "$inbox_token" | fly secrets import --stage
 ) && fly deploy --ha=false
 ```
