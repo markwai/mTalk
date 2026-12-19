@@ -56,7 +56,7 @@ const layerCliRuntime = Layer.mergeAll(
 );
 
 const connectPublicConfigMissingMessage =
-  "T3 Connect commands are unavailable: this build is missing T3 Connect public configuration.";
+  "Velo has no cloud relay, so `velo connect` is unavailable. Use `velo up --lan`, Tailscale or SSH for remote access.";
 
 class ConnectPublicConfigMissingError extends CliError.UserError {
   override get message() {

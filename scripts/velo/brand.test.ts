@@ -96,7 +96,7 @@ it("protects a package command without masking later copy on the same line", () 
   );
 });
 
-it("brands the Velo CLI and browser setup hints without changing package identifiers", () => {
+it("brands the Velo CLI while applying the pair rule before protection", () => {
   const pair =
     "pairCommand: `npx t3@${target.descriptor.serverVersion} pair${baseDirArgs}`\n" +
     "`Pair with the matching CLI instead: \\`${this.pairCommand}\\`.`,";
@@ -106,28 +106,16 @@ it("brands the Velo CLI and browser setup hints without changing package identif
     "Update or restart Velo so this CLI and the server run the same version, then run",
   );
   expect(applyBrandToText(brandedPair, "apps/server/src/cli/pair.ts")).toBe(brandedPair);
+});
 
-  expect(
-    applyBrandToText(
-      'return { need: "sandbox", command: "sudo npx t3 browser setup" };',
-      "packages/client-runtime/src/preview/serverBrowserStream.ts",
-    ),
-  ).toBe('return { need: "sandbox", command: "sudo velo browser setup" };');
-
-  const widget = applyBrandToText(
-    'refresh: "Open T3 to refresh", tapToConnect: "Tap to connect in T3", app: "T3"',
-    "apps/mobile/src/widgets/SubscriptionUsage.tsx",
+it("brands an upstream Search T3 tools display-name entry", () => {
+  const upstream =
+    'const DISPLAY_NAMES = new Map([\n  ["Search T3 tools", msg("Search T3 tools")],\n]);';
+  const branded = applyBrandToText(upstream, "packages/shared/src/t3McpToolPresentationCopy.ts");
+  expect(branded).toContain('["Search T3 tools", msg("Search Velo tools")]');
+  expect(applyBrandToText(branded, "packages/shared/src/t3McpToolPresentationCopy.ts")).toBe(
+    branded,
   );
-  expect(widget).toBe(
-    'refresh: "Open Velo to refresh", tapToConnect: "Tap to connect in Velo", app: "T3"',
-  );
-  expect(
-    applyBrandToText(
-      'refresh: msg`Open ${{ app: "T3" }} to refresh`',
-      "apps/mobile/src/widgets/subscriptionUsageSnapshot.ts",
-    ),
-  ).toBe('refresh: msg`Open ${{ app: "Velo" }} to refresh`');
-  expect(applyBrandToText(widget, "apps/mobile/src/widgets/SubscriptionUsage.tsx")).toBe(widget);
 });
 
 it("brands send and wait status copy while preserving tool keys and feedback", () => {

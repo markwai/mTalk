@@ -150,12 +150,67 @@ export const BRAND_MAP = {
       replacements: [{ from: "T3 server chooses", to: "Velo server chooses" }],
     },
     {
-      path: /^packages\/contracts\/src\/device\.ts$/,
+      path: /^(?:packages\/contracts\/src\/device|apps\/server\/src\/device\/DeviceToolchain)\.ts$/,
       replacements: [{ from: "on the T3 server's PATH", to: "on the Velo server's PATH" }],
     },
     {
-      path: /^apps\/server\/src\/device\/DeviceToolchain\.ts$/,
-      replacements: [{ from: "on the T3 server's PATH", to: "on the Velo server's PATH" }],
+      path: /^packages\/ssh\/src\/tunnel\.ts$/,
+      replacements: [
+        { from: "T3 server", to: "Velo server" },
+        { from: /\bt3 (?=(?:release|%s|runner|version)\b)/g, to: "velo " },
+      ],
+    },
+    {
+      path: /^packages\/provider-core\/src\/server\/failure\.ts$/,
+      replacements: [{ from: "T3 could not", to: "Velo could not" }],
+    },
+    {
+      path: /^packages\/provider-muse\/src\/server\/(?:status|textGeneration)\.ts$/,
+      replacements: [{ from: "on this T3 server host", to: "on this Velo server host" }],
+    },
+    {
+      path: /^packages\/provider-pi\/src\/server\/adapter\.ts$/,
+      replacements: [{ from: "active T3 turn", to: "active Velo turn" }],
+    },
+    {
+      path: /^packages\/provider-acp-registry\/src\/server\/AcpRegistrySupport\.ts$/,
+      replacements: [
+        { from: "instead of T3's managed prefix", to: "instead of Velo's managed prefix" },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/binCli\.ts$/,
+      replacements: [
+        {
+          from: "T3 Connect commands are unavailable: this build is missing T3 Connect public configuration.",
+          to: "Velo has no cloud relay, so `velo connect` is unavailable. Use `velo up --lan`, Tailscale or SSH for remote access.",
+        },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/cloud\/bootService\.ts$/,
+      replacements: [
+        { from: "t3@${this.installedVersion}", to: "velo@${this.installedVersion}" },
+        { from: "t3@${this.targetVersion}", to: "velo@${this.targetVersion}" },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/cloud\/serviceLauncherClient\.ts$/,
+      replacements: [{ from: "different t3 version", to: "different velo version" }],
+    },
+    {
+      path: /^apps\/server\/src\/serviceLauncher\.ts$/,
+      replacements: [
+        { from: "t3@${version}", to: "velo@${version}" },
+        { from: "t3@${state.activeVersion}", to: "velo@${state.activeVersion}" },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/cloud\/pinnedRuntime\.ts$/,
+      replacements: [
+        { from: "t3 release", to: "Velo release" },
+        { from: "t3@${version}", to: "velo@${version}" },
+      ],
     },
     {
       path: /^apps\/web\/src\/(?:connection\/platform\.ts|components\/settings\/(?:DiagnosticsSettings|AcpSessionManagementSection|ResourceTelemetryDiagnostics|CodexSetupSection)\.tsx)$/,
@@ -189,6 +244,7 @@ export const BRAND_MAP = {
           from: /(const DISPLAY_NAMES[^\n]*new Map\(\[\n)(?![\s\S]*"Search T3 tools")/g,
           to: '$1  ["Search T3 tools", msg("Search Velo tools")],\n',
         },
+        { from: 'msg("Search T3 tools")', to: 'msg("Search Velo tools")' },
         { from: 'msg("Create T3 threads")', to: 'msg("Create Velo threads")' },
         { from: 'msg("Start a T3 thread")', to: 'msg("Start a Velo thread")' },
         { from: 'msg("List T3 threads")', to: 'msg("List Velo threads")' },
