@@ -6208,6 +6208,7 @@
     ["host"],
     " 上查看“设置 > 共享与访问”，或运行 `t3 connect status`。"
   ],
+  "2759929d296e7771": ["在 ", ["host"], "上，检查设置 > 共享与访问，或运行 `velo status`。"],
   "923d1510d92f8493": "请将此设备连接到互联网。Velo 会自动重新连接。",
   "d87f9f4dd7cb2a47": "请稍等。Velo 会自动重试。",
   "d07e9f82c3830fa3": "如果一直没有进展，请在此设备上重新加载或重启 Velo。",
@@ -6508,7 +6509,7 @@
   "805d4132c9755233": "尚未检查版本。请重新连接主机并检查版本。",
   "ee8f10f9673d9aa2": "有待处理的更新。所需工具将在下次使用时自动安装。主机需要网络访问；不会回退使用旧版安装。",
   "97ecf466ac79272d": "所需工具会在需要时自动安装。检查版本不会安装或启动任何内容。",
-  "6f99299bcc321604": "此环境的 T3 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
+  "d15f316099783b65": "此环境的 Velo 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
   "eb6ece736b73c30b": "没有可用于授权环境请求的 DPoP 签名器。",
   "1cc3606699b32265": "无法创建环境请求授权证明。",
   "b99d23b1147d1483": "没有可用于此环境请求的中继授权服务。",
@@ -7720,59 +7721,59 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "已创建 T3 会话",
-        "declined": "已拒绝创建 T3 会话",
-        "failed": "创建 T3 会话失败",
-        "inProgress": "正在创建 T3 会话",
-        "other": "正在创建 T3 会话",
-        "stopped": "已停止创建 T3 会话"
+        "completed": "已创建 Velo 会话",
+        "declined": "已拒绝创建 Velo 会话",
+        "failed": "创建 Velo 会话失败",
+        "inProgress": "正在创建 Velo 会话",
+        "other": "正在创建 Velo 会话",
+        "stopped": "已停止创建 Velo 会话"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "已启动 T3 会话",
-        "declined": "已拒绝启动 T3 会话",
-        "failed": "启动 T3 会话失败",
-        "inProgress": "正在启动 T3 会话",
-        "other": "正在启动 T3 会话",
-        "stopped": "已停止启动 T3 会话"
+        "completed": "已启动 Velo 会话",
+        "declined": "已拒绝启动 Velo 会话",
+        "failed": "启动 Velo 会话失败",
+        "inProgress": "正在启动 Velo 会话",
+        "other": "正在启动 Velo 会话",
+        "stopped": "已停止启动 Velo 会话"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "已列出 T3 会话",
-        "declined": "已拒绝列出 T3 会话",
-        "failed": "列出 T3 会话失败",
-        "inProgress": "正在列出 T3 会话",
-        "other": "正在列出 T3 会话",
-        "stopped": "已停止列出 T3 会话"
+        "completed": "已列出 Velo 线程",
+        "declined": "已拒绝列出 Velo 线程",
+        "failed": "无法列出 Velo 线程",
+        "inProgress": "正在列出 Velo 线程",
+        "other": "正在列出 Velo 线程",
+        "stopped": "停止列出 Velo 线程"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "已读取 T3 会话",
-        "declined": "已拒绝读取 T3 会话",
-        "failed": "读取 T3 会话失败",
-        "inProgress": "正在读取 T3 会话",
-        "other": "正在读取 T3 会话",
-        "stopped": "已停止读取 T3 会话"
+        "completed": "已读取 Velo 会话",
+        "declined": "已拒绝读取 Velo 会话",
+        "failed": "读取 Velo 会话失败",
+        "inProgress": "正在读取 Velo 会话",
+        "other": "正在读取 Velo 会话",
+        "stopped": "已停止读取 Velo 会话"
       }
     ]
   ],
@@ -7832,17 +7833,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "已请求中断 T3 会话",
-        "declined": "已拒绝中断 T3 会话",
-        "failed": "中断 T3 会话失败",
-        "inProgress": "正在中断 T3 会话",
-        "other": "正在中断 T3 会话",
-        "stopped": "已停止中断 T3 会话"
+        "completed": "已请求中断 Velo 会话",
+        "declined": "已拒绝中断 Velo 会话",
+        "failed": "中断 Velo 会话失败",
+        "inProgress": "正在中断 Velo 会话",
+        "other": "正在中断 Velo 会话",
+        "stopped": "已停止中断 Velo 会话"
       }
     ]
   ],
@@ -8490,17 +8491,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "已更新 T3 会话元数据",
-        "declined": "已拒绝更新 T3 会话元数据",
-        "failed": "更新 T3 会话元数据失败",
-        "inProgress": "正在更新 T3 会话元数据",
-        "other": "正在更新 T3 会话元数据",
-        "stopped": "已停止更新 T3 会话元数据"
+        "completed": "已更新 Velo 会话元数据",
+        "declined": "已拒绝更新 Velo 会话元数据",
+        "failed": "更新 Velo 会话元数据失败",
+        "inProgress": "正在更新 Velo 会话元数据",
+        "other": "正在更新 Velo 会话元数据",
+        "stopped": "已停止更新 Velo 会话元数据"
       }
     ]
   ],
@@ -8979,10 +8980,10 @@
   "5d28a90fd4f7bb3b": "此链接指向 Velo 无法读取的 pull request。",
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
   "99fe557dad01a701": "此链接指向 Velo 无法读取的仓库。",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "停止录音后，",
     ["environment"],
-    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。T3 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
+    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。Velo 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
   ],
   "3dddfb8a85fbfab9": [
     "停止后，",
@@ -9027,15 +9028,15 @@
   "40c8e225eed10ca7": "更新定时任务",
   "0e50139ae52e8574": "删除定时任务",
   "426e688beafeafb5": "请求凭据",
-  "65c6ae1b8c479bd9": "创建 T3 会话",
-  "0bf893cf81f4d690": "启动 T3 会话",
-  "991645bf3b64de7e": "列出 T3 会话",
-  "fd3ad10da61be23e": "读取 T3 会话",
-  "a4ec28193a956093": "发送到 T3 会话",
-  "aff5dac41c1f2c66": "等待 T3 会话",
+  "58c95ae5f73c4180": "创建 Velo 会话",
+  "26ea3f53a446df5e": "启动 Velo 会话",
+  "0ddecff3e992191b": "列出 Velo 会话",
+  "f1f570746bed45db": "读取 Velo 会话",
+  "45b6b09b698a7990": "发送到 Velo 会话",
+  "ed1717c6d7386606": "等待 Velo 会话",
   "6c0f36e93d8e8707": "停止工作流",
   "ad9eee7524568002": "更新后台等待",
-  "19b48fcc52328f1a": "中断 T3 会话",
+  "4e4d41c6fa249c01": "中断 Velo 会话",
   "c2df5bdda884d8bc": "将会话移交给 Git 工作树",
   "d27ed5407327d529": "获取会话工作树状态",
   "fc504215ae399b8d": "获取预览浏览器状态",
@@ -9082,7 +9083,7 @@
   "b8f026420851a65e": "搜索会话内容",
   "5f92fd5ae0997594": "读取会话传输",
   "51dba0dc3fafe4af": "整理会话",
-  "aabc7679b1936396": "更新 T3 会话元数据",
+  "7299ee78747fccaf": "更新 Velo 会话元数据",
   "bfe15d7f26aa7012": "列出工作区分支",
   "509b376752a0aaac": "列出预览标签页",
   "289a225a6b746ff3": "关闭预览标签页",
@@ -12699,35 +12700,35 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "other": ["已搜索 T3 工具 ", ["count"], " 次"]
+        "other": ["已搜索 Velo 工具 ", ["count"], " 次"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "other": ["尝试搜索 T3 工具 ", ["count"], " 次"]
+        "other": ["尝试搜索 Velo 工具 ", ["count"], " 次"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "已搜索 T3 工具",
-        "declined": "已拒绝搜索 T3 工具",
-        "failed": "搜索 T3 工具失败",
-        "inProgress": "正在搜索 T3 工具",
-        "other": "正在搜索 T3 工具",
-        "stopped": "已停止搜索 T3 工具"
+        "completed": "已搜索 Velo 工具",
+        "declined": "已拒绝搜索 Velo 工具",
+        "failed": "搜索 Velo 工具失败",
+        "inProgress": "正在搜索 Velo 工具",
+        "other": "正在搜索 Velo 工具",
+        "stopped": "已停止搜索 Velo 工具"
       }
     ]
   ],

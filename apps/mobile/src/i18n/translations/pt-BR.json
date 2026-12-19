@@ -6754,6 +6754,11 @@
     ["host"],
     ", verifique Configurações > Compartilhamento e acesso ou execute `t3 connect status`."
   ],
+  "2759929d296e7771": [
+    "Em ",
+    ["host"],
+    ", verifique Configurações > Compartilhamento e acesso ou execute `velo status`."
+  ],
   "923d1510d92f8493": "Conecte este dispositivo à internet. O Velo se reconecta sozinho.",
   "d87f9f4dd7cb2a47": "Aguarde um momento. O Velo tenta novamente sozinho.",
   "d07e9f82c3830fa3": "Se continuar aguardando, recarregue ou reinicie o Velo neste dispositivo.",
@@ -7151,7 +7156,7 @@
   "805d4132c9755233": "As versões não foram verificadas. Reconecte o host e verifique as versões.",
   "ee8f10f9673d9aa2": "Atualização pendente. As ferramentas necessárias serão instaladas automaticamente no próximo uso. O host precisa de acesso à rede; uma instalação antiga não é usada como alternativa.",
   "97ecf466ac79272d": "As ferramentas necessárias são instaladas automaticamente quando preciso. Verificar as versões não instala nem inicia nada.",
-  "6f99299bcc321604": "O servidor T3 deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
+  "d15f316099783b65": "O servidor Velo deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
   "eb6ece736b73c30b": "Não há um assinante DPoP disponível para autorizar a solicitação ao ambiente.",
   "1cc3606699b32265": "Não foi possível criar a prova de autorização da solicitação ao ambiente.",
   "b99d23b1147d1483": "Não há um serviço de autorização do relay disponível para a solicitação ao ambiente.",
@@ -8450,59 +8455,59 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "Criou threads do T3",
-        "declined": "Recusou-se a criar threads do T3",
-        "failed": "Falha ao criar threads do T3",
-        "inProgress": "Criando threads do T3",
-        "other": "Criando threads do T3",
-        "stopped": "Parou de criar threads do T3"
+        "completed": "Criou threads do Velo",
+        "declined": "Recusou-se a criar threads do Velo",
+        "failed": "Falha ao criar threads do Velo",
+        "inProgress": "Criando threads do Velo",
+        "other": "Criando threads do Velo",
+        "stopped": "Parou de criar threads do Velo"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "Iniciou uma thread do T3",
-        "declined": "Recusou-se a iniciar uma thread do T3",
-        "failed": "Falha ao iniciar uma thread do T3",
-        "inProgress": "Iniciando uma thread do T3",
-        "other": "Iniciando uma thread do T3",
-        "stopped": "Parou de iniciar uma thread do T3"
+        "completed": "Iniciou uma thread do Velo",
+        "declined": "Recusou-se a iniciar uma thread do Velo",
+        "failed": "Falha ao iniciar uma thread do Velo",
+        "inProgress": "Iniciando uma thread do Velo",
+        "other": "Iniciando uma thread do Velo",
+        "stopped": "Parou de iniciar uma thread do Velo"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "Listou threads do T3",
-        "declined": "Recusou-se a listar threads do T3",
-        "failed": "Falha ao listar threads do T3",
-        "inProgress": "Listando threads do T3",
-        "other": "Listando threads do T3",
-        "stopped": "Parou de listar threads do T3"
+        "completed": "Threads do Velo listadas",
+        "declined": "Listagem de threads do Velo recusada",
+        "failed": "Não foi possível listar as threads do Velo",
+        "inProgress": "Listando threads do Velo",
+        "other": "Listando threads do Velo",
+        "stopped": "Listagem de threads do Velo interrompida"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "Leu uma thread do T3",
-        "declined": "Recusou-se a ler uma thread do T3",
-        "failed": "Falha ao ler uma thread do T3",
-        "inProgress": "Lendo uma thread do T3",
-        "other": "Lendo uma thread do T3",
-        "stopped": "Parou de ler uma thread do T3"
+        "completed": "Leu uma thread do Velo",
+        "declined": "Recusou-se a ler uma thread do Velo",
+        "failed": "Falha ao ler uma thread do Velo",
+        "inProgress": "Lendo uma thread do Velo",
+        "other": "Lendo uma thread do Velo",
+        "stopped": "Parou de ler uma thread do Velo"
       }
     ]
   ],
@@ -8562,17 +8567,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "Pediu a interrupção de uma thread do T3",
-        "declined": "Recusou-se a interromper uma thread do T3",
-        "failed": "Falha ao interromper uma thread do T3",
-        "inProgress": "Interrompendo uma thread do T3",
-        "other": "Interrompendo uma thread do T3",
-        "stopped": "Parou de interromper uma thread do T3"
+        "completed": "Pediu a interrupção de uma thread do Velo",
+        "declined": "Recusou-se a interromper uma thread do Velo",
+        "failed": "Falha ao interromper uma thread do Velo",
+        "inProgress": "Interrompendo uma thread do Velo",
+        "other": "Interrompendo uma thread do Velo",
+        "stopped": "Parou de interromper uma thread do Velo"
       }
     ]
   ],
@@ -9220,17 +9225,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "Atualizou os metadados da thread do T3",
-        "declined": "Recusou-se a atualizar os metadados da thread do T3",
-        "failed": "Falha ao atualizar os metadados da thread do T3",
-        "inProgress": "Atualizando os metadados da thread do T3",
-        "other": "Atualizando os metadados da thread do T3",
-        "stopped": "Parou de atualizar os metadados da thread do T3"
+        "completed": "Atualizou os metadados da thread do Velo",
+        "declined": "Recusou-se a atualizar os metadados da thread do Velo",
+        "failed": "Falha ao atualizar os metadados da thread do Velo",
+        "inProgress": "Atualizando os metadados da thread do Velo",
+        "other": "Atualizando os metadados da thread do Velo",
+        "stopped": "Parou de atualizar os metadados da thread do Velo"
       }
     ]
   ],
@@ -9713,10 +9718,10 @@
   "5d28a90fd4f7bb3b": "Este link aponta para um pull request que o Velo não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
   "99fe557dad01a701": "Este link aponta para um repositório que o Velo não consegue ler.",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "Depois que você parar, ",
     ["environment"],
-    " envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O T3 solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança."
+    " envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O Velo solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança."
   ],
   "3dddfb8a85fbfab9": [
     "Depois que você parar, ",
@@ -9761,15 +9766,15 @@
   "40c8e225eed10ca7": "Atualizar uma tarefa agendada",
   "0e50139ae52e8574": "Excluir uma tarefa agendada",
   "426e688beafeafb5": "Pedir um segredo",
-  "65c6ae1b8c479bd9": "Criar threads do T3",
-  "0bf893cf81f4d690": "Iniciar uma thread do T3",
-  "991645bf3b64de7e": "Listar threads do T3",
-  "fd3ad10da61be23e": "Ler uma thread do T3",
-  "a4ec28193a956093": "Enviar para uma thread do T3",
-  "aff5dac41c1f2c66": "Aguardar uma thread do T3",
+  "58c95ae5f73c4180": "Criar threads do Velo",
+  "26ea3f53a446df5e": "Iniciar uma thread do Velo",
+  "0ddecff3e992191b": "Listar threads do Velo",
+  "f1f570746bed45db": "Ler uma thread do Velo",
+  "45b6b09b698a7990": "Enviar para uma thread do Velo",
+  "ed1717c6d7386606": "Aguardar uma thread do Velo",
   "6c0f36e93d8e8707": "Parar um workflow",
   "ad9eee7524568002": "Atualizar esperas em segundo plano",
-  "19b48fcc52328f1a": "Interromper uma thread do T3",
+  "4e4d41c6fa249c01": "Interromper uma thread do Velo",
   "c2df5bdda884d8bc": "Transferir a thread para um worktree do git",
   "d27ed5407327d529": "Obter o status do worktree da thread",
   "fc504215ae399b8d": "Obter o status do navegador de pré-visualização",
@@ -9816,7 +9821,7 @@
   "b8f026420851a65e": "Pesquisar o conteúdo das threads",
   "5f92fd5ae0997594": "Ler transferências de threads",
   "51dba0dc3fafe4af": "Organizar uma thread",
-  "aabc7679b1936396": "Atualizar os metadados da thread do T3",
+  "7299ee78747fccaf": "Atualizar os metadados da thread do Velo",
   "bfe15d7f26aa7012": "Listar os branches do workspace",
   "509b376752a0aaac": "Listar as abas de pré-visualização",
   "289a225a6b746ff3": "Fechar uma aba de pré-visualização",
@@ -13760,37 +13765,37 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "one": ["Pesquisou ferramentas do T3 ", ["count"], " vez"],
-        "other": ["Pesquisou ferramentas do T3 ", ["count"], " vezes"]
+        "one": ["Pesquisou ferramentas do Velo ", ["count"], " vez"],
+        "other": ["Pesquisou ferramentas do Velo ", ["count"], " vezes"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "one": ["Tentou pesquisar ferramentas do T3 ", ["count"], " vez"],
-        "other": ["Tentou pesquisar ferramentas do T3 ", ["count"], " vezes"]
+        "one": ["Tentou pesquisar ferramentas do Velo ", ["count"], " vez"],
+        "other": ["Tentou pesquisar ferramentas do Velo ", ["count"], " vezes"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "Pesquisou ferramentas do T3",
-        "declined": "Recusou-se a pesquisar ferramentas do T3",
-        "failed": "Falha ao pesquisar ferramentas do T3",
-        "inProgress": "Pesquisando ferramentas do T3",
-        "other": "Pesquisando ferramentas do T3",
-        "stopped": "Parou de pesquisar ferramentas do T3"
+        "completed": "Pesquisou ferramentas do Velo",
+        "declined": "Recusou-se a pesquisar ferramentas do Velo",
+        "failed": "Falha ao pesquisar ferramentas do Velo",
+        "inProgress": "Pesquisando ferramentas do Velo",
+        "other": "Pesquisando ferramentas do Velo",
+        "stopped": "Parou de pesquisar ferramentas do Velo"
       }
     ]
   ],

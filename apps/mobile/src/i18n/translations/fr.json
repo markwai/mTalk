@@ -6793,6 +6793,11 @@
     ["host"],
     ", vérifiez Paramètres > Partage et accès ou exécutez `t3 connect status`."
   ],
+  "2759929d296e7771": [
+    "Sur ",
+    ["host"],
+    ", vérifiez Réglages > Partage et accès ou exécutez `velo status`."
+  ],
   "923d1510d92f8493": "Connectez cet appareil à Internet. Velo se reconnecte tout seul.",
   "d87f9f4dd7cb2a47": "Patientez un instant. Velo réessaie tout seul.",
   "d07e9f82c3830fa3": "Si l’attente se prolonge, rechargez ou redémarrez Velo sur cet appareil.",
@@ -7210,7 +7215,7 @@
   "805d4132c9755233": "Les versions n’ont pas été vérifiées. Reconnectez l’hôte et vérifiez les versions.",
   "ee8f10f9673d9aa2": "Mise à jour en attente. Les outils requis s’installeront automatiquement à leur prochaine utilisation. L’hôte doit avoir accès au réseau ; une installation plus ancienne n’est pas utilisée en secours.",
   "97ecf466ac79272d": "Les outils requis s’installent automatiquement quand ils sont nécessaires. Vérifier les versions n’installe ni ne lance rien.",
-  "6f99299bcc321604": "Le serveur T3 de cet environnement choisit les versions des outils d’appareil pour lui-même et ses hôtes SSH. Mettez à jour ce serveur pour recevoir des versions plus récentes ; mettre à jour uniquement votre navigateur ou l’app mobile ne met pas à jour un serveur distant.",
+  "d15f316099783b65": "Le serveur Velo de cet environnement choisit les versions des outils d’appareil pour lui-même et ses hôtes SSH. Mettez à jour ce serveur pour recevoir des versions plus récentes ; mettre à jour uniquement votre navigateur ou l’app mobile ne met pas à jour un serveur distant.",
   "eb6ece736b73c30b": "Aucun signataire DPoP n’est disponible pour autoriser la requête vers l’environnement.",
   "1cc3606699b32265": "Impossible de créer la preuve d’autorisation de la requête vers l’environnement.",
   "b99d23b1147d1483": "Aucun service d’autorisation du relais n’est disponible pour la requête vers l’environnement.",
@@ -8497,59 +8502,59 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "Fils T3 créés",
-        "declined": "Refus de créer des fils T3",
-        "failed": "Impossible de créer des fils T3",
-        "inProgress": "Création de fils T3",
-        "other": "Création de fils T3",
-        "stopped": "Arrêt de la création de fils T3"
+        "completed": "Fils Velo créés",
+        "declined": "Refus de créer des fils Velo",
+        "failed": "Impossible de créer des fils Velo",
+        "inProgress": "Création de fils Velo",
+        "other": "Création de fils Velo",
+        "stopped": "Arrêt de la création de fils Velo"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "Fil T3 démarré",
-        "declined": "Refus de démarrer un fil T3",
-        "failed": "Impossible de démarrer un fil T3",
-        "inProgress": "Démarrage d’un fil T3",
-        "other": "Démarrage d’un fil T3",
-        "stopped": "Arrêt du démarrage d’un fil T3"
+        "completed": "Fil Velo démarré",
+        "declined": "Refus de démarrer un fil Velo",
+        "failed": "Impossible de démarrer un fil Velo",
+        "inProgress": "Démarrage d’un fil Velo",
+        "other": "Démarrage d’un fil Velo",
+        "stopped": "Arrêt du démarrage d’un fil Velo"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "Fils T3 listés",
-        "declined": "Refus de lister les fils T3",
-        "failed": "Impossible de lister les fils T3",
-        "inProgress": "Liste des fils T3",
-        "other": "Liste des fils T3",
-        "stopped": "Arrêt de la liste des fils T3"
+        "completed": "Threads Velo listés",
+        "declined": "Liste des threads Velo refusée",
+        "failed": "Impossible de lister les threads Velo",
+        "inProgress": "Liste des threads Velo en cours",
+        "other": "Liste des threads Velo en cours",
+        "stopped": "Liste des threads Velo arrêtée"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "Fil T3 lu",
-        "declined": "Refus de lire un fil T3",
-        "failed": "Impossible de lire un fil T3",
-        "inProgress": "Lecture d’un fil T3",
-        "other": "Lecture d’un fil T3",
-        "stopped": "Arrêt de la lecture d’un fil T3"
+        "completed": "Fil Velo lu",
+        "declined": "Refus de lire un fil Velo",
+        "failed": "Impossible de lire un fil Velo",
+        "inProgress": "Lecture d’un fil Velo",
+        "other": "Lecture d’un fil Velo",
+        "stopped": "Arrêt de la lecture d’un fil Velo"
       }
     ]
   ],
@@ -8609,17 +8614,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "Interruption d’un fil T3 demandée",
-        "declined": "Refus d’interrompre un fil T3",
-        "failed": "Impossible d’interrompre un fil T3",
-        "inProgress": "Interruption d’un fil T3",
-        "other": "Interruption d’un fil T3",
-        "stopped": "Arrêt de l’interruption d’un fil T3"
+        "completed": "Interruption d’un fil Velo demandée",
+        "declined": "Refus d’interrompre un fil Velo",
+        "failed": "Impossible d’interrompre un fil Velo",
+        "inProgress": "Interruption d’un fil Velo",
+        "other": "Interruption d’un fil Velo",
+        "stopped": "Arrêt de l’interruption d’un fil Velo"
       }
     ]
   ],
@@ -9267,17 +9272,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "Métadonnées du fil T3 mises à jour",
-        "declined": "Refus de mettre à jour les métadonnées d’un fil T3",
-        "failed": "Impossible de mettre à jour les métadonnées d’un fil T3",
-        "inProgress": "Mise à jour des métadonnées d’un fil T3",
-        "other": "Mise à jour des métadonnées d’un fil T3",
-        "stopped": "Arrêt de la mise à jour des métadonnées d’un fil T3"
+        "completed": "Métadonnées du fil Velo mises à jour",
+        "declined": "Refus de mettre à jour les métadonnées d’un fil Velo",
+        "failed": "Impossible de mettre à jour les métadonnées d’un fil Velo",
+        "inProgress": "Mise à jour des métadonnées d’un fil Velo",
+        "other": "Mise à jour des métadonnées d’un fil Velo",
+        "stopped": "Arrêt de la mise à jour des métadonnées d’un fil Velo"
       }
     ]
   ],
@@ -9760,10 +9765,10 @@
   "5d28a90fd4f7bb3b": "Ce lien désigne une pull request que Velo ne peut pas lire.",
   "7e2a2a42f64ae9aa": "Ce lien ne contient aucun prompt.",
   "99fe557dad01a701": "Ce lien désigne un dépôt que Velo ne peut pas lire.",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "Une fois l’enregistrement arrêté, ",
     ["environment"],
-    " l’envoie à OpenRouter. OpenRouter choisit qui exécute votre modèle. T3 demande une conservation nulle des données ; votre compte OpenRouter peut autoriser une conservation à des fins de sécurité."
+    " l’envoie à OpenRouter. OpenRouter choisit qui exécute votre modèle. Velo demande une conservation nulle des données ; votre compte OpenRouter peut autoriser une conservation à des fins de sécurité."
   ],
   "3dddfb8a85fbfab9": [
     "Une fois l’enregistrement arrêté, ",
@@ -9808,15 +9813,15 @@
   "40c8e225eed10ca7": "Mettre à jour une tâche planifiée",
   "0e50139ae52e8574": "Supprimer une tâche planifiée",
   "426e688beafeafb5": "Demander un secret",
-  "65c6ae1b8c479bd9": "Créer des fils T3",
-  "0bf893cf81f4d690": "Démarrer un fil T3",
-  "991645bf3b64de7e": "Lister les fils T3",
-  "fd3ad10da61be23e": "Lire un fil T3",
-  "a4ec28193a956093": "Envoyer vers un fil T3",
-  "aff5dac41c1f2c66": "Attendre un fil T3",
+  "58c95ae5f73c4180": "Créer des fils Velo",
+  "26ea3f53a446df5e": "Démarrer un fil Velo",
+  "0ddecff3e992191b": "Lister les fils Velo",
+  "f1f570746bed45db": "Lire un fil Velo",
+  "45b6b09b698a7990": "Envoyer vers un fil Velo",
+  "ed1717c6d7386606": "Attendre un fil Velo",
   "6c0f36e93d8e8707": "Arrêter un workflow",
   "ad9eee7524568002": "Mettre à jour les attentes en arrière-plan",
-  "19b48fcc52328f1a": "Interrompre un fil T3",
+  "4e4d41c6fa249c01": "Interrompre un fil Velo",
   "c2df5bdda884d8bc": "Transférer le fil vers un worktree git",
   "d27ed5407327d529": "Récupérer le statut du worktree du fil",
   "fc504215ae399b8d": "Récupérer le statut du navigateur d’aperçu",
@@ -9863,7 +9868,7 @@
   "b8f026420851a65e": "Rechercher dans le contenu des fils",
   "5f92fd5ae0997594": "Lire les transferts de fil",
   "51dba0dc3fafe4af": "Organiser un fil",
-  "aabc7679b1936396": "Mettre à jour les métadonnées d’un fil T3",
+  "7299ee78747fccaf": "Mettre à jour les métadonnées d’un fil Velo",
   "bfe15d7f26aa7012": "Lister les branches de l’espace de travail",
   "509b376752a0aaac": "Lister les onglets d’aperçu",
   "289a225a6b746ff3": "Fermer un onglet d’aperçu",
@@ -13817,37 +13822,37 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "one": ["Outils T3 recherchés ", ["count"], " fois"],
-        "other": ["Outils T3 recherchés ", ["count"], " fois"]
+        "one": ["Outils Velo recherchés ", ["count"], " fois"],
+        "other": ["Outils Velo recherchés ", ["count"], " fois"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "one": ["Tentative de recherche d’outils T3 ", ["count"], " fois"],
-        "other": ["Tentative de recherche d’outils T3 ", ["count"], " fois"]
+        "one": ["Tentative de recherche d’outils Velo ", ["count"], " fois"],
+        "other": ["Tentative de recherche d’outils Velo ", ["count"], " fois"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "Outils T3 recherchés",
-        "declined": "Refus de rechercher des outils T3",
-        "failed": "Impossible de rechercher des outils T3",
-        "inProgress": "Recherche d’outils T3",
-        "other": "Recherche d’outils T3",
-        "stopped": "Arrêt de la recherche d’outils T3"
+        "completed": "Outils Velo recherchés",
+        "declined": "Refus de rechercher des outils Velo",
+        "failed": "Impossible de rechercher des outils Velo",
+        "inProgress": "Recherche d’outils Velo",
+        "other": "Recherche d’outils Velo",
+        "stopped": "Arrêt de la recherche d’outils Velo"
       }
     ]
   ],

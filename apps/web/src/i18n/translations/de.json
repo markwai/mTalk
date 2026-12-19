@@ -2776,6 +2776,16 @@
     ["host"],
     " Einstellungen > Freigabe & Zugriff oder führe `t3 connect status` aus."
   ],
+  "2759929d296e7771": [
+    "Auf ",
+    ["host"],
+    ", prüfe Einstellungen > Teilen & Zugriff oder führe `velo status` aus."
+  ],
+  "2759929d296e7771": [
+    "Auf ",
+    ["host"],
+    ", prüfe Einstellungen > Teilen & Zugriff oder führe `velo status` aus."
+  ],
   "923d1510d92f8493": "Verbinde dieses Gerät mit dem Internet. Velo verbindet sich von selbst neu.",
   "d87f9f4dd7cb2a47": "Warte einen Moment. Velo versucht es von selbst erneut.",
   "d07e9f82c3830fa3": "Wenn es weiter wartet, lade Velo auf diesem Gerät neu oder starte es neu.",
@@ -3197,7 +3207,7 @@
   "805d4132c9755233": "Die Versionen wurden nicht geprüft. Verbinde den Host neu und prüfe die Versionen.",
   "ee8f10f9673d9aa2": "Update ausstehend. Die erforderlichen Tools werden bei der nächsten Verwendung automatisch installiert. Der Host braucht Netzwerkzugriff; eine ältere Installation wird nicht als Ersatz verwendet.",
   "97ecf466ac79272d": "Erforderliche Tools werden bei Bedarf automatisch installiert. Das Prüfen der Versionen installiert oder startet nichts.",
-  "6f99299bcc321604": "Der T3-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
+  "d15f316099783b65": "Der Velo-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
   "eb6ece736b73c30b": "Kein DPoP-Signierer verfügbar, um die Anfrage an die Umgebung zu autorisieren.",
   "1cc3606699b32265": "Der Autorisierungsnachweis für die Anfrage an die Umgebung konnte nicht erstellt werden.",
   "80f2e896f90df81a": "Die Umgebung ist nicht verbunden.",
@@ -4530,59 +4540,59 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Threads erstellt",
-        "declined": "Erstellen von T3-Threads abgelehnt",
-        "failed": "T3-Threads konnten nicht erstellt werden",
-        "inProgress": "T3-Threads werden erstellt",
-        "other": "T3-Threads werden erstellt",
-        "stopped": "Erstellen von T3-Threads abgebrochen"
+        "completed": "Velo-Threads erstellt",
+        "declined": "Erstellen von Velo-Threads abgelehnt",
+        "failed": "Velo-Threads konnten nicht erstellt werden",
+        "inProgress": "Velo-Threads werden erstellt",
+        "other": "Velo-Threads werden erstellt",
+        "stopped": "Erstellen von Velo-Threads abgebrochen"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Thread gestartet",
-        "declined": "Starten eines T3-Threads abgelehnt",
-        "failed": "T3-Thread konnte nicht gestartet werden",
-        "inProgress": "T3-Thread wird gestartet",
-        "other": "T3-Thread wird gestartet",
-        "stopped": "Starten eines T3-Threads abgebrochen"
+        "completed": "Velo-Thread gestartet",
+        "declined": "Starten eines Velo-Threads abgelehnt",
+        "failed": "Velo-Thread konnte nicht gestartet werden",
+        "inProgress": "Velo-Thread wird gestartet",
+        "other": "Velo-Thread wird gestartet",
+        "stopped": "Starten eines Velo-Threads abgebrochen"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Threads aufgelistet",
-        "declined": "Auflisten von T3-Threads abgelehnt",
-        "failed": "T3-Threads konnten nicht aufgelistet werden",
-        "inProgress": "T3-Threads werden aufgelistet",
-        "other": "T3-Threads werden aufgelistet",
-        "stopped": "Auflisten von T3-Threads abgebrochen"
+        "completed": "Velo-Threads aufgelistet",
+        "declined": "Auflisten von Velo-Threads abgelehnt",
+        "failed": "Velo-Threads konnten nicht aufgelistet werden",
+        "inProgress": "Velo-Threads werden aufgelistet",
+        "other": "Velo-Threads werden aufgelistet",
+        "stopped": "Auflisten von Velo-Threads abgebrochen"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Thread gelesen",
-        "declined": "Lesen eines T3-Threads abgelehnt",
-        "failed": "T3-Thread konnte nicht gelesen werden",
-        "inProgress": "T3-Thread wird gelesen",
-        "other": "T3-Thread wird gelesen",
-        "stopped": "Lesen eines T3-Threads abgebrochen"
+        "completed": "Velo-Thread gelesen",
+        "declined": "Lesen eines Velo-Threads abgelehnt",
+        "failed": "Velo-Thread konnte nicht gelesen werden",
+        "inProgress": "Velo-Thread wird gelesen",
+        "other": "Velo-Thread wird gelesen",
+        "stopped": "Lesen eines Velo-Threads abgebrochen"
       }
     ]
   ],
@@ -4642,17 +4652,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "Unterbrechung eines T3-Threads angefordert",
-        "declined": "Unterbrechen eines T3-Threads abgelehnt",
-        "failed": "T3-Thread konnte nicht unterbrochen werden",
-        "inProgress": "T3-Thread wird unterbrochen",
-        "other": "T3-Thread wird unterbrochen",
-        "stopped": "Unterbrechen eines T3-Threads abgebrochen"
+        "completed": "Unterbrechung eines Velo-Threads angefordert",
+        "declined": "Unterbrechen eines Velo-Threads abgelehnt",
+        "failed": "Velo-Thread konnte nicht unterbrochen werden",
+        "inProgress": "Velo-Thread wird unterbrochen",
+        "other": "Velo-Thread wird unterbrochen",
+        "stopped": "Unterbrechen eines Velo-Threads abgebrochen"
       }
     ]
   ],
@@ -5300,17 +5310,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "Metadaten des T3-Threads aktualisiert",
-        "declined": "Aktualisieren der Metadaten des T3-Threads abgelehnt",
-        "failed": "Metadaten des T3-Threads konnten nicht aktualisiert werden",
-        "inProgress": "Metadaten des T3-Threads werden aktualisiert",
-        "other": "Metadaten des T3-Threads werden aktualisiert",
-        "stopped": "Aktualisieren der Metadaten des T3-Threads abgebrochen"
+        "completed": "Metadaten des Velo-Threads aktualisiert",
+        "declined": "Aktualisieren der Metadaten des Velo-Threads abgelehnt",
+        "failed": "Metadaten des Velo-Threads konnten nicht aktualisiert werden",
+        "inProgress": "Metadaten des Velo-Threads werden aktualisiert",
+        "other": "Metadaten des Velo-Threads werden aktualisiert",
+        "stopped": "Aktualisieren der Metadaten des Velo-Threads abgebrochen"
       }
     ]
   ],
@@ -5812,10 +5822,10 @@
   "5d28a90fd4f7bb3b": "Dieser Link verweist auf einen Pull Request, den Velo nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
   "99fe557dad01a701": "Dieser Link verweist auf ein Repository, das Velo nicht lesen kann.",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "Wenn du stoppst, sendet ",
     ["environment"],
-    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. T3 fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
+    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. Velo fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
   ],
   "3dddfb8a85fbfab9": [
     "Wenn du stoppst, sendet ",
@@ -5860,15 +5870,15 @@
   "40c8e225eed10ca7": "Geplante Aufgabe aktualisieren",
   "0e50139ae52e8574": "Geplante Aufgabe löschen",
   "426e688beafeafb5": "Nach einem Geheimnis fragen",
-  "65c6ae1b8c479bd9": "T3-Threads erstellen",
-  "0bf893cf81f4d690": "T3-Thread starten",
-  "991645bf3b64de7e": "T3-Threads auflisten",
-  "fd3ad10da61be23e": "T3-Thread lesen",
-  "a4ec28193a956093": "An einen T3-Thread senden",
-  "aff5dac41c1f2c66": "Auf einen T3-Thread warten",
+  "58c95ae5f73c4180": "Velo-Threads erstellen",
+  "26ea3f53a446df5e": "Velo-Thread starten",
+  "0ddecff3e992191b": "Velo-Threads auflisten",
+  "f1f570746bed45db": "Velo-Thread lesen",
+  "45b6b09b698a7990": "An einen Velo-Thread senden",
+  "ed1717c6d7386606": "Auf einen Velo-Thread warten",
   "6c0f36e93d8e8707": "Workflow stoppen",
   "ad9eee7524568002": "Hintergrund-Wartevorgänge aktualisieren",
-  "19b48fcc52328f1a": "T3-Thread unterbrechen",
+  "4e4d41c6fa249c01": "Velo-Thread unterbrechen",
   "c2df5bdda884d8bc": "Thread an einen Git-Worktree übergeben",
   "d27ed5407327d529": "Worktree-Status des Threads abrufen",
   "fc504215ae399b8d": "Status des Vorschaubrowsers abrufen",
@@ -5915,7 +5925,7 @@
   "b8f026420851a65e": "Thread-Inhalte durchsuchen",
   "5f92fd5ae0997594": "Thread-Übertragungen lesen",
   "51dba0dc3fafe4af": "Thread organisieren",
-  "aabc7679b1936396": "Metadaten des T3-Threads aktualisieren",
+  "7299ee78747fccaf": "Metadaten des Velo-Threads aktualisieren",
   "bfe15d7f26aa7012": "Branches des Arbeitsbereichs auflisten",
   "509b376752a0aaac": "Vorschau-Tabs auflisten",
   "289a225a6b746ff3": "Vorschau-Tab schließen",
@@ -7899,19 +7909,19 @@
   "4b615738deb70c94": "Alle aktualisieren",
   "fcd997c4fbc229c5": "Update-Befehl kopiert",
   "8b21f11b7c0996f8": "Neustart-Befehl kopiert",
-  "9aebed060b7e8b35": [
+  "a9262e572191851d": [
     "Führe `",
     ["command"],
     "` auf ",
     ["serverLabel"],
-    " aus und starte t3 dann mit deinen üblichen Optionen neu."
+    " aus und starte velo dann mit deinen üblichen Optionen neu."
   ],
-  "966bdcf0e0beaf09": [
-    "Stoppe t3 auf ",
+  "b338b317f334eee5": [
+    "Stoppe velo auf ",
     ["serverLabel"],
     " und starte es dann mit `",
     ["command"],
-    "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter t3-Befehl wird dadurch nicht aktualisiert."
+    "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter velo-Befehl wird dadurch nicht aktualisiert."
   ],
   "bb3c0629dd10fa7b": "Update-Befehl konnte nicht kopiert werden",
   "58babc5401607298": [
@@ -8757,13 +8767,13 @@
     ["label"],
     ", einen anderen Rechner. Füge ihn stattdessen als eigene Umgebung hinzu."
   ],
-  "757e5433eeb6b512": [
+  "bfd6adbc802371cb": [
     ["label"],
     " verwendet Velo ",
     ["serverVersion"],
     ", dieser Desktop aber ",
     ["appVersion"],
-    ", und der Server konnte die Kopplung nicht annehmen. Starte den T3-Server auf ",
+    ", und der Server konnte die Kopplung nicht annehmen. Starte den Velo-Server auf ",
     ["label"],
     " neu, damit er ",
     ["appVersion"],
@@ -9266,8 +9276,8 @@
   "1b97c33e42a717f1": "Die Umgebung des Entwurfs ist für die Transkriptbereinigung nicht verfügbar.",
   "1db011556ef33d67": "Das ursprüngliche Transkript wurde eingefügt.",
   "6efe47ed9a984825": "Transkriptbereinigung fehlgeschlagen",
-  "148bdf408bc16284": "Der t3-Befehl ist nicht verfügbar.",
-  "1fd1fd941607f813": "Der Status des t3-Befehls konnte nicht geladen werden.",
+  "4446fbb1959674eb": "Der velo-Befehl ist nicht verfügbar.",
+  "83ca2fac7f3f2654": "Der Status des velo-Befehls konnte nicht geladen werden.",
   "9b0bc9933df21dd0": "Netzwerkzugriff des Desktops ist nicht verfügbar.",
   "cd762e21e23327b2": "Der Freigabestatus des Desktop-Servers konnte nicht geladen werden.",
   "fdc822182cb2f080": "Die angebotenen Desktop-Endpunkte konnten nicht geladen werden.",
@@ -9392,13 +9402,13 @@
   ],
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
   "e9f4b93c4ec30453": "Anmeldecode",
-  "cc60e377786c8073": [
+  "f68b30814d5f39b9": [
     "Hol dir einen über „Velo in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3 auth pairing create"
+      "c": "velo auth pairing create"
     },
     " auf diesem Rechner."
   ],
@@ -13011,7 +13021,7 @@
   "9b69b797e414b981": ["Anmeldung bei ", ["agent"], " konnte nicht gestartet werden."],
   "4591b4cd227d043e": "Installiert · als Nächstes",
   "0275eb1124b6ad4a": "Als Nächstes",
-  "d0caa7169b51dbf7": "Installed · Needs sign-in",
+  "d0caa7169b51dbf7": "Installiert · Anmeldung erforderlich",
   "8eacea665a81477b": "Nicht eingerichtet",
   "2fd5c6bab62300f4": "Aktualisieren",
   "c1e424b1544bf550": "Details",
@@ -13044,9 +13054,9 @@
     " ab. Diese Seite aktualisiert sich, wenn du fertig bist."
   ],
   "726bb4d8644922a6": [
-    "This opens ",
+    "Dadurch wird ",
     ["host"],
-    " in a new tab. Sign in, copy the code it shows, then paste it below."
+    " in einem neuen Tab geöffnet. Melde dich an, kopiere den angezeigten Code und füge ihn unten ein."
   ],
   "2cf71d200399706e": [
     "Öffnet ",
@@ -13096,8 +13106,8 @@
   "271368293f28803c": "Willkommen",
   "6736fa884520a914": "Projekte · nach deinem ersten bereiten Agenten",
   "20ef7845b99603bb": "Wird importiert…",
-  "119570f12ec3b44a": "Done",
-  "21eca2c185e98f9f": "Continue",
+  "119570f12ec3b44a": "Fertig",
+  "21eca2c185e98f9f": "Weiter",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -13121,10 +13131,10 @@
       }
     ]
   ],
-  "777ca557f9f3b046": "Checking your accounts…",
-  "2c15e13ac58de886": "Connect an account.",
-  "ae41795c0fb49c31": ["Connect an account on ", ["computer"], "."],
-  "75f5b2fddf818069": "Sign in with Claude, Codex, or Google.",
+  "777ca557f9f3b046": "Konten werden geprüft …",
+  "2c15e13ac58de886": "Konto verbinden.",
+  "ae41795c0fb49c31": ["Verbinde ein Konto auf ", ["computer"], "."],
+  "75f5b2fddf818069": "Melde dich mit Claude, Codex oder Google an.",
   "43849f5989514f7f": "Richte deine Agenten ein.",
   "5305bbc5e369b63b": ["Richte deine Agenten auf ", ["computer"], " ein."],
   "379879dcccc4b8de": "Installieren, anmelden, Code einfügen.",
@@ -13135,7 +13145,7 @@
   "c3d8d2c3bec5635f": "Einrichten",
   "5efc72c86adec3f5": "Diese Verbindung kann keine Terminals steuern.",
   "441292fac46ad155": "Diese Verbindung kann keine Agenten verwalten.",
-  "e332a27f8cc6abde": "Free with a personal Google account",
+  "e332a27f8cc6abde": "Kostenlos mit einem persönlichen Google-Konto",
   "ee4d104c54e60bd3": "Agenten",
   "179565d65b7426ab": "Weitere Agenten hinzufügen",
   "df94c015517e1027": "Einen Agenten einrichten",
@@ -13225,7 +13235,7 @@
   "e91952ce5869d80c": "jetzt",
   "216ab7514aea1d61": "Ohne Agenten starten",
   "3ea437f214bc0c1d": "Zurück",
-  "63df00e96bb046c8": "Skip for now",
+  "63df00e96bb046c8": "Vorerst überspringen",
   "f77d000c0710f066": "Aktivieren",
   "867aad9fa51d58df": "Alle einrichten",
   "d45aa3e45e1f98e3": [
@@ -13280,7 +13290,7 @@
     "in diesem Terminal aus."
   ],
   "9d9b9624c7bd95df": "Andere Ordner",
-  "cf0f6af764c149e2": [
+  "f154e8435bf32d9f": [
     "Zu ",
     {
       "i": 1,
@@ -13291,16 +13301,16 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "velo"
     },
     " zu verwenden."
   ],
-  "aa11fcec9c893353": [
+  "e4bf688fc81f1741": [
     "Verwende ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "velo"
     },
     " in jedem Terminal. Fügt eine Zeile zu",
     " ",
@@ -15536,7 +15546,7 @@
   "20f3cb39c1f669d7": "ACP-Anbieter konnte nicht deaktiviert werden",
   "47d6ece51d3ebbb2": "Abmelden vom ACP-Agenten fehlgeschlagen",
   "d625821545e3ae43": "Native Sitzungen",
-  "d92270ccb20ba9fd": "Unterhaltungen des Agenten als T3-Threads fortsetzen.",
+  "2213e58a7957bbca": "Unterhaltungen des Agenten als Velo-Threads fortsetzen.",
   "e516960215bf709e": "Füge ein Projekt hinzu, bevor du Sitzungen importierst.",
   "8b3cdd5bc557db66": "Wird abgemeldet",
   "5271f62a8c9e39ef": "Abmelden",
@@ -15895,7 +15905,7 @@
   "7e1e051684894836": "Branch name prefix",
   "a46fffaf5622b6f4": "Branch name instructions",
   "74676ac4a7cd9524": "Branch-Präfix",
-  "19d337d9daa26d6c": "Zum Beispiel ergibt t3 oder t3/ den Namen t3/add-search. Leer lassen für kein Präfix.",
+  "ee475538e0a842ab": "Zum Beispiel ergibt velo oder velo/ den Namen velo/add-search. Leer lassen für kein Präfix.",
   "d6f4fc131b68cf58": "Branch-Präfix auf Standard zurücksetzen",
   "b61b6fd318d4cd4c": "Kein Präfix",
   "ea59a37d51ad7dd7": "Anweisungen zur Branch-Benennung",
@@ -16152,7 +16162,7 @@
     ", which is not on your PATH yet. Add its folder to your PATH to run `velo`."
   ],
   "70e380e227018047": "Remove",
-  "5c5c74384ce09ac7": "Install",
+  "5c5c74384ce09ac7": "Installieren",
   "73076e4b1abe7154": "OpenRouter-Modell",
   "3dd684fce2f7fd48": "Transkriptionsmodelle durchsuchen",
   "d6a83a50104ff552": "Diese Änderung konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.",
@@ -16295,7 +16305,7 @@
   "90f46dbf8782cfde": "Verbinden",
   "2c2103f711ffceb5": "Anmeldung im Browser versuchen",
   "f2400365e53495c3": "Andere Verbindungswege",
-  "90ad13e5c4703e22": "T3 Desktop für automatische Rückkehr verwenden",
+  "40023ce3beadb869": "Velo Desktop für automatische Rückkehr verwenden",
   "ee07cdc25d1562d0": "Codex aktualisieren",
   "c4e68ca143d1cb28": "Konto wechseln",
   "d356add77d113720": "Trennen",
@@ -16688,7 +16698,7 @@
   "e2ac02a6e1c73828": [["signal"], " konnte nicht gesendet werden."],
   "ce6972cd8f367f64": [["signal"], " konnte nicht gesendet werden"],
   "ffdd21efa04271ce": "Prozess wurde bereits beendet",
-  "9dc8e988e685158a": "Der Prozess ist kein Unterprozess des T3-Servers. Er wurde möglicherweise bereits beendet.",
+  "9aec34fe16c75cd9": "Der Prozess ist kein Unterprozess des Velo-Servers. Er wurde möglicherweise bereits beendet.",
   "ed33043f6024489c": "Verbinde eine Umgebung, um die Diagnose zu sehen.",
   "09dcfad3da6317c4": "Diagnosezugriff wird geprüft…",
   "3eb589386105b027": "Laufende Prozesse",
@@ -16703,7 +16713,7 @@
   "d489f6ab9a0ef0cd": "Ressourcenverlauf",
   "2f19f17367b3ab23": "Ressourcenverlauf aktualisieren",
   "cb4cf9fd738f6d4d": "CPU-Zeit",
-  "4721d7f4ca1f7953": "Ungefähre aktive CPU-Zeit des T3-Server-Stammprozesses und seiner Unterprozesse im gewählten Zeitraum. Sie wächst nur, solange erfasste Prozesse CPU nutzen, und ältere Messwerte fallen heraus, wenn sich das Zeitfenster verschiebt.",
+  "2b36ca2fba0220b8": "Ungefähre aktive CPU-Zeit des Velo-Server-Stammprozesses und seiner Unterprozesse im gewählten Zeitraum. Sie wächst nur, solange erfasste Prozesse CPU nutzen, und ältere Messwerte fallen heraus, wenn sich das Zeitfenster verschiebt.",
   "683c45c1912cd9de": "Messwerte",
   "c3b9d0afcb711282": "Vom Server im Speicher gehaltene Prozessmesswerte. Der Server misst nur, solange die Diagnose geöffnet ist, und die Werte werden beim Neustart des Servers zurückgesetzt.",
   "6fc1033f8bf7f4ed": "Intervall",
@@ -18324,7 +18334,7 @@
   "400a0f9306c4cf67": "Renderer",
   "c087e1da0dc9378b": "Electron Utility",
   "3cbac41eddac50a5": "Monitor",
-  "82d18b1120d49c38": "T3-Prozess",
+  "16e613bfa55f01ea": "Velo-Prozess",
   "addc78bb457301d6": "Speicher-Bytes",
   "dbcb24b060cb8669": "Logische Bytes",
   "002cdca641ce0cb6": "Alle I/O-Bytes",
@@ -18442,7 +18452,7 @@
   "cd6fd6913adfa373": "Anzahl",
   "4d05417a58dd4fc2": "Es wurden noch keine instrumentierten Anwendungs-I/O erfasst.",
   "ca04162de1fbce83": "Telemetrie-Snapshot aktualisieren",
-  "2b067fba95e3312b": "Systembedarf von T3",
+  "6f89c209c0df6505": "Systembedarf von Velo",
   "68adbf70a881158a": "Native Live-Zähler für den Server, Anbieter, Terminals, Desktop-Prozesse und den Monitor selbst.",
   "d8aa38c63052c605": "Monitor erneut versuchen",
   "1486685f8451aff4": "Host-Zustand",
@@ -18459,7 +18469,7 @@
     }
   ],
   "e3f32bcf2e8f7f4e": "Logische Bytes nach Vorgang",
-  "1f9cf5bf4b81c465": "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte T3-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen.",
+  "f3bd6680498ab30f": "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte Velo-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen.",
   "e3349eb2353ee27c": "Die Genehmigung neuer Geräte ist aus, daher kann sich ein widerrufenes Gerät, das bei deinem T3-Connect-Konto angemeldet ist, von selbst wieder verbinden.",
   "080160002915c666": "Genehmigung für neue Geräte verlangen",
   "73dd0f86f5363431": "Das Gerät muss hier genehmigt werden, bevor es sich erneut verbinden kann.",
@@ -20840,7 +20850,7 @@
   "a836a4f621b15434": "Apple Speech (nicht verfügbar)",
   "f08f50f15e5fb4d4": "Schlüssel verwalten",
   "a00f790f49e96b07": "Nicht heruntergeladen",
-  "5d91deb6e6c5cb88": "Ready",
+  "5d91deb6e6c5cb88": "Bereit",
   "d659486fcc3a2f0b": [
     "Dein erstes Diktat nutzt ",
     ["label"],
@@ -23452,37 +23462,37 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "one": ["T3-Tools ", ["count"], "-mal durchsucht"],
-        "other": ["T3-Tools ", ["count"], "-mal durchsucht"]
+        "one": ["Velo-Tools ", ["count"], "-mal durchsucht"],
+        "other": ["Velo-Tools ", ["count"], "-mal durchsucht"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "one": ["Versucht, T3-Tools ", ["count"], "-mal zu durchsuchen"],
-        "other": ["Versucht, T3-Tools ", ["count"], "-mal zu durchsuchen"]
+        "one": ["Versucht, Velo-Tools ", ["count"], "-mal zu durchsuchen"],
+        "other": ["Versucht, Velo-Tools ", ["count"], "-mal zu durchsuchen"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "T3-Tools durchsucht",
-        "declined": "Durchsuchen von T3-Tools abgelehnt",
-        "failed": "T3-Tools konnten nicht durchsucht werden",
-        "inProgress": "T3-Tools werden durchsucht",
-        "other": "T3-Tools werden durchsucht",
-        "stopped": "Durchsuchen von T3-Tools abgebrochen"
+        "completed": "Velo-Tools durchsucht",
+        "declined": "Durchsuchen von Velo-Tools abgelehnt",
+        "failed": "Velo-Tools konnten nicht durchsucht werden",
+        "inProgress": "Velo-Tools werden durchsucht",
+        "other": "Velo-Tools werden durchsucht",
+        "stopped": "Durchsuchen von Velo-Tools abgebrochen"
       }
     ]
   ],

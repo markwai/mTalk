@@ -7483,6 +7483,11 @@
     ["host"],
     " sprawdź Ustawienia > Udostępnianie i dostęp lub uruchom `t3 connect status`."
   ],
+  "2759929d296e7771": [
+    "Na ",
+    ["host"],
+    " sprawdź Ustawienia > Udostępnianie i dostęp lub uruchom `velo status`."
+  ],
   "923d1510d92f8493": "Połącz to urządzenie z internetem. Velo połączy się ponownie sam.",
   "d87f9f4dd7cb2a47": "Odczekaj chwilę. Velo ponowi próbę sam.",
   "d07e9f82c3830fa3": "Jeśli będzie dalej czekać, odśwież lub zrestartuj Velo na tym urządzeniu.",
@@ -7891,7 +7896,7 @@
   "805d4132c9755233": "Wersje nie zostały sprawdzone. Połącz hosta ponownie i sprawdź wersje.",
   "ee8f10f9673d9aa2": "Aktualizacja oczekuje. Wymagane narzędzia zainstalują się automatycznie przy następnym użyciu. Host potrzebuje dostępu do sieci; starsza instalacja nie jest używana jako zapas.",
   "97ecf466ac79272d": "Wymagane narzędzia instalują się automatycznie w razie potrzeby. Sprawdzanie wersji niczego nie instaluje ani nie uruchamia.",
-  "6f99299bcc321604": "Serwer T3 tego środowiska wybiera wersje narzędzi urządzeń dla siebie i swoich hostów SSH. Zaktualizuj ten serwer, aby otrzymać nowsze wersje narzędzi; aktualizacja samej przeglądarki lub aplikacji mobilnej nie aktualizuje zdalnego serwera.",
+  "d15f316099783b65": "Serwer Velo tego środowiska wybiera wersje narzędzi urządzeń dla siebie i swoich hostów SSH. Zaktualizuj ten serwer, aby otrzymać nowsze wersje narzędzi; aktualizacja samej przeglądarki lub aplikacji mobilnej nie aktualizuje zdalnego serwera.",
   "eb6ece736b73c30b": "Brak podpisującego DPoP do autoryzacji żądania środowiska.",
   "1cc3606699b32265": "Nie udało się utworzyć dowodu autoryzacji żądania środowiska.",
   "b99d23b1147d1483": "Brak usługi autoryzacji relaya dla żądania środowiska.",
@@ -9220,59 +9225,59 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "Utworzono wątki T3",
-        "declined": "Odmówiono utworzenia wątków T3",
-        "failed": "Nie udało się utworzyć wątków T3",
-        "inProgress": "Tworzenie wątków T3",
-        "other": "Tworzenie wątków T3",
-        "stopped": "Zatrzymano tworzenie wątków T3"
+        "completed": "Utworzono wątki Velo",
+        "declined": "Odmówiono utworzenia wątków Velo",
+        "failed": "Nie udało się utworzyć wątków Velo",
+        "inProgress": "Tworzenie wątków Velo",
+        "other": "Tworzenie wątków Velo",
+        "stopped": "Zatrzymano tworzenie wątków Velo"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "Uruchomiono wątek T3",
-        "declined": "Odmówiono uruchomienia wątku T3",
-        "failed": "Nie udało się uruchomić wątku T3",
-        "inProgress": "Uruchamianie wątku T3",
-        "other": "Uruchamianie wątku T3",
-        "stopped": "Zatrzymano uruchamianie wątku T3"
+        "completed": "Uruchomiono wątek Velo",
+        "declined": "Odmówiono uruchomienia wątku Velo",
+        "failed": "Nie udało się uruchomić wątku Velo",
+        "inProgress": "Uruchamianie wątku Velo",
+        "other": "Uruchamianie wątku Velo",
+        "stopped": "Zatrzymano uruchamianie wątku Velo"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "Wyświetlono listę wątków T3",
-        "declined": "Odmówiono wyświetlenia listy wątków T3",
-        "failed": "Nie udało się wyświetlić listy wątków T3",
-        "inProgress": "Wyświetlanie listy wątków T3",
-        "other": "Wyświetlanie listy wątków T3",
-        "stopped": "Zatrzymano wyświetlanie listy wątków T3"
+        "completed": "Wyświetlono wątki Velo",
+        "declined": "Odrzucono wyświetlanie wątków Velo",
+        "failed": "Nie udało się wyświetlić wątków Velo",
+        "inProgress": "Wyświetlanie wątków Velo",
+        "other": "Wyświetlanie wątków Velo",
+        "stopped": "Zatrzymano wyświetlanie wątków Velo"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "Przeczytano wątek T3",
-        "declined": "Odmówiono przeczytania wątku T3",
-        "failed": "Nie udało się przeczytać wątku T3",
-        "inProgress": "Czytanie wątku T3",
-        "other": "Czytanie wątku T3",
-        "stopped": "Zatrzymano czytanie wątku T3"
+        "completed": "Przeczytano wątek Velo",
+        "declined": "Odmówiono przeczytania wątku Velo",
+        "failed": "Nie udało się przeczytać wątku Velo",
+        "inProgress": "Czytanie wątku Velo",
+        "other": "Czytanie wątku Velo",
+        "stopped": "Zatrzymano czytanie wątku Velo"
       }
     ]
   ],
@@ -9332,17 +9337,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "Zażądano przerwania wątku T3",
-        "declined": "Odmówiono przerwania wątku T3",
-        "failed": "Nie udało się przerwać wątku T3",
-        "inProgress": "Przerywanie wątku T3",
-        "other": "Przerywanie wątku T3",
-        "stopped": "Zatrzymano przerywanie wątku T3"
+        "completed": "Zażądano przerwania wątku Velo",
+        "declined": "Odmówiono przerwania wątku Velo",
+        "failed": "Nie udało się przerwać wątku Velo",
+        "inProgress": "Przerywanie wątku Velo",
+        "other": "Przerywanie wątku Velo",
+        "stopped": "Zatrzymano przerywanie wątku Velo"
       }
     ]
   ],
@@ -9990,17 +9995,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "Zaktualizowano metadane wątku T3",
-        "declined": "Odmówiono zaktualizowania metadanych wątku T3",
-        "failed": "Nie udało się zaktualizować metadanych wątku T3",
-        "inProgress": "Aktualizowanie metadanych wątku T3",
-        "other": "Aktualizowanie metadanych wątku T3",
-        "stopped": "Zatrzymano aktualizowanie metadanych wątku T3"
+        "completed": "Zaktualizowano metadane wątku Velo",
+        "declined": "Odmówiono zaktualizowania metadanych wątku Velo",
+        "failed": "Nie udało się zaktualizować metadanych wątku Velo",
+        "inProgress": "Aktualizowanie metadanych wątku Velo",
+        "other": "Aktualizowanie metadanych wątku Velo",
+        "stopped": "Zatrzymano aktualizowanie metadanych wątku Velo"
       }
     ]
   ],
@@ -10483,10 +10488,10 @@
   "5d28a90fd4f7bb3b": "Ten link wskazuje pull request, którego Velo nie może odczytać.",
   "7e2a2a42f64ae9aa": "Ten link nie ma promptu.",
   "99fe557dad01a701": "Ten link wskazuje repozytorium, którego Velo nie może odczytać.",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "Po zatrzymaniu ",
     ["environment"],
-    " wysyła nagranie do OpenRouter. OpenRouter wybiera, kto uruchamia Twój model. T3 żąda zerowego przechowywania danych; Twoje konto OpenRouter może zezwalać na przechowywanie ze względów bezpieczeństwa."
+    " wysyła nagranie do OpenRouter. OpenRouter wybiera, kto uruchamia Twój model. Velo żąda zerowego przechowywania danych; Twoje konto OpenRouter może zezwalać na przechowywanie ze względów bezpieczeństwa."
   ],
   "3dddfb8a85fbfab9": [
     "Po zatrzymaniu ",
@@ -10531,15 +10536,15 @@
   "40c8e225eed10ca7": "Zaktualizuj zaplanowane zadanie",
   "0e50139ae52e8574": "Usuń zaplanowane zadanie",
   "426e688beafeafb5": "Poproś o sekret",
-  "65c6ae1b8c479bd9": "Utwórz wątki T3",
-  "0bf893cf81f4d690": "Uruchom wątek T3",
-  "991645bf3b64de7e": "Wyświetl listę wątków T3",
-  "fd3ad10da61be23e": "Przeczytaj wątek T3",
-  "a4ec28193a956093": "Wyślij do wątku T3",
-  "aff5dac41c1f2c66": "Czekaj na wątek T3",
+  "58c95ae5f73c4180": "Utwórz wątki Velo",
+  "26ea3f53a446df5e": "Uruchom wątek Velo",
+  "0ddecff3e992191b": "Wyświetl listę wątków Velo",
+  "f1f570746bed45db": "Przeczytaj wątek Velo",
+  "45b6b09b698a7990": "Wyślij do wątku Velo",
+  "ed1717c6d7386606": "Czekaj na wątek Velo",
   "6c0f36e93d8e8707": "Zatrzymaj workflowa",
   "ad9eee7524568002": "Zaktualizuj oczekiwania w tle",
-  "19b48fcc52328f1a": "Przerwij wątek T3",
+  "4e4d41c6fa249c01": "Przerwij wątek Velo",
   "c2df5bdda884d8bc": "Przekaż wątek do worktree gita",
   "d27ed5407327d529": "Pobierz status worktree wątku",
   "fc504215ae399b8d": "Pobierz status przeglądarki podglądu",
@@ -10586,7 +10591,7 @@
   "b8f026420851a65e": "Przeszukaj treść wątku",
   "5f92fd5ae0997594": "Przeczytaj transfery wątku",
   "51dba0dc3fafe4af": "Zorganizuj wątek",
-  "aabc7679b1936396": "Zaktualizuj metadane wątku T3",
+  "7299ee78747fccaf": "Zaktualizuj metadane wątku Velo",
   "bfe15d7f26aa7012": "Wyświetl listę gałęzi obszaru roboczego",
   "509b376752a0aaac": "Wyświetl listę kart podglądu",
   "289a225a6b746ff3": "Zamknij kartę podglądu",
@@ -14866,41 +14871,41 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "one": ["Przeszukano narzędzia T3 ", ["count"], " raz"],
-        "few": ["Przeszukano narzędzia T3 ", ["count"], " razy"],
-        "many": ["Przeszukano narzędzia T3 ", ["count"], " razy"],
-        "other": ["Przeszukano narzędzia T3 ", ["count"], " razy"]
+        "one": ["Przeszukano narzędzia Velo ", ["count"], " raz"],
+        "few": ["Przeszukano narzędzia Velo ", ["count"], " razy"],
+        "many": ["Przeszukano narzędzia Velo ", ["count"], " razy"],
+        "other": ["Przeszukano narzędzia Velo ", ["count"], " razy"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "one": ["Próbowano przeszukać narzędzia T3 ", ["count"], " raz"],
-        "few": ["Próbowano przeszukać narzędzia T3 ", ["count"], " razy"],
-        "many": ["Próbowano przeszukać narzędzia T3 ", ["count"], " razy"],
-        "other": ["Próbowano przeszukać narzędzia T3 ", ["count"], " razy"]
+        "one": ["Próbowano przeszukać narzędzia Velo ", ["count"], " raz"],
+        "few": ["Próbowano przeszukać narzędzia Velo ", ["count"], " razy"],
+        "many": ["Próbowano przeszukać narzędzia Velo ", ["count"], " razy"],
+        "other": ["Próbowano przeszukać narzędzia Velo ", ["count"], " razy"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "Przeszukano narzędzia T3",
-        "declined": "Odrzucono przeszukiwanie narzędzi T3",
-        "failed": "Nie udało się przeszukać narzędzi T3",
-        "inProgress": "Przeszukiwanie narzędzi T3",
-        "other": "Przeszukiwanie narzędzi T3",
-        "stopped": "Zatrzymano przeszukiwanie narzędzi T3"
+        "completed": "Przeszukano narzędzia Velo",
+        "declined": "Odrzucono przeszukiwanie narzędzi Velo",
+        "failed": "Nie udało się przeszukać narzędzi Velo",
+        "inProgress": "Przeszukiwanie narzędzi Velo",
+        "other": "Przeszukiwanie narzędzi Velo",
+        "stopped": "Zatrzymano przeszukiwanie narzędzi Velo"
       }
     ]
   ],
