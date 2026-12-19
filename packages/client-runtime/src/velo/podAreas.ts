@@ -7,7 +7,7 @@ import type {
   ProjectIconOverride,
   ThreadGroup,
 } from "@t3tools/contracts";
-import { isPodOrchestratorThread, podThreadKey } from "@t3tools/shared/velo/pods";
+import { filterThreadsForPodsView, podThreadKey } from "@t3tools/shared/velo/pods";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "../state/models.ts";
 import { isPodThreadAttention, isPodThreadWorking, summarizePodHeading } from "./pods.ts";
@@ -143,9 +143,10 @@ export function buildPodAreaViews<T extends EnvironmentThreadShell>(input: {
 
   const podMembersById = new Map<string, { group: ThreadGroup; members: T[] }>();
   const ungroupedByKey = new Map<string, T>();
+  const visibleThreads = filterThreadsForPodsView(input.threads, true);
 
-  for (const thread of input.threads) {
-    if (thread.archivedAt !== null || isPodOrchestratorThread(thread)) continue;
+  for (const thread of visibleThreads) {
+    if (thread.archivedAt !== null) continue;
     if (thread.group) {
       const existing = podMembersById.get(thread.group.id);
       if (existing) {

@@ -58,7 +58,7 @@ export const PodRulePlacement = Schema.Struct({
   /** When set, CAS-guards moving an existing 1-thread micro-Pod into a broader sibling Pod. */
   expectedGroup: Schema.optionalKey(Schema.NullOr(ThreadGroup)),
   source: Schema.Literals(["rule", "model"]),
-  rule: Schema.optionalKey(Schema.Literals(["pr", "branch", "fold"])),
+  rule: Schema.optionalKey(Schema.Literals(["pr", "branch"])),
 });
 export type PodRulePlacement = typeof PodRulePlacement.Type;
 

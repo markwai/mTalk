@@ -1155,7 +1155,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     (settings) => settings.podSortOrder ?? DEFAULT_POD_SORT_ORDER,
   );
   const localLastVisitedAtById = useUiStateStore((store) =>
-    showingPods ? store.threadLastVisitedAtById : null,
+    inPodsFamily ? store.threadLastVisitedAtById : null,
   );
   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
   const newThreadContext = useHandleNewThread();
@@ -1538,7 +1538,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : null,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
-    showingPods,
+    showingPods: inPodsFamily,
     podSortOrder,
     podOrchestratorsByGroupId,
     localLastVisitedAtById,
@@ -3998,7 +3998,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
           {!isSearchingThreads && showingAreas ? (
             <SidebarAreasList
-              activeThreads={[...pinnedThreads, ...activeThreads]}
+              activeThreads={[...pinnedThreads, ...activeThreads, ...workingThreads]}
               orchestratorsByGroupId={podOrchestratorsByGroupId}
               projects={projects}
               snoozedCount={snoozedThreads.length}

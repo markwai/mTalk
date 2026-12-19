@@ -49,7 +49,8 @@ import {
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const MODEL_BATCH_LIMIT = 80;
 const AREAS_PROMPT_LIMIT = 120;
-const LEASE_TTL_MS = 4 * 60_000;
+const MAX_POD_AREAS = 7;
+const LEASE_TTL_MS = 7 * 60_000;
 const QUOTA_RETRY_DELAY_MS = 5 * 60_000;
 
 const quotaSignal = (value: unknown) =>
@@ -91,6 +92,8 @@ export function reconcilePodPlacements(
       else remove.push(key);
     } else if (current.group.id === prev.groupId) {
       if (!prev.confirmed) confirm.push(key);
+    } else if (prev.confirmed) {
+      optOut.push(key);
     } else {
       remove.push(key);
     }
@@ -140,7 +143,6 @@ export function resolvePodFoldPlacements(input: {
       group: intoEntry.group,
       expectedGroup: fromEntry.group,
       source: "model",
-      rule: "fold",
     });
   }
 
@@ -177,6 +179,7 @@ export function resolvePodAreasFromModel(input: {
   const resolved: PodArea[] = [];
 
   for (const proposal of input.proposals) {
+    if (resolved.length >= MAX_POD_AREAS) break;
     const groupIds: string[] = [];
     const threadKeys: string[] = [];
     for (const rawKey of proposal.keys) {

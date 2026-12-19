@@ -122,9 +122,7 @@ export async function refreshMobilePodStatuses(): Promise<
   );
   appAtomRegistry.set(mobilePodStatusesAtom, next);
   const areas = resolvePodAreasFromStatuses(next, resolveMobilePodOrganizer());
-  if (areas.length > 0) {
-    appAtomRegistry.set(mobilePodAreasAtom, areas);
-  }
+  appAtomRegistry.set(mobilePodAreasAtom, areas);
   return next;
 }
 

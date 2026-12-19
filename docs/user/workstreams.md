@@ -2,10 +2,13 @@
 
 Pods group related threads across projects and machines using upstream Thread Groups, with automatic grouping and a top-level Orchestrator chat for each Pod.
 
-## Threads vs Pods
+## Zoom levels: Areas, Pods, and Threads
 
-- **Threads** shows a flat, chronological sidebar matching upstream T3 Code's default layout (with Boring sidebar project folders if enabled in Labs).
-- **Pods** shows your grouped threads as expandable Pods. On web and desktop, switch between **Threads** and **Pods** at the top of the sidebar. On mobile, use the **Threads | Pods** segmented switch at the top of **Chats**.
+- **Areas** *(zoomed out)* groups your active Pods and any remaining ungrouped threads into 3–7 broad, mentally manageable umbrellas (such as products, engineering themes, management/ops, or side projects). Expanding an Area shows compact child Pods and stray threads with rolled-up attention badges; clicking an Area opens its overview radar on web and desktop.
+- **Pods** *(mid)* shows your grouped threads as expandable Pods.
+- **Threads** *(zoomed in)* shows a flat, chronological sidebar matching upstream T3 Code's default layout (with Boring sidebar project folders if enabled in Labs).
+
+Switch zoom levels at the top of the sidebar on web and desktop, or at the top of **Chats** on mobile (`Areas | Pods | Threads`).
 
 ## Automatic grouping
 
@@ -30,6 +33,6 @@ Clicking a Pod heading expands its chevron (if collapsed) and opens that Pod's t
 
 Configure Pods under **Settings → Pods** on web, desktop, and mobile:
 
-- **Enable Pods** — shows or hides the `Threads | Pods` switcher on this device without deleting groups or chats.
+- **Enable Pods** — shows or hides the `Areas | Pods | Threads` switcher on this device without deleting groups or chats.
 - **Auto-grouping** — choose **Auto** (small model on a recognized plan), **Manual** (rules and manual grouping only), or a specific model per connected machine.
 - **Pod color background** — toggles subtle group-colored tinting behind Pods in the sidebar.

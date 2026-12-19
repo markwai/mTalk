@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { buildPodAreaViews } from "@t3tools/client-runtime/velo/podAreas";
 import {
   buildPodBrief,
@@ -60,6 +61,7 @@ export function PodAreaHome({ areaId }: { readonly areaId: string }) {
     readonly byKey: Readonly<Record<string, string>>;
   }>({ areaId, byKey: EMPTY_VISITED_BY_KEY });
 
+  const [now] = useState(() => new Date().toISOString());
   const optimisticVisitedByKey =
     visitedState.areaId === areaId ? visitedState.byKey : EMPTY_VISITED_BY_KEY;
 
@@ -67,9 +69,8 @@ export function PodAreaHome({ areaId }: { readonly areaId: string }) {
     .filter(
       (t) =>
         t.archivedAt === null &&
-        t.settledAt === null &&
         t.settledOverride !== "settled" &&
-        t.snoozedUntil === null &&
+        !effectiveSnoozed(t, { now }) &&
         t.lineage.relationshipToParent !== "subagent" &&
         !t.lineage.sideChat &&
         t.delegatedFrom == null &&

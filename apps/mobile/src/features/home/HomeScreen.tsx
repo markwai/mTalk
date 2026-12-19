@@ -69,6 +69,7 @@ import {
 import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-list-insets";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { FleetSearchSection } from "../../velo/FleetSearchSection";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { MobileAreasList } from "../../velo/pods/MobileAreasList";
 import { PodSegmentedSwitch } from "../../velo/pods/PodSegmentedSwitch";
 import { mobileChatsViewAtom, podsEnabledAtom, podSortOrderAtom } from "../../velo/pods/state";
@@ -994,6 +995,39 @@ export function HomeScreen(props: HomeScreenProps) {
     />
   );
 
+  const showAreasList = inAreasView && !hasSearchQuery;
+  const areaActiveThreads = useMemo(() => {
+    if (!showAreasList) return [];
+    const projectKeySet =
+      scopedProjectGroup === null
+        ? null
+        : new Set(
+            scopedProjectGroup.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+          );
+    return displayThreads.filter((thread) => {
+      if (
+        props.selectedEnvironmentId !== null &&
+        thread.environmentId !== props.selectedEnvironmentId
+      )
+        return false;
+      if (
+        projectKeySet !== null &&
+        !projectKeySet.has(`${thread.environmentId}:${thread.projectId}`)
+      )
+        return false;
+      if (thread.archivedAt !== null || thread.settledOverride === "settled") return false;
+      if (effectiveSnoozed(thread, { now })) return false;
+      if (
+        thread.lineage.relationshipToParent === "subagent" ||
+        thread.lineage.sideChat ||
+        thread.delegatedFrom != null ||
+        thread.workflowRun != null
+      )
+        return false;
+      return true;
+    });
+  }, [displayThreads, now, props.selectedEnvironmentId, scopedProjectGroup, showAreasList]);
+
   if (!hasAnyThreads) {
     return (
       <View className={containerClassName}>
@@ -1042,45 +1076,6 @@ export function HomeScreen(props: HomeScreenProps) {
       </View>
     );
   }
-
-  const showAreasList = inAreasView && !hasSearchQuery;
-  const areaActiveThreads = useMemo(() => {
-    if (!showAreasList) return [];
-    const nowMs = Date.parse(now);
-    const projectKeySet =
-      scopedProjectGroup === null
-        ? null
-        : new Set(
-            scopedProjectGroup.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
-          );
-    return displayThreads.filter((thread) => {
-      if (
-        props.selectedEnvironmentId !== null &&
-        thread.environmentId !== props.selectedEnvironmentId
-      )
-        return false;
-      if (
-        projectKeySet !== null &&
-        !projectKeySet.has(`${thread.environmentId}:${thread.projectId}`)
-      )
-        return false;
-      if (
-        thread.archivedAt !== null ||
-        thread.settledAt !== null ||
-        thread.settledOverride === "settled"
-      )
-        return false;
-      if (thread.snoozedUntil !== null && Date.parse(thread.snoozedUntil) > nowMs) return false;
-      if (
-        thread.lineage.relationshipToParent === "subagent" ||
-        thread.lineage.sideChat ||
-        thread.delegatedFrom != null ||
-        thread.workflowRun != null
-      )
-        return false;
-      return true;
-    });
-  }, [displayThreads, now, props.selectedEnvironmentId, scopedProjectGroup, showAreasList]);
 
   const topSpacer = Platform.OS === "ios" ? undefined : <HomeTopContentSpacer />;
 

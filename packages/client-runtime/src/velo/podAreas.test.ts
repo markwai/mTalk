@@ -140,4 +140,33 @@ describe("buildPodAreaViews", () => {
     expect(views[0]!.id).toBe("area-velo");
     expect(views[0]!.strayThreads).toHaveLength(2);
   });
+
+  it("keeps memberless and dissolved Pod orchestrators visible in Areas while hiding orchestrators of populated Pods", () => {
+    const populatedPod = { id: "g-pop", name: "Populated Pod" };
+    const soloOrchPod = { id: "g-solo", name: "Solo Orch Pod" };
+
+    const popMember = makeShell("t-pop", { group: populatedPod });
+    const popOrch = makeShell("pod-orch:g-pop:1", { group: populatedPod });
+    const soloOrch = makeShell("pod-orch:g-solo:1", { group: soloOrchPod });
+    const dissolvedOrch = makeShell("pod-orch:g-old:1", { group: null });
+
+    const views = buildPodAreaViews({
+      areas: [],
+      threads: [popMember, popOrch, soloOrch, dissolvedOrch],
+      orchestratorsByGroupId: new Map([
+        [populatedPod.id, popOrch],
+        [soloOrchPod.id, soloOrch],
+      ]),
+      projects,
+      sortOrder: "recent_done",
+    });
+
+    expect(views).toHaveLength(1);
+    const area = views[0]!;
+    expect(area.pods.map((p) => p.group.id)).toEqual([populatedPod.id, soloOrchPod.id]);
+    expect(area.pods.find((p) => p.group.id === populatedPod.id)!.members.map((t) => t.id)).toEqual(
+      [ThreadId.make("t-pop")],
+    );
+    expect(area.strayThreads.map((t) => t.id)).toEqual([ThreadId.make("pod-orch:g-old:1")]);
+  });
 });

@@ -122,6 +122,7 @@ import {
   summarizePodHeadingsBySection,
 } from "@t3tools/client-runtime/velo/pods";
 import { withoutIdleVeloAppProjects } from "@t3tools/client-runtime/velo/app";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { MobileAreasList } from "../../velo/pods/MobileAreasList";
 import { PodSegmentedSwitch } from "../../velo/pods/PodSegmentedSwitch";
 import { mobileChatsViewAtom, podsEnabledAtom, podSortOrderAtom } from "../../velo/pods/state";
@@ -901,7 +902,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const showAreasList = inAreasView && !searching;
   const areaActiveThreads = useMemo(() => {
     if (!showAreasList) return [];
-    const nowMs = Date.parse(now);
     const projectKeySet =
       selectedProjectScope === null
         ? null
@@ -919,13 +919,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         !projectKeySet.has(`${thread.environmentId}:${thread.projectId}`)
       )
         return false;
-      if (
-        thread.archivedAt !== null ||
-        thread.settledAt !== null ||
-        thread.settledOverride === "settled"
-      )
-        return false;
-      if (thread.snoozedUntil !== null && Date.parse(thread.snoozedUntil) > nowMs) return false;
+      if (thread.archivedAt !== null || thread.settledOverride === "settled") return false;
+      if (effectiveSnoozed(thread, { now })) return false;
       if (
         thread.lineage.relationshipToParent === "subagent" ||
         thread.lineage.sideChat ||

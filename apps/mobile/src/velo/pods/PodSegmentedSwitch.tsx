@@ -7,7 +7,6 @@ import * as Dialog from "../../components/ui/Dialog";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   mobileChatsViewAtom,
-  mobilePodAreasAtom,
   mobilePodsOrganizingAtom,
   podsEnabledAtom,
   refreshMobilePodStatuses,
@@ -25,7 +24,7 @@ export function PodSegmentedSwitch() {
 
   const setView = (next: MobileChatsView) => {
     appAtomRegistry.set(mobileChatsViewAtom, next);
-    if (next === "areas" && appAtomRegistry.get(mobilePodAreasAtom).length === 0) {
+    if (next === "areas") {
       void refreshMobilePodStatuses();
     }
   };

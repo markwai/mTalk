@@ -246,8 +246,8 @@ describe("Pods deterministic rules & helpers", () => {
     ]);
 
     const result = reconcilePodPlacements(prev, current);
-    expect(result.optOut).toEqual(["env-a:confirmed-ungrouped"]);
-    expect(result.remove).toEqual(["env-a:unconfirmed-ungrouped", "env-a:moved-by-user"]);
+    expect(result.optOut).toEqual(["env-a:confirmed-ungrouped", "env-a:moved-by-user"]);
+    expect(result.remove).toEqual(["env-a:unconfirmed-ungrouped"]);
     expect(result.confirm).toEqual(["env-a:unconfirmed-applied"]);
   });
 
@@ -325,7 +325,6 @@ describe("Pods deterministic rules & helpers", () => {
         group: targetGroup,
         expectedGroup: foldGroup,
         source: "model",
-        rule: "fold",
       },
     ]);
   });
@@ -396,5 +395,20 @@ describe("Pods deterministic rules & helpers", () => {
     } finally {
       db.close();
     }
+
+    // Caps accepted model Areas at 7
+    const nineProposals = Array.from({ length: 9 }, (_, i) => ({
+      areaId: null,
+      name: `Area ${i + 1}`,
+      keys: [`p${i + 1}`],
+    }));
+    const capped = resolvePodAreasFromModel({
+      proposals: nineProposals,
+      existingAreas: [],
+      podKeyToGroupId: new Map(Array.from({ length: 9 }, (_, i) => [`p${i + 1}`, `g-${i + 1}`])),
+      threadKeyToMemberKey: new Map(),
+      nextId: () => `area-cap-${++nextSeq}`,
+    });
+    expect(capped).toHaveLength(7);
   });
 });
