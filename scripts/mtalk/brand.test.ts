@@ -57,3 +57,41 @@ it("keeps the names an install from before the rename still uses in one skipped 
     "https://github.com/markwai/mTalk/releases, repos/markwai/mTalk, T3 Code's trademarks, upstream T3 Code";
   expect(applyBrandToText(kept)).toBe(kept);
 });
+
+it("scopes CLI copy replacements without changing identifiers or URLs", () => {
+  const source =
+    "Run `t3 up`, install t3@1.2.3, or run npx t3 serve, and use ~/.t3/userdata. T3's browser is ready. " +
+    'T3 Connect stays available. Command.make("t3") and t3_feedback remain stable.';
+  expect(applyBrandToText(source, "apps/server/src/cli/up.ts")).toBe(
+    "Run `velo up`, install velo@1.2.3, or run npx t3 serve, and use ~/.t3/userdata. Velo's browser is ready. " +
+      'T3 Connect stays available. Command.make("t3") and t3_feedback remain stable.',
+  );
+  expect(applyBrandToText(source, "apps/server/src/other.ts")).toBe(source);
+});
+
+it("keeps package commands and replaces the upstream uninstall advice", () => {
+  const upstream =
+    "This t3 runs from a Node script, so it was installed by npm or built from source. Remove it the same way (`npm uninstall -g t3`, or delete the checkout).\n" +
+    "Run `t3 uninstall` after npm uninstall -g t3, pnpm install -g t3, yarn remove t3, or bun add t3.";
+  const branded = applyBrandToText(upstream, "apps/server/src/cli/uninstall.ts");
+  expect(branded).toBe(
+    "This Velo runs from a Node script or a source checkout. Delete the checkout to remove it.\n" +
+      "Run `velo uninstall` after npm uninstall -g t3, pnpm install -g t3, yarn remove t3, or bun add t3.",
+  );
+  expect(applyBrandToText(branded, "apps/server/src/cli/uninstall.ts")).toBe(branded);
+});
+
+it("keeps the upstream launcher names in uninstall comments", () => {
+  const source =
+    "/** Whether `launcher` is a link, unedited `t3` script, or unedited `t3.cmd`. */\n" +
+    "/** The `t3` launchers in the install bin dir. */";
+  expect(applyBrandToText(source, "apps/server/src/cli/uninstall.ts")).toBe(source);
+});
+
+it("protects a package command without masking later copy on the same line", () => {
+  const source =
+    "Run `npm install foo` then `t3 serve`. Install with `npm install -g @opencode/cli`. T3 Code's update button works.";
+  expect(applyBrandToText(source, "apps/server/src/cli/serve.ts")).toBe(
+    "Run `npm install foo` then `velo serve`. Install with `npm install -g @opencode/cli`. Velo's update button works.",
+  );
+});

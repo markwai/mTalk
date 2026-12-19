@@ -17284,7 +17284,6 @@
     ["target"],
     " at full access, so it gets the pairing code. No code to paste."
   ],
-  "d7417ba9f3a49bf5": "From Sharing & access there, or t3 pair",
   "6cb06b0b48367329": ["Also link ", ["target"], " back to ", ["source"]],
   "0af6c0790a164197": ["Agents on ", ["target"], " can then work on ", ["source"], " too."],
   "390b19792f7b1601": [
@@ -20867,7 +20866,7 @@
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
   "4a586e2689f2d497": "about check for updates download install upgrade release",
   "44d8a71d6a8af6ff": "release channel stable latest nightly prerelease",
-  "57e546f4a6e5972e": "t3 command",
+  "105c9f09c0290123": "velo command",
   "53950e7deed2d40e": "cli terminal shell path install command line",
   "91b2507cf21becbe": "Mobile app",
   "85f5f7c3376675f8": "Welcome page",
@@ -24533,5 +24532,6 @@
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
-  "3f03e263cdc77407": "Send again once they appear in the draft."
+  "3f03e263cdc77407": "Send again once they appear in the draft.",
+  "306fb262b8700014": "From Sharing & access there, or velo pair"
 }

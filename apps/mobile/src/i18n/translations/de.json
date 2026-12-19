@@ -329,7 +329,7 @@
   ],
   "4392f6d10e5a9e1c": [
     ["device"],
-    " verbunden. Wenn das nicht Sie waren, entfernen Sie es unter Einstellungen → Zugriff in Velo auf diesem Computer."
+    " verbunden. Wenn das nicht du warst, entferne es unter Einstellungen → Zugriff in Velo auf diesem Computer."
   ],
   "8baa6fd6271d9ea4": [
     [
@@ -340,11 +340,11 @@
         "other": [["count"], " Geräte"]
       }
     ],
-    " verbunden. Wenn das nicht Sie waren, entfernen Sie sie unter Einstellungen → Zugriff in Velo auf diesem Computer."
+    " verbunden. Wenn das nicht du warst, entferne sie unter Einstellungen → Zugriff in Velo auf diesem Computer."
   ],
   "4295d36bbf14f145": [
     ["device"],
-    " verbunden. Wenn das nicht Sie waren, entfernen Sie es unter Einstellungen → Zugriff in Velo auf jedem Computer."
+    " verbunden. Wenn das nicht du warst, entferne es unter Einstellungen → Zugriff in Velo auf jedem Computer."
   ],
   "7a876cb71248311a": [
     [
@@ -355,7 +355,7 @@
         "other": [["count"], " Geräte"]
       }
     ],
-    " verbunden. Wenn das nicht Sie waren, entfernen Sie sie unter Einstellungen → Zugriff in Velo auf jedem Computer."
+    " verbunden. Wenn das nicht du warst, entferne sie unter Einstellungen → Zugriff in Velo auf jedem Computer."
   ],
   "1b724aa461039271": "Ablehnen",
   "24cb27df6ff1c9fc": "Genehmigen",
@@ -13337,31 +13337,31 @@
   "fa06965dfd9ea0d0": "Mit OpenRouter anmelden",
   "afbadb4e8f9cf280": "Schließe die Anmeldung bei OpenRouter ab und komm dann hierher zurück.",
   "394673f8222519ae": "oder füge einen API-Schlüssel ein",
-  "e26f668651d90a25": "Sprachmodelle konnten nicht geladen werden. Prüfen Sie die Verbindung zur Umgebung und die Einrichtung des Sprachservers.",
-  "d36051f565e7adbe": "Das Modell konnte nicht heruntergeladen werden. Prüfen Sie die Verbindung und den Speicherplatz der Umgebung.",
-  "0a75e07822f0a9dc": "Das Modell konnte nicht geändert werden. Versuchen Sie es erneut.",
+  "e26f668651d90a25": "Sprachmodelle konnten nicht geladen werden. Prüfe die Verbindung zur Umgebung und die Einrichtung des Sprachservers.",
+  "d36051f565e7adbe": "Das Modell konnte nicht heruntergeladen werden. Prüfe die Verbindung und den Speicherplatz der Umgebung.",
+  "0a75e07822f0a9dc": "Das Modell konnte nicht geändert werden. Versuche es erneut.",
   "60558c23fb38674e": [
     ["environment"],
     " hat keinen ",
     ["company"],
-    "-API-Schlüssel. Fügen Sie unter „Sprach-API-Schlüssel“ einen hinzu."
+    "-API-Schlüssel. Füge unter „Sprach-API-Schlüssel“ einen hinzu."
   ],
   "8bdac2b9db9ce1c8": [
     ["environment"],
     " hat keinen ",
     ["company"],
-    "-API-Schlüssel. Bitten Sie dort eine Administratorin oder einen Administrator, einen hinzuzufügen."
+    "-API-Schlüssel. Bitte dort eine Administratorin oder einen Administrator, einen hinzuzufügen."
   ],
   "06b1ecea7b15828d": ["Antworten mit ", ["name"], " vorlesen?"],
   "df21c22cb39ef294": [
-    "Antworten, die Sie abspielen, werden über ",
+    "Antworten, die du abspielst, werden über ",
     ["environment"],
     " an ",
     ["company"],
     " gesendet, abgerechnet über dessen API-Schlüssel. Der Schlüssel wird mit dem Diktat geteilt."
   ],
   "2c4482a559531ded": "Der API-Schlüssel konnte nicht entfernt werden.",
-  "086ef2384b10a2f5": "Gehostete Anbieter erhalten den Antworttext über Ihre ausgewählte Umgebung, rechnen über die API ab und teilen Schlüssel mit dem Diktat. Ein lokales Modell läuft in dieser Umgebung. Die Wiedergabe endet, wenn Sie den Thread verlassen.",
+  "086ef2384b10a2f5": "Gehostete Anbieter erhalten den Antworttext über deine ausgewählte Umgebung, rechnen über die API ab und teilen Schlüssel mit dem Diktat. Ein lokales Modell läuft in dieser Umgebung. Die Wiedergabe endet, wenn du den Thread verlässt.",
   "261386581f512a13": "Sprachanbieter",
   "38a217dd7e45602f": "Nicht verfügbare Umgebung",
   "dae732e30148d98c": "Aus",
@@ -13377,7 +13377,7 @@
   "06159fe223ae0433": "Codeblöcke überspringen",
   "95be9183d2878d55": "Vorschau beenden",
   "92d17671e6a4dff8": "Vorschau abspielen",
-  "08d56f61c406e186": "Das ist Velo. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
+  "08d56f61c406e186": "Das ist Velo. Die Antwort deines Agenten kann jetzt vorgelesen werden.",
   "8ed56457c94b3078": "Läuft in der ausgewählten Umgebung, sodass Antworten vorgelesen werden, ohne sie zu verlassen.",
   "635dac88b4f0e978": ["Download von ", ["name"], " abbrechen"],
   "f3df412f1662e110": [["percent"], " % heruntergeladen"],
@@ -13750,7 +13750,7 @@
   "a225a064cdcfc41a": [["target"], " hat dieses Gerät noch nicht genehmigt."],
   "9a0dec0467a9d35e": ["Verbindung zu ", ["target"], " konnte nicht hergestellt werden."],
   "5761d17571e2cbfc": [["target"], " ist in Velo nicht online."],
-  "aae9391148f45543": "Starten Sie Velo dort und verbinden Sie es dann erneut, um es ohne Kopplungscode zu verknüpfen.",
+  "aae9391148f45543": "Starte Velo dort und verbinde es dann erneut, um es ohne Kopplungscode zu verknüpfen.",
   "652e3e4292197762": "Nur wenn ein Thread dich braucht",
   "c484a6192b725afd": "Genehmigungen, Fragen und Fehler. Fertige Durchläufe bleiben still.",
   "733b1f24386eec96": "Benachrichtigungen konnten nicht aktualisiert werden",
@@ -14191,7 +14191,7 @@
   "ff188f4315664b4a": "CPU –",
   "6979c1e59fade2f9": "Nutzungsquellen",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
-  "70ee85c63235df77": "Mac verloren oder gestohlen? Entfernen Sie ihn hier, widerrufen Sie anschließend die Velo-GitHub-App auf GitHub und melden Sie sich auf Ihren verbleibenden Macs und Ihrem Telefon erneut an.",
+  "70ee85c63235df77": "Mac verloren oder gestohlen? Entferne ihn hier, widerrufe anschließend die Velo-GitHub-App auf GitHub und melde dich auf deinen verbleibenden Macs und deinem Telefon erneut an.",
   "5398e1b39df634a7": ["Cyber: ", ["programs"]],
   "8089bdd4c3b2fbd5": "No config repo installed",
   "c41fb93eabebcdac": "nicht gesetzt",
@@ -14977,7 +14977,7 @@
   "87fb3f6be3f8e816": ["Genehmigung für ", ["tool"], " widerrufen"],
   "4794fd5ae2302a97": [["count"], " immer erlaubt"],
   "c28f422543af48ca": "In diesem Projekt immer erlauben",
-  "929573e3cfc82ae9": "Es kann immer nur ein Modell gleichzeitig heruntergeladen oder geändert werden. Warten Sie, bis der aktuelle Vorgang abgeschlossen ist, und versuchen Sie es dann erneut.",
+  "929573e3cfc82ae9": "Es kann immer nur ein Modell gleichzeitig heruntergeladen oder geändert werden. Warte, bis der aktuelle Vorgang abgeschlossen ist, und versuche es dann erneut.",
   "b4ed5e8267765416": [
     [
       "count",
