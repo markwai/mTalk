@@ -15,6 +15,7 @@ import {
 function makeUiState(overrides: Partial<UiState> = {}): UiState {
   return {
     sidebarView: "threads",
+    collapsedAreaIds: [],
     projectExpandedById: {},
     projectOrder: [],
     sidebarProjectScopeKeys: [],
@@ -82,6 +83,7 @@ describe("parsePersistedState", () => {
 
     expect(parsed).toEqual({
       sidebarView: "threads",
+      collapsedAreaIds: [],
       projectExpandedById: {
         logical: false,
       },
@@ -183,6 +185,7 @@ describe("uiStateStore persistence", () => {
     ) as PersistedUiState;
     expect(persisted).toEqual({
       sidebarView: "pods",
+      collapsedAreaIds: [],
       projectExpandedById: {
         logical: false,
       },

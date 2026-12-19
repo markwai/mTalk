@@ -1,4 +1,5 @@
 import { PodSwitch } from "../velo/pods/PodSwitch";
+import { SidebarAreasList } from "../velo/pods/SidebarAreasList";
 import { recordPodOptOut } from "../velo/pods/state";
 import { collectPodOrchestrators, sortPodsActiveThreads } from "@t3tools/client-runtime/velo/pods";
 import {
@@ -1065,10 +1066,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const podsEnabled = useClientSettings((s) => s.workstreamsEnabled);
   const sidebarView = useUiStateStore((s) => s.sidebarView);
+  const showingAreas = podsEnabled && sidebarView === "areas";
   const showingPods = podsEnabled && sidebarView === "pods";
+  const inPodsFamily = showingPods || showingAreas;
   const pathname = useLocation({ select: (location) => location.pathname });
   const activePodPathGroupId = pathname.startsWith("/pod/")
     ? decodeURIComponent(pathname.slice("/pod/".length).split("/")[0] ?? "")
+    : null;
+  const activeAreaPathId = pathname.startsWith("/area/")
+    ? decodeURIComponent(pathname.slice("/area/".length).split("/")[0] ?? "")
     : null;
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
@@ -1139,7 +1145,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   });
   const boringSidebarPref = useClientSettings((settings) => settings.boringSidebarEnabled);
-  const boringSidebarEnabled = showingPods ? false : boringSidebarPref;
+  const boringSidebarEnabled = inPodsFamily ? false : boringSidebarPref;
   const manualProjectOrder = useClientSettings(
     (settings) => settings.sidebarProjectSortOrder === "manual",
   );
@@ -1288,10 +1294,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
   // Pods tab renders upstream Thread Groups and hosts Pod orchestrators on group headings.
   // Threads tab stays aligned with upstream's default flat sidebar (no thread groups).
-  const listedThreads = showingPods
+  const listedThreads = inPodsFamily
     ? filterThreadsForPodsView(rawListedThreads, true)
     : rawListedThreads.map((t) => (t.group ? { ...t, group: undefined } : t));
-  const podOrchestratorsByGroupId = showingPods
+  const podOrchestratorsByGroupId = inPodsFamily
     ? collectPodOrchestrators(rawListedThreads)
     : new Map<string, EnvironmentThreadShell>();
   const rawThreadByKey = new Map(
@@ -3990,7 +3996,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               )}
             </div>
           ) : null}
-          {!isSearchingThreads ? (
+          {!isSearchingThreads && showingAreas ? (
+            <SidebarAreasList
+              activeThreads={[...pinnedThreads, ...activeThreads]}
+              orchestratorsByGroupId={podOrchestratorsByGroupId}
+              projects={projects}
+              snoozedCount={snoozedThreads.length}
+              settledCount={settledCount}
+              activeAreaId={activeAreaPathId}
+              activeRouteThreadKey={routeRowThreadKey}
+              onOpenArea={(areaId) => {
+                if (isMobile) setOpenMobile(false);
+                void router.navigate({ to: "/area/$areaId", params: { areaId } });
+              }}
+              onOpenPod={(groupId, orchestrator) => {
+                if (isMobile) setOpenMobile(false);
+                if (orchestrator) {
+                  void router.navigate({
+                    to: "/$environmentId/$threadId",
+                    params: buildThreadRouteParams(
+                      scopeThreadRef(orchestrator.environmentId, orchestrator.id),
+                    ),
+                  });
+                } else {
+                  void router.navigate({ to: "/pod/$groupId", params: { groupId } });
+                }
+              }}
+              onOpenThread={(thread) => {
+                if (isMobile) setOpenMobile(false);
+                navigateToThread(scopeThreadRef(thread.environmentId, thread.id));
+              }}
+            />
+          ) : !isSearchingThreads ? (
             <DndContext
               sensors={dndSensors}
               autoScroll={isContextDrag ? false : SIDEBAR_AUTO_SCROLL}

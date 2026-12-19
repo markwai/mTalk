@@ -24,6 +24,7 @@ export function usePodPaletteGroups(query: string): ReadonlyArray<CommandPalette
   const threads = useAtomValue(environmentThreadShells.quietThreadShellsAtom);
   const organizerId = usePodsStore((s) => s.organizerId);
   const runOrganizeNow = usePodsStore((s) => s.runOrganizeNow);
+  const areas = usePodsStore((s) => s.areas);
 
   if (!enabled) return [];
 
@@ -35,6 +36,39 @@ export function usePodPaletteGroups(query: string): ReadonlyArray<CommandPalette
   }
 
   const items: CommandPaletteActionItem[] = [];
+
+  if (!q || "areas".includes(q) || "zoom".includes(q) || "pods".includes(q)) {
+    items.push({
+      value: "pods:zoom-areas",
+      kind: "action",
+      title: gt`Switch sidebar to Areas (macro zoom)`,
+      searchTerms: ["areas", "zoom", "pods", "macro", "sidebar"],
+      icon: <LayersIcon className="size-4" />,
+      run: async () => {
+        setSidebarView("areas");
+      },
+    });
+  }
+
+  for (const area of areas) {
+    if (q && !area.name.toLowerCase().includes(q) && !"areas".includes(q)) continue;
+    items.push({
+      value: `area:${area.id}`,
+      kind: "action",
+      title: area.name,
+      description: gt`Open Area overview`,
+      searchTerms: ["area", "zoom", "pods", area.name],
+      icon: area.icon ? (
+        <ThreadGroupIcon icon={area.icon} className="size-4" />
+      ) : (
+        <LayersIcon className="size-4" />
+      ),
+      run: async () => {
+        setSidebarView("areas");
+        await navigate({ to: "/area/$areaId", params: { areaId: area.id } });
+      },
+    });
+  }
 
   if (organizerId && runOrganizeNow) {
     const label = gt`Auto-group Pods now`;
