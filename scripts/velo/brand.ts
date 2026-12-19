@@ -157,7 +157,8 @@ export const BRAND_MAP = {
       path: /^packages\/ssh\/src\/tunnel\.ts$/,
       replacements: [
         { from: "T3 server", to: "Velo server" },
-        { from: /\bt3 (?=(?:release|%s|runner|version)\b)/g, to: "velo " },
+        { from: /\bt3 (?=(?:release|runner)\b)/g, to: "Velo " },
+        { from: /\bt3 (?=(?:%s|version)\b)/g, to: "velo " },
       ],
     },
     {
@@ -190,8 +191,10 @@ export const BRAND_MAP = {
     {
       path: /^apps\/server\/src\/cloud\/bootService\.ts$/,
       replacements: [
-        { from: "t3@${this.installedVersion}", to: "velo@${this.installedVersion}" },
-        { from: "t3@${this.targetVersion}", to: "velo@${this.targetVersion}" },
+        {
+          from: "Refusing to replace t3@${this.installedVersion} with older t3@${this.targetVersion}.",
+          to: "Refusing to replace velo@${this.installedVersion} with older velo@${this.targetVersion}.",
+        },
       ],
     },
     {
@@ -201,15 +204,16 @@ export const BRAND_MAP = {
     {
       path: /^apps\/server\/src\/serviceLauncher\.ts$/,
       replacements: [
-        { from: "t3@${version}", to: "velo@${version}" },
-        { from: "t3@${state.activeVersion}", to: "velo@${state.activeVersion}" },
+        { from: "Selected t3@${version}", to: "Selected velo@${version}" },
+        { from: "at t3@${version}:", to: "at velo@${version}:" },
+        { from: "Selected t3@${state.activeVersion}", to: "Selected velo@${state.activeVersion}" },
       ],
     },
     {
       path: /^apps\/server\/src\/cloud\/pinnedRuntime\.ts$/,
       replacements: [
         { from: "t3 release", to: "Velo release" },
-        { from: "t3@${version}", to: "velo@${version}" },
+        { from: "finding t3@${version}", to: "finding velo@${version}" },
       ],
     },
     {
