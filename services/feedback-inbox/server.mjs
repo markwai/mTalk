@@ -1,11 +1,4 @@
-import * as NodeCrypto from "node:crypto";
-import * as NodeHttp from "node:http";
-import * as NodeURL from "node:url";
-
-export const MAX_BODY_BYTES = 64 * 1024;
-const DEFAULT_IP_LIMIT = 30;
-const DEFAULT_GLOBAL_LIMIT = 200;
-const DEFAULT_WINDOW_MS = 60 * 60 * 1000;
+const MAX_BODY_BYTES = 64 * 1024;
 const VALID_KINDS = new Set(["bug", "confusing", "missing_capability", "wrong_docs", "other"]);
 const VALID_SOURCES = new Set(["mcp", "cli"]);
 const TRACE_ENTRY_KEYS = new Set([
@@ -17,14 +10,17 @@ const TRACE_ENTRY_KEYS = new Set([
   "length",
   "text",
 ]);
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
-const json = (response, status, value) => {
-  response.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "cache-control": "no-store",
+const json = (status, value) =>
+  new Response(JSON.stringify(value), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
   });
-  response.end(JSON.stringify(value));
-};
 
 const hasOnly = (value, keys) =>
   value &&
@@ -119,14 +115,12 @@ export function validatePayload(value) {
 }
 
 const tokenEqual = (left, right) => {
-  const a = Buffer.from(left);
-  const b = Buffer.from(right);
-  return a.length === b.length && NodeCrypto.timingSafeEqual(a, b);
-};
-
-const parseLimit = (env, key, fallback) => {
-  const value = Number.parseInt(env[key] ?? "", 10);
-  return Number.isFinite(value) && value > 0 ? value : fallback;
+  const a = encoder.encode(left);
+  const b = encoder.encode(right);
+  const length = Math.max(a.length, b.length);
+  let difference = a.length ^ b.length;
+  for (let index = 0; index < length; index += 1) difference |= (a[index] ?? 0) ^ (b[index] ?? 0);
+  return difference === 0;
 };
 
 const issueMarker = (id) => `Report ID: ${id}`;
@@ -173,182 +167,227 @@ function issueBody(payload) {
   return lines.join("\n");
 }
 
-export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {}) {
+export async function fileFeedbackIssue(payload, { env = {}, fetchImpl = fetch } = {}) {
+  const githubApi = (env.GITHUB_API_URL || "https://api.github.com").replace(/\/$/u, "");
+  const repo = String(env.GITHUB_REPO ?? "").trim();
+  const githubToken = String(env.GITHUB_TOKEN ?? "").trim();
+  if (!repo || !githubToken) throw new Error("GitHub sink is not configured");
+
+  const signal = AbortSignal.timeout(8_000);
+  const query = encodeURIComponent(`repo:${repo} is:issue in:body "${payload.reportId}"`);
+  const search = await fetchImpl(`${githubApi}/search/issues?q=${query}`, {
+    signal,
+    headers: {
+      authorization: `Bearer ${githubToken}`,
+      accept: "application/vnd.github+json",
+      "user-agent": "velo-feedback-inbox",
+    },
+  });
+  if (!search.ok) {
+    console.error("github search failed", { status: search.status, kind: "search" });
+    throw new Error("GitHub search failed");
+  }
+  const { items } = await search.json();
+  // Only the first line is ours. A quoted report or a field can contain another ID.
+  if (items.some((issue) => issue.body?.split(/\r?\n/u, 1)[0] === issueMarker(payload.reportId))) {
+    return { duplicate: true };
+  }
+
+  const response = await fetchImpl(`${githubApi}/repos/${repo}/issues`, {
+    signal,
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${githubToken}`,
+      accept: "application/vnd.github+json",
+      "content-type": "application/json",
+      "user-agent": "velo-feedback-inbox",
+    },
+    body: JSON.stringify({
+      title: issueTitle(payload),
+      body: issueBody(payload),
+      labels: [`feedback:${payload.kind}`, `source:${payload.source}`],
+    }),
+  });
+  if (!response.ok) {
+    console.error("github issue creation failed", { status: response.status, kind: "create" });
+    throw new Error("GitHub issue creation failed");
+  }
+  let issueUrl;
+  try {
+    const created = await response.json();
+    if (typeof created.html_url === "string") issueUrl = created.html_url;
+  } catch {
+    // GitHub can return an empty body while the issue has still been created.
+  }
+  return { duplicate: false, issueUrl };
+}
+
+const DurableObjectBase = globalThis.DurableObject ?? Object;
+
+export class ReportDedupe extends DurableObjectBase {
+  constructor(state, env) {
+    super(state, env);
+    this.state = state;
+    this.env = env;
+    this.state.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS reports (report_id TEXT PRIMARY KEY, issue_url TEXT)",
+    );
+  }
+
+  async fetch(request) {
+    let payload;
+    try {
+      payload = await request.json();
+    } catch {
+      return json(400, { error: "invalid_json" });
+    }
+    return this.state.blockConcurrencyWhile(async () => {
+      const existing = this.state.storage.sql
+        .exec("SELECT issue_url FROM reports WHERE report_id = ?", payload.reportId)
+        .toArray()[0];
+      if (existing !== undefined) return json(200, { duplicate: true, replay: true });
+
+      try {
+        const result = await fileFeedbackIssue(payload, { env: this.env });
+        this.state.storage.sql.exec(
+          "INSERT INTO reports (report_id, issue_url) VALUES (?, ?)",
+          payload.reportId,
+          result.issueUrl ?? null,
+        );
+        return json(200, { duplicate: result.duplicate, replay: false });
+      } catch (error) {
+        console.error("dedupe operation failed", { error: String(error) });
+        return json(502, { error: "sink_unavailable" });
+      }
+    });
+  }
+}
+
+const readBody = async (request) => {
+  const declared = Number.parseInt(request.headers.get("content-length") ?? "", 10);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
+  if (request.body === null) return "";
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      size += chunk.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(chunk);
+    }
+  } catch {
+    throw new Error("request_stream_failed");
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return decoder.decode(bytes);
+};
+
+const rateLimited = async (rateLimiters, ip) => {
+  try {
+    if (rateLimiters.ip !== undefined && !(await rateLimiters.ip.limit({ key: ip })).success)
+      return true;
+    if (
+      rateLimiters.global !== undefined &&
+      !(await rateLimiters.global.limit({ key: "all" })).success
+    )
+      return true;
+    return false;
+  } catch {
+    return true;
+  }
+};
+
+const processWithDedupe = async (payload, { binding }) => {
+  if (binding === undefined) throw new Error("Dedupe binding is not configured");
+  const id = binding.idFromName(payload.reportId);
+  const stub = binding.get(id);
+  const response = await stub.fetch("https://velo-feedback-inbox.internal/process", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw new Error("Dedupe operation failed");
+  const result = await response.json();
+  if (typeof result?.duplicate !== "boolean" || typeof result?.replay !== "boolean")
+    throw new Error("Invalid dedupe response");
+  return result;
+};
+
+export function createFeedbackInbox({
+  env = {},
+  rateLimiters = { ip: env.IP_RATE_LIMITER, global: env.GLOBAL_RATE_LIMITER },
+  dedupeBinding = env.REPORT_DEDUPE,
+} = {}) {
   const tokens = String(env.INBOX_TOKENS ?? "")
     .split(",")
     .map((token) => token.trim())
     .filter(Boolean);
-  const githubApi = (env.GITHUB_API_URL || "https://api.github.com").replace(/\/$/u, "");
-  const repo = String(env.GITHUB_REPO ?? "").trim();
-  const githubToken = String(env.GITHUB_TOKEN ?? "").trim();
   const disabled = () => env.INBOX_DISABLED === "1";
-  const ipLimit = parseLimit(env, "INBOX_IP_LIMIT", DEFAULT_IP_LIMIT);
-  const globalLimit = parseLimit(env, "INBOX_GLOBAL_LIMIT", DEFAULT_GLOBAL_LIMIT);
-  const windowMs = parseLimit(env, "INBOX_RATE_WINDOW_MS", DEFAULT_WINDOW_MS);
-  const ipBuckets = new Map();
-  const globalBucket = [];
-  const seen = new Set();
-  const inFlight = new Map();
-
-  const prune = (bucket, now) => {
-    while (bucket.length > 0 && bucket[0] <= now - windowMs) bucket.shift();
-  };
-  const limited = (ip, now) => {
-    prune(globalBucket, now);
-    for (const [key, bucket] of ipBuckets) {
-      prune(bucket, now);
-      if (bucket.length === 0) ipBuckets.delete(key);
-    }
-    const bucket = ipBuckets.get(ip) ?? [];
-    prune(bucket, now);
-    if (bucket.length === 0) ipBuckets.delete(ip);
-    else ipBuckets.set(ip, bucket);
-    const currentBucket = ipBuckets.get(ip) ?? [];
-    if (globalBucket.length >= globalLimit || currentBucket.length >= ipLimit) return true;
-    globalBucket.push(now);
-    currentBucket.push(now);
-    ipBuckets.set(ip, currentBucket);
-    return false;
-  };
-  const remember = (id) => {
-    seen.delete(id);
-    seen.add(id);
-    while (seen.size > 1000) seen.delete(seen.keys().next().value);
-  };
   const authorizationValid = (request) => {
-    const header = request.headers.authorization ?? "";
+    const header = request.headers.get("authorization") ?? "";
     if (!header.startsWith("Bearer ")) return false;
     const supplied = header.slice(7);
-    return tokens.some((token) => tokenEqual(supplied, token));
+    let valid = false;
+    for (const token of tokens) valid = tokenEqual(supplied, token) || valid;
+    return valid;
   };
 
-  const findExisting = async (payload, signal) => {
-    const query = encodeURIComponent(`repo:${repo} is:issue in:body "${payload.reportId}"`);
-    const response = await fetchImpl(`${githubApi}/search/issues?q=${query}`, {
-      signal,
-      headers: {
-        authorization: `Bearer ${githubToken}`,
-        accept: "application/vnd.github+json",
-        "user-agent": "velo-feedback-inbox",
-      },
-    });
-    if (!response.ok) {
-      console.error("github search failed", { status: response.status, kind: "search" });
-      throw new Error("GitHub search failed");
-    }
-    const { items } = await response.json();
-    // Only the first line is ours. A quoted report or a field can contain another ID.
-    return items.some(
-      (issue) => issue.body?.split(/\r?\n/u, 1)[0] === issueMarker(payload.reportId),
-    );
-  };
+  return async (request) => {
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/healthz" && url.search === "")
+      return json(200, { ok: true, disabled: disabled() });
+    if (request.method !== "POST" || url.pathname !== "/v1/reports" || url.search !== "")
+      return json(404, { error: "not_found" });
+    if (disabled()) return json(503, { error: "disabled" });
+    if (!authorizationValid(request)) return json(401, { error: "unauthorized" });
+    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    if (await rateLimited(rateLimiters, ip)) return json(429, { error: "rate_limited" });
 
-  const fileIssue = async (payload) => {
-    if (!repo || !githubToken) throw new Error("GitHub sink is not configured");
-    const signal = AbortSignal.timeout(8_000);
-    if (await findExisting(payload, signal)) return { duplicate: true };
-    const response = await fetchImpl(`${githubApi}/repos/${repo}/issues`, {
-      signal,
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${githubToken}`,
-        accept: "application/vnd.github+json",
-        "content-type": "application/json",
-        "user-agent": "velo-feedback-inbox",
-      },
-      body: JSON.stringify({
-        title: issueTitle(payload),
-        body: issueBody(payload),
-        labels: [`feedback:${payload.kind}`, `source:${payload.source}`],
-      }),
-    });
-    if (!response.ok) {
-      console.error("github issue creation failed", { status: response.status, kind: "create" });
-      throw new Error("GitHub issue creation failed");
-    }
-    return { duplicate: false };
-  };
-
-  const readBody = async (request) => {
-    const declared = Number.parseInt(request.headers["content-length"] ?? "", 10);
-    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
-    const chunks = [];
-    let size = 0;
-    try {
-      for await (const chunk of request) {
-        size += Buffer.byteLength(chunk);
-        if (size > MAX_BODY_BYTES) return null;
-        chunks.push(chunk);
-      }
-    } catch {
-      throw new Error("request_stream_failed");
-    }
-    return Buffer.concat(chunks).toString("utf8");
-  };
-
-  const handle = async (request, response) => {
-    if (request.method === "GET" && request.url === "/healthz") {
-      return json(response, 200, { ok: true, disabled: disabled() });
-    }
-    if (request.method !== "POST" || request.url !== "/v1/reports")
-      return json(response, 404, { error: "not_found" });
-    if (disabled()) return json(response, 503, { error: "disabled" });
-    if (!authorizationValid(request)) return json(response, 401, { error: "unauthorized" });
-    const ip = env.FLY_APP_NAME
-      ? (request.headers["fly-client-ip"] ?? request.socket.remoteAddress ?? "unknown")
-      : (request.socket.remoteAddress ?? "unknown");
-    if (limited(ip, Date.now())) return json(response, 429, { error: "rate_limited" });
     let text;
     try {
       text = await readBody(request);
     } catch {
-      return json(response, 400, { error: "request_stream_failed" });
+      return json(400, { error: "request_stream_failed" });
     }
-    if (text === null) return json(response, 413, { error: "body_too_large" });
+    if (text === null) return json(413, { error: "body_too_large" });
     let payload;
     try {
       payload = JSON.parse(text);
     } catch {
-      return json(response, 400, { error: "invalid_json" });
+      return json(400, { error: "invalid_json" });
     }
-    if (!validatePayload(payload)) return json(response, 400, { error: "invalid_payload" });
-    const duplicate = { accepted: true, duplicate: true };
-    if (seen.has(payload.reportId)) return json(response, 200, duplicate);
-    const pending = inFlight.get(payload.reportId);
-    if (pending !== undefined) {
-      try {
-        await pending;
-        return json(response, 200, duplicate);
-      } catch {
-        return json(response, 502, { error: "sink_unavailable" });
-      }
-    }
-    const operation = fileIssue(payload);
-    inFlight.set(payload.reportId, operation);
+    if (!validatePayload(payload)) return json(400, { error: "invalid_payload" });
+
     try {
-      const responseBody = await operation;
-      remember(payload.reportId);
-      return json(response, 202, { accepted: true, ...responseBody });
+      const result = await processWithDedupe(payload, { binding: dedupeBinding });
+      const body = { accepted: true, duplicate: result.duplicate };
+      return json(result.replay ? 200 : 202, body);
     } catch {
-      return json(response, 502, { error: "sink_unavailable" });
-    } finally {
-      inFlight.delete(payload.reportId);
+      return json(502, { error: "sink_unavailable" });
     }
   };
-  const handler = async (request, response) => {
-    try {
-      return await handle(request, response);
-    } catch {
-      if (!response.headersSent) return json(response, 502, { error: "sink_unavailable" });
-      response.destroy();
-    }
-  };
-  return { handler, server: () => NodeHttp.createServer(handler) };
 }
 
-if (process.argv[1] && import.meta.url === NodeURL.pathToFileURL(process.argv[1]).href) {
-  const port = Number.parseInt(process.env.PORT ?? "8080", 10);
-  createFeedbackInbox()
-    .server()
-    .listen(port, "0.0.0.0", () => {});
-}
+const worker = {
+  fetch(request, env, _ctx) {
+    return createFeedbackInbox({
+      env,
+      rateLimiters: { ip: env.IP_RATE_LIMITER, global: env.GLOBAL_RATE_LIMITER },
+      dedupeBinding: env.REPORT_DEDUPE,
+    })(request);
+  },
+};
+
+export default worker;

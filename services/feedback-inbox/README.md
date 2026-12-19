@@ -1,55 +1,67 @@
 # Velo feedback inbox
 
-This small HTTPS service accepts scrubbed Velo beta feedback and files it in a private GitHub repository. It never logs request bodies. The GitHub credential stays in Fly secrets. The inbox token is a revocable write-only capability shipped in a Velo build.
+This small HTTPS service accepts scrubbed Velo beta feedback and files it in a private GitHub repository. It never logs request bodies. The GitHub credential stays in Cloudflare Worker secrets. The inbox token is a revocable write-only capability shipped in a Velo build.
 
-## Deploy on Fly.io
+## Deploy on Cloudflare Workers
 
 Create a fine-grained GitHub token scoped only to the private feedback repository, with Issues
 read/write and Metadata read permissions. Set an expiry and calendar a renewal reminder. An
 expired token makes every report fail. Generate a separate random inbox token with a password
 manager and save it for the Velo build.
 
-From this directory, run the following in Bash. Paste each token at its hidden prompt and
-press Enter. The subshell passes the secrets to Fly on standard input and discards the variables
-when it exits. Change the repository name if needed.
+Wrangler is pinned to the version used by this service. Mark runs `wrangler login` himself so the
+credentials stay in his Cloudflare account. From this directory, run the following in zsh, bash or
+sh. Paste each token at its hidden prompt and press Enter. The secret values are piped to Wrangler's
+stdin and never appear in command arguments or shell history.
 
 ```sh
-fly auth login
-fly apps create velo-feedback-inbox
+npx wrangler@4.176.0 login
 (
   set +x
   printf 'GitHub token: '; stty -echo; IFS= read -r github_token; stty echo; printf '\n'
   printf 'Inbox token: '; stty -echo; IFS= read -r inbox_token; stty echo; printf '\n'
   [ -n "$github_token" ] && [ -n "$inbox_token" ] || exit 1
-  printf 'GITHUB_TOKEN=%s\nGITHUB_REPO=markwai/velo-feedback\nINBOX_TOKENS=%s\n' \
-    "$github_token" "$inbox_token" | fly secrets import --stage
-) && fly deploy --ha=false
+  printf '%s\n' "$github_token" | npx wrangler@4.176.0 secret put GITHUB_TOKEN
+  printf '%s\n' "$inbox_token" | npx wrangler@4.176.0 secret put INBOX_TOKENS
+) && npx wrangler@4.176.0 deploy
 ```
 
-Keep this service on one machine because rate limits and deduplication are in memory
-(`fly deploy --ha=false`, or `fly scale count 1`).
+Wrangler prints the Worker URL after deployment. It has this shape, with your account's Workers
+subdomain:
 
-Before building Velo, set `VELO_FEEDBACK_INBOX_URL=https://velo-feedback-inbox.fly.dev`
-and `VELO_FEEDBACK_INBOX_TOKEN` to the inbox token in `.env.velo.local`. Keep the GitHub
-token out of that file and never commit it.
+```text
+https://velo-feedback-inbox.<subdomain>.workers.dev
+```
+
+Before building Velo, put that URL in the gitignored `.env.velo.local` as
+`VELO_FEEDBACK_INBOX_URL` and put the inbox token there as `VELO_FEEDBACK_INBOX_TOKEN`. Keep the
+GitHub token out of that file and never commit it.
 
 ## Delivery and retries
 
 Velo waits 15 seconds for the inbox. GitHub search and issue creation share one 8-second deadline.
-A timeout leaves delivery unconfirmed. GitHub may have created the issue even if its response was lost.
-Retrying from the card sends the original report with the same ID.
+A timeout leaves delivery unconfirmed. GitHub may have created the issue even if its response was
+lost. Retrying from the card sends the original report with the same ID.
 
-The inbox coalesces concurrent requests and remembers the last 1,000 accepted IDs in memory.
-After a restart or cache eviction, deduplication is best effort. The inbox searches for the ID
-and checks the exact first line of each issue. A retry before GitHub indexes the issue can create
-a duplicate.
+A SQLite-backed Durable Object is keyed by report ID. It serializes concurrent attempts and stores
+the issue URL after a successful create, so retries continue to deduplicate across Worker isolates
+and deploys. The inbox still searches GitHub and checks the exact first line because a Worker could
+lose the response after GitHub created an issue but before the Durable Object stored the result.
+GitHub search indexing is eventually consistent, so a retry during that short gap can still create a
+duplicate.
+
+Cloudflare Rate Limiting bindings enforce 30 requests per IP per minute and 200 requests globally
+per minute. The counters are distributed and can briefly exceed their threshold between Cloudflare
+locations.
 
 For local tests set `GITHUB_API_URL` to a fake GitHub endpoint and use a dummy token. The default is
 `https://api.github.com`. The endpoint receives the GitHub token.
 
 ## Rotate a token
 
-These snippets work in zsh, bash and sh. Keep the old token while old builds are in use, then set a comma-separated replacement set and deploy:
+Keep the old token while old builds are in use, then replace the comma-separated secret and deploy.
+These snippets work in zsh, bash and sh. The token values are read through hidden prompts and piped
+to Wrangler's stdin.
 
 ```sh
 (
@@ -57,19 +69,19 @@ These snippets work in zsh, bash and sh. Keep the old token while old builds are
   printf 'Old inbox token: '; stty -echo; IFS= read -r old_token; stty echo; printf '\n'
   printf 'New inbox token: '; stty -echo; IFS= read -r new_token; stty echo; printf '\n'
   [ -n "$old_token" ] && [ -n "$new_token" ] || exit 1
-  printf 'INBOX_TOKENS=%s,%s\n' "$old_token" "$new_token" | fly secrets import --stage
-) && fly deploy --ha=false
+  printf '%s,%s\n' "$old_token" "$new_token" | npx wrangler@4.176.0 secret put INBOX_TOKENS
+) && npx wrangler@4.176.0 deploy
 ```
 
-After all old builds are retired, remove the old value and deploy again.
+After all old builds are retired, replace the value with only the new token and deploy again.
 
 ```sh
 (
   set +x
   printf 'Inbox token: '; stty -echo; IFS= read -r inbox_token; stty echo; printf '\n'
   [ -n "$inbox_token" ] || exit 1
-  printf 'INBOX_TOKENS=%s\n' "$inbox_token" | fly secrets import --stage
-) && fly deploy --ha=false
+  printf '%s\n' "$inbox_token" | npx wrangler@4.176.0 secret put INBOX_TOKENS
+) && npx wrangler@4.176.0 deploy
 ```
 
 ## Kill switch
@@ -77,11 +89,10 @@ After all old builds are retired, remove the old value and deploy again.
 Disable delivery without rebuilding Velo:
 
 ```sh
-fly secrets set INBOX_DISABLED=1
+printf '1\n' | npx wrangler@4.176.0 secret put INBOX_DISABLED
 ```
 
-Restore it with `fly secrets unset INBOX_DISABLED`. The app keeps failed reports local and leaves approved cards pending while the inbox is unavailable.
-
-The default limits are 30 requests per IP and 200 requests globally per hour. They can be changed with `INBOX_IP_LIMIT`, `INBOX_GLOBAL_LIMIT`, and `INBOX_RATE_WINDOW_MS`.
+Restore it with `npx wrangler@4.176.0 secret delete INBOX_DISABLED`. The app keeps failed reports
+local and leaves approved cards pending while the inbox is unavailable.
 
 Triage issues and delete the report after about 30 days.
