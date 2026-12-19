@@ -155,7 +155,8 @@ it("removes the unavailable Connect example from Velo up help", () => {
     'userMessage: "T3 Connect is unavailable in this build.",',
   ].join("\n");
   const branded = applyBrandToText(source, "apps/server/src/cli/up.ts");
-  expect(branded).toContain("T3 Connect is unavailable in Velo");
+  expect(branded).toContain("Velo has no cloud relay");
+  expect(branded).not.toContain("T3 Connect");
   expect(branded).toContain("Keep the access settings. A restart");
   expect(branded).not.toContain('--connect", description: "Turn on');
   expect(applyBrandToText(branded, "apps/server/src/cli/up.ts")).toBe(branded);

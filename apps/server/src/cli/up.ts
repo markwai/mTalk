@@ -262,7 +262,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     return yield* new CliError.UserError({
       cause: "connect",
       userMessage:
-        "T3 Connect is unavailable in Velo because this build has no cloud relay. Use --lan for local access, Tailscale or SSH for remote access.",
+        "Velo has no cloud relay, so --connect is unavailable. Use --lan for local access, or Tailscale or SSH for remote access.",
     });
   }
 
@@ -482,7 +482,7 @@ export const upCommand = Command.make("up", {
   ...projectLocationFlags,
   connect: Flag.Boolean("connect").pipe(
     Flag.withDescription(
-      "T3 Connect is unavailable in Velo. Use --lan, Tailscale or SSH for remote access.",
+      "Unavailable: Velo has no cloud relay. Use --lan, Tailscale or SSH for remote access.",
     ),
     Flag.optional,
   ),

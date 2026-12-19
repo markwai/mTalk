@@ -92,7 +92,7 @@ export const BRAND_MAP = {
       replacements: [
         {
           from: "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",
-          to: "T3 Connect is unavailable in Velo. Use --lan, Tailscale or SSH for remote access.",
+          to: "Unavailable: Velo has no cloud relay. Use --lan, Tailscale or SSH for remote access.",
         },
         {
           from: "Ask nothing. Keep the access settings; a new machine gets T3 Connect. A restart stops running agent turns.",
@@ -104,7 +104,7 @@ export const BRAND_MAP = {
         },
         {
           from: 'userMessage: "T3 Connect is unavailable in this build.",',
-          to: 'userMessage: "T3 Connect is unavailable in Velo because this build has no cloud relay. Use --lan for local access, Tailscale or SSH for remote access.",',
+          to: 'userMessage: "Velo has no cloud relay, so --connect is unavailable. Use --lan for local access, or Tailscale or SSH for remote access.",',
         },
       ],
     },
