@@ -3410,11 +3410,6 @@
     ["host"],
     " sprawdź Ustawienia > Udostępnianie i dostęp lub uruchom `velo status`."
   ],
-  "2759929d296e7771": [
-    "Na ",
-    ["host"],
-    " sprawdź Ustawienia > Udostępnianie i dostęp lub uruchom `velo status`."
-  ],
   "923d1510d92f8493": "Połącz to urządzenie z internetem. Velo połączy się ponownie samodzielnie.",
   "d87f9f4dd7cb2a47": "Odczekaj chwilę. Velo spróbuje ponownie samodzielnie.",
   "d07e9f82c3830fa3": "Jeśli nadal czeka, odśwież lub uruchom ponownie Velo na tym urządzeniu.",

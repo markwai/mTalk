@@ -2771,11 +2771,6 @@
     ["host"],
     ", vérifiez Réglages > Partage et accès ou exécutez `velo status`."
   ],
-  "2759929d296e7771": [
-    "Sur ",
-    ["host"],
-    ", vérifiez Réglages > Partage et accès ou exécutez `velo status`."
-  ],
   "923d1510d92f8493": "Connectez cet appareil à Internet. Velo se reconnecte tout seul.",
   "d87f9f4dd7cb2a47": "Patientez un instant. Velo réessaie tout seul.",
   "d07e9f82c3830fa3": "Si l’attente se prolonge, rechargez ou redémarrez Velo sur cet appareil.",

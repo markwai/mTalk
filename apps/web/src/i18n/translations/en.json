@@ -2726,11 +2726,6 @@
     ["host"],
     ", check Settings > Sharing & access or run `velo status`."
   ],
-  "2759929d296e7771": [
-    "On ",
-    ["host"],
-    ", check Settings > Sharing & access or run `velo status`."
-  ],
   "923d1510d92f8493": "Connect this device to the internet. Velo reconnects on its own.",
   "d87f9f4dd7cb2a47": "Wait a moment. Velo retries on its own.",
   "d07e9f82c3830fa3": "If it keeps waiting, reload or restart Velo on this device.",

@@ -2763,11 +2763,6 @@
     ["host"],
     ", kontrollera Inställningar > Delning och åtkomst eller kör `velo status`."
   ],
-  "2759929d296e7771": [
-    "På ",
-    ["host"],
-    ", kontrollera Inställningar > Delning och åtkomst eller kör `velo status`."
-  ],
   "923d1510d92f8493": "Anslut den här enheten till internet. Velo återansluter av sig själv.",
   "d87f9f4dd7cb2a47": "Vänta en stund. Velo försöker igen av sig själv.",
   "d07e9f82c3830fa3": "Om den fortsätter att vänta, läs in igen eller starta om Velo på den här enheten.",

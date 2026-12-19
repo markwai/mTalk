@@ -2762,11 +2762,6 @@
     ["host"],
     ", revisa Ajustes > Compartir y acceso o ejecuta `velo status`."
   ],
-  "2759929d296e7771": [
-    "En ",
-    ["host"],
-    ", revisa Ajustes > Compartir y acceso o ejecuta `velo status`."
-  ],
   "923d1510d92f8493": "Conecta este dispositivo a internet. Velo se vuelve a conectar solo.",
   "d87f9f4dd7cb2a47": "Espera un momento. Velo lo reintenta solo.",
   "d07e9f82c3830fa3": "Si sigue esperando, recarga o reinicia Velo en este dispositivo.",

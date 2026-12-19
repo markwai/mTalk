@@ -2781,11 +2781,6 @@
     ["host"],
     ", prüfe Einstellungen > Teilen & Zugriff oder führe `velo status` aus."
   ],
-  "2759929d296e7771": [
-    "Auf ",
-    ["host"],
-    ", prüfe Einstellungen > Teilen & Zugriff oder führe `velo status` aus."
-  ],
   "923d1510d92f8493": "Verbinde dieses Gerät mit dem Internet. Velo verbindet sich von selbst neu.",
   "d87f9f4dd7cb2a47": "Warte einen Moment. Velo versucht es von selbst erneut.",
   "d07e9f82c3830fa3": "Wenn es weiter wartet, lade Velo auf diesem Gerät neu oder starte es neu.",
