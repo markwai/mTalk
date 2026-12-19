@@ -479,6 +479,10 @@
       "types": "./src/velo/pods.ts",
       "default": "./src/velo/pods.ts"
     },
+    "./velo/podGravity": {
+      "types": "./src/velo/podGravity.ts",
+      "default": "./src/velo/podGravity.ts"
+    },
     "./velo/podRpc": {
       "types": "./src/velo/podRpc.ts",
       "default": "./src/velo/podRpc.ts"

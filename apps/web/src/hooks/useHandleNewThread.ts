@@ -61,6 +61,7 @@ import { readUnloadedThreadCount } from "../state/olderSettledShelf";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { isVeloAppProject } from "@t3tools/client-runtime/velo/app";
+import { isPodOrchestratorThread } from "@t3tools/shared/velo/pods";
 
 export const LAST_USED_PROJECT_STORAGE_KEY = "t3code:last-used-project:v1";
 export const lastUsedProjectKeySchema = Schema.NullOr(Schema.String);
@@ -120,6 +121,8 @@ export function createNewThreadHandler(router: AnyRouter) {
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
        */
       group?: ThreadGroup;
+      /** Optional preset thread ID (used by Pod orchestrator drafts so they stay `pod-orch:`). */
+      threadId?: ThreadId;
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
@@ -279,16 +282,23 @@ export function createNewThreadHandler(router: AnyRouter) {
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
       : null;
+    const wantsPodOrchestrator = isPodOrchestratorThread({ id: options?.threadId });
+    const storedDraftThreadExistsOnServer =
+      storedDraftThreadRef !== null && readThreadShell(storedDraftThreadRef) !== null;
+    if (
+      storedDraftThread !== null &&
+      storedDraftThreadRef !== null &&
+      (storedDraftThread.promotedTo != null || storedDraftThreadExistsOnServer)
+    ) {
+      markPromotedDraftThreadByRef(storedDraftThreadRef);
+    }
     const reusableStoredDraftThread =
       storedDraftThread !== null &&
       storedDraftThread.promotedTo == null &&
-      storedDraftThreadRef !== null &&
-      readThreadShell(storedDraftThreadRef) === null
+      !storedDraftThreadExistsOnServer &&
+      isPodOrchestratorThread({ id: storedDraftThread.threadId }) === wantsPodOrchestrator
         ? storedDraftThread
         : null;
-    if (storedDraftThreadRef && reusableStoredDraftThread === null) {
-      markPromotedDraftThreadByRef(storedDraftThreadRef);
-    }
     const emptyStoredDraftThread =
       reusableStoredDraftThread &&
       !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))
@@ -299,6 +309,34 @@ export function createNewThreadHandler(router: AnyRouter) {
         ? getDraftThread(currentRouteTarget.threadRef)
         : getDraftSession(currentRouteTarget.draftId)
       : null;
+    if (wantsPodOrchestrator && reusableStoredDraftThread && !emptyStoredDraftThread) {
+      return (async () => {
+        if (group) {
+          setLogicalProjectDraftThreadId(
+            logicalProjectKey,
+            projectRef,
+            reusableStoredDraftThread.draftId,
+            { threadId: reusableStoredDraftThread.threadId, group },
+          );
+        }
+        const opened = {
+          draftId: reusableStoredDraftThread.draftId,
+          threadId: reusableStoredDraftThread.threadId,
+        };
+        if (
+          currentRouteTarget?.kind === "draft" &&
+          currentRouteTarget.draftId === reusableStoredDraftThread.draftId
+        ) {
+          return opened;
+        }
+        await router.navigate({
+          to: "/draft/$draftId",
+          params: { draftId: reusableStoredDraftThread.draftId },
+          replace: options?.replace ?? false,
+        });
+        return opened;
+      })();
+    }
     if (emptyStoredDraftThread) {
       return (async () => {
         const isDraftAlreadyOpen =
@@ -384,6 +422,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       latestActiveDraftThread.logicalProjectKey === logicalProjectKey &&
       // An open group draft stays that group's draft; an ordinary draft does not become one.
       latestActiveDraftThread.group?.id === group?.id &&
+      isPodOrchestratorThread({ id: latestActiveDraftThread.threadId }) === wantsPodOrchestrator &&
       latestActiveDraftThread.promotedTo == null &&
       !composerDraftHasUserContent(getComposerDraft(currentRouteTarget.draftId))
     ) {
@@ -410,7 +449,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     }
 
     const draftId = newDraftId();
-    const threadId = newThreadId();
+    const threadId = options?.threadId ?? newThreadId();
     const createdAt = new Date().toISOString();
     return (async () => {
       const defaultEnvMode = options?.envMode === undefined ? resolveDefaultEnvMode() : null;

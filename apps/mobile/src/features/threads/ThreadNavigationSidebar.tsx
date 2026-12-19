@@ -116,7 +116,7 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadSearchHistory } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
-import { filterThreadsForPodsView, findPodOrchestrator } from "@t3tools/shared/velo/pods";
+import { filterThreadsForPodsView } from "@t3tools/shared/velo/pods";
 import {
   collectPodOrchestrators,
   summarizePodHeadingsBySection,
@@ -749,21 +749,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             onOpenOrchestrator={
               inPodsView
                 ? (heading) => {
-                    const existing = findPodOrchestrator(rawThreads, heading.group.id);
-                    if (existing) {
-                      selectDetail({
-                        name: "Thread",
-                        params: {
-                          environmentId: String(existing.environmentId),
-                          threadId: String(existing.id),
-                        },
-                      });
-                    } else {
-                      selectDetail({
-                        name: "PodOrchestratorDraft",
-                        params: { groupId: heading.group.id },
-                      });
-                    }
+                    selectDetail({
+                      name: "PodOrchestratorDraft",
+                      params: { groupId: heading.group.id },
+                    });
                   }
                 : undefined
             }

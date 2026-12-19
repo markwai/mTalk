@@ -241,7 +241,11 @@ function main() {
         const fork = gitRaw(["show", `:2:${file}`]);
         const upstream = gitRaw(["show", `:3:${file}`]);
         if (isBrandOnlyChange(file, base, fork)) {
-          NodeFS.writeFileSync(NodePath.join(REPO_ROOT, file), applyBrandToText(upstream), "utf8");
+          NodeFS.writeFileSync(
+            NodePath.join(REPO_ROOT, file),
+            applyBrandToText(upstream, file),
+            "utf8",
+          );
           if (gitRun(["add", "--", file]).status === 0) {
             brandOnlyResolved.push(file);
             continue;
@@ -272,7 +276,7 @@ function main() {
     const fullPath = NodePath.join(REPO_ROOT, file);
     if (!NodeFS.existsSync(fullPath)) continue;
     const before = NodeFS.readFileSync(fullPath, "utf8");
-    const after = applyBrandToText(before);
+    const after = applyBrandToText(before, file);
     if (before === after) continue;
     NodeFS.writeFileSync(fullPath, after, "utf8");
     // Stage clean-merge rebrands so the sync can finish as a clean commit.

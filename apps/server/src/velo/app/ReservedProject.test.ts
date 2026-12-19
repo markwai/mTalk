@@ -16,6 +16,7 @@ it.layer(appTestLayer)("reserved project startup", (it) => {
       let existing = Option.none<Project>();
       let creates = 0;
       let updates = 0;
+      const commandIds: string[] = [];
       const projects = Layer.mock(Projects.ProjectService)({
         getById: (id) =>
           Effect.sync(() => {
@@ -42,10 +43,14 @@ it.layer(appTestLayer)("reserved project startup", (it) => {
           ),
         update: (input) =>
           Effect.sync(() => {
-            expect(input.allowReservedWorkspaceRoot).toBe(true);
+            expect(
+              input.allowReservedWorkspaceRoot === true || input.allowReservedTitleUpdate === true,
+            ).toBe(true);
             updates++;
+            commandIds.push(String(input.commandId));
             const next = {
               ...Option.getOrThrow(existing),
+              title: input.title ?? Option.getOrThrow(existing).title,
               workspaceRoot: input.workspaceRoot ?? Option.getOrThrow(existing).workspaceRoot,
             };
             existing = Option.some(next);
@@ -80,6 +85,20 @@ it.layer(appTestLayer)("reserved project startup", (it) => {
       });
       yield* run;
       expect(updates).toBe(1);
+      expect(commandIds).toEqual([`mtalk:app:reconcile:${first.workspaceRoot}`]);
+      expect(Option.getOrThrow(existing).workspaceRoot).toBe(first.workspaceRoot);
+      // A pre-rename install has the reserved project under an obsolete title. Startup repairs it
+      // through a distinct meta-update command, and a later startup is a no-op.
+      existing = Option.some({ ...Option.getOrThrow(existing), title: "Older App" });
+      yield* run;
+      expect(updates).toBe(2);
+      expect(commandIds).toEqual([
+        `mtalk:app:reconcile:${first.workspaceRoot}`,
+        `mtalk:app:reconcile-title:Your Velo App:${first.workspaceRoot}`,
+      ]);
+      expect(Option.getOrThrow(existing).title).toBe("Your Velo App");
+      yield* run;
+      expect(updates).toBe(2);
       expect(Option.getOrThrow(existing).workspaceRoot).toBe(first.workspaceRoot);
     }),
   );

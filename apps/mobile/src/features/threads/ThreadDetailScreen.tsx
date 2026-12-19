@@ -263,6 +263,7 @@ export interface ThreadDetailScreenProps {
     readonly sendBlockedReason: string | null;
     readonly interactionLocked: boolean;
     readonly autoStartVoiceToken?: string | null;
+    readonly onOpenSettings?: () => void;
   };
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   /** The composer's machine chip, beside its model control. */
@@ -2188,6 +2189,9 @@ function ThreadDetailBody(
                     <>
                       <ThreadComposer
                         isDraft={Boolean(props.draftMode)}
+                        {...(props.draftMode?.onOpenSettings
+                          ? { onOpenSettings: props.draftMode.onOpenSettings }
+                          : {})}
                         machineChip={props.machineChip ?? null}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}

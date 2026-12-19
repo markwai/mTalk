@@ -91,6 +91,11 @@ export function computeShellCompatHash(repoRoot: string = REPO_ROOT): string {
     "build-desktop-artifact.ts",
   );
   hashSingleFile(NodePath.join(repoRoot, "scripts/velo/sign-mac-app.sh"), hash, "sign-mac-app.sh");
+  hashSingleFile(
+    NodePath.join(repoRoot, "scripts/velo/entitlements.mac.plist"),
+    hash,
+    "entitlements.mac.plist",
+  );
   return hash.digest("hex").slice(0, 32);
 }
 

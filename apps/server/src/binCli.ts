@@ -185,7 +185,7 @@ function makeSubcommandEntries(
     },
     {
       name: "start",
-      description: "Same as `t3`.",
+      description: "Same as `velo`.",
       unlisted: true,
       load: () => import("./cli/serverCommand.ts").then((m) => m.startCommand),
     },
@@ -193,7 +193,7 @@ function makeSubcommandEntries(
       name: "serve",
       shortDescription: "Run Velo in this terminal, with no browser.",
       description:
-        "Run Velo in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
+        "Run Velo in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `velo pair`. To set up access from your other devices, run `velo up`.",
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
     },
     {
@@ -224,7 +224,7 @@ function makeSubcommandEntries(
     },
     {
       name: "browser",
-      description: "Open pages in T3's browser and set it up on this host.",
+      description: "Open pages in Velo's browser and set it up on this host.",
       load: () => import("./cli/browser.ts").then((m) => m.browserCommand),
     },
     {
@@ -272,13 +272,13 @@ function makeSubcommandEntries(
     },
     {
       name: "install",
-      description: "Install this version as the `t3` command.",
+      description: "Install this version as the `velo` command.",
       load: () => import("./cli/install.ts").then((m) => m.installCommand),
     },
     {
       name: "uninstall",
       description:
-        "Remove t3 from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
+        "Remove velo from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
       load: () => import("./cli/uninstall.ts").then((m) => m.uninstallCommand),
     },
     serviceLauncherCommand,
@@ -363,7 +363,7 @@ function makeSubcommandEntries(
       ? {
           name: "connect",
           description:
-            "Set up T3 Connect for this machine. Same as `t3 up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+            "Set up T3 Connect for this machine. Same as `velo up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
           load: () => import("./cli/up.ts").then((m) => m.connectCommand),
         }
       : connectUnavailableCommand,

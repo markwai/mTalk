@@ -65,6 +65,7 @@ export interface ProjectCreateInput extends ProjectCreatePayload {
 export interface ProjectUpdateInput extends ProjectUpdatePayload {
   readonly expectedMissingWorkspaceRoot?: string;
   readonly allowReservedWorkspaceRoot?: boolean;
+  readonly allowReservedTitleUpdate?: boolean;
   readonly commandId: CommandId;
   readonly projectId: ProjectId;
   /** Added to, and removed by path from, the list the project has when the update commits. */
@@ -697,10 +698,12 @@ export const make = Effect.gen(function* () {
               projectId: input.projectId,
               workspaceRoot: input.workspaceRoot,
             });
+      const titleChanged = input.title !== undefined && input.title !== existing.value.title;
+      const workspaceRootChanged = workspaceRoot !== previousRoot;
       if (
         input.projectId === VELO_APP_PROJECT_ID &&
-        ((input.title !== undefined && input.title !== existing.value.title) ||
-          (workspaceRoot !== previousRoot && input.allowReservedWorkspaceRoot !== true) ||
+        ((titleChanged && input.allowReservedTitleUpdate !== true) ||
+          (workspaceRootChanged && input.allowReservedWorkspaceRoot !== true) ||
           input.archived === true)
       )
         return yield* new ProjectInvalidError({

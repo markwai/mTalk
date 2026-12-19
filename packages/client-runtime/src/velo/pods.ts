@@ -1,7 +1,9 @@
 import type {
   EnvironmentId,
+  ModelSelection,
   PodOrganizerStatus,
   PodSortOrder,
+  ServerProvider,
   ServerSettings,
 } from "@t3tools/contracts";
 import { msg, type M } from "gt-i18n";
@@ -142,6 +144,54 @@ export function pickPodOrchestratorEnvironment(input: {
     return input.primaryEnvironmentId;
   }
   return [...input.operableEnvironmentIds][0] ?? null;
+}
+
+function isUsablePodProvider(provider: ServerProvider): boolean {
+  return (
+    provider.enabled &&
+    provider.installed &&
+    provider.availability !== "unavailable" &&
+    (provider.status === "ready" || provider.status === "warning") &&
+    provider.auth.status !== "unauthenticated"
+  );
+}
+
+function selectionMatchesUsableProvider(
+  selection: ModelSelection,
+  providers: ReadonlyArray<ServerProvider>,
+): boolean {
+  const provider = providers.find((p) => p.instanceId === selection.instanceId);
+  if (!provider || !isUsablePodProvider(provider)) return false;
+  if (provider.models.length === 0) return true;
+  return provider.models.some(
+    (model) => model.slug === selection.model || model.aliases?.includes(selection.model),
+  );
+}
+
+export function resolvePodFallbackModel(
+  settings: ServerSettings | null | undefined,
+  providers: ReadonlyArray<ServerProvider>,
+  fallback?: ModelSelection | null,
+): ModelSelection | null {
+  const saved = settings?.defaultModelSelection ?? null;
+  if (providers.length === 0) {
+    return saved ?? fallback ?? null;
+  }
+  if (saved && selectionMatchesUsableProvider(saved, providers)) {
+    return saved;
+  }
+  for (const provider of providers) {
+    if (!isUsablePodProvider(provider)) continue;
+    const picked =
+      provider.models.find((model) => model.isDefault && !model.isLegacy) ??
+      provider.models.find((model) => !model.isLegacy) ??
+      provider.models[0];
+    if (picked) return { instanceId: provider.instanceId, model: picked.slug };
+  }
+  if (fallback && selectionMatchesUsableProvider(fallback, providers)) {
+    return fallback;
+  }
+  return null;
 }
 
 const POD_ATTENTION_STATUSES = new Set<ThreadListStatus>([

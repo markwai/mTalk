@@ -37,13 +37,23 @@ export const ensureReservedProject = Effect.fn("VeloConfigService.ensureReserved
         title: VELO_APP_PROJECT_TITLE,
         workspaceRoot: info.workspaceRoot,
       });
-    else if (existing.value.workspaceRoot !== info.workspaceRoot)
+    else {
+      const titleChanged = existing.value.title !== VELO_APP_PROJECT_TITLE;
+      const workspaceRootChanged = existing.value.workspaceRoot !== info.workspaceRoot;
+      if (!titleChanged && !workspaceRootChanged) return info;
       yield* projects.update({
-        commandId: CommandId.make(`mtalk:app:reconcile:${info.workspaceRoot}`),
+        commandId: CommandId.make(
+          titleChanged
+            ? `mtalk:app:reconcile-title:${VELO_APP_PROJECT_TITLE}:${info.workspaceRoot}`
+            : `mtalk:app:reconcile:${info.workspaceRoot}`,
+        ),
         projectId: VELO_APP_PROJECT_ID,
-        workspaceRoot: info.workspaceRoot,
-        allowReservedWorkspaceRoot: true,
+        ...(titleChanged ? { title: VELO_APP_PROJECT_TITLE, allowReservedTitleUpdate: true } : {}),
+        ...(workspaceRootChanged
+          ? { workspaceRoot: info.workspaceRoot, allowReservedWorkspaceRoot: true }
+          : {}),
       });
+    }
     return info;
   },
 );

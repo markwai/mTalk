@@ -16,6 +16,49 @@ export const BRAND_MAP = {
     { from: "T3 Code", to: "Velo" },
     { from: "mTalk", to: "Velo" },
   ],
+  pathReplacements: [
+    {
+      path: /^(?:apps\/server\/src\/cli\/(?!.*\.test\.ts$)|apps\/server\/src\/binCli\.ts$|apps\/desktop\/src\/app\/DesktopCliCommand\.ts$)/,
+      replacements: [
+        // Lowercase t3 is the upstream CLI spelling in prose and command examples. Keep
+        // identifiers, URLs and ~/.t3 paths unchanged by requiring command punctuation after it.
+        { from: /\bt3(?=\s|@|`)/g, to: "velo" },
+        { from: "\\`t3\\`", to: "\\`velo\\`" },
+        { from: "T3's browser", to: "Velo's browser" },
+        { from: "T3 server", to: "Velo server" },
+        { from: "T3 home", to: "Velo home" },
+        { from: "T3 CLI", to: "Velo CLI" },
+        { from: "Start T3", to: "Start Velo" },
+        { from: "Restart T3", to: "Restart Velo" },
+        { from: "this t3", to: "this Velo" },
+        { from: "downloading t3", to: "downloading Velo" },
+        { from: "Could not install t3", to: "Could not install Velo" },
+        { from: "beside another t3", to: "beside another velo" },
+      ],
+    },
+    {
+      path: /^apps\/server\/src\/cli\/uninstall\.ts$/,
+      beforeProtection: true,
+      replacements: [
+        {
+          from: "This t3 runs from a Node script, so it was installed by npm or built from source. Remove it the same way (`npm uninstall -g t3`, or delete the checkout).",
+          to: "This Velo runs from a Node script or a source checkout. Delete the checkout to remove it.",
+        },
+      ],
+    },
+    {
+      path: /^apps\/web\/src\/components\/settings\/settingsSearch\.ts$/,
+      replacements: [{ from: 'msg("t3 command")', to: 'msg("velo command")' }],
+    },
+    {
+      path: /^apps\/web\/src\/components\/settings\/LinkedEnvironmentsSettings\.tsx$/,
+      replacements: [{ from: "t3 pair", to: "velo pair" }],
+    },
+    {
+      path: /^apps\/web\/src\/components\/settings\/LinkEnvironmentDialog\.browser\.test\.tsx$/,
+      replacements: [{ from: "t3 pair", to: "velo pair" }],
+    },
+  ],
   protectedPatterns: [
     /\bt3code-peer-link\b/gi,
     /~\/\.t3(?:\/[A-Za-z0-9._-]+)*/g,
@@ -42,6 +85,27 @@ export const BRAND_MAP = {
     /upstream T3 Code/g,
   ],
 } as const;
+
+// These upstream package and launcher spellings are only protected in CLI source. Applying them
+// to user docs would hide ordinary product-copy replacements such as "T3 Code's update button".
+const CLI_PROTECTED_PATTERNS = [
+  /\.t3\b/g,
+  /runtime\/versions\/<version>\/t3\b/g,
+  /\b(?:npx|bunx) t3(?=\s|@|`)/g,
+  /\bpnpm dlx t3(?=\s|@|`)/g,
+  /\b(?:npm|pnpm|yarn|bun)\s+(?:install|i|add|uninstall|un|remove|rm)\b[^`\n]*?\bt3(?=\s|@|`|$)/g,
+  /`t3`(?= script| launchers)/g,
+  /`t3@\$\{channel\}`/g,
+] as const;
+
+function isCliSourcePath(relativePath: string | undefined): boolean {
+  return (
+    relativePath !== undefined &&
+    (/^apps\/server\/src\/cli\//.test(relativePath) ||
+      relativePath === "apps/server/src/binCli.ts" ||
+      relativePath === "apps/desktop/src/app/DesktopCliCommand.ts")
+  );
+}
 
 // Keep this aligned with the source surface guarded by `upstream-brand` in invariants.ts.
 // Translation catalogs and tests are included because they live beside source and should follow
@@ -70,10 +134,28 @@ export function isBrandPath(relativePath: string): boolean {
 }
 
 /** Apply product copy replacements while preserving fork and upstream wire identifiers. */
-export function applyBrandToText(text: string): string {
+export function applyBrandToText(text: string, relativePath?: string): string {
   const protectedValues: string[] = [];
   let output = text;
-  for (const pattern of BRAND_MAP.protectedPatterns) {
+  const pathRules =
+    relativePath === undefined
+      ? []
+      : BRAND_MAP.pathReplacements.filter((rule) => rule.path.test(relativePath));
+  const applyReplacement = (
+    value: string,
+    replacement: { readonly from: string | RegExp; readonly to: string },
+  ) =>
+    typeof replacement.from === "string"
+      ? value.replaceAll(replacement.from, replacement.to)
+      : value.replace(replacement.from, replacement.to);
+  for (const rule of pathRules) {
+    if (!("beforeProtection" in rule) || !rule.beforeProtection) continue;
+    for (const replacement of rule.replacements) output = applyReplacement(output, replacement);
+  }
+  const protectedPatterns = isCliSourcePath(relativePath)
+    ? [...BRAND_MAP.protectedPatterns, ...CLI_PROTECTED_PATTERNS]
+    : BRAND_MAP.protectedPatterns;
+  for (const pattern of protectedPatterns) {
     output = output.replace(pattern, (match) => {
       const token = `\u0000VELO_BRAND_PROTECTED_${protectedValues.length}\u0000`;
       protectedValues.push(match);
@@ -82,6 +164,12 @@ export function applyBrandToText(text: string): string {
   }
   for (const replacement of BRAND_MAP.replacements) {
     output = output.replaceAll(replacement.from, replacement.to);
+  }
+  for (const rule of pathRules) {
+    if ("beforeProtection" in rule && rule.beforeProtection) continue;
+    for (const replacement of rule.replacements) {
+      output = applyReplacement(output, replacement);
+    }
   }
   return output.replace(/\u0000VELO_BRAND_PROTECTED_(\d+)\u0000/g, (_, index: string) => {
     return protectedValues[Number(index)] ?? "";
@@ -94,7 +182,7 @@ export function isBrandOnlyChange(
   baseContent: string,
   forkContent: string,
 ): boolean {
-  return isBrandPath(relativePath) && applyBrandToText(baseContent) === forkContent;
+  return isBrandPath(relativePath) && applyBrandToText(baseContent, relativePath) === forkContent;
 }
 
 function filesInPath(path: string): ReadonlyArray<string> {
@@ -129,7 +217,7 @@ export function applyBrandToPaths(rootDir: string, paths: ReadonlyArray<string>)
       const relative = NodePath.relative(rootDir, file).replaceAll(NodePath.sep, "/");
       if (!isBrandPath(relative)) continue;
       const before = NodeFS.readFileSync(file, "utf8");
-      const after = applyBrandToText(before);
+      const after = applyBrandToText(before, relative);
       if (after === before) continue;
       NodeFS.writeFileSync(file, after, "utf8");
       changed.push(relative);

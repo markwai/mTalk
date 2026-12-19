@@ -329,7 +329,7 @@
   ],
   "4392f6d10e5a9e1c": [
     ["device"],
-    " verbunden. Wenn das nicht Sie waren, entfernen Sie es unter Einstellungen → Zugriff in Velo auf diesem Computer."
+    " verbunden. Wenn das nicht du warst, entferne es unter Einstellungen → Zugriff in Velo auf diesem Computer."
   ],
   "8baa6fd6271d9ea4": [
     [
@@ -340,11 +340,11 @@
         "other": [["count"], " Geräte"]
       }
     ],
-    " verbunden. Wenn das nicht Sie waren, entfernen Sie sie unter Einstellungen → Zugriff in Velo auf diesem Computer."
+    " verbunden. Wenn das nicht du warst, entferne sie unter Einstellungen → Zugriff in Velo auf diesem Computer."
   ],
   "4295d36bbf14f145": [
     ["device"],
-    " verbunden. Wenn das nicht Sie waren, entfernen Sie es unter Einstellungen → Zugriff in Velo auf jedem Computer."
+    " verbunden. Wenn das nicht du warst, entferne es unter Einstellungen → Zugriff in Velo auf jedem Computer."
   ],
   "7a876cb71248311a": [
     [
@@ -355,7 +355,7 @@
         "other": [["count"], " Geräte"]
       }
     ],
-    " verbunden. Wenn das nicht Sie waren, entfernen Sie sie unter Einstellungen → Zugriff in Velo auf jedem Computer."
+    " verbunden. Wenn das nicht du warst, entferne sie unter Einstellungen → Zugriff in Velo auf jedem Computer."
   ],
   "1b724aa461039271": "Ablehnen",
   "24cb27df6ff1c9fc": "Genehmigen",
@@ -7549,9 +7549,42 @@
     ]
   ],
   "f5655e9e3559a718": "Arbeitet",
+  "8e4718c779c60cce": "Settled",
+  "1f90c1f2a2c1f766": "Caught up",
+  "52a27885ac3b3fd5": ["Running: ", ["task"]],
+  "d0f792a5cecf1dd4": "Working on the current turn…",
+  "7bab1acd3bc88a5a": "Marked settled.",
+  "d9383c93019903de": "Ready for follow-up.",
+  "a615293bc7b76d4e": "Approve or deny the pending tool request to resume this thread.",
+  "3db122709813dd3a": "Answer the pending prompt so the agent can continue.",
+  "728e0d09169a9178": "Inspect the error and reply or retry.",
+  "6223c3aab59818b2": "Wait for usage limit reset or switch model to continue.",
+  "3b7113656d728f82": "Review the finished update and reply here or mark read.",
+  "aa1cf147ea8bf7d4": ["Waiting on ", ["count"], " running subagents."],
+  "5f56fb2e8503da4e": "Agent is actively working. Steer here anytime.",
+  "190c616eab8486cd": "Settled. Stays quiet unless you reply.",
+  "f748a41bad271899": "Caught up. Reply here anytime to continue this thread.",
+  "97c737892fa4c3e4": [
+    ["pod"],
+    " has no active threads yet. Send a message below to launch the first one."
+  ],
+  "0176eaa86061e806": [
+    ["total"],
+    " threads in ",
+    ["pod"],
+    ": ",
+    ["near"],
+    " need you, ",
+    ["mid"],
+    " working, ",
+    ["far"],
+    " quiet."
+  ],
   "8f87dd57633cf866": "Genehmigung nötig",
   "775c4a4f12684201": "Braucht deine Eingabe",
   "7648cd8201317d85": "Fehlgeschlagen",
+  "1f01d6c6c8e2bcd9": "Usage limited",
+  "151b08f27324699b": "Done · unread",
   "cfc3f175863ddf0f": "Gestoppt",
   "914c456caa0095e0": [["provider"], "-Plugins werden geladen"],
   "51922e4821d3a5fd": [["provider"], "-MCP-Server werden gestartet"],
@@ -13304,31 +13337,31 @@
   "fa06965dfd9ea0d0": "Mit OpenRouter anmelden",
   "afbadb4e8f9cf280": "Schließe die Anmeldung bei OpenRouter ab und komm dann hierher zurück.",
   "394673f8222519ae": "oder füge einen API-Schlüssel ein",
-  "e26f668651d90a25": "Sprachmodelle konnten nicht geladen werden. Prüfen Sie die Verbindung zur Umgebung und die Einrichtung des Sprachservers.",
-  "d36051f565e7adbe": "Das Modell konnte nicht heruntergeladen werden. Prüfen Sie die Verbindung und den Speicherplatz der Umgebung.",
-  "0a75e07822f0a9dc": "Das Modell konnte nicht geändert werden. Versuchen Sie es erneut.",
+  "e26f668651d90a25": "Sprachmodelle konnten nicht geladen werden. Prüfe die Verbindung zur Umgebung und die Einrichtung des Sprachservers.",
+  "d36051f565e7adbe": "Das Modell konnte nicht heruntergeladen werden. Prüfe die Verbindung und den Speicherplatz der Umgebung.",
+  "0a75e07822f0a9dc": "Das Modell konnte nicht geändert werden. Versuche es erneut.",
   "60558c23fb38674e": [
     ["environment"],
     " hat keinen ",
     ["company"],
-    "-API-Schlüssel. Fügen Sie unter „Sprach-API-Schlüssel“ einen hinzu."
+    "-API-Schlüssel. Füge unter „Sprach-API-Schlüssel“ einen hinzu."
   ],
   "8bdac2b9db9ce1c8": [
     ["environment"],
     " hat keinen ",
     ["company"],
-    "-API-Schlüssel. Bitten Sie dort eine Administratorin oder einen Administrator, einen hinzuzufügen."
+    "-API-Schlüssel. Bitte dort eine Administratorin oder einen Administrator, einen hinzuzufügen."
   ],
   "06b1ecea7b15828d": ["Antworten mit ", ["name"], " vorlesen?"],
   "df21c22cb39ef294": [
-    "Antworten, die Sie abspielen, werden über ",
+    "Antworten, die du abspielst, werden über ",
     ["environment"],
     " an ",
     ["company"],
     " gesendet, abgerechnet über dessen API-Schlüssel. Der Schlüssel wird mit dem Diktat geteilt."
   ],
   "2c4482a559531ded": "Der API-Schlüssel konnte nicht entfernt werden.",
-  "086ef2384b10a2f5": "Gehostete Anbieter erhalten den Antworttext über Ihre ausgewählte Umgebung, rechnen über die API ab und teilen Schlüssel mit dem Diktat. Ein lokales Modell läuft in dieser Umgebung. Die Wiedergabe endet, wenn Sie den Thread verlassen.",
+  "086ef2384b10a2f5": "Gehostete Anbieter erhalten den Antworttext über deine ausgewählte Umgebung, rechnen über die API ab und teilen Schlüssel mit dem Diktat. Ein lokales Modell läuft in dieser Umgebung. Die Wiedergabe endet, wenn du den Thread verlässt.",
   "261386581f512a13": "Sprachanbieter",
   "38a217dd7e45602f": "Nicht verfügbare Umgebung",
   "dae732e30148d98c": "Aus",
@@ -13344,7 +13377,7 @@
   "06159fe223ae0433": "Codeblöcke überspringen",
   "95be9183d2878d55": "Vorschau beenden",
   "92d17671e6a4dff8": "Vorschau abspielen",
-  "08d56f61c406e186": "Das ist Velo. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
+  "08d56f61c406e186": "Das ist Velo. Die Antwort deines Agenten kann jetzt vorgelesen werden.",
   "8ed56457c94b3078": "Läuft in der ausgewählten Umgebung, sodass Antworten vorgelesen werden, ohne sie zu verlassen.",
   "635dac88b4f0e978": ["Download von ", ["name"], " abbrechen"],
   "f3df412f1662e110": [["percent"], " % heruntergeladen"],
@@ -13717,7 +13750,7 @@
   "a225a064cdcfc41a": [["target"], " hat dieses Gerät noch nicht genehmigt."],
   "9a0dec0467a9d35e": ["Verbindung zu ", ["target"], " konnte nicht hergestellt werden."],
   "5761d17571e2cbfc": [["target"], " ist in Velo nicht online."],
-  "aae9391148f45543": "Starten Sie Velo dort und verbinden Sie es dann erneut, um es ohne Kopplungscode zu verknüpfen.",
+  "aae9391148f45543": "Starte Velo dort und verbinde es dann erneut, um es ohne Kopplungscode zu verknüpfen.",
   "652e3e4292197762": "Nur wenn ein Thread dich braucht",
   "c484a6192b725afd": "Genehmigungen, Fragen und Fehler. Fertige Durchläufe bleiben still.",
   "733b1f24386eec96": "Benachrichtigungen konnten nicht aktualisiert werden",
@@ -13999,6 +14032,7 @@
     " hat noch keine gesammelten Daten. Direkte Messwerte werden angezeigt."
   ],
   "d46302eae0e76514": "Ruhig",
+  "641b628eee739c41": "Approval needed",
   "a49c674cb3929708": "Tastatur",
   "c08c18635fb77cf6": [["machine"], " · ruht (", ["syncedAgo"], ")"],
   "069652bc1fe584b3": ["Last run ", ["time"]],
@@ -14157,7 +14191,7 @@
   "ff188f4315664b4a": "CPU –",
   "6979c1e59fade2f9": "Nutzungsquellen",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
-  "70ee85c63235df77": "Mac verloren oder gestohlen? Entfernen Sie ihn hier, widerrufen Sie anschließend die Velo-GitHub-App auf GitHub und melden Sie sich auf Ihren verbleibenden Macs und Ihrem Telefon erneut an.",
+  "70ee85c63235df77": "Mac verloren oder gestohlen? Entferne ihn hier, widerrufe anschließend die Velo-GitHub-App auf GitHub und melde dich auf deinen verbleibenden Macs und deinem Telefon erneut an.",
   "5398e1b39df634a7": ["Cyber: ", ["programs"]],
   "8089bdd4c3b2fbd5": "No config repo installed",
   "c41fb93eabebcdac": "nicht gesetzt",
@@ -14446,15 +14480,48 @@
   ],
   "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
   "5ce496b0ac3b18c0": "Einstellungs-Chat",
+  "5b402197088b9b81": "Clear thread selection",
+  "8dcb6743dc763353": "Latest",
+  "5eb8c8980296dbfb": "Next",
+  "2a8a775041a05483": "Mark read",
+  "51794ea74bcfd9c3": "Reply here ↓",
+  "1d14a82c822f98ec": "Open ↗",
+  "0a743e9f696efb4b": "Pod not found",
+  "e61cf7f0a9a4d94e": "Connect an operable machine to open this Pod.",
+  "8047e6433e4019fd": "This Pod has no active threads right now.",
+  "0fd0dca781ebd3af": [
+    "No model is available on ",
+    ["label"],
+    " yet. Configure a provider in Settings first."
+  ],
+  "188b7096ddb4ef91": "Could not mark thread read",
+  "59cf09b9b14904b3": ["Marked read: ", ["title"]],
+  "d49f4b0a85aa3b74": "Cannot send",
+  "2ea25446220d7be4": "You do not have operate access on that machine.",
+  "68e0659cf15860dd": "Could not send message",
   "4ff07d330fc3cdc3": "Could not start Pod chat",
   "1673e9b2e1a470ed": "Unable to open scratch workspace.",
-  "96ae6672e460e753": "No model available",
-  "8a1a5068d164c836": "Configure a provider in Settings first.",
+  "cd2373978b6cd470": "⇢ + New thread in Pod",
+  "9ed8fb50fa4c61bb": "⇢ Pod orchestrator",
+  "b2249a0aa194fb34": "⇢ Auto-route",
+  "4d0c95067ebeaa1d": "Pod Brief",
+  "5964ddfb1e610ff0": "Pod chat ↗",
+  "0eeb2af7e2e7e8da": "What's Latest",
+  "bdf54f9bb9cd7c2e": "What's Next",
+  "4e59cacdcb8f80af": "Near · Needs you",
+  "ba37bd23bd4a2a27": "Mid · Working",
+  "166f7f7e38287814": "Far · Quiet",
+  "fee4889c63fcc6f6": ["More threads (", ["count"], ")"],
   "3c7bc43755f39b53": "Check your connection and try again.",
-  "75fab368e1ca5065": "Top-level orchestrator for this Pod. Ask for status, steer member threads, or launch new threads in this Pod.",
-  "8bb7121ec55b0ef5": "Member threads",
-  "5915e22582ce5d39": "Coordinate this Pod…",
-  "9342bf8921670244": "Start Pod chat",
+  "4aa21a5ca1af5b03": ["Sent to ", ["title"]],
+  "969d2d07b5acdb40": "Cannot start thread",
+  "09920546426286d0": "No operable machine is connected.",
+  "170a65c89426fe11": "Could not start thread",
+  "42893af8162f8c55": "Unable to open workspace.",
+  "e59fe9111727fbbe": ["Started new thread in ", ["pod"]],
+  "0dc6c754576e5b3a": "Machine unavailable",
+  "0959e26046100455": "Connect the Pod chat's machine with operate access to send a message.",
+  "c70d2975a88f7d38": "Could not send to Pod chat",
   "62c20c441832a96e": "Could not auto-group Pods",
   "440b3cc8c3bdae96": "Pods updated",
   "76aeea7863db6cc1": ["Grouped ", ["count"], " threads into Pods."],
@@ -14910,7 +14977,7 @@
   "87fb3f6be3f8e816": ["Genehmigung für ", ["tool"], " widerrufen"],
   "4794fd5ae2302a97": [["count"], " immer erlaubt"],
   "c28f422543af48ca": "In diesem Projekt immer erlauben",
-  "929573e3cfc82ae9": "Es kann immer nur ein Modell gleichzeitig heruntergeladen oder geändert werden. Warten Sie, bis der aktuelle Vorgang abgeschlossen ist, und versuchen Sie es dann erneut.",
+  "929573e3cfc82ae9": "Es kann immer nur ein Modell gleichzeitig heruntergeladen oder geändert werden. Warte, bis der aktuelle Vorgang abgeschlossen ist, und versuche es dann erneut.",
   "b4ed5e8267765416": [
     [
       "count",
