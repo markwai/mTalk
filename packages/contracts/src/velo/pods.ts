@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import { EnvironmentId, NonNegativeInt, ThreadId } from "../baseSchemas.ts";
 import { ModelSelection } from "../modelSelection.ts";
 import { ThreadGroup } from "../orchestrationV2.ts";
+import { ProjectIconOverride } from "../project.ts";
 import { ThreadPullRequestLink } from "../threadPullRequest.ts";
 
 export const VELO_POD_WS_METHODS = {
@@ -54,10 +55,21 @@ export type PodCandidateThread = typeof PodCandidateThread.Type;
 export const PodRulePlacement = Schema.Struct({
   ...PodThreadRef.fields,
   group: ThreadGroup,
+  /** When set, CAS-guards moving an existing 1-thread micro-Pod into a broader sibling Pod. */
+  expectedGroup: Schema.optionalKey(Schema.NullOr(ThreadGroup)),
   source: Schema.Literals(["rule", "model"]),
   rule: Schema.optionalKey(Schema.Literals(["pr", "branch"])),
 });
 export type PodRulePlacement = typeof PodRulePlacement.Type;
+
+export const PodArea = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  icon: Schema.optionalKey(ProjectIconOverride),
+  groupIds: Schema.Array(Schema.String),
+  threadKeys: Schema.Array(Schema.String),
+});
+export type PodArea = typeof PodArea.Type;
 
 export const PodOrganizerModel = Schema.Struct({
   selection: ModelSelection,
@@ -79,6 +91,7 @@ export const PodOrganizerStatus = Schema.Struct({
   model: Schema.NullOr(Schema.String),
   unavailableUntil: Schema.NullOr(Schema.String),
   lastRunAt: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+  areas: Schema.optionalKey(Schema.Array(PodArea)),
 });
 export type PodOrganizerStatus = typeof PodOrganizerStatus.Type;
 
@@ -95,6 +108,7 @@ export const PodOrganizeResult = Schema.Struct({
   placements: Schema.Array(PodRulePlacement),
   ran: Schema.Boolean,
   nextAt: Schema.optionalKey(Schema.Number),
+  areas: Schema.optionalKey(Schema.Array(PodArea)),
 });
 export type PodOrganizeResult = typeof PodOrganizeResult.Type;
 

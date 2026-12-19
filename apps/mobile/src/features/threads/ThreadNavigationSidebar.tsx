@@ -122,6 +122,8 @@ import {
   summarizePodHeadingsBySection,
 } from "@t3tools/client-runtime/velo/pods";
 import { withoutIdleVeloAppProjects } from "@t3tools/client-runtime/velo/app";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { MobileAreasList } from "../../velo/pods/MobileAreasList";
 import { PodSegmentedSwitch } from "../../velo/pods/PodSegmentedSwitch";
 import { mobileChatsViewAtom, podsEnabledAtom, podSortOrderAtom } from "../../velo/pods/state";
 
@@ -190,7 +192,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const podsEnabled = useAtomValue(podsEnabledAtom);
   const podSortOrder = useAtomValue(podSortOrderAtom);
   const chatsView = useAtomValue(mobileChatsViewAtom);
+  const inAreasView = podsEnabled && chatsView === "areas";
   const inPodsView = podsEnabled && chatsView === "pods";
+  const inPodsFamily = inPodsView || inAreasView;
   const rawThreads = useAtomValueWhileVisible(
     searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
     tabActive,
@@ -347,25 +351,25 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
-  const effectiveBoringSidebarEnabled = !inPodsView && boringSidebarEnabled;
-  const effectiveWorkingShelfEnabled = !inPodsView && workingShelfEnabled;
+  const effectiveBoringSidebarEnabled = !inPodsFamily && boringSidebarEnabled;
+  const effectiveWorkingShelfEnabled = !inPodsFamily && workingShelfEnabled;
   const rawThreadByKey = useMemo(
     () => new Map(launchingThreads.map((t) => [scopedThreadKey(t.environmentId, t.id), t])),
     [launchingThreads],
   );
   const podOrchestratorsByGroupId = useMemo(
     () =>
-      inPodsView
+      inPodsFamily
         ? collectPodOrchestrators(launchingThreads)
         : new Map<string, EnvironmentThreadShell>(),
-    [inPodsView, launchingThreads],
+    [inPodsFamily, launchingThreads],
   );
   const displayLaunchingThreads = useMemo(
     () =>
-      inPodsView
+      inPodsFamily
         ? filterThreadsForPodsView(launchingThreads, true)
         : launchingThreads.map((t) => (t.group == null ? t : { ...t, group: null })),
-    [inPodsView, launchingThreads],
+    [inPodsFamily, launchingThreads],
   );
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(launchingThreads);
@@ -895,6 +899,69 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     </View>
   );
 
+  const showAreasList = inAreasView && !searching;
+  const areaActiveThreads = useMemo(() => {
+    if (!showAreasList) return [];
+    const projectKeySet =
+      selectedProjectScope === null
+        ? null
+        : new Set(
+            selectedProjectScope.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+          );
+    return displayLaunchingThreads.filter((thread) => {
+      if (
+        options.selectedEnvironmentId !== null &&
+        thread.environmentId !== options.selectedEnvironmentId
+      )
+        return false;
+      if (
+        projectKeySet !== null &&
+        !projectKeySet.has(`${thread.environmentId}:${thread.projectId}`)
+      )
+        return false;
+      if (thread.archivedAt !== null || thread.settledOverride === "settled") return false;
+      if (effectiveSnoozed(thread, { now })) return false;
+      if (
+        thread.lineage.relationshipToParent === "subagent" ||
+        thread.lineage.sideChat ||
+        thread.delegatedFrom != null ||
+        thread.workflowRun != null
+      )
+        return false;
+      return true;
+    });
+  }, [
+    displayLaunchingThreads,
+    now,
+    options.selectedEnvironmentId,
+    selectedProjectScope,
+    showAreasList,
+  ]);
+  const sidebarListHeader = (
+    <>
+      <PodSegmentedSwitch />
+      {showAreasList ? (
+        <MobileAreasList
+          activeThreads={areaActiveThreads}
+          orchestratorsByGroupId={podOrchestratorsByGroupId}
+          projects={projects}
+          onOpenPod={(groupId) =>
+            selectDetail({
+              name: "PodOrchestratorDraft",
+              params: { groupId },
+            })
+          }
+          onOpenThread={(thread) =>
+            props.onOpenThread({
+              environmentId: thread.environmentId,
+              threadId: thread.id,
+            })
+          }
+        />
+      ) : null}
+    </>
+  );
+
   if (Platform.OS === "ios") {
     return (
       <>
@@ -908,7 +975,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 onLoad={shelfAnchor.sync}
                 renderScrollComponent={NativeScrollView}
                 itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
-                data={listItems}
+                data={showAreasList ? [] : listItems}
                 drawDistance={500}
                 estimatedItemSize={64}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
@@ -936,8 +1003,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
-                ListHeaderComponent={<PodSegmentedSwitch />}
-                ListEmptyComponent={listEmpty}
+                ListHeaderComponent={sidebarListHeader}
+                ListEmptyComponent={showAreasList ? null : listEmpty}
               />
             </GestureDetector>
           </SwipeableScrollGateProvider>
@@ -978,7 +1045,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 onLayout={shelfAnchor.sync}
                 onLoad={shelfAnchor.sync}
                 itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
-                data={listItems}
+                data={showAreasList ? [] : listItems}
                 drawDistance={500}
                 estimatedItemSize={64}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
@@ -1000,8 +1067,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
-                ListHeaderComponent={<PodSegmentedSwitch />}
-                ListEmptyComponent={listEmpty}
+                ListHeaderComponent={sidebarListHeader}
+                ListEmptyComponent={showAreasList ? null : listEmpty}
               />
             </GestureDetector>
           </SwipeableScrollGateProvider>

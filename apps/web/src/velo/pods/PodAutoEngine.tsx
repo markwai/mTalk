@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { visibleThreadPullRequests } from "@t3tools/client-runtime/thread-pull-requests";
+import { resolvePodAreasFromStatuses } from "@t3tools/client-runtime/velo/podAreas";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -165,6 +166,7 @@ async function executePodOrganizePass(input: {
     if (result._tag !== "Success") {
       const feedback: PodOrganizeFeedback = {
         placedCount: 0,
+        areasCount: usePodsStore.getState().areas.length,
         ran: false,
         at: Date.now(),
         error: true,
@@ -182,19 +184,21 @@ async function executePodOrganizePass(input: {
           input: {
             threadId: placement.threadId,
             group: placement.group,
-            expectedGroup: null,
+            expectedGroup: placement.expectedGroup ?? null,
           },
         });
         if (applied._tag === "Success") placedCount += 1;
       }),
     );
 
+    const nextAreas = result.value.areas ?? usePodsStore.getState().areas;
     const feedback: PodOrganizeFeedback = {
       placedCount,
+      areasCount: nextAreas.length,
       ran: result.value.ran,
       at: Date.now(),
     };
-    usePodsStore.setState({ lastFeedback: feedback });
+    usePodsStore.setState({ lastFeedback: feedback, areas: nextAreas });
     return feedback;
   } finally {
     input.inFlightRef.current = false;
@@ -244,13 +248,15 @@ export function PodAutoEngine() {
     .toSorted()
     .join("|");
 
-  const organizeTriggerKey = ungroupedSignature ? `${ungroupedSignature}#${existingGroupIds}` : "";
+  const organizeTriggerKey =
+    ungroupedSignature || existingGroupIds ? `${ungroupedSignature}#${existingGroupIds}` : "";
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls organizer status across connected machines and publishes store actions
   useEffect(() => {
     if (!enabled || connectedIds.length === 0) {
       usePodsStore.setState({
         statuses: new Map(),
+        areas: [],
         organizerId: null,
         runOrganizeNow: null,
         refreshStatuses: null,
@@ -269,7 +275,8 @@ export function PodAutoEngine() {
       );
       if (cancelled) return;
       const organizerId = resolvePodOrganizerFromStore(next, connectedIds, operableIds);
-      usePodsStore.setState({ statuses: next, organizerId });
+      const areas = resolvePodAreasFromStatuses(next, organizerId);
+      usePodsStore.setState({ statuses: next, organizerId, areas });
     };
 
     usePodsStore.setState({

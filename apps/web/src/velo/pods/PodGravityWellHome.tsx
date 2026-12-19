@@ -37,7 +37,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { PodNotificationCountBadge } from "./PodNotificationBadge";
 import { usePodLiveRoutePrediction, type PodGravityController } from "./usePodGravityController";
 
-function formatShortAge(iso: string, nowLabel: string): string {
+export function formatShortAge(iso: string, nowLabel: string): string {
   const diffMs = Math.max(0, Date.now() - Date.parse(iso));
   if (!Number.isFinite(diffMs)) return "";
   const mins = Math.floor(diffMs / 60_000);
@@ -48,7 +48,7 @@ function formatShortAge(iso: string, nowLabel: string): string {
   return `${Math.floor(hrs / 24)}d`;
 }
 
-function shortHostLabel(label: string | undefined): string | null {
+export function shortHostLabel(label: string | undefined): string | null {
   if (!label) return null;
   const trimmed = label.trim();
   if (!trimmed) return null;
@@ -61,7 +61,7 @@ function shortHostLabel(label: string | undefined): string | null {
   return `${trimmed.slice(0, 9)}…`;
 }
 
-function PodMemberInlineApprovals({
+export function PodMemberInlineApprovals({
   threadRef,
   compact = false,
 }: {

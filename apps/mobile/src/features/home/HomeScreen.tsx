@@ -69,6 +69,8 @@ import {
 import { useWorkspaceListEmptyTopInset } from "../layout/workspace/workspace-list-insets";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { FleetSearchSection } from "../../velo/FleetSearchSection";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { MobileAreasList } from "../../velo/pods/MobileAreasList";
 import { PodSegmentedSwitch } from "../../velo/pods/PodSegmentedSwitch";
 import { mobileChatsViewAtom, podsEnabledAtom, podSortOrderAtom } from "../../velo/pods/state";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
@@ -487,13 +489,15 @@ export function HomeScreen(props: HomeScreenProps) {
   const podsEnabled = useAtomValue(podsEnabledAtom);
   const podSortOrder = useAtomValue(podSortOrderAtom);
   const chatsView = useAtomValue(mobileChatsViewAtom);
+  const inAreasView = podsEnabled && chatsView === "areas";
   const inPodsView = podsEnabled && chatsView === "pods";
+  const inPodsFamily = inPodsView || inAreasView;
   const podOrchestratorsByGroupId = useMemo(
     () =>
-      inPodsView
+      inPodsFamily
         ? collectPodOrchestrators(props.threads)
         : new Map<string, EnvironmentThreadShell>(),
-    [inPodsView, props.threads],
+    [inPodsFamily, props.threads],
   );
   const rawThreadByKey = useMemo(
     () =>
@@ -504,12 +508,12 @@ export function HomeScreen(props: HomeScreenProps) {
   );
   const displayThreads = useMemo(
     () =>
-      inPodsView
+      inPodsFamily
         ? filterThreadsForPodsView(props.threads, true)
         : props.threads.map((thread) =>
             thread.group == null ? thread : { ...thread, group: null },
           ),
-    [inPodsView, props.threads],
+    [inPodsFamily, props.threads],
   );
   const {
     loaded: shelfPreferencesLoaded,
@@ -991,6 +995,39 @@ export function HomeScreen(props: HomeScreenProps) {
     />
   );
 
+  const showAreasList = inAreasView && !hasSearchQuery;
+  const areaActiveThreads = useMemo(() => {
+    if (!showAreasList) return [];
+    const projectKeySet =
+      scopedProjectGroup === null
+        ? null
+        : new Set(
+            scopedProjectGroup.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+          );
+    return displayThreads.filter((thread) => {
+      if (
+        props.selectedEnvironmentId !== null &&
+        thread.environmentId !== props.selectedEnvironmentId
+      )
+        return false;
+      if (
+        projectKeySet !== null &&
+        !projectKeySet.has(`${thread.environmentId}:${thread.projectId}`)
+      )
+        return false;
+      if (thread.archivedAt !== null || thread.settledOverride === "settled") return false;
+      if (effectiveSnoozed(thread, { now })) return false;
+      if (
+        thread.lineage.relationshipToParent === "subagent" ||
+        thread.lineage.sideChat ||
+        thread.delegatedFrom != null ||
+        thread.workflowRun != null
+      )
+        return false;
+      return true;
+    });
+  }, [displayThreads, now, props.selectedEnvironmentId, scopedProjectGroup, showAreasList]);
+
   if (!hasAnyThreads) {
     return (
       <View className={containerClassName}>
@@ -1067,10 +1104,19 @@ export function HomeScreen(props: HomeScreenProps) {
           onProjectChange={props.onProjectChange}
           selectionActive={selectionMode}
           onToggleSelectionMode={
-            visibleThreads.length > 0 || selectionMode
+            !showAreasList && (visibleThreads.length > 0 || selectionMode)
               ? () => (selectionMode ? cancelSelection() : startSelection())
               : undefined
           }
+        />
+      ) : null}
+      {showAreasList ? (
+        <MobileAreasList
+          activeThreads={areaActiveThreads}
+          orchestratorsByGroupId={podOrchestratorsByGroupId}
+          projects={props.projects}
+          onOpenPod={(groupId) => props.onOpenPodOrchestrator?.(groupId)}
+          onOpenThread={(thread) => selectThread(thread)}
         />
       ) : null}
     </>
@@ -1153,7 +1199,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 onTouchEnd={(event) => trackListTouches(event, false)}
                 onTouchCancel={(event) => trackListTouches(event, false)}
                 renderScrollComponent={Platform.OS === "ios" ? renderHomeScrollView : undefined}
-                data={homeListItems}
+                data={showAreasList ? [] : homeListItems}
                 renderItem={renderItem}
                 keyExtractor={keyExtractor}
                 getItemType={(item) =>
@@ -1205,7 +1251,7 @@ export function HomeScreen(props: HomeScreenProps) {
                     ) : null}
                   </>
                 }
-                ListEmptyComponent={listEmpty}
+                ListEmptyComponent={showAreasList ? null : listEmpty}
                 style={{ flex: 1 }}
                 automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}
                 contentInsetAdjustmentBehavior="never"

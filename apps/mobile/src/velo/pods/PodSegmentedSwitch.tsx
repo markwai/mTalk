@@ -9,6 +9,7 @@ import {
   mobileChatsViewAtom,
   mobilePodsOrganizingAtom,
   podsEnabledAtom,
+  refreshMobilePodStatuses,
   triggerMobilePodAutoGroup,
   type MobileChatsView,
 } from "./state";
@@ -23,6 +24,9 @@ export function PodSegmentedSwitch() {
 
   const setView = (next: MobileChatsView) => {
     appAtomRegistry.set(mobileChatsViewAtom, next);
+    if (next === "areas") {
+      void refreshMobilePodStatuses();
+    }
   };
 
   const onAutoGroup = async () => {
@@ -33,6 +37,8 @@ export function PodSegmentedSwitch() {
       Dialog.alert(gt`Could not auto-group Pods`, gt`Check your connection and try again.`);
     } else if (res.placedCount > 0) {
       Dialog.alert(gt`Pods updated`, gt`Grouped ${{ count: res.placedCount }} threads into Pods.`);
+    } else if (res.ran && res.areasCount > 0) {
+      Dialog.alert(gt`Areas updated`, gt`Organized into ${{ count: res.areasCount }} Areas.`);
     } else {
       Dialog.alert(gt`Pods up to date`, gt`No new Pod groupings found.`);
     }
@@ -46,8 +52,9 @@ export function PodSegmentedSwitch() {
       >
         {(
           [
-            ["threads", gt`Threads`],
+            ["areas", gt`Areas`],
             ["pods", gt`Pods`],
+            ["threads", gt`Threads`],
           ] as const
         ).map(([id, label]) => {
           const active = view === id;
@@ -72,10 +79,10 @@ export function PodSegmentedSwitch() {
           );
         })}
       </View>
-      {view === "pods" ? (
+      {view === "pods" || view === "areas" ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Auto-group Pods now`}
+          accessibilityLabel={gt`Auto-group Pods & Areas now`}
           disabled={organizing}
           onPress={() => void onAutoGroup()}
           className="h-8 items-center justify-center rounded-lg bg-surface-subtle px-2.5"

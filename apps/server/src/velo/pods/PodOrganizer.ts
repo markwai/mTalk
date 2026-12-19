@@ -1,5 +1,6 @@
 import {
   type EnvironmentId,
+  type PodArea,
   type PodCandidateThread,
   PodError,
   type PodOrganizeInput,
@@ -38,11 +39,18 @@ import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
 import { PodDb, type StoredPodPlacement } from "./PodDb.ts";
 import { cheapModelStatus, modelKey, signedInAccounts } from "./cheapModels.ts";
 import { readPodDigests } from "./podDigests.ts";
-import { POD_ORGANIZE_INSTRUCTIONS, PodOrganizeModelOutput } from "./podPrompts.ts";
+import {
+  POD_AREAS_INSTRUCTIONS,
+  POD_ORGANIZE_INSTRUCTIONS,
+  PodAreasModelOutput,
+  PodOrganizeModelOutput,
+} from "./podPrompts.ts";
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const MODEL_BATCH_LIMIT = 80;
-const LEASE_TTL_MS = 4 * 60_000;
+const AREAS_PROMPT_LIMIT = 120;
+const MAX_POD_AREAS = 7;
+const LEASE_TTL_MS = 7 * 60_000;
 const QUOTA_RETRY_DELAY_MS = 5 * 60_000;
 
 const quotaSignal = (value: unknown) =>
@@ -62,8 +70,9 @@ function isQuotaRejection(error: unknown): boolean {
 
 /**
  * Reconciles stored auto-placements against current thread groups. Only a placement previously
- * observed applied (`confirmed = true`) is promoted to an opt-out when ungrouped; unconfirmed
- * placements that were skipped, failed, or raced are deleted without opting out the thread.
+ * observed applied (`confirmed = true`) is promoted to an opt-out when ungrouped or moved to
+ * another group; unconfirmed placements that were skipped, failed, or raced are deleted without
+ * opting out the thread.
  */
 export function reconcilePodPlacements(
   prevPlacements: ReadonlyMap<string, StoredPodPlacement>,
@@ -84,11 +93,153 @@ export function reconcilePodPlacements(
       else remove.push(key);
     } else if (current.group.id === prev.groupId) {
       if (!prev.confirmed) confirm.push(key);
+    } else if (prev.confirmed) {
+      optOut.push(key);
     } else {
       remove.push(key);
     }
   }
   return { optOut, remove, confirm };
+}
+
+export interface PodFoldGroupEntry {
+  readonly group: ThreadGroup;
+  readonly members: ReadonlyArray<PodCandidateThread>;
+  readonly hasOrchestrator: boolean;
+}
+
+/**
+ * Validates model-proposed singleton-Pod folds so only active, non-orchestrated, non-opted-out
+ * 1-thread Pods can fold into a distinct target Pod without cycles or chains.
+ */
+export function resolvePodFoldPlacements(input: {
+  readonly proposals: ReadonlyArray<{ readonly fromGroupId: string; readonly intoGroupId: string }>;
+  readonly groupEntries: ReadonlyMap<string, PodFoldGroupEntry>;
+  readonly optedOutKeys: ReadonlySet<string>;
+}): ReadonlyArray<PodRulePlacement> {
+  const placements: PodRulePlacement[] = [];
+  const foldedFromIds = new Set<string>();
+  const foldedIntoIds = new Set<string>();
+
+  for (const proposal of input.proposals) {
+    const fromId = proposal.fromGroupId.trim();
+    const intoId = proposal.intoGroupId.trim();
+    if (!fromId || !intoId || fromId === intoId) continue;
+    if (foldedFromIds.has(fromId) || foldedIntoIds.has(fromId) || foldedFromIds.has(intoId)) {
+      continue;
+    }
+    const fromEntry = input.groupEntries.get(fromId);
+    const intoEntry = input.groupEntries.get(intoId);
+    if (!fromEntry || !intoEntry) continue;
+    if (fromEntry.hasOrchestrator || fromEntry.members.length !== 1) continue;
+    const soleMember = fromEntry.members[0]!;
+    if (soleMember.excluded || soleMember.scheduled || soleMember.settledAt !== null) continue;
+    if (input.optedOutKeys.has(podThreadKey(soleMember))) continue;
+
+    foldedFromIds.add(fromId);
+    foldedIntoIds.add(intoId);
+    placements.push({
+      environmentId: soleMember.environmentId,
+      threadId: soleMember.threadId,
+      group: intoEntry.group,
+      expectedGroup: fromEntry.group,
+      source: "model",
+    });
+  }
+
+  return placements;
+}
+
+/**
+ * Sanitizes and deduplicates model-proposed macro Areas against current active Pod keys (`p1..`)
+ * and stray thread keys (`t1..`), preserving existing Area IDs when topics stay stable.
+ */
+export function resolvePodAreasFromModel(input: {
+  readonly proposals: ReadonlyArray<{
+    readonly areaId?: string | null | undefined;
+    readonly name: string;
+    readonly icon?: string | null | undefined;
+    readonly color?: string | null | undefined;
+    readonly keys: ReadonlyArray<string>;
+  }>;
+  readonly existingAreas: ReadonlyArray<PodArea>;
+  readonly podKeyToGroupId: ReadonlyMap<string, string>;
+  readonly threadKeyToMemberKey: ReadonlyMap<string, string>;
+  readonly nextId: () => string;
+}): ReadonlyArray<PodArea> {
+  const existingById = new Map(input.existingAreas.map((a) => [a.id, a]));
+  const existingAsGroups: ThreadGroup[] = input.existingAreas.map((a) => ({
+    id: a.id,
+    name: a.name,
+    ...(a.icon ? { icon: a.icon } : {}),
+  }));
+  const usedAreaIds = new Set<string>();
+  const usedPodKeys = new Set<string>();
+  const usedThreadKeys = new Set<string>();
+  const usedColors = new Set<string>();
+  const resolved: PodArea[] = [];
+
+  for (const proposal of input.proposals) {
+    if (resolved.length >= MAX_POD_AREAS) break;
+    const groupIds: string[] = [];
+    const threadKeys: string[] = [];
+    for (const rawKey of proposal.keys) {
+      const key = rawKey.trim().toLowerCase();
+      if (key.startsWith("p")) {
+        const groupId = input.podKeyToGroupId.get(key);
+        if (groupId && !usedPodKeys.has(key)) {
+          usedPodKeys.add(key);
+          groupIds.push(groupId);
+        }
+      } else if (key.startsWith("t")) {
+        const memberKey = input.threadKeyToMemberKey.get(key);
+        if (memberKey && !usedThreadKeys.has(key)) {
+          usedThreadKeys.add(key);
+          threadKeys.push(memberKey);
+        }
+      }
+    }
+    if (groupIds.length === 0 && threadKeys.length === 0) continue;
+
+    let matchedExisting =
+      proposal.areaId && existingById.has(proposal.areaId) && !usedAreaIds.has(proposal.areaId)
+        ? existingById.get(proposal.areaId)!
+        : null;
+    const sanitized = sanitizePodName(proposal.name, existingAsGroups);
+    if (
+      !matchedExisting &&
+      sanitized.existingGroup &&
+      !usedAreaIds.has(sanitized.existingGroup.id)
+    ) {
+      matchedExisting = existingById.get(sanitized.existingGroup.id) ?? null;
+    }
+
+    const name = (sanitized.name ?? matchedExisting?.name ?? "").slice(0, 40).trim();
+    if (!name) continue;
+    const id = matchedExisting ? matchedExisting.id : input.nextId();
+    usedAreaIds.add(id);
+
+    const icon = sanitizePodIcon(
+      proposal.icon ??
+        (matchedExisting?.icon?.kind === "lucide" ? matchedExisting.icon.name : undefined),
+      proposal.color ??
+        (matchedExisting?.icon && matchedExisting.icon.kind !== "emoji"
+          ? matchedExisting.icon.color
+          : undefined),
+      usedColors,
+    );
+    if (icon.kind !== "emoji") usedColors.add(icon.color);
+
+    resolved.push({
+      id,
+      name,
+      icon,
+      groupIds,
+      threadKeys,
+    });
+  }
+
+  return resolved;
 }
 
 export class PodOrganizer extends Context.Service<
@@ -149,15 +300,17 @@ export const make = Effect.gen(function* () {
   );
 
   const status = Effect.fn("PodOrganizer.status")(function* () {
-    const [modelState, signedIn, lastRunAt] = yield* Effect.all([
+    const [modelState, signedIn, lastRunAt, areas] = yield* Effect.all([
       modelStatus(),
       accounts,
       store(() => db.lastRunAt()),
+      store(() => db.allAreas()),
     ]);
     return {
       ...modelState,
       accounts: signedIn,
       lastRunAt,
+      areas,
     };
   });
 
@@ -184,7 +337,12 @@ export const make = Effect.gen(function* () {
 
     const claimed = yield* store(() => db.acquireLease("@pods-organize", token, now, LEASE_TTL_MS));
     if (!claimed) {
-      return { placements: [], ran: false, nextAt: yield* store(() => db.failureRetryAt()) };
+      return {
+        placements: [],
+        ran: false,
+        nextAt: yield* store(() => db.failureRetryAt()),
+        areas: yield* store(() => db.allAreas()),
+      };
     }
 
     return yield* Effect.gen(function* () {
@@ -224,7 +382,7 @@ export const make = Effect.gen(function* () {
         );
       }
 
-      // Tier 2: Cheap-model topic clustering.
+      // Tier 2: Cheap-model topic clustering + macro Areas.
       const choice = yield* modelStatus();
       const canRunModel =
         choice.mode !== "manual" && choice.state === "ready" && choice.selection !== null;
@@ -235,28 +393,49 @@ export const make = Effect.gen(function* () {
           placements,
           ran: rulePlacements.length > 0,
           ...(retryFloor > now ? { nextAt: retryFloor } : {}),
+          areas: yield* store(() => db.allAreas()),
         };
       }
 
-      // Collect existing active Pods (deduplicated by group.id).
-      const existingMap = new Map<string, { group: ThreadGroup; samples: string[] }>();
+      // Collect existing active Pods (deduplicated by group.id), tracking members & orchestrators.
+      const existingMap = new Map<
+        string,
+        {
+          group: ThreadGroup;
+          samples: string[];
+          members: PodCandidateThread[];
+          hasOrchestrator: boolean;
+        }
+      >();
       for (const thread of input.threads) {
-        if (!thread.group || thread.excluded || thread.isOrchestrator) continue;
-        const entry = existingMap.get(thread.group.id);
-        if (entry) {
-          if (entry.samples.length < 6) entry.samples.push(thread.title.slice(0, 60));
-        } else {
-          existingMap.set(thread.group.id, {
+        if (!thread.group || thread.excluded) continue;
+        let entry = existingMap.get(thread.group.id);
+        if (!entry) {
+          entry = {
             group: thread.group,
-            samples: [thread.title.slice(0, 60)],
-          });
+            samples: [],
+            members: [],
+            hasOrchestrator: false,
+          };
+          existingMap.set(thread.group.id, entry);
+        }
+        if (thread.isOrchestrator) {
+          entry.hasOrchestrator = true;
+        } else {
+          entry.members.push(thread);
+          if (entry.samples.length < 6) entry.samples.push(thread.title.slice(0, 60));
         }
       }
+      // Drop orchestrator-only shells that have no active non-orchestrator member threads.
+      for (const [id, entry] of existingMap) {
+        if (entry.members.length === 0) existingMap.delete(id);
+      }
+
       const existingGroups = [...existingMap.values()].map((e) => e.group);
-      const groupSignature = existingGroups
+      const groupSignature = `v2|${existingGroups
         .map((g) => `${g.id}:${g.name}`)
         .toSorted()
-        .join("|");
+        .join("|")}`;
       const usedColors = new Set<string>(
         existingGroups.flatMap((g) => (g.icon && g.icon.kind !== "emoji" ? [g.icon.color] : [])),
       );
@@ -279,148 +458,336 @@ export const make = Effect.gen(function* () {
         .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, MODEL_BATCH_LIMIT);
 
-      // Need at least 1 candidate when existing Pods exist, or at least 2 candidates to form a new Pod.
-      if (candidates.length === 0 || (existingGroups.length === 0 && candidates.length < 2)) {
-        yield* store(() => db.setLastRunAt(now));
-        return { placements, ran: rulePlacements.length > 0 };
-      }
-
-      const existingPrompt = [...existingMap.values()].map(({ group, samples }) => ({
-        groupId: group.id,
-        name: group.name,
-        sampleThreads: samples,
-      }));
-      const candidatePrompt = candidates.map((t, index) => {
-        const d = digestByKey.get(podThreadKey(t));
-        return {
-          key: String(index + 1),
-          title: t.title.slice(0, 80),
-          project: t.project.slice(0, 40),
-          ...(t.branch ? { branch: t.branch.slice(0, 40) } : {}),
-          prs: visiblePodPrs(t.pullRequests)
-            .slice(0, 2)
-            .map((pr) => ({ number: pr.number, title: pr.snapshot?.title.slice(0, 40) })),
-          ...(d?.firstUser ? { firstUser: d.firstUser.slice(0, 240) } : {}),
-          ...(d?.lastUser && d.lastUser !== d.firstUser
-            ? { lastUser: d.lastUser.slice(0, 240) }
-            : {}),
-        };
+      const singletonPods = [...existingMap.values()].filter((entry) => {
+        if (entry.hasOrchestrator || entry.members.length !== 1) return false;
+        const sole = entry.members[0]!;
+        return (
+          !sole.excluded &&
+          !sole.scheduled &&
+          sole.settledAt === null &&
+          !optedOutKeys.has(podThreadKey(sole))
+        );
       });
 
       const selection = choice.selection!;
-      const generated = yield* generator
-        .generateWorkstreamJson({
-          cwd: path.dirname(config.dbPath),
-          modelSelection: selection,
-          outputSchema: PodOrganizeModelOutput,
-          prompt: `${POD_ORGANIZE_INSTRUCTIONS}\nExisting Pods: ${yield* json(existingPrompt)}\nUngrouped threads: ${yield* json(candidatePrompt)}`,
-        })
-        .pipe(
-          Effect.timeout("3 minutes"),
-          Effect.tapError((error) =>
-            Effect.gen(function* () {
-              if (isQuotaRejection(error)) {
-                retryAt.set(
-                  modelKey(selection),
-                  DateTime.toEpochMillis(yield* DateTime.now) + QUOTA_RETRY_DELAY_MS,
-                );
-              }
-            }),
-          ),
-          Effect.mapError((cause) => new PodError({ stage: "organize", cause })),
-          Effect.result,
-        );
+      let ranModel = false;
+      const shouldRunPodPass =
+        (candidates.length > 0 && (existingGroups.length > 0 || candidates.length >= 2)) ||
+        (input.force === true && singletonPods.length >= 2);
 
-      const completedAt = DateTime.toEpochMillis(yield* DateTime.now);
-      if (generated._tag !== "Success") {
-        const nextAt = yield* store(() => db.recordFailure(completedAt));
-        return { placements, ran: rulePlacements.length > 0, nextAt };
-      }
+      if (shouldRunPodPass) {
+        const existingPrompt = [...existingMap.values()].map(({ group, samples, members }) => ({
+          groupId: group.id,
+          name: group.name,
+          memberCount: members.length,
+          sampleThreads: samples,
+        }));
+        const singletonPrompt = singletonPods.map(({ group, members }) => ({
+          groupId: group.id,
+          name: group.name,
+          threadTitle: members[0]!.title.slice(0, 80),
+          project: members[0]!.project.slice(0, 40),
+        }));
+        const candidatePrompt = candidates.map((t, index) => {
+          const d = digestByKey.get(podThreadKey(t));
+          return {
+            key: String(index + 1),
+            title: t.title.slice(0, 80),
+            project: t.project.slice(0, 40),
+            ...(t.branch ? { branch: t.branch.slice(0, 40) } : {}),
+            prs: visiblePodPrs(t.pullRequests)
+              .slice(0, 2)
+              .map((pr) => ({ number: pr.number, title: pr.snapshot?.title.slice(0, 40) })),
+            ...(d?.firstUser ? { firstUser: d.firstUser.slice(0, 240) } : {}),
+            ...(d?.lastUser && d.lastUser !== d.firstUser
+              ? { lastUser: d.lastUser.slice(0, 240) }
+              : {}),
+          };
+        });
 
-      yield* store(() => {
-        db.clearFailures();
-        db.setLastRunAt(completedAt);
-      });
+        const generated = yield* generator
+          .generateWorkstreamJson({
+            cwd: path.dirname(config.dbPath),
+            modelSelection: selection,
+            outputSchema: PodOrganizeModelOutput,
+            prompt: `${POD_ORGANIZE_INSTRUCTIONS}\nExisting Pods: ${yield* json(existingPrompt)}\nSingleton Pods (candidates to fold if overlapping): ${yield* json(singletonPrompt)}\nUngrouped threads: ${yield* json(candidatePrompt)}`,
+          })
+          .pipe(
+            Effect.timeout("3 minutes"),
+            Effect.tapError((error) =>
+              Effect.gen(function* () {
+                if (isQuotaRejection(error)) {
+                  retryAt.set(
+                    modelKey(selection),
+                    DateTime.toEpochMillis(yield* DateTime.now) + QUOTA_RETRY_DELAY_MS,
+                  );
+                }
+              }),
+            ),
+            Effect.mapError((cause) => new PodError({ stage: "organize", cause })),
+            Effect.result,
+          );
 
-      const assignedIndices = new Set<number>();
-      for (const proposal of generated.success.pods) {
-        const indices = [
-          ...new Set(
-            proposal.keys
-              .map((k) => Number.parseInt(k, 10) - 1)
-              .filter(
-                (idx) =>
-                  Number.isInteger(idx) &&
-                  idx >= 0 &&
-                  idx < candidates.length &&
-                  !assignedIndices.has(idx),
-              ),
-          ),
-        ];
-        if (indices.length === 0) continue;
+        const completedAt = DateTime.toEpochMillis(yield* DateTime.now);
+        if (generated._tag !== "Success") {
+          const nextAt = yield* store(() => db.recordFailure(completedAt));
+          return {
+            placements,
+            ran: rulePlacements.length > 0,
+            nextAt,
+            areas: yield* store(() => db.allAreas()),
+          };
+        }
 
-        let targetGroup: ThreadGroup | null =
-          proposal.groupId && existingMap.has(proposal.groupId)
-            ? existingMap.get(proposal.groupId)!.group
-            : null;
+        ranModel = true;
+        yield* store(() => {
+          db.clearFailures();
+          db.setLastRunAt(completedAt);
+        });
 
-        if (!targetGroup) {
-          const sanitized = sanitizePodName(proposal.name, existingGroups);
-          if (sanitized.existingGroup) {
-            targetGroup = sanitized.existingGroup;
-          } else if (sanitized.name && indices.length >= 2) {
-            const newId = yield* random
-              .uuidV4()
-              .pipe(Effect.mapError((cause) => new PodError({ stage: "random", cause })));
-            const icon = sanitizePodIcon(
-              proposal.icon ?? undefined,
-              proposal.color ?? undefined,
-              usedColors,
+        const assignedIndices = new Set<number>();
+        for (const proposal of generated.success.pods) {
+          const indices = [
+            ...new Set(
+              proposal.keys
+                .map((k) => Number.parseInt(k, 10) - 1)
+                .filter(
+                  (idx) =>
+                    Number.isInteger(idx) &&
+                    idx >= 0 &&
+                    idx < candidates.length &&
+                    !assignedIndices.has(idx),
+                ),
+            ),
+          ];
+          if (indices.length === 0) continue;
+
+          let targetGroup: ThreadGroup | null =
+            proposal.groupId && existingMap.has(proposal.groupId)
+              ? existingMap.get(proposal.groupId)!.group
+              : null;
+
+          if (!targetGroup) {
+            const sanitized = sanitizePodName(proposal.name, existingGroups);
+            if (sanitized.existingGroup) {
+              targetGroup = sanitized.existingGroup;
+            } else if (sanitized.name && indices.length >= 2) {
+              const newId = yield* random
+                .uuidV4()
+                .pipe(Effect.mapError((cause) => new PodError({ stage: "random", cause })));
+              const icon = sanitizePodIcon(
+                proposal.icon ?? undefined,
+                proposal.color ?? undefined,
+                usedColors,
+              );
+              if (icon.kind !== "emoji") usedColors.add(icon.color);
+              targetGroup = { id: newId, name: sanitized.name, icon };
+              existingGroups.push(targetGroup);
+              existingMap.set(targetGroup.id, {
+                group: targetGroup,
+                samples: [],
+                members: [],
+                hasOrchestrator: false,
+              });
+            }
+          }
+
+          if (!targetGroup) continue;
+
+          for (const idx of indices) {
+            assignedIndices.add(idx);
+            const candidate = candidates[idx]!;
+            placements.push({
+              environmentId: candidate.environmentId,
+              threadId: candidate.threadId,
+              group: targetGroup,
+              source: "model",
+            });
+            yield* store(() =>
+              db.savePlacement({
+                key: podThreadKey(candidate),
+                groupId: targetGroup.id,
+                source: "model",
+                placedAt: completedAt,
+              }),
             );
-            if (icon.kind !== "emoji") usedColors.add(icon.color);
-            targetGroup = { id: newId, name: sanitized.name, icon };
-            existingGroups.push(targetGroup);
-            existingMap.set(targetGroup.id, { group: targetGroup, samples: [] });
           }
         }
 
-        if (!targetGroup) continue;
-
-        for (const idx of indices) {
-          assignedIndices.add(idx);
-          const candidate = candidates[idx]!;
-          placements.push({
-            environmentId: candidate.environmentId,
-            threadId: candidate.threadId,
-            group: targetGroup,
-            source: "model",
-          });
+        const foldPlacements = resolvePodFoldPlacements({
+          proposals: generated.success.foldPods ?? [],
+          groupEntries: existingMap,
+          optedOutKeys,
+        });
+        for (const fold of foldPlacements) {
+          placements.push(fold);
           yield* store(() =>
             db.savePlacement({
-              key: podThreadKey(candidate),
-              groupId: targetGroup.id,
+              key: podThreadKey(fold),
+              groupId: fold.group.id,
               source: "model",
               placedAt: completedAt,
             }),
           );
         }
+
+        // Record "none" memory for candidates the model intentionally left ungrouped.
+        for (let i = 0; i < candidates.length; i++) {
+          if (assignedIndices.has(i)) continue;
+          const candidate = candidates[i]!;
+          yield* store(() =>
+            db.saveNone({
+              key: podThreadKey(candidate),
+              messageCount: candidate.messageCount,
+              groupSignature,
+              recordedAt: completedAt,
+            }),
+          );
+        }
       }
 
-      // Record "none" memory for candidates the model intentionally left ungrouped.
-      for (let i = 0; i < candidates.length; i++) {
-        if (assignedIndices.has(i)) continue;
-        const candidate = candidates[i]!;
-        yield* store(() =>
-          db.saveNone({
-            key: podThreadKey(candidate),
-            messageCount: candidate.messageCount,
-            groupSignature,
-            recordedAt: completedAt,
-          }),
-        );
+      // Macro Zoom (Areas): cluster post-placement active Pods + remaining active stray threads into 3-7 Areas.
+      const effectiveGroupByKey = new Map<string, ThreadGroup>();
+      for (const thread of input.threads) {
+        if (thread.group) effectiveGroupByKey.set(podThreadKey(thread), thread.group);
+      }
+      for (const placement of placements) {
+        effectiveGroupByKey.set(podThreadKey(placement), placement.group);
       }
 
-      return { placements, ran: true };
+      const postPodMap = new Map<
+        string,
+        { group: ThreadGroup; samples: string[]; projects: Set<string> }
+      >();
+      const postStrays: PodCandidateThread[] = [];
+      for (const thread of input.threads) {
+        if (thread.excluded || thread.isOrchestrator || thread.settledAt !== null) continue;
+        const key = podThreadKey(thread);
+        const group = effectiveGroupByKey.get(key) ?? null;
+        if (group) {
+          let entry = postPodMap.get(group.id);
+          if (!entry) {
+            entry = { group, samples: [], projects: new Set() };
+            postPodMap.set(group.id, entry);
+          }
+          if (entry.samples.length < 5) entry.samples.push(thread.title.slice(0, 60));
+          if (thread.project) entry.projects.add(thread.project.slice(0, 40));
+        } else {
+          postStrays.push(thread);
+        }
+      }
+
+      const activePods = [...postPodMap.values()]
+        .toSorted((a, b) => a.group.id.localeCompare(b.group.id))
+        .slice(0, AREAS_PROMPT_LIMIT);
+      const activeStrays = postStrays
+        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, Math.max(0, AREAS_PROMPT_LIMIT - activePods.length));
+
+      const areasSig = `v1|${activePods
+        .map((p) => `${p.group.id}:${p.group.name}`)
+        .join("|")}#${activeStrays.map(podThreadKey).toSorted().join(",")}`;
+      let currentAreas = yield* store(() => db.allAreas());
+      const storedAreasSig = yield* store(() => db.areasSignature());
+
+      if (
+        activePods.length + activeStrays.length > 0 &&
+        (input.force === true || storedAreasSig !== areasSig || currentAreas.length === 0)
+      ) {
+        const podKeyToGroupId = new Map<string, string>();
+        const podsPrompt = activePods.map((entry, idx) => {
+          const key = `p${idx + 1}`;
+          podKeyToGroupId.set(key, entry.group.id);
+          return {
+            key,
+            name: entry.group.name,
+            projects: [...entry.projects].slice(0, 3),
+            sampleThreads: entry.samples,
+          };
+        });
+        const threadKeyToMemberKey = new Map<string, string>();
+        const straysPrompt = activeStrays.map((thread, idx) => {
+          const key = `t${idx + 1}`;
+          threadKeyToMemberKey.set(key, podThreadKey(thread));
+          return {
+            key,
+            title: thread.title.slice(0, 80),
+            project: thread.project.slice(0, 40),
+          };
+        });
+        const existingAreasPrompt = currentAreas.map((area) => ({
+          areaId: area.id,
+          name: area.name,
+        }));
+
+        const areaGenerated = yield* generator
+          .generateWorkstreamJson({
+            cwd: path.dirname(config.dbPath),
+            modelSelection: selection,
+            outputSchema: PodAreasModelOutput,
+            prompt: `${POD_AREAS_INSTRUCTIONS}\nExisting Areas: ${yield* json(existingAreasPrompt)}\nActive Pods: ${yield* json(podsPrompt)}\nUngrouped threads: ${yield* json(straysPrompt)}`,
+          })
+          .pipe(
+            Effect.timeout("3 minutes"),
+            Effect.tapError((error) =>
+              Effect.gen(function* () {
+                if (isQuotaRejection(error)) {
+                  retryAt.set(
+                    modelKey(selection),
+                    DateTime.toEpochMillis(yield* DateTime.now) + QUOTA_RETRY_DELAY_MS,
+                  );
+                }
+              }),
+            ),
+            Effect.mapError((cause) => new PodError({ stage: "areas", cause })),
+            Effect.result,
+          );
+
+        const areasCompletedAt = DateTime.toEpochMillis(yield* DateTime.now);
+        if (areaGenerated._tag === "Success") {
+          const areaUuids: string[] = [];
+          for (let i = 0; i < areaGenerated.success.areas.length; i++) {
+            areaUuids.push(
+              yield* random
+                .uuidV4()
+                .pipe(Effect.mapError((cause) => new PodError({ stage: "random", cause }))),
+            );
+          }
+          let uuidCursor = 0;
+          const nextAreas = resolvePodAreasFromModel({
+            proposals: areaGenerated.success.areas,
+            existingAreas: currentAreas,
+            podKeyToGroupId,
+            threadKeyToMemberKey,
+            nextId: () => areaUuids[uuidCursor++] ?? `area-${uuidCursor}`,
+          });
+          if (nextAreas.length > 0) {
+            yield* store(() => {
+              db.replaceAreas(nextAreas, areasSig, areasCompletedAt);
+              db.clearFailures();
+              db.setLastRunAt(areasCompletedAt);
+            });
+            currentAreas = [...nextAreas];
+            ranModel = true;
+          }
+        } else {
+          const nextAt = yield* store(() => db.recordFailure(areasCompletedAt));
+          return {
+            placements,
+            ran: ranModel || rulePlacements.length > 0,
+            nextAt,
+            areas: currentAreas,
+          };
+        }
+      } else if (!ranModel) {
+        yield* store(() => db.setLastRunAt(now));
+      }
+
+      return {
+        placements,
+        ran: ranModel || rulePlacements.length > 0,
+        areas: currentAreas,
+      };
     }).pipe(
       Effect.ensuring(store(() => db.releaseLease("@pods-organize", token)).pipe(Effect.ignore)),
     );

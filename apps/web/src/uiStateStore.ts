@@ -18,8 +18,11 @@ const LEGACY_PERSISTED_STATE_KEYS = [
   "codething:renderer-state:v1",
 ] as const;
 
+export type SidebarViewMode = "areas" | "pods" | "threads";
+
 export interface PersistedUiState {
-  sidebarView?: "threads" | "pods";
+  sidebarView?: SidebarViewMode;
+  collapsedAreaIds?: string[];
   projectExpandedById?: Record<string, boolean>;
   projectOrder?: string[];
   threadLastVisitedAtById?: Record<string, string>;
@@ -33,7 +36,8 @@ export interface PersistedUiState {
 }
 
 export interface UiProjectState {
-  sidebarView: "threads" | "pods";
+  sidebarView: SidebarViewMode;
+  collapsedAreaIds: string[];
   projectExpandedById: Record<string, boolean>;
   projectOrder: string[];
   sidebarProjectScopeKeys: string[];
@@ -56,6 +60,7 @@ export interface UiState
 
 const initialState: UiState = {
   sidebarView: "threads",
+  collapsedAreaIds: [],
   projectExpandedById: {},
   projectOrder: [],
   sidebarProjectScopeKeys: [],
@@ -141,7 +146,13 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
 
   const rawSidebarView = (parsed as { sidebarView?: unknown }).sidebarView;
   return {
-    sidebarView: rawSidebarView === "pods" || rawSidebarView === "workstreams" ? "pods" : "threads",
+    sidebarView:
+      rawSidebarView === "areas"
+        ? "areas"
+        : rawSidebarView === "pods" || rawSidebarView === "workstreams"
+          ? "pods"
+          : "threads",
+    collapsedAreaIds: sanitizeStringArray(parsed.collapsedAreaIds),
     projectExpandedById,
     projectOrder,
     threadLastVisitedAtById: sanitizeTimestampRecord(parsed.threadLastVisitedAtById),
@@ -194,6 +205,7 @@ export function persistState(state: UiState): boolean {
       PERSISTED_STATE_KEY,
       JSON.stringify({
         sidebarView: state.sidebarView,
+        collapsedAreaIds: state.collapsedAreaIds,
         projectExpandedById: state.projectExpandedById,
         projectOrder: state.projectOrder,
         threadLastVisitedAtById: state.threadLastVisitedAtById,

@@ -4,6 +4,8 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
+import type { PodArea } from "@t3tools/contracts";
+
 export interface StoredPodPlacement {
   readonly key: string;
   readonly groupId: string;
@@ -56,6 +58,15 @@ export class PodDb {
         key TEXT PRIMARY KEY,
         token TEXT NOT NULL,
         expires INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS pod_areas (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        icon_json TEXT,
+        group_ids_json TEXT NOT NULL,
+        thread_keys_json TEXT NOT NULL,
+        sort_order INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
       );`);
     const cols = this.#db.prepare("PRAGMA table_info(pod_placements)").all() as Array<{
       name: string;
@@ -239,6 +250,77 @@ export class PodDb {
         "INSERT INTO pod_meta (key, value) VALUES ('last_run_at', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
       )
       .run(String(now));
+  }
+
+  areasSignature(): string | null {
+    const row = this.#db.prepare("SELECT value FROM pod_meta WHERE key='areas_signature'").get() as
+      | { value: string }
+      | undefined;
+    return row?.value ?? null;
+  }
+
+  allAreas(): PodArea[] {
+    const rows = this.#db
+      .prepare(
+        "SELECT id, name, icon_json, group_ids_json, thread_keys_json FROM pod_areas ORDER BY sort_order ASC",
+      )
+      .all() as Array<{
+      id: string;
+      name: string;
+      icon_json: string | null;
+      group_ids_json: string;
+      thread_keys_json: string;
+    }>;
+    const areas: PodArea[] = [];
+    for (const row of rows) {
+      try {
+        const groupIds = JSON.parse(row.group_ids_json) as unknown;
+        const threadKeys = JSON.parse(row.thread_keys_json) as unknown;
+        const icon = row.icon_json ? (JSON.parse(row.icon_json) as PodArea["icon"]) : undefined;
+        if (!Array.isArray(groupIds) || !Array.isArray(threadKeys)) continue;
+        areas.push({
+          id: row.id,
+          name: row.name,
+          ...(icon ? { icon } : {}),
+          groupIds: groupIds.filter((v): v is string => typeof v === "string"),
+          threadKeys: threadKeys.filter((v): v is string => typeof v === "string"),
+        });
+      } catch {
+        continue;
+      }
+    }
+    return areas;
+  }
+
+  replaceAreas(areas: ReadonlyArray<PodArea>, signature: string, now: number): void {
+    this.#db.exec("BEGIN IMMEDIATE");
+    try {
+      this.#db.prepare("DELETE FROM pod_areas").run();
+      const insert = this.#db.prepare(
+        "INSERT INTO pod_areas (id, name, icon_json, group_ids_json, thread_keys_json, sort_order, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      );
+      for (let i = 0; i < areas.length; i++) {
+        const area = areas[i]!;
+        insert.run(
+          area.id,
+          area.name,
+          area.icon ? JSON.stringify(area.icon) : null,
+          JSON.stringify(area.groupIds),
+          JSON.stringify(area.threadKeys),
+          i,
+          now,
+        );
+      }
+      this.#db
+        .prepare(
+          "INSERT INTO pod_meta (key, value) VALUES ('areas_signature', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        )
+        .run(signature);
+      this.#db.exec("COMMIT");
+    } catch (error) {
+      this.#db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   acquireLease(key: string, token: string, now: number, ttlMs: number): boolean {

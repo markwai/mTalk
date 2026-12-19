@@ -1,4 +1,5 @@
 import { createPodCommands } from "@t3tools/client-runtime/velo/podRpc";
+import { resolvePodAreasFromStatuses } from "@t3tools/client-runtime/velo/podAreas";
 import { choosePodOrganizer } from "@t3tools/client-runtime/velo/pods";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { visibleThreadPullRequests } from "@t3tools/client-runtime/thread-pull-requests";
@@ -6,6 +7,7 @@ import {
   AuthOrchestrationOperateScope,
   DEFAULT_POD_SORT_ORDER,
   type EnvironmentId,
+  type PodArea,
   type PodCandidateThread,
   type PodOrganizerStatus,
   type PodSortOrder,
@@ -42,14 +44,24 @@ export const podSortOrderAtom = Atom.make<PodSortOrder>((get) => {
   return result.value.podSortOrder ?? DEFAULT_POD_SORT_ORDER;
 });
 
-export type MobileChatsView = "threads" | "pods";
+export type MobileChatsView = "areas" | "pods" | "threads";
 
 export const mobileChatsViewAtom = Atom.make<MobileChatsView>("threads");
 
 export const mobilePodStatusesAtom = Atom.make<ReadonlyMap<EnvironmentId, PodOrganizerStatus>>(
   new Map(),
 );
+export const mobilePodAreasAtom = Atom.make<ReadonlyArray<PodArea>>([]);
+export const mobileCollapsedAreaIdsAtom = Atom.make<ReadonlyArray<string>>([]);
 export const mobilePodsOrganizingAtom = Atom.make(false);
+
+export function toggleMobileCollapsedAreaId(areaId: string): void {
+  const current = appAtomRegistry.get(mobileCollapsedAreaIdsAtom);
+  const next = current.includes(areaId)
+    ? current.filter((id) => id !== areaId)
+    : [...current, areaId];
+  appAtomRegistry.set(mobileCollapsedAreaIdsAtom, next);
+}
 
 export const connectedPodEnvironmentIdsAtom = Atom.make<ReadonlyArray<EnvironmentId>>((get) => {
   const presentations = get(environmentPresentations.presentationsAtom);
@@ -109,6 +121,8 @@ export async function refreshMobilePodStatuses(): Promise<
     }),
   );
   appAtomRegistry.set(mobilePodStatusesAtom, next);
+  const areas = resolvePodAreasFromStatuses(next, resolveMobilePodOrganizer());
+  appAtomRegistry.set(mobilePodAreasAtom, areas);
   return next;
 }
 
@@ -139,9 +153,17 @@ function isOutsideSettledWindow(settledAt: string | null | undefined, nowMs: num
 
 export async function triggerMobilePodAutoGroup(): Promise<{
   readonly placedCount: number;
+  readonly areasCount: number;
+  readonly ran: boolean;
   readonly error?: "no-organizer" | "failed";
 }> {
-  if (appAtomRegistry.get(mobilePodsOrganizingAtom)) return { placedCount: 0 };
+  if (appAtomRegistry.get(mobilePodsOrganizingAtom)) {
+    return {
+      placedCount: 0,
+      areasCount: appAtomRegistry.get(mobilePodAreasAtom).length,
+      ran: false,
+    };
+  }
   appAtomRegistry.set(mobilePodsOrganizingAtom, true);
   try {
     const nowMs = Date.now();
@@ -149,7 +171,14 @@ export async function triggerMobilePodAutoGroup(): Promise<{
     const connected = readConnectedPodEnvironmentIds();
     const operable = readOperablePodEnvironmentIds();
     const organizerId = resolveMobilePodOrganizer();
-    if (!organizerId) return { placedCount: 0, error: "no-organizer" };
+    if (!organizerId) {
+      return {
+        placedCount: 0,
+        areasCount: appAtomRegistry.get(mobilePodAreasAtom).length,
+        ran: false,
+        error: "no-organizer",
+      };
+    }
 
     const threads = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
     const projects = appAtomRegistry.get(environmentProjects.projectsAtom);
@@ -235,7 +264,14 @@ export async function triggerMobilePodAutoGroup(): Promise<{
       },
       { reportFailure: false },
     );
-    if (result._tag !== "Success") return { placedCount: 0, error: "failed" };
+    if (result._tag !== "Success") {
+      return {
+        placedCount: 0,
+        areasCount: appAtomRegistry.get(mobilePodAreasAtom).length,
+        ran: false,
+        error: "failed",
+      };
+    }
 
     let placedCount = 0;
     await Promise.all(
@@ -249,7 +285,7 @@ export async function triggerMobilePodAutoGroup(): Promise<{
             input: {
               threadId: placement.threadId,
               group: placement.group,
-              expectedGroup: null,
+              expectedGroup: placement.expectedGroup ?? null,
             },
           },
           { reportFailure: false },
@@ -257,7 +293,15 @@ export async function triggerMobilePodAutoGroup(): Promise<{
         if (applied._tag === "Success") placedCount += 1;
       }),
     );
-    return { placedCount };
+    const nextAreas = result.value.areas ?? appAtomRegistry.get(mobilePodAreasAtom);
+    if (result.value.areas) {
+      appAtomRegistry.set(mobilePodAreasAtom, result.value.areas);
+    }
+    return {
+      placedCount,
+      areasCount: nextAreas.length,
+      ran: result.value.ran,
+    };
   } finally {
     appAtomRegistry.set(mobilePodsOrganizingAtom, false);
   }

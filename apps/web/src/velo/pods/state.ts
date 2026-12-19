@@ -1,6 +1,6 @@
 import { createPodCommands } from "@t3tools/client-runtime/velo/podRpc";
 import { choosePodOrganizer } from "@t3tools/client-runtime/velo/pods";
-import type { EnvironmentId, PodOrganizerStatus, PodThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, PodArea, PodOrganizerStatus, PodThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
@@ -9,6 +9,7 @@ export const podCommands = createPodCommands(connectionAtomRuntime);
 
 export interface PodOrganizeFeedback {
   readonly placedCount: number;
+  readonly areasCount: number;
   readonly ran: boolean;
   readonly at: number;
   readonly error?: boolean;
@@ -16,6 +17,7 @@ export interface PodOrganizeFeedback {
 
 interface PodsStoreState {
   readonly statuses: ReadonlyMap<EnvironmentId, PodOrganizerStatus>;
+  readonly areas: ReadonlyArray<PodArea>;
   readonly organizerId: EnvironmentId | null;
   readonly organizing: boolean;
   readonly lastFeedback: PodOrganizeFeedback | null;
@@ -28,6 +30,7 @@ interface PodsStoreState {
 
 export const usePodsStore = create<PodsStoreState>(() => ({
   statuses: new Map(),
+  areas: [],
   organizerId: null,
   organizing: false,
   lastFeedback: null,
