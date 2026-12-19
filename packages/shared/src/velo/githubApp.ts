@@ -1,6 +1,10 @@
 // oxlint-disable effecttsgo/global-date -- Pure fetch client shared across Node, Web, and React Native.
 // oxlint-disable effecttsgo/global-timers -- Pure fetch client owns its AbortController timeout across runtimes.
-import { LEGACY_CONFIG_REPO_NAME, legacyApiRoute } from "../legacyIdentity.ts";
+import {
+  isLegacyApiFallbackResponse,
+  LEGACY_CONFIG_REPO_NAME,
+  legacyApiRoute,
+} from "../legacyIdentity.ts";
 import * as Schema from "effect/Schema";
 import {
   type AuthMcpClientAccess,
@@ -782,7 +786,7 @@ export async function writeRemovalMarkerInRepo(
         repo: input.repo,
         filePath,
         content,
-        message: `chore(mtalk): mark ${input.marker.label ?? input.marker.environmentId} removed from fleet`,
+        message: `chore(velo): mark ${input.marker.label ?? input.marker.environmentId} removed from fleet`,
         sha: existing?.sha ?? null,
       },
       fetchImpl,
@@ -818,7 +822,7 @@ export async function deletePublishedEnvironmentInRepo(
         owner: input.owner,
         repo: input.repo,
         filePath,
-        message: `chore(mtalk): remove ${input.label ?? input.environmentId} from fleet`,
+        message: `chore(velo): remove ${input.label ?? input.environmentId} from fleet`,
         sha: existing.sha,
       },
       fetchImpl,
@@ -879,7 +883,7 @@ export async function clearRemovalMarkerInRepo(
         owner: input.owner,
         repo: input.repo,
         filePath,
-        message: `chore(mtalk): rejoin ${input.environmentId} to fleet`,
+        message: `chore(velo): rejoin ${input.environmentId} to fleet`,
         sha: existing.sha,
       },
       fetchImpl,
@@ -931,7 +935,7 @@ export async function upsertProfileAndEnvironmentInRepo(
           repo: input.repo,
           filePath: "profile.json",
           content: nextProfileJson,
-          message: "chore(mtalk): update user profile metadata",
+          message: "chore(velo): update user profile metadata",
           sha: existingProfile?.sha ?? null,
         },
         fetchImpl,
@@ -981,7 +985,7 @@ export async function upsertProfileAndEnvironmentInRepo(
           repo: input.repo,
           filePath: envFilePath,
           content: nextEnvJson,
-          message: `chore(mtalk): update endpoints for ${input.environmentDoc.label}`,
+          message: `chore(velo): update endpoints for ${input.environmentDoc.label}`,
           sha: existingEnv?.sha ?? null,
         },
         fetchImpl,
@@ -1112,9 +1116,10 @@ export async function exchangeGitHubTokenForRemotePairing(
     });
   return withTimeout(timeoutMs, async (signal) => {
     let response = await sendExchange(VELO_FLEET_AUTH_EXCHANGE_ROUTE, signal);
-    if (response.status === 404) {
+    if (isLegacyApiFallbackResponse(response, "POST")) {
       const legacyRoute = legacyApiRoute(VELO_FLEET_AUTH_EXCHANGE_ROUTE);
       if (legacyRoute !== VELO_FLEET_AUTH_EXCHANGE_ROUTE) {
+        await response.body?.cancel().catch(() => {});
         response = await sendExchange(legacyRoute, signal);
       }
     }

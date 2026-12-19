@@ -64,7 +64,7 @@ export async function syncCodexAccounts(
           filePath,
           sha,
           content: JSON.stringify(file, null, 2) + "\n",
-          message: "chore(mtalk): save Codex account targets",
+          message: "chore(velo): save Codex account targets",
         },
         transport,
       );

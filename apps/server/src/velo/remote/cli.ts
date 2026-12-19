@@ -94,6 +94,17 @@ function readSecretJsonSync<T>(stateDir: string, secretName: string): T | null {
   }
 }
 
+function resolveSecretNameForWriteSync(
+  stateDir: string,
+  currentName: string,
+  legacyName: string,
+): string {
+  const currentPath = NodePath.join(stateDir, "secrets", `${currentName}.bin`);
+  if (NodeFS.existsSync(currentPath)) return currentName;
+  const legacyPath = NodePath.join(stateDir, "secrets", `${legacyName}.bin`);
+  return NodeFS.existsSync(legacyPath) ? legacyName : currentName;
+}
+
 async function resolveCliAccessToken(
   stateDir: string,
   githubClientId: string | null,
@@ -110,8 +121,12 @@ async function resolveCliAccessToken(
     clientId: githubClientId,
     refreshToken: stored.refreshToken,
   });
-  writeSecretJsonSync(stateDir, VELO_GITHUB_AUTH_SECRET_NAME, refreshed);
-  removeSecretFileSync(stateDir, LEGACY_GITHUB_AUTH_SECRET_NAME);
+  const targetSecret = resolveSecretNameForWriteSync(
+    stateDir,
+    VELO_GITHUB_AUTH_SECRET_NAME,
+    LEGACY_GITHUB_AUTH_SECRET_NAME,
+  );
+  writeSecretJsonSync(stateDir, targetSecret, refreshed);
   return refreshed.accessToken;
 }
 
@@ -205,8 +220,15 @@ const tunnelSetupCommand = Command.make("setup", {
       }
 
       NodeFS.mkdirSync(stateDir, { recursive: true });
-      writeSecretFileSync(stateDir, VELO_TUNNEL_TOKEN_SECRET_NAME, tunnelToken);
-      removeSecretFileSync(stateDir, LEGACY_TUNNEL_TOKEN_SECRET_NAME);
+      writeSecretFileSync(
+        stateDir,
+        resolveSecretNameForWriteSync(
+          stateDir,
+          VELO_TUNNEL_TOKEN_SECRET_NAME,
+          LEGACY_TUNNEL_TOKEN_SECRET_NAME,
+        ),
+        tunnelToken,
+      );
       writeJsonFileSync(resolveTunnelConfigPath(stateDir), {
         enabled: true,
         hostname,
@@ -361,8 +383,15 @@ const profileLoginCommand = Command.make("login", {
       }
 
       NodeFS.mkdirSync(stateDir, { recursive: true });
-      writeSecretJsonSync(stateDir, VELO_GITHUB_AUTH_SECRET_NAME, authTokens);
-      removeSecretFileSync(stateDir, LEGACY_GITHUB_AUTH_SECRET_NAME);
+      writeSecretJsonSync(
+        stateDir,
+        resolveSecretNameForWriteSync(
+          stateDir,
+          VELO_GITHUB_AUTH_SECRET_NAME,
+          LEGACY_GITHUB_AUTH_SECRET_NAME,
+        ),
+        authTokens,
+      );
 
       const nowIso = DateTime.formatIso(yield* DateTime.now);
       const envIdPath = NodePath.join(stateDir, "environment-id");

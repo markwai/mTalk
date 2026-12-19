@@ -77,7 +77,7 @@ If the Mac crashes between a successful hub change and saving the local record, 
 login on the hub. mTalk leaves unverified exclusions alone.
 Ranking cannot enforce a spending cap. Use the app or
 a client authorized for provider management and settings writes. The owner CLI and a local
-full-access agent outside plan mode can change `mtalkHubRoutingLocalPolicy` in
+full-access agent outside plan mode can change `veloHubRoutingLocalPolicy` in
 `serverSettings`. Use the routing controls to edit the shared fleet policy or run a pass.
 
 Only `127.0.0.1`, `localhost` and `[::1]` are eligible for routing. Other addresses in

@@ -26,7 +26,7 @@ import {
   type SecretReference,
   withIdleCompaction,
 } from "@t3tools/contracts";
-import { LEGACY_SERVER_SETTINGS_KEYS } from "@t3tools/shared/legacyIdentity";
+import { migrateLegacyVeloSettingsKeys } from "@t3tools/shared/legacyIdentity";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -817,25 +817,6 @@ function readInstanceBinaryPaths(file: unknown): unknown {
     }),
   );
   return { ...file, providerInstances };
-}
-
-/**
- * Migrates legacy `mtalk*` settings keys in persisted `settings.json` onto their canonical `velo*`
- * keys so existing installs retain state while fresh installs and saves stay clean.
- */
-function migrateLegacyVeloSettingsKeys(file: unknown): unknown {
-  if (typeof file !== "object" || file === null || Array.isArray(file)) return file;
-  const record = file as Record<string, unknown>;
-  let next: Record<string, unknown> | undefined;
-  for (const [currentKey, legacyKey] of Object.entries(LEGACY_SERVER_SETTINGS_KEYS)) {
-    if (!Object.hasOwn(record, legacyKey)) continue;
-    next ??= { ...record };
-    if (next[currentKey] === undefined) {
-      next[currentKey] = next[legacyKey];
-    }
-    delete next[legacyKey];
-  }
-  return next ?? file;
 }
 
 /**

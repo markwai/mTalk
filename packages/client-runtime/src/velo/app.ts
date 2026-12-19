@@ -62,7 +62,7 @@ export function createVeloAppEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
   const changes = createEnvironmentRpcQueryAtomFamily(runtime, {
-    label: "mtalk:app:changes",
+    label: "velo:app:changes",
     tag: WS_METHODS.veloConfigChanges,
     // Another device or a running thread may have changed settings since: refetch on every visit.
     staleTimeMs: 0,
@@ -89,26 +89,26 @@ export function createVeloAppEnvironmentAtoms<R, E>(
       });
   return {
     project: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "mtalk:app:project",
+      label: "velo:app:project",
       tag: WS_METHODS.veloAppProject,
     }),
     read: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "mtalk:app:config-read",
+      label: "velo:app:config-read",
       tag: WS_METHODS.veloConfigRead,
     }),
     changes,
     acted,
     docsSearch: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:app:docs-search",
+      label: "velo:app:docs-search",
       tag: WS_METHODS.veloDocsSearch,
     }),
     revert: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:app:config-revert",
+      label: "velo:app:config-revert",
       tag: WS_METHODS.veloConfigRevert,
       onSettled: settle((input: { readonly changeId: string }) => input.changeId),
     }),
     confirm: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:app:config-confirm",
+      label: "velo:app:config-confirm",
       tag: WS_METHODS.veloConfigConfirm,
       onSettled: settle((input: { readonly pendingId: string }) => input.pendingId),
     }),

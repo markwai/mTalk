@@ -64,7 +64,7 @@ export function macListenerOwners(
   return owners.size ? [...owners] : undefined;
 }
 
-const readListenerOwners = Effect.fn("MtalkUsage.listenerOwners")(
+const readListenerOwners = Effect.fn("VeloUsage.listenerOwners")(
   function* (port: number, options?: { readonly includeIpv6?: boolean }) {
     const platform = yield* HostProcess.Platform;
     if (platform === "linux") {

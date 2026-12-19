@@ -21,15 +21,15 @@ export function createUsageSourceAtoms<R, E>(
   return {
     hubChanges,
     gather: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:gather",
+      label: "velo:usage:gather",
       tag: WS_METHODS.veloUsageGather,
     }),
     accounts: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:accounts:list",
+      label: "velo:usage:accounts:list",
       tag: WS_METHODS.veloHubAccountsList,
     }),
     accountCommand: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:accounts:command",
+      label: "velo:usage:accounts:command",
       tag: WS_METHODS.veloHubAccountsCommand,
       onSuccess: ({ environmentId, input }, registry, result) =>
         Effect.sync(() => {
@@ -41,43 +41,43 @@ export function createUsageSourceAtoms<R, E>(
         }),
     }),
     codexFleetGet: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:codexFleet:get",
+      label: "velo:usage:codexFleet:get",
       tag: WS_METHODS.veloCodexFleetAccountsGet,
     }),
     codexFleetSave: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:codexFleet:save",
+      label: "velo:usage:codexFleet:save",
       tag: WS_METHODS.veloCodexFleetAccountsSave,
     }),
     hubRoutingGet: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:hubRouting:get",
+      label: "velo:usage:hubRouting:get",
       tag: WS_METHODS.veloHubRoutingGet,
     }),
     hubRoutingSave: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:hubRouting:save",
+      label: "velo:usage:hubRouting:save",
       tag: WS_METHODS.veloHubRoutingSave,
     }),
     hubRoutingRun: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:hubRouting:run",
+      label: "velo:usage:hubRouting:run",
       tag: WS_METHODS.veloHubRoutingRun,
     }),
     setHost: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:host:set",
+      label: "velo:usage:host:set",
       tag: WS_METHODS.veloUsageHostSet,
     }),
     clearHost: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:host:clear",
+      label: "velo:usage:host:clear",
       tag: WS_METHODS.veloUsageHostClear,
     }),
     testSource: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:test",
+      label: "velo:usage:test",
       tag: WS_METHODS.veloUsageTest,
     }),
     detect: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:detect",
+      label: "velo:usage:detect",
       tag: WS_METHODS.veloUsageDetect,
     }),
     addDetected: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:usage:addDetected",
+      label: "velo:usage:addDetected",
       tag: WS_METHODS.veloUsageAddDetected,
     }),
   };

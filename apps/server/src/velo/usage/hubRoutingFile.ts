@@ -12,7 +12,7 @@ const isRepoWriteError = Schema.is(GitHubRepoWriteError);
 type Repo = { readonly accessToken: string; readonly owner: string; readonly repo: string };
 
 const HUB_ROUTING_FILE_PATH = "hub-routing.json";
-const HUB_ROUTING_COMMIT_MESSAGE = "chore(mtalk): save hub routing policy";
+const HUB_ROUTING_COMMIT_MESSAGE = "chore(velo): save hub routing policy";
 
 function decode(content: string): HubRoutingPolicy | null {
   try {

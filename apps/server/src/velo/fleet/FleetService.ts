@@ -50,7 +50,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
-import { legacyApiRoute } from "@t3tools/shared/legacyIdentity";
+import { isLegacyApiFallbackResponse, legacyApiRoute } from "@t3tools/shared/legacyIdentity";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -455,9 +455,10 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       let redirected = false;
       return Effect.tryPromise({
         try: async (signal) => {
+          const method = poke ? "POST" : "GET";
           const send = (targetUrl: URL) =>
             fetchImpl(targetUrl.toString(), {
-              method: poke ? "POST" : "GET",
+              method,
               headers: {
                 Authorization: `Bearer ${token}`,
                 Accept: "application/json",
@@ -468,9 +469,10 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
               signal,
             });
           let res = await send(url);
-          if (res.status === 404) {
+          if (isLegacyApiFallbackResponse(res, method)) {
             const legacyPath = legacyApiRoute(url.pathname);
             if (legacyPath !== url.pathname) {
+              await res.body?.cancel().catch(() => {});
               const fallbackUrl = new URL(url.toString());
               fallbackUrl.pathname = legacyPath;
               res = await send(fallbackUrl);

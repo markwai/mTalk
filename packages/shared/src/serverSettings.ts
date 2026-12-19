@@ -30,7 +30,7 @@ import {
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import { currentMcpToolName } from "./legacyIdentity.ts";
+import { currentMcpToolName, migrateLegacyVeloSettingsKeys } from "./legacyIdentity.ts";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
@@ -419,6 +419,7 @@ export function applyServerSettingsPatch(
 ): ServerSettings {
   const patch = translateLegacyProjectOverridePatch(current, rawPatch);
   const selectionPatch = patch.textGenerationModelSelection;
+  const normalizedPatch = migrateLegacyVeloSettingsKeys(patch);
   const {
     migrateModelPreferences,
     setModelFavorites,
@@ -439,14 +440,7 @@ export function applyServerSettingsPatch(
     usageModelAliases: usageModelAliasesPatch,
     usageCard: usageCardPatch,
     usageAccountOrder: usageAccountOrderPatch,
-    veloUsageOwnAgySignIn: veloUsageOwnAgySignInPatch,
-    veloHubRoutingPaused: veloHubRoutingPausedPatch,
     veloHubRoutingLocalPolicy: veloHubRoutingLocalPolicyPatch,
-    veloReviewGateRepository: veloReviewGateRepositoryPatch,
-    mtalkUsageOwnAgySignIn: legacyUsageOwnAgySignInPatch,
-    mtalkHubRoutingPaused: legacyHubRoutingPausedPatch,
-    mtalkHubRoutingLocalPolicy: legacyHubRoutingLocalPolicyPatch,
-    mtalkReviewGateRepository: legacyReviewGateRepositoryPatch,
     mcpServers: mcpServersPatch,
     removeProjectMcpServer,
     rememberCodexMcpToolApproval,
@@ -458,7 +452,7 @@ export function applyServerSettingsPatch(
     projectAutoPullOverrides: _legacyAutoPull,
     projectScriptOverrides: _legacyScripts,
     ...patchForMerge
-  } = patch;
+  } = normalizedPatch;
   let codexMcpToolApprovals = current.codexMcpToolApprovals;
   // An older client may name a tool by its pre-rename name; match and store the current one.
   const currentApprovalKey = (approval: CodexMcpToolApproval) =>
@@ -566,38 +560,16 @@ export function applyServerSettingsPatch(
       },
     };
   }
-  const resolvedUsageOwnAgySignIn = veloUsageOwnAgySignInPatch ?? legacyUsageOwnAgySignInPatch;
-  const resolvedHubRoutingPaused = veloHubRoutingPausedPatch ?? legacyHubRoutingPausedPatch;
-  const resolvedHubRoutingLocalPolicy =
-    veloHubRoutingLocalPolicyPatch !== undefined
-      ? veloHubRoutingLocalPolicyPatch
-      : legacyHubRoutingLocalPolicyPatch;
-  const resolvedReviewGateRepository =
-    veloReviewGateRepositoryPatch !== undefined
-      ? veloReviewGateRepositoryPatch
-      : legacyReviewGateRepositoryPatch;
   const next = deepMerge(current, patchForMerge);
   const disabled = next.disabledAgentMcpServers;
   const nextWithReplacementsBase = {
     ...next,
     usageCard: usageCardPatch ?? current.usageCard,
     usageAccountOrder: usageAccountOrderPatch ?? current.usageAccountOrder,
-    veloUsageOwnAgySignIn:
-      resolvedUsageOwnAgySignIn === undefined
-        ? current.veloUsageOwnAgySignIn
-        : resolvedUsageOwnAgySignIn,
-    veloHubRoutingPaused:
-      resolvedHubRoutingPaused === undefined
-        ? current.veloHubRoutingPaused
-        : resolvedHubRoutingPaused,
     veloHubRoutingLocalPolicy:
-      resolvedHubRoutingLocalPolicy === undefined
+      veloHubRoutingLocalPolicyPatch === undefined
         ? current.veloHubRoutingLocalPolicy
-        : resolvedHubRoutingLocalPolicy,
-    veloReviewGateRepository:
-      resolvedReviewGateRepository === undefined
-        ? current.veloReviewGateRepository
-        : resolvedReviewGateRepository,
+        : veloHubRoutingLocalPolicyPatch,
     disabledAgentMcpServers:
       !setAgentMcpServerOff ||
       disabled.includes(setAgentMcpServerOff.name) === setAgentMcpServerOff.off

@@ -1158,6 +1158,8 @@ export const ServerConfig = Schema.Struct({
   secretReferences: Schema.optionalKey(Schema.Boolean),
   /** A secret request card may be answered with a secret provider reference. */
   secretRequestReferences: Schema.optionalKey(Schema.Boolean),
+  /** Server speaks canonical `velo.*` WS RPCs, `Velo*Error` tags, and `velo*` settings keys. */
+  veloRpcMethods: Schema.optionalKey(Schema.Boolean),
   mtalkBuild: Schema.optionalKey(
     Schema.Struct({
       commit: Schema.NullOr(Schema.String),

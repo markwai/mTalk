@@ -15,11 +15,13 @@ import {
   EnvironmentId,
   VELO_APP_PROJECT_ID,
   ProjectId,
+  WS_METHODS,
   type VeloConfigChange,
   type VeloPendingChange,
 } from "@t3tools/contracts";
 
 import { EnvironmentRegistry } from "../connection/registry.ts";
+import { withLegacyVeloClientProtocol } from "../rpc/session.ts";
 import {
   createVeloAppEnvironmentAtoms,
   canConfirmVeloPendingChange,
@@ -312,4 +314,166 @@ describe("settleVeloConfigAction", () => {
     expect(veloConfigChangesInput(false)).toEqual({});
     expect(veloConfigChangesInput(true)).toEqual({ limit: 200 });
   });
+});
+
+describe("withLegacyVeloClientProtocol", () => {
+  it.effect(
+    "rewrites velo.* RPCs, error tags, and settings keys against older servers and passes through once veloRpcMethods is advertised",
+    () =>
+      Effect.gen(function* () {
+        const sent: Array<unknown> = [];
+        const received: Array<unknown> = [];
+        let emitServerMessage: ((msg: unknown) => Effect.Effect<void>) | undefined;
+        const fakeProtocol = {
+          run: (_clientId: number, handle: (msg: unknown) => Effect.Effect<void>) => {
+            emitServerMessage = handle;
+            return Effect.void;
+          },
+          send: (_clientId: number, request: unknown) => {
+            sent.push(request);
+            return Effect.void;
+          },
+          supportsAck: true,
+          supportsTransferables: false,
+          supportsSpanPropagation: false,
+        } as unknown as Parameters<typeof withLegacyVeloClientProtocol>[0];
+
+        const wrapped = withLegacyVeloClientProtocol(fakeProtocol);
+        const runFiber = yield* Effect.forkChild(
+          wrapped.run(0, (msg) => {
+            received.push(msg);
+            return Effect.void;
+          }),
+        );
+        yield* Fiber.await(runFiber);
+
+        // 1. Old server: velo.* tag is rewritten to mtalk.*, MtalkRemoteError is normalized to VeloRemoteError.
+        yield* wrapped.send(0, {
+          _tag: "Request",
+          id: "1",
+          tag: WS_METHODS.veloUpdateCheck,
+          payload: {},
+          headers: [],
+        } as never);
+        expect(sent[0]).toMatchObject({ _tag: "Request", id: "1", tag: "mtalk.update.check" });
+        yield* emitServerMessage!({
+          _tag: "Exit",
+          requestId: "1",
+          exit: {
+            _tag: "Failure",
+            cause: [{ _tag: "Fail", error: { _tag: "MtalkRemoteError", message: "offline" } }],
+          },
+        });
+        expect(received[0]).toMatchObject({
+          _tag: "Exit",
+          requestId: "1",
+          exit: {
+            _tag: "Failure",
+            cause: [{ _tag: "Fail", error: { _tag: "VeloRemoteError", message: "offline" } }],
+          },
+        });
+
+        // 2. Old server: server.updateSettings patch keys are rewritten to mtalk*, and legacy settings replies are normalized to velo*.
+        yield* wrapped.send(0, {
+          _tag: "Request",
+          id: "2",
+          tag: WS_METHODS.serverUpdateSettings,
+          payload: { patch: { veloHubRoutingPaused: true } },
+          headers: [],
+        } as never);
+        expect(sent[1]).toMatchObject({
+          _tag: "Request",
+          id: "2",
+          tag: WS_METHODS.serverUpdateSettings,
+          payload: { patch: { mtalkHubRoutingPaused: true } },
+        });
+        yield* emitServerMessage!({
+          _tag: "Exit",
+          requestId: "2",
+          exit: {
+            _tag: "Success",
+            value: { mtalkHubRoutingPaused: true, mtalkUsageOwnAgySignIn: true },
+          },
+        });
+        expect(received[1]).toMatchObject({
+          _tag: "Exit",
+          requestId: "2",
+          exit: {
+            _tag: "Success",
+            value: { veloHubRoutingPaused: true, veloUsageOwnAgySignIn: true },
+          },
+        });
+
+        // 3. Old server: subscribeServerConfig chunks normalize legacy settings and settingsPatched.
+        yield* wrapped.send(0, {
+          _tag: "Request",
+          id: "3",
+          tag: WS_METHODS.subscribeServerConfig,
+          payload: {},
+          headers: [],
+        } as never);
+        yield* emitServerMessage!({
+          _tag: "Chunk",
+          requestId: "3",
+          values: [
+            {
+              version: 1,
+              type: "settingsPatched",
+              payload: {
+                set: { mtalkReviewGateRepository: "org/repo" },
+                reset: ["mtalkHubRoutingPaused"],
+              },
+            },
+          ],
+        });
+        expect(received[2]).toMatchObject({
+          _tag: "Chunk",
+          requestId: "3",
+          values: [
+            {
+              version: 1,
+              type: "settingsPatched",
+              payload: {
+                set: { veloReviewGateRepository: "org/repo" },
+                reset: ["veloHubRoutingPaused"],
+              },
+            },
+          ],
+        });
+
+        // 4. Once a server advertises veloRpcMethods: true, subsequent velo.* RPCs and patches pass through untouched.
+        yield* emitServerMessage!({
+          _tag: "Chunk",
+          requestId: "3",
+          values: [
+            { version: 1, type: "snapshot", config: { veloRpcMethods: true, settings: {} } },
+          ],
+        });
+        yield* wrapped.send(0, {
+          _tag: "Request",
+          id: "4",
+          tag: WS_METHODS.veloUpdateCheck,
+          payload: {},
+          headers: [],
+        } as never);
+        yield* wrapped.send(0, {
+          _tag: "Request",
+          id: "5",
+          tag: WS_METHODS.serverUpdateSettings,
+          payload: { patch: { veloHubRoutingPaused: false } },
+          headers: [],
+        } as never);
+        expect(sent[3]).toMatchObject({
+          _tag: "Request",
+          id: "4",
+          tag: WS_METHODS.veloUpdateCheck,
+        });
+        expect(sent[4]).toMatchObject({
+          _tag: "Request",
+          id: "5",
+          tag: WS_METHODS.serverUpdateSettings,
+          payload: { patch: { veloHubRoutingPaused: false } },
+        });
+      }),
+  );
 });

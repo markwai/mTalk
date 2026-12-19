@@ -254,7 +254,7 @@ export const FleetSyncNowResult = Schema.Struct({
 });
 export type FleetSyncNowResult = typeof FleetSyncNowResult.Type;
 
-/** Wire schemas for `GET /api/mtalk/fleet/feed`. */
+/** Wire schemas for `GET /api/velo/fleet/feed`. */
 export const FleetFeedThread = Schema.Struct({
   workstreamLead: Schema.optionalKey(Schema.Boolean),
   threadId: ThreadId,

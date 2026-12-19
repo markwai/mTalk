@@ -42,21 +42,218 @@ export const LEGACY_SERVER_SETTINGS_KEYS = {
   veloUsageOwnAgySignIn: "mtalkUsageOwnAgySignIn",
   veloReviewGateRepository: "mtalkReviewGateRepository",
 } as const;
+/** Former TaggedError `_tag` values for renamed Velo RPC errors. */
+export const LEGACY_RPC_ERROR_TAGS = {
+  VeloConfigError: "MtalkConfigError",
+  VeloRemoteError: "MtalkRemoteError",
+} as const;
+const toLegacyErrorTag = new Map<string, string>(Object.entries(LEGACY_RPC_ERROR_TAGS));
+const toCurrentErrorTag = new Map<string, string>(
+  Object.entries(LEGACY_RPC_ERROR_TAGS).map(([current, legacy]) => [legacy, current]),
+);
+const legacyToCurrentSettingsKey = new Map<string, string>(
+  Object.entries(LEGACY_SERVER_SETTINGS_KEYS).map(([current, legacy]) => [legacy, current]),
+);
 /** Former WebSocket RPC method prefix and HTTP API prefix accepted for mixed-fleet compatibility. */
 export const LEGACY_WS_METHOD_PREFIX = "mtalk.";
 export const LEGACY_API_ROUTE_PREFIX = "/api/mtalk/";
-/** Former WS method name for a `velo.*` method, used by the server alias layer for older clients. */
+/** Former WS method name for a `velo.*` method, used for mixed-fleet compatibility. */
 export const legacyWsMethodName = (veloMethod: string): string =>
   veloMethod.startsWith("velo.")
     ? `${LEGACY_WS_METHOD_PREFIX}${veloMethod.slice("velo.".length)}`
     : veloMethod;
-/** Former HTTP API route for a `/api/velo/*` route, used for server aliases and peer 404 fallback. */
+/** Former HTTP API route for a `/api/velo/*` route, used for server aliases and peer fallback. */
 export function legacyApiRoute(veloRoute: `/${string}`): `/${string}`;
 export function legacyApiRoute(veloRoute: string): string;
 export function legacyApiRoute(veloRoute: string): string {
   return veloRoute.startsWith("/api/velo/")
     ? `${LEGACY_API_ROUTE_PREFIX}${veloRoute.slice("/api/velo/".length)}`
     : veloRoute;
+}
+/**
+ * Whether an HTTP response to a `/api/velo/*` peer/CLI request indicates an older server that only
+ * knows `/api/mtalk/*`: either 404 (POST routes) or a 2xx non-JSON SPA `index.html` catch-all (GET).
+ */
+export function isLegacyApiFallbackResponse(
+  response: {
+    readonly status: number;
+    readonly ok: boolean;
+    readonly headers: { get(name: string): string | null };
+  },
+  method: "GET" | "POST",
+): boolean {
+  if (response.status === 404) return true;
+  if (method !== "GET" || !response.ok) return false;
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  return !contentType.includes("json");
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Rewrites encoded `Velo*Error` ↔ `Mtalk*Error` tags inside an Effect RPC `Exit.Failure` envelope
+ * so mixed-version clients and servers decode aliased RPC errors without defecting.
+ */
+export function rewriteRpcExitErrorTags<T>(exit: T, direction: "to-legacy" | "to-current"): T {
+  if (!isPlainRecord(exit) || exit._tag !== "Failure" || !Array.isArray(exit.cause)) return exit;
+  const map = direction === "to-legacy" ? toLegacyErrorTag : toCurrentErrorTag;
+  let changed = false;
+  const nextCause = exit.cause.map((reason: unknown) => {
+    if (!isPlainRecord(reason) || reason._tag !== "Fail" || !isPlainRecord(reason.error)) {
+      return reason;
+    }
+    const mapped = typeof reason.error._tag === "string" ? map.get(reason.error._tag) : undefined;
+    if (mapped === undefined) return reason;
+    changed = true;
+    return { ...reason, error: { ...reason.error, _tag: mapped } };
+  });
+  return changed ? ({ ...exit, cause: nextCause } as T) : exit;
+}
+
+/**
+ * Normalizes legacy `mtalk*` settings keys onto their canonical `velo*` keys (dropping legacy
+ * keys). Shared across persisted `settings.json` reads, settings patches, and old-server wire reads.
+ */
+export function migrateLegacyVeloSettingsKeys<T>(record: T): T {
+  if (!isPlainRecord(record)) return record;
+  let next: Record<string, unknown> | undefined;
+  for (const [currentKey, legacyKey] of Object.entries(LEGACY_SERVER_SETTINGS_KEYS)) {
+    if (!Object.hasOwn(record, legacyKey)) continue;
+    next ??= { ...record };
+    if (next[currentKey] === undefined) {
+      next[currentKey] = next[legacyKey];
+    }
+    delete next[legacyKey];
+  }
+  return (next ?? record) as T;
+}
+
+/** Rewrites canonical `velo*` settings keys in a patch (or `server.updateSettings` payload) to legacy `mtalk*` keys for an older server. */
+export function toLegacyServerSettingsPatch<T>(input: T): T {
+  if (!isPlainRecord(input)) return input;
+  if (isPlainRecord(input.patch)) {
+    const nextPatch = toLegacyServerSettingsPatch(input.patch);
+    return nextPatch === input.patch ? input : ({ ...input, patch: nextPatch } as T);
+  }
+  let next: Record<string, unknown> | undefined;
+  for (const [currentKey, legacyKey] of Object.entries(LEGACY_SERVER_SETTINGS_KEYS)) {
+    if (!Object.hasOwn(input, currentKey)) continue;
+    next ??= { ...input };
+    if (next[legacyKey] === undefined) {
+      next[legacyKey] = next[currentKey];
+    }
+    delete next[currentKey];
+  }
+  return (next ?? input) as T;
+}
+
+/** Projects canonical `velo*` settings keys onto legacy `mtalk*` wire keys for older clients. */
+function projectLegacyServerSettingsRecord(record: unknown): unknown {
+  if (!isPlainRecord(record)) return record;
+  let next: Record<string, unknown> | undefined;
+  for (const [currentKey, legacyKey] of Object.entries(LEGACY_SERVER_SETTINGS_KEYS)) {
+    if (!Object.hasOwn(record, currentKey)) continue;
+    next ??= { ...record };
+    if (next[legacyKey] === undefined) {
+      next[legacyKey] = next[currentKey];
+    }
+  }
+  return next ?? record;
+}
+
+function rewriteSettingsResetKeys(reset: unknown, direction: "to-legacy" | "to-current"): unknown {
+  if (!Array.isArray(reset)) return reset;
+  if (direction === "to-legacy") {
+    const extras: Array<string> = [];
+    for (const key of reset) {
+      if (typeof key === "string" && Object.hasOwn(LEGACY_SERVER_SETTINGS_KEYS, key)) {
+        const legacy = LEGACY_SERVER_SETTINGS_KEYS[key as keyof typeof LEGACY_SERVER_SETTINGS_KEYS];
+        if (!reset.includes(legacy)) extras.push(legacy);
+      }
+    }
+    return extras.length > 0 ? [...reset, ...extras] : reset;
+  }
+  let changed = false;
+  const next = reset.map((key) => {
+    const current = typeof key === "string" ? legacyToCurrentSettingsKey.get(key) : undefined;
+    if (current === undefined) return key;
+    changed = true;
+    return current;
+  });
+  return changed ? next : reset;
+}
+
+/**
+ * Projects or normalizes the four renamed settings keys inside wire `ServerConfig`,
+ * `ServerConfigStreamEvent`, and `ServerSettingsUpdateResult` payloads.
+ */
+export function rewriteServerConfigWireSettings(
+  value: unknown,
+  direction: "to-legacy" | "to-current",
+): unknown {
+  if (!isPlainRecord(value)) return value;
+  const transformRecord =
+    direction === "to-legacy" ? projectLegacyServerSettingsRecord : migrateLegacyVeloSettingsKeys;
+  // Sparse settings update envelope (`server.updateSettings`).
+  if (value._tag === "SparseServerSettings" && isPlainRecord(value.settings)) {
+    const nextSettings = transformRecord(value.settings);
+    return nextSettings === value.settings ? value : { ...value, settings: nextSettings };
+  }
+  // ServerConfigStreamEvent variants.
+  if (
+    (value.type === "snapshot" || value.type === "compactSnapshot") &&
+    isPlainRecord(value.config)
+  ) {
+    const nextConfig = rewriteServerConfigWireSettings(value.config, direction);
+    return nextConfig === value.config ? value : { ...value, config: nextConfig };
+  }
+  if (value.type === "settingsUpdated" && isPlainRecord(value.payload)) {
+    const payload = value.payload;
+    const key = isPlainRecord(payload.sparseSettings)
+      ? "sparseSettings"
+      : isPlainRecord(payload.settings)
+        ? "settings"
+        : null;
+    if (key === null) return value;
+    const nextSettings = transformRecord(payload[key]);
+    return nextSettings === payload[key]
+      ? value
+      : { ...value, payload: { ...payload, [key]: nextSettings } };
+  }
+  if (value.type === "settingsPatched" && isPlainRecord(value.payload)) {
+    const patch = value.payload;
+    const nextSet = isPlainRecord(patch.set) ? transformRecord(patch.set) : patch.set;
+    const nextReset = rewriteSettingsResetKeys(patch.reset, direction);
+    if (nextSet === patch.set && nextReset === patch.reset) return value;
+    return {
+      ...value,
+      payload: { ...patch, set: nextSet, reset: nextReset },
+    };
+  }
+  // Direct `ServerConfig` / `CompactServerConfig` (`server.getConfig` or unwrapped snapshot config).
+  if (isPlainRecord(value.sparseSettings)) {
+    const nextSettings = transformRecord(value.sparseSettings);
+    return nextSettings === value.sparseSettings
+      ? value
+      : { ...value, sparseSettings: nextSettings };
+  }
+  if (isPlainRecord(value.settings)) {
+    const nextSettings = transformRecord(value.settings);
+    return nextSettings === value.settings ? value : { ...value, settings: nextSettings };
+  }
+  // Full `ServerSettings` object (`server.updateSettings` non-sparse reply).
+  return transformRecord(value);
+}
+
+/** Normalizes a leading legacy `mtalk*` settings path (with optional `.subpath`) to its `velo*` key. */
+export function normalizeLegacyServerSettingsPath(configPath: string): string {
+  const dot = configPath.indexOf(".");
+  const head = dot === -1 ? configPath : configPath.slice(0, dot);
+  const current = legacyToCurrentSettingsKey.get(head);
+  if (current === undefined) return configPath;
+  return dot === -1 ? current : `${current}${configPath.slice(dot)}`;
 }
 /**
  * Agent tools renamed from `mtalk_*`, by current name. A peer on an older build knows only the

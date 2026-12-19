@@ -35,8 +35,8 @@ function decode(content: string): UsageHostChoice | null {
 // The usage host and the search host are both fleet-wide choices, each in its own file so a
 // sync of one never rewrites the other.
 const hostFiles = {
-  usage: { filePath: "usage-host.json", message: "chore(mtalk): save usage host" },
-  search: { filePath: "search-host.json", message: "chore(mtalk): save search host" },
+  usage: { filePath: "usage-host.json", message: "chore(velo): save usage host" },
+  search: { filePath: "search-host.json", message: "chore(velo): save search host" },
 } as const;
 export type HostFileKind = keyof typeof hostFiles;
 

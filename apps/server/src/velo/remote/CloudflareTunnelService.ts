@@ -692,12 +692,29 @@ const make = Effect.fn("CloudflareTunnelService.make")(function* () {
       tunnelId,
       tunnelName,
     };
-    yield* secretStore.set(VELO_TUNNEL_TOKEN_SECRET_NAME, Buffer.from(tunnelToken, "utf8")).pipe(
-      Effect.tap(() => secretStore.remove(LEGACY_TUNNEL_TOKEN_SECRET_NAME).pipe(Effect.ignore)),
-      Effect.mapError(
-        (err) => new VeloRemoteError({ message: `Failed to save tunnel token: ${err.message}` }),
+    const targetSecretName = yield* secretStore.get(VELO_TUNNEL_TOKEN_SECRET_NAME).pipe(
+      Effect.flatMap((current) =>
+        Option.isSome(current)
+          ? Effect.succeed(VELO_TUNNEL_TOKEN_SECRET_NAME)
+          : secretStore
+              .get(LEGACY_TUNNEL_TOKEN_SECRET_NAME)
+              .pipe(
+                Effect.map((legacy) =>
+                  Option.isSome(legacy)
+                    ? LEGACY_TUNNEL_TOKEN_SECRET_NAME
+                    : VELO_TUNNEL_TOKEN_SECRET_NAME,
+                ),
+              ),
       ),
+      Effect.orElseSucceed(() => VELO_TUNNEL_TOKEN_SECRET_NAME),
     );
+    yield* secretStore
+      .set(targetSecretName, Buffer.from(tunnelToken, "utf8"))
+      .pipe(
+        Effect.mapError(
+          (err) => new VeloRemoteError({ message: `Failed to save tunnel token: ${err.message}` }),
+        ),
+      );
     writeTunnelConfigSync(configPath, nextConfig);
     yield* Ref.set(configRef, nextConfig);
 

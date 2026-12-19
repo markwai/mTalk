@@ -142,7 +142,7 @@ Check `HEAD` and `MERGE_HEAD` against the approved pair before resolving or comm
 ## Verification and review fixes
 
 Use the merged tree's pinned Node in every shell, for example
-`fnm exec --using="$(node -p 'require("./package.json").engines.node')" vp run check:mtalk`.
+`fnm exec --using="$(node -p 'require("./package.json").engines.node')" vp run check:velo`.
 Keep the tested revision stable during each run and record the SHA, command, exit status and log.
 If code changes mid-run, repeat affected checks on the final revision.
 
@@ -153,7 +153,7 @@ If code changes mid-run, repeat affected checks on the final revision.
   restore real losses on upstream's code, and confirm fork-added tests still exist (port them if
   upstream rewrote the test file). Keep Velo's `0.0.1` package versions; don't adopt upstream's
   release version bumps.
-- Require `vp run check:mtalk`. Run `vp run check:changed` plus project checks for touched packages,
+- Require `vp run check:velo`. Run `vp run check:changed` plus project checks for touched packages,
   translations and affected builds. The changed-file selector can compare against upstream and
   miss relevant tests.
 - For a full sync, run `vp run test` across the workspace. Velo has no CI covering this merge.

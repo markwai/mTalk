@@ -71,7 +71,7 @@ const MAX_READ_LOG_BYTES = 16 * 1024;
 const NO_DESKTOP_SESSION_MESSAGE =
   "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether Velo is open. Run it on the Mac itself, or quit Velo there and rerun with VELO_ALLOW_NO_DESKTOP_SESSION=1.";
 
-export interface BundledMtalkBuildInfo extends VeloBuildInfo {
+export interface BundledVeloBuildInfo extends VeloBuildInfo {
   readonly githubClientId: string | null;
 }
 
@@ -198,7 +198,7 @@ export function resolveBundledClientDir(): string {
 export function readBundledBuildInfo(
   baseDirOverride?: string,
   options?: { readonly requireSupervised?: boolean },
-): BundledMtalkBuildInfo {
+): BundledVeloBuildInfo {
   const platform = HostProcess.Platform.defaultValue();
   const arch = normalizeArch(HostProcess.Architecture.defaultValue());
   const candidates: Array<string> = [];
@@ -469,7 +469,7 @@ async function fetchReleaseManifest(
 }
 
 function buildUpdateCheckResult(
-  current: BundledMtalkBuildInfo,
+  current: BundledVeloBuildInfo,
   release: GitHubReleaseResponse,
   checkedAt: string,
   extra?: {
@@ -1380,12 +1380,12 @@ function make(options?: {
       ? options.countActiveTurns()
       : Effect.sync(() => probeActiveAgentTurnsFromFile(dbPath));
 
-  const currentBuildInfo = (): BundledMtalkBuildInfo => ({
+  const currentBuildInfo = (): BundledVeloBuildInfo => ({
     ...bootBuildInfo,
     canSelfUpdate: canSelfUpdateMacApp(bootBuildInfo.platform),
   });
 
-  const toPublicBuildInfo = (info: BundledMtalkBuildInfo): VeloBuildInfo => ({
+  const toPublicBuildInfo = (info: BundledVeloBuildInfo): VeloBuildInfo => ({
     releaseTag: info.releaseTag,
     commit: info.commit,
     builtAt: info.builtAt,

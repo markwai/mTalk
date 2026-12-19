@@ -347,10 +347,11 @@ it.effect(
 );
 
 it.effect(
-  "withLegacyVeloRpcAliases rewrites legacy mtalk.* WS requests to velo.* and leaves others untouched",
+  "withLegacyVeloRpcAliases rewrites mtalk.* requests, translates Velo*Error tags, and projects legacy settings for old clients",
   () =>
     Effect.gen(function* () {
       const seen: Array<{ readonly _tag: string; readonly tag?: string }> = [];
+      const sent: Array<unknown> = [];
       const fakeProtocol = {
         run: (write: (clientId: number, message: unknown) => Effect.Effect<void>) =>
           Effect.gen(function* () {
@@ -361,7 +362,10 @@ it.effect(
             yield* write(1, { _tag: "Ping" });
           }),
         disconnects: {} as never,
-        send: () => Effect.void,
+        send: (_clientId: number, response: unknown) =>
+          Effect.sync(() => {
+            sent.push(response);
+          }),
         end: () => Effect.void,
         clientIds: Effect.succeed(new Set([1])),
         initialMessage: Effect.undefined,
@@ -370,7 +374,8 @@ it.effect(
         supportsSpanPropagation: false,
       } as unknown as Parameters<typeof withLegacyVeloRpcAliases>[0];
 
-      yield* withLegacyVeloRpcAliases(fakeProtocol)
+      const wrapped = withLegacyVeloRpcAliases(fakeProtocol, { legacyClient: true });
+      yield* wrapped
         .run((_clientId, message) =>
           Effect.sync(() => {
             seen.push(message as { readonly _tag: string; readonly tag?: string });
@@ -385,5 +390,87 @@ it.effect(
         "server.getConfig",
         "Ping",
       ]);
+
+      // Error reply to legacy request 1 rewrites VeloConfigError -> MtalkConfigError.
+      yield* wrapped.send(1, {
+        _tag: "Exit",
+        requestId: "1",
+        exit: {
+          _tag: "Failure",
+          cause: [
+            { _tag: "Fail", error: { _tag: "VeloConfigError", code: "invalid", message: "bad" } },
+          ],
+        },
+      } as never);
+      // Error reply to canonical request 3 keeps VeloConfigError unchanged.
+      yield* wrapped.send(1, {
+        _tag: "Exit",
+        requestId: "3",
+        exit: {
+          _tag: "Failure",
+          cause: [
+            { _tag: "Fail", error: { _tag: "VeloConfigError", code: "invalid", message: "bad" } },
+          ],
+        },
+      } as never);
+      // Config reply to legacy client request 4 projects velo* settings onto mtalk* keys on wire.
+      yield* wrapped.send(1, {
+        _tag: "Exit",
+        requestId: "4",
+        exit: {
+          _tag: "Success",
+          value: { settings: { veloHubRoutingPaused: true, veloReviewGateRepository: "acme/app" } },
+        },
+      } as never);
+
+      expect(sent[0]).toMatchObject({
+        exit: { cause: [{ error: { _tag: "MtalkConfigError" } }] },
+      });
+      expect(sent[1]).toMatchObject({
+        exit: { cause: [{ error: { _tag: "VeloConfigError" } }] },
+      });
+      expect(sent[2]).toMatchObject({
+        exit: {
+          value: {
+            settings: {
+              veloHubRoutingPaused: true,
+              mtalkHubRoutingPaused: true,
+              veloReviewGateRepository: "acme/app",
+              mtalkReviewGateRepository: "acme/app",
+            },
+          },
+        },
+      });
     }),
 );
+
+it("owner CLI HTTP route normalizes legacy mtalk* serverSettings paths before validation", async () => {
+  const { handler, dispose } = HttpRouter.toWebHandler(httpLayer, { disableLogger: true });
+  try {
+    const updateRes = await handler(
+      new Request("http://app.test/api/mtalk/app/command", {
+        method: "POST",
+        headers: { authorization: "Bearer owner", "content-type": "application/json" },
+        body: JSON.stringify({
+          operation: "update",
+          payload: { scope: "serverSettings", path: "mtalkHubRoutingPaused", value: true },
+        }),
+      }),
+    );
+    expect(updateRes.status).toBe(200);
+    const readRes = await handler(
+      new Request("http://app.test/api/velo/app/command", {
+        method: "POST",
+        headers: { authorization: "Bearer owner", "content-type": "application/json" },
+        body: JSON.stringify({
+          operation: "read",
+          payload: { scope: "serverSettings", path: "mtalkHubRoutingPaused" },
+        }),
+      }),
+    );
+    expect(readRes.status).toBe(200);
+    expect(await readRes.json()).toMatchObject({ value: true });
+  } finally {
+    await dispose();
+  }
+});

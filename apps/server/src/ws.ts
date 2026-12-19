@@ -23,7 +23,11 @@ import {
 } from "@t3tools/contracts";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
-import { legacyWsMethodName } from "@t3tools/shared/legacyIdentity";
+import {
+  legacyWsMethodName,
+  rewriteRpcExitErrorTags,
+  rewriteServerConfigWireSettings,
+} from "@t3tools/shared/legacyIdentity";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
@@ -114,6 +118,7 @@ import {
   CLIENT_CAPABILITIES_QUERY_PARAM,
   HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
   SETTINGS_SECRET_REFERENCES_CAPABILITY,
+  VELO_RPC_METHODS_CAPABILITY,
   ORCHESTRATION_PROTOCOL_VERSION,
   PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
   OrchestrationV2DispatchCommandError,
@@ -1377,25 +1382,84 @@ const veloWsRpcs = remainingWsRpcs.filter(isVeloWsRpc);
 const LEGACY_VELO_WS_METHOD_ALIASES: ReadonlyMap<string, string> = new Map(
   veloWsRpcs.map((rpc) => [legacyWsMethodName(rpc._tag), rpc._tag]),
 );
+const SERVER_SETTINGS_WIRE_METHODS: ReadonlySet<string> = new Set([
+  WS_METHODS.serverGetConfig,
+  WS_METHODS.serverGetSettings,
+  WS_METHODS.subscribeServerConfig,
+  WS_METHODS.serverUpdateSettings,
+]);
 /**
- * Rewrites legacy `mtalk.*` RPC method tags to their canonical `velo.*` tags before
- * dispatch so older desktop/mobile clients keep working against newer servers.
+ * Rewrites legacy `mtalk.*` RPC method tags to `velo.*` on ingress, translates renamed `Velo*Error`
+ * tags back to `Mtalk*Error` on egress for aliased requests, and projects legacy `mtalk*` settings
+ * keys on the wire for older desktop/mobile clients that do not advertise `veloRpcMethods`.
  */
 export function withLegacyVeloRpcAliases(
   protocol: RpcServer.Protocol["Service"],
+  options?: { readonly legacyClient?: boolean },
 ): RpcServer.Protocol["Service"] {
+  const legacyClient = options?.legacyClient === true;
+  const legacyErrorRequests = new Set<string>();
+  const legacySettingsRequests = new Set<string>();
+  const requestKey = (clientId: number, requestId: string | number) => `${clientId}:${requestId}`;
   return {
     ...protocol,
     run: (write) =>
       protocol.run((clientId, message) => {
         if (message._tag === "Request") {
           const canonical = LEGACY_VELO_WS_METHOD_ALIASES.get(message.tag);
+          const effectiveTag = canonical ?? message.tag;
+          const key = requestKey(clientId, message.id);
+          if (canonical !== undefined) {
+            legacyErrorRequests.add(key);
+          }
+          if (legacyClient && SERVER_SETTINGS_WIRE_METHODS.has(effectiveTag)) {
+            legacySettingsRequests.add(key);
+          }
           if (canonical !== undefined) {
             return write(clientId, { ...message, tag: canonical });
           }
+        } else if (message._tag === "Interrupt") {
+          const key = requestKey(clientId, message.requestId);
+          legacyErrorRequests.delete(key);
+          legacySettingsRequests.delete(key);
         }
         return write(clientId, message);
       }),
+    send: (clientId, response, transferables) => {
+      let outbound = response;
+      if (response._tag === "Exit") {
+        const key = requestKey(clientId, response.requestId);
+        const rewriteErrors = legacyErrorRequests.delete(key);
+        const rewriteSettings = legacySettingsRequests.delete(key);
+        let nextExit = response.exit;
+        if (rewriteErrors && nextExit._tag === "Failure") {
+          nextExit = rewriteRpcExitErrorTags(nextExit, "to-legacy");
+        }
+        if (rewriteSettings && nextExit._tag === "Success") {
+          const projected = rewriteServerConfigWireSettings(nextExit.value, "to-legacy");
+          if (projected !== nextExit.value) {
+            nextExit = { ...nextExit, value: projected };
+          }
+        }
+        if (nextExit !== response.exit) {
+          outbound = { ...response, exit: nextExit };
+        }
+      } else if (response._tag === "Chunk") {
+        const key = requestKey(clientId, response.requestId);
+        if (legacySettingsRequests.has(key)) {
+          let changed = false;
+          const values = response.values.map((value) => {
+            const projected = rewriteServerConfigWireSettings(value, "to-legacy");
+            if (projected !== value) changed = true;
+            return projected;
+          });
+          if (changed) {
+            outbound = { ...response, values: values as unknown as typeof response.values };
+          }
+        }
+      }
+      return protocol.send(clientId, outbound, transferables);
+    },
   };
 }
 const SplitWsRpcGroup = RpcGroup.make(...remainingWsRpcs.filter(isSplitWsRpc));
@@ -2509,6 +2573,7 @@ export const layerServerConfigWsRpc = (options: {
           secretProviderSettings: true,
           secretReferences: true,
           secretRequestReferences: true,
+          veloRpcMethods: true,
           mtalkBuild: aboutBuildInfo,
           mtalkUsageDetection: true,
           mtalkUsageGathering: Option.isSome(usageGathering),
@@ -5460,12 +5525,20 @@ export const makeWsRoute = <E, R>(
           : undefined,
         middleware,
       };
+      const legacyVeloClient = !(
+        url.value.searchParams
+          .get(CLIENT_CAPABILITIES_QUERY_PARAM)
+          ?.split(",")
+          .includes(VELO_RPC_METHODS_CAPABILITY) ?? false
+      );
       const rpcWebSocketHttpEffect = yield* Effect.gen(function* () {
         const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
         yield* startRpcServer(connection).pipe(
           Effect.provideService(
             RpcServer.Protocol,
-            withLegacyVeloRpcAliases(withOutputWindow(protocol, { ackWindow })),
+            withLegacyVeloRpcAliases(withOutputWindow(protocol, { ackWindow }), {
+              legacyClient: legacyVeloClient,
+            }),
           ),
           Effect.forkScoped,
         );

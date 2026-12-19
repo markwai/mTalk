@@ -46,7 +46,7 @@ export const makeUsageDetection = Effect.gen(function* () {
     "/usr/local/etc/cliproxyapi-management-key",
   ];
   const urlFor = (port: number) => `http://127.0.0.1:${port}`;
-  const request = Effect.fn("MtalkUsage.probeHub")(
+  const request = Effect.fn("VeloUsage.probeHub")(
     function* (port: number, key?: string) {
       const base = HttpClientRequest.get(`${urlFor(port)}/v0/management/auth-files`);
       const response = yield* client.execute(
@@ -59,7 +59,7 @@ export const makeUsageDetection = Effect.gen(function* () {
     Effect.timeout("3 seconds"),
     Effect.orElseSucceed(() => undefined),
   );
-  const checkHub = Effect.fn("MtalkUsage.checkHub")(function* (port: number) {
+  const checkHub = Effect.fn("VeloUsage.checkHub")(function* (port: number) {
     if (!isPort(port) || !(yield* net.hasListenerOnHost(port, "127.0.0.1"))) return;
     const unauthenticated = yield* request(port);
     const body = unauthenticated?.body;
@@ -77,7 +77,7 @@ export const makeUsageDetection = Effect.gen(function* () {
       return { _tag: "UnverifiedOwner" } as const;
     return { _tag: "VerifiedOwner" } as const;
   });
-  const authorizeHub = Effect.fn("MtalkUsage.authorizeHub")(function* (
+  const authorizeHub = Effect.fn("VeloUsage.authorizeHub")(function* (
     port: number,
     acceptedKeys: Set<string>,
   ) {
@@ -120,7 +120,7 @@ export const makeUsageDetection = Effect.gen(function* () {
     Effect.map((path) => path != null),
     Effect.orElseSucceed(() => false),
   );
-  const detect = Effect.fn("MtalkUsage.detect")(function* (input: { readonly port?: number }) {
+  const detect = Effect.fn("VeloUsage.detect")(function* (input: { readonly port?: number }) {
     const current = yield* settings.getSettings;
     const accepted = new Set<string>();
     const scannedPorts = input.port === undefined ? scanPorts : [input.port];
@@ -164,7 +164,7 @@ export const makeUsageDetection = Effect.gen(function* () {
       ownAgyAvailable: yield* ownAgyAvailable,
     } satisfies UsageHubDetection;
   });
-  const addDetected = Effect.fn("MtalkUsage.addDetected")(function* (input: {
+  const addDetected = Effect.fn("VeloUsage.addDetected")(function* (input: {
     readonly port: number;
   }) {
     const checked = yield* checkHub(input.port);

@@ -16,7 +16,10 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as DateTime from "effect/DateTime";
-import { LEGACY_APP_DB_FILENAME } from "@t3tools/shared/legacyIdentity";
+import {
+  LEGACY_APP_DB_FILENAME,
+  normalizeLegacyServerSettingsPath,
+} from "@t3tools/shared/legacyIdentity";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -226,17 +229,20 @@ const make = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     yield* attempt(() => db.prune(now));
   });
+  const normalizeScopePath = (scope: VeloConfigScope, rawPath: string): string =>
+    scope === "serverSettings" ? normalizeLegacyServerSettingsPath(rawPath) : rawPath;
   const read = Effect.fn("VeloConfigService.read")(function* (input: {
     readonly scope: VeloConfigScope;
     readonly path?: string;
   }) {
-    yield* attempt(() => segments(input.path ?? ""));
+    const configPath = normalizeScopePath(input.scope, input.path ?? "");
+    yield* attempt(() => segments(configPath));
     const value = yield* backend.read(input.scope);
     // Redact the full document with scope context first so indexed leaf reads and MCP server names keep context.
     const redacted = redactScopeRoot(input.scope, value);
     return {
       scope: input.scope,
-      value: input.path ? at(redacted, input.path) : redacted,
+      value: configPath ? at(redacted, configPath) : redacted,
     };
   });
   const apply = Effect.fn("VeloConfigService.apply")(function* (
@@ -327,7 +333,7 @@ const make = Effect.gen(function* () {
       yield* attempt(() => access(caller));
       if (caller.verifyAccess !== undefined) yield* caller.verifyAccess;
       yield* clean();
-      const configPath = input.path ?? "";
+      const configPath = normalizeScopePath(input.scope, input.path ?? "");
       yield* attempt(() => segments(configPath));
       const leafKey = configPath.split(".").at(-1) ?? "";
       if (!configPath && ["serverSettings", "fleetProfile"].includes(input.scope))
@@ -570,26 +576,21 @@ const make = Effect.gen(function* () {
             "Cannot undo a change that overwrote or removed stored credentials because previous secret values are not saved in the undo journal. Set the credential again instead.",
         });
       }
+      const revertPath = normalizeScopePath(change.diff.scope, change.diff.path);
       const current = yield* backend.read(change.diff.scope);
       const redactedCurrent = redactScopeRoot(change.diff.scope, current);
-      const currentValue = change.diff.path
-        ? at(redactedCurrent, change.diff.path)
-        : redactedCurrent;
-      const expectedAfterValue = redactPathValue(
-        change.diff.after,
-        change.diff.path,
-        change.diff.scope,
-      );
+      const currentValue = revertPath ? at(redactedCurrent, revertPath) : redactedCurrent;
+      const expectedAfterValue = redactPathValue(change.diff.after, revertPath, change.diff.scope);
       if (
         !same(currentValue, expectedAfterValue) ||
-        hasPath(current, change.diff.path) !== change.diff.afterExists
+        hasPath(current, revertPath) !== change.diff.afterExists
       )
         return yield* new VeloConfigError({
           code: "conflict",
           message:
             "Config changed since this change. Undo would overwrite it; request a fresh edit.",
         });
-      const currentSecret = yield* backend.secretState(change.diff.scope, change.diff.path);
+      const currentSecret = yield* backend.secretState(change.diff.scope, revertPath);
       if (
         meta === undefined &&
         (currentSecret.hasSecret ||
@@ -610,13 +611,13 @@ const make = Effect.gen(function* () {
         });
       }
       const writeValue = change.diff.beforeExists ? change.diff.before : undefined;
-      yield* backend.validate(change.diff.scope, change.diff.path, writeValue, {
+      yield* backend.validate(change.diff.scope, revertPath, writeValue, {
         canReadFiles: caller.canReadFiles !== false,
         replaceMap: true,
       });
       // Re-verify expected value and secret fingerprint atomically inside ServerSettingsService's write lock.
       const expectedUndoEntry: ExpectedEntrySnapshot = {
-        path: change.diff.path,
+        path: revertPath,
         value: expectedAfterValue,
         exists: change.diff.afterExists,
         ...(meta !== undefined
@@ -628,6 +629,7 @@ const make = Effect.gen(function* () {
       const result = yield* apply(
         {
           ...change.diff,
+          path: revertPath,
           before: change.diff.after,
           after: change.diff.before,
           beforeExists: change.diff.afterExists,
@@ -733,13 +735,14 @@ const make = Effect.gen(function* () {
       const schemas = yield* attempt(configSchemas);
       if (!scope) return { schemas };
       if (!configPath) return { schemas: { [scope]: schemas[scope] } };
-      const narrowed = yield* attempt(() => narrowSchema(schemas[scope], configPath));
+      const normalizedPath = normalizeScopePath(scope, configPath);
+      const narrowed = yield* attempt(() => narrowSchema(schemas[scope], normalizedPath));
       if (narrowed === undefined)
         return yield* new VeloConfigError({
           code: "invalid",
           message: `Unknown schema path "${configPath}" in ${scope}.`,
         });
-      return { schemas: { [`${scope}.${configPath}`]: narrowed } };
+      return { schemas: { [`${scope}.${normalizedPath}`]: narrowed } };
     }),
     docsSearch: Effect.fn("VeloConfigService.docsSearch")((query = "") =>
       Effect.sync(() => {

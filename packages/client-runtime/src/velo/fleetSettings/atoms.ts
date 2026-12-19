@@ -20,23 +20,23 @@ export function createFleetSettingsAtoms<R, E>(
 ) {
   return {
     get: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleetSettings:get",
+      label: "velo:fleetSettings:get",
       tag: WS_METHODS.veloFleetSettingsGet,
     }),
     syncNow: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleetSettings:syncNow",
+      label: "velo:fleetSettings:syncNow",
       tag: WS_METHODS.veloFleetSettingsSyncNow,
     }),
     setOverride: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleetSettings:setOverride",
+      label: "velo:fleetSettings:setOverride",
       tag: WS_METHODS.veloFleetSettingsSetOverride,
     }),
     reset: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleetSettings:reset",
+      label: "velo:fleetSettings:reset",
       tag: WS_METHODS.veloFleetSettingsReset,
     }),
     resolveJoin: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleetSettings:resolveJoin",
+      label: "velo:fleetSettings:resolveJoin",
       tag: WS_METHODS.veloFleetSettingsResolveJoin,
     }),
   };

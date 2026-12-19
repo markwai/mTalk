@@ -639,6 +639,41 @@ describe("fleet regression proof", () => {
       ),
   );
 
+  it.effect(
+    "falls back from /api/velo/fleet/feed to /api/mtalk/fleet/feed when an older peer answers with a 200 text/html SPA catch-all",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          const requestedPaths: Array<string> = [];
+          const service = yield* makeFleet({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn: async (url) => {
+              const pathname = new URL(String(url)).pathname;
+              requestedPaths.push(pathname);
+              if (pathname === "/api/velo/fleet/feed") {
+                return new Response("<!doctype html><html></html>", {
+                  status: 200,
+                  headers: { "content-type": "text/html; charset=utf-8" },
+                });
+              }
+              return Response.json({
+                environmentId: peerEnv,
+                label: "Peer",
+                generatedAt: timestamp(5000),
+                nextCursor: timestamp(1),
+                threads: [thread(1)],
+                items: [item(1)],
+                repos: [],
+              });
+            },
+          });
+          expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 1, failedPeers: 0 });
+          expect(requestedPaths).toEqual(["/api/velo/fleet/feed", "/api/mtalk/fleet/feed"]);
+        }),
+      ),
+  );
+
   it.effect("a Mac that is not the search host stops mirroring and drops mirrored rows", () =>
     withServices(
       Effect.gen(function* () {

@@ -18,7 +18,7 @@ export type FleetSettingsRepo = {
 };
 
 export const FLEET_SETTINGS_FILE_PATH = "fleet-settings.json";
-const FLEET_SETTINGS_COMMIT_MESSAGE = "chore(mtalk): sync fleet settings";
+const FLEET_SETTINGS_COMMIT_MESSAGE = "chore(velo): sync fleet settings";
 const MAX_WRITE_ATTEMPTS = 4;
 
 export interface ParsedFleetSettingsDoc {

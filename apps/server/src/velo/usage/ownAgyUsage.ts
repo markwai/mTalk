@@ -7,7 +7,7 @@ import * as DateTime from "effect/DateTime";
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 import { makeAntigravityUsageProbe } from "../../provider/antigravityUsageLimits.ts";
 
-export const readOwnAgyUsage = Effect.fn("MtalkUsage.readOwnAgyUsage")(function* () {
+export const readOwnAgyUsage = Effect.fn("VeloUsage.readOwnAgyUsage")(function* () {
   const home = yield* HostProcess.HomeDirectory;
   const environment = yield* HostProcess.Environment;
   const executablePath = yield* resolveCommandPath("agy", { env: environment });

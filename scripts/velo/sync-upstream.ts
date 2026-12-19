@@ -352,7 +352,7 @@ function main() {
       `==> ${remainingConflicts.length} content conflict(s) remain (all mechanical deletions resolved):`,
     );
     for (const f of remainingConflicts) console.error(`  - ${f}`);
-    console.error("Resolve conflicts, run `vp run check:mtalk`, then commit the merge.");
+    console.error("Resolve conflicts, run `vp run check:velo`, then commit the merge.");
     process.exit(2);
   }
 
@@ -360,12 +360,12 @@ function main() {
   const skips = readSkipShas(REPO_ROOT);
   const violations = checkInvariants(REPO_ROOT);
   if (violations.length > 0) {
-    console.error(`==> check:mtalk failed with ${violations.length} violation(s):`);
+    console.error(`==> check:velo failed with ${violations.length} violation(s):`);
     for (const v of violations) console.error(`  [${v.rule}] ${v.file}: ${v.detail}`);
     process.exit(3);
   }
 
-  console.log("==> Merge clean and check:mtalk PASSED!");
+  console.log("==> Merge clean and check:velo PASSED!");
   if (skips.length > 0) {
     console.log(
       `==> Note: ${skips.length} commit(s) in velo/upstream-skips.txt to verify/revert after commit.`,

@@ -22,60 +22,60 @@ export function createVeloFleetEnvironmentAtoms<R, E>(
 ) {
   return {
     search: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "mtalk:fleet:search",
+      label: "velo:fleet:search",
       tag: WS_METHODS.veloFleetSearch,
     }),
     searchCommand: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleet:search-command",
+      label: "velo:fleet:search-command",
       tag: WS_METHODS.veloFleetSearch,
     }),
     status: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "mtalk:fleet:status",
+      label: "velo:fleet:status",
       tag: WS_METHODS.veloFleetStatus,
     }),
     statusCommand: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleet:status-command",
+      label: "velo:fleet:status-command",
       tag: WS_METHODS.veloFleetStatus,
     }),
     updateConfig: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleet:update-config",
+      label: "velo:fleet:update-config",
       tag: WS_METHODS.veloFleetUpdateConfig,
     }),
     syncNow: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleet:sync-now",
+      label: "velo:fleet:sync-now",
       tag: WS_METHODS.veloFleetSyncNow,
     }),
     listRepos: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "mtalk:fleet:list-repos",
+      label: "velo:fleet:list-repos",
       tag: WS_METHODS.veloFleetListRepos,
     }),
     listReposCommand: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleet:list-repos-command",
+      label: "velo:fleet:list-repos-command",
       tag: WS_METHODS.veloFleetListRepos,
     }),
     upsertRepo: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleet:upsert-repo",
+      label: "velo:fleet:upsert-repo",
       tag: WS_METHODS.veloFleetUpsertRepo,
     }),
     importReposJson: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleet:import-repos-json",
+      label: "velo:fleet:import-repos-json",
       tag: WS_METHODS.veloFleetImportReposJson,
     }),
     ensureRepo: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleet:ensure-repo",
+      label: "velo:fleet:ensure-repo",
       tag: WS_METHODS.veloFleetEnsureRepo,
     }),
     previewClone: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "mtalk:fleet:preview-clone",
+      label: "velo:fleet:preview-clone",
       tag: WS_METHODS.veloFleetPreviewClone,
       staleTimeMs: 15_000,
     }),
     setSearchHost: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleet:search-host:set",
+      label: "velo:fleet:search-host:set",
       tag: WS_METHODS.veloSearchHostSet,
     }),
     clearSearchHost: createEnvironmentRpcCommand(runtime, {
-      label: "mtalk:fleet:search-host:clear",
+      label: "velo:fleet:search-host:clear",
       tag: WS_METHODS.veloSearchHostClear,
     }),
   };
