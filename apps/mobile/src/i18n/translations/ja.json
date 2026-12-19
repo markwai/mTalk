@@ -8074,12 +8074,12 @@
       "status",
       "select",
       {
-        "completed": "Veloスレッドを一覧表示しました",
-        "declined": "Veloスレッドの一覧表示が拒否されました",
-        "failed": "Veloスレッドを一覧表示できませんでした",
-        "inProgress": "Veloスレッドを一覧表示中",
-        "other": "Veloスレッドを一覧表示中",
-        "stopped": "Veloスレッドの一覧表示を停止しました"
+        "completed": "Velo スレッドを一覧表示しました",
+        "declined": "Velo スレッドの一覧表示が拒否されました",
+        "failed": "Velo スレッドを一覧表示できませんでした",
+        "inProgress": "Velo スレッドを一覧表示中",
+        "other": "Velo スレッドを一覧表示中",
+        "stopped": "Velo スレッドの一覧表示を停止しました"
       }
     ]
   ],
@@ -8097,31 +8097,31 @@
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "T3 スレッドに送信しました",
-        "declined": "T3 スレッドへの送信は拒否されました",
-        "failed": "T3 スレッドに送信できませんでした",
-        "inProgress": "T3 スレッドに送信しています",
-        "other": "T3 スレッドに送信しています",
-        "stopped": "T3 スレッドへの送信を中止しました"
+        "completed": "Velo スレッドに送信しました",
+        "declined": "Velo スレッドへの送信は拒否されました",
+        "failed": "Velo スレッドに送信できませんでした",
+        "inProgress": "Velo スレッドに送信しています",
+        "other": "Velo スレッドに送信しています",
+        "stopped": "Velo スレッドへの送信を中止しました"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "T3 スレッドを待機しました",
-        "declined": "T3 スレッドの待機は拒否されました",
-        "failed": "T3 スレッドを待機できませんでした",
-        "inProgress": "T3 スレッドを待っています",
-        "other": "T3 スレッドを待っています",
-        "stopped": "T3 スレッドの待機を中止しました"
+        "completed": "Velo スレッドを待機しました",
+        "declined": "Velo スレッドの待機は拒否されました",
+        "failed": "Velo スレッドを待機できませんでした",
+        "inProgress": "Velo スレッドを待っています",
+        "other": "Velo スレッドを待っています",
+        "stopped": "Velo スレッドの待機を中止しました"
       }
     ]
   ],
@@ -9316,6 +9316,7 @@
     ["provider"],
     " に送信します。"
   ],
+  "45048ce9e3a70d21": "Velo ツールを検索",
   "dd12e4956281f080": "プルリクエストをリンク",
   "ed7f90b692b42cde": "プルリクエストをリンク",
   "766eecc1c2a407e8": "プルリクエストのリンクを解除",

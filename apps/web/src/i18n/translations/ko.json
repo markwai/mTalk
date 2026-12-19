@@ -4125,31 +4125,31 @@
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "T3 스레드로 보내기 완료",
-        "declined": "T3 스레드로 보내기 거부됨",
-        "failed": "T3 스레드로 보내기 실패",
-        "inProgress": "T3 스레드로 보내기 중",
-        "other": "T3 스레드로 보내기 중",
-        "stopped": "T3 스레드로 보내기 중지됨"
+        "completed": "Velo 스레드로 보내기 완료",
+        "declined": "Velo 스레드로 보내기 거부됨",
+        "failed": "Velo 스레드로 보내기 실패",
+        "inProgress": "Velo 스레드로 보내기 중",
+        "other": "Velo 스레드로 보내기 중",
+        "stopped": "Velo 스레드로 보내기 중지됨"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "T3 스레드 대기 완료",
-        "declined": "T3 스레드 대기 거부됨",
-        "failed": "T3 스레드 대기 실패",
-        "inProgress": "T3 스레드 기다리는 중",
-        "other": "T3 스레드 기다리는 중",
-        "stopped": "T3 스레드 대기 중지됨"
+        "completed": "Velo 스레드 대기 완료",
+        "declined": "Velo 스레드 대기 거부됨",
+        "failed": "Velo 스레드 대기 실패",
+        "inProgress": "Velo 스레드 기다리는 중",
+        "other": "Velo 스레드 기다리는 중",
+        "stopped": "Velo 스레드 대기 중지됨"
       }
     ]
   ],
@@ -5358,6 +5358,7 @@
     ["provider"],
     "(으)로 보냅니다."
   ],
+  "45048ce9e3a70d21": "Velo 도구 검색",
   "dd12e4956281f080": "풀 리퀘스트 연결",
   "ed7f90b692b42cde": "풀 리퀘스트 연결",
   "766eecc1c2a407e8": "풀 리퀘스트 연결 해제",
@@ -7372,11 +7373,11 @@
     ["serverLabel"],
     "에서 `",
     ["command"],
-    "`을(를) 실행한 다음 평소 옵션으로 velo를 다시 시작하세요."
+    "`을(를) 실행한 다음 평소 옵션으로 Velo를 다시 시작하세요."
   ],
   "b338b317f334eee5": [
     ["serverLabel"],
-    "에서 velo를 중지한 다음 같은 하위 명령과 옵션으로 `",
+    "에서 Velo를 중지한 다음 같은 하위 명령과 옵션으로 `",
     ["command"],
     "`을(를) 사용해 다시 실행하세요. 설치된 velo 명령은 업데이트되지 않습니다."
   ],

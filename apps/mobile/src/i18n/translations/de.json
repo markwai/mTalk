@@ -8576,31 +8576,31 @@
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "An einen T3-Thread gesendet",
-        "declined": "Senden an einen T3-Thread abgelehnt",
-        "failed": "Senden an einen T3-Thread fehlgeschlagen",
-        "inProgress": "Wird an einen T3-Thread gesendet",
-        "other": "Wird an einen T3-Thread gesendet",
-        "stopped": "Senden an einen T3-Thread abgebrochen"
+        "completed": "An einen Velo-Thread gesendet",
+        "declined": "Senden an einen Velo-Thread abgelehnt",
+        "failed": "Senden an einen Velo-Thread fehlgeschlagen",
+        "inProgress": "Wird an einen Velo-Thread gesendet",
+        "other": "Wird an einen Velo-Thread gesendet",
+        "stopped": "Senden an einen Velo-Thread abgebrochen"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "Auf einen T3-Thread gewartet",
-        "declined": "Warten auf einen T3-Thread abgelehnt",
-        "failed": "Warten auf einen T3-Thread fehlgeschlagen",
-        "inProgress": "Wartet auf einen T3-Thread",
-        "other": "Wartet auf einen T3-Thread",
-        "stopped": "Warten auf einen T3-Thread abgebrochen"
+        "completed": "Auf einen Velo-Thread gewartet",
+        "declined": "Warten auf einen Velo-Thread abgelehnt",
+        "failed": "Warten auf einen Velo-Thread fehlgeschlagen",
+        "inProgress": "Wartet auf einen Velo-Thread",
+        "other": "Wartet auf einen Velo-Thread",
+        "stopped": "Warten auf einen Velo-Thread abgebrochen"
       }
     ]
   ],
@@ -9795,6 +9795,7 @@
     ["provider"],
     "."
   ],
+  "45048ce9e3a70d21": "Velo-Tools durchsuchen",
   "dd12e4956281f080": "Pull Request verknüpfen",
   "ed7f90b692b42cde": "Pull Requests verknüpfen",
   "766eecc1c2a407e8": "Verknüpfung eines Pull Requests aufheben",

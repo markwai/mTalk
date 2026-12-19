@@ -8490,31 +8490,31 @@
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "Skickade till en T3-tråd",
-        "declined": "Avböjde att skicka till en T3-tråd",
-        "failed": "Kunde inte skicka till en T3-tråd",
-        "inProgress": "Skickar till en T3-tråd",
-        "other": "Skickar till en T3-tråd",
-        "stopped": "Slutade skicka till en T3-tråd"
+        "completed": "Skickade till en Velo-tråd",
+        "declined": "Avböjde att skicka till en Velo-tråd",
+        "failed": "Kunde inte skicka till en Velo-tråd",
+        "inProgress": "Skickar till en Velo-tråd",
+        "other": "Skickar till en Velo-tråd",
+        "stopped": "Slutade skicka till en Velo-tråd"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "Väntade på en T3-tråd",
-        "declined": "Avböjde att vänta på en T3-tråd",
-        "failed": "Kunde inte vänta på en T3-tråd",
-        "inProgress": "Väntar på en T3-tråd",
-        "other": "Väntar på en T3-tråd",
-        "stopped": "Slutade vänta på en T3-tråd"
+        "completed": "Väntade på en Velo-tråd",
+        "declined": "Avböjde att vänta på en Velo-tråd",
+        "failed": "Kunde inte vänta på en Velo-tråd",
+        "inProgress": "Väntar på en Velo-tråd",
+        "other": "Väntar på en Velo-tråd",
+        "stopped": "Slutade vänta på en Velo-tråd"
       }
     ]
   ],
@@ -9709,6 +9709,7 @@
     ["provider"],
     "."
   ],
+  "45048ce9e3a70d21": "Sök bland Velo-verktyg",
   "dd12e4956281f080": "Länka en pull request",
   "ed7f90b692b42cde": "Länka pull requests",
   "766eecc1c2a407e8": "Ta bort länk till en pull request",

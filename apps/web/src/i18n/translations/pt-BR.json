@@ -4539,31 +4539,31 @@
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "Enviou para uma thread do T3",
-        "declined": "Recusou-se a enviar para uma thread do T3",
-        "failed": "Falha ao enviar para uma thread do T3",
-        "inProgress": "Enviando para uma thread do T3",
-        "other": "Enviando para uma thread do T3",
-        "stopped": "Parou de enviar para uma thread do T3"
+        "completed": "Enviou para uma thread do Velo",
+        "declined": "Recusou-se a enviar para uma thread do Velo",
+        "failed": "Falha ao enviar para uma thread do Velo",
+        "inProgress": "Enviando para uma thread do Velo",
+        "other": "Enviando para uma thread do Velo",
+        "stopped": "Parou de enviar para uma thread do Velo"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "Aguardou uma thread do T3",
-        "declined": "Recusou-se a aguardar uma thread do T3",
-        "failed": "Falha ao aguardar uma thread do T3",
-        "inProgress": "Aguardando uma thread do T3",
-        "other": "Aguardando uma thread do T3",
-        "stopped": "Parou de aguardar uma thread do T3"
+        "completed": "Aguardou uma thread do Velo",
+        "declined": "Recusou-se a aguardar uma thread do Velo",
+        "failed": "Falha ao aguardar uma thread do Velo",
+        "inProgress": "Aguardando uma thread do Velo",
+        "other": "Aguardando uma thread do Velo",
+        "stopped": "Parou de aguardar uma thread do Velo"
       }
     ]
   ],
@@ -5777,6 +5777,7 @@
     ["provider"],
     "."
   ],
+  "45048ce9e3a70d21": "Pesquisar ferramentas do Velo",
   "dd12e4956281f080": "Vincular um pull request",
   "ed7f90b692b42cde": "Vincular pull requests",
   "766eecc1c2a407e8": "Desvincular um pull request",
@@ -7850,10 +7851,10 @@
     ["command"],
     "` em ",
     ["serverLabel"],
-    " e reinicie o velo com as opções de sempre."
+    " e reinicie o Velo com as opções de sempre."
   ],
   "b338b317f334eee5": [
-    "Pare o velo em ",
+    "Pare o Velo em ",
     ["serverLabel"],
     " e reinicie com `",
     ["command"],

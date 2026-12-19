@@ -93,7 +93,7 @@ export class IncompatibleServerProtocolError extends Schema.TaggedError<Incompat
   override get message(): string {
     return [
       `The running Velo server (${this.serverVersion}) speaks orchestration protocol ${String(this.serverProtocolVersion)}, but this CLI speaks protocol ${String(ORCHESTRATION_PROTOCOL_VERSION)}.`,
-      `Use the Velo CLI from Velo ${this.serverVersion}: \`${this.pairCommand}\`.`,
+      `Update or restart Velo so this CLI and the server run the same version, then run \`${this.pairCommand}\`.`,
     ].join("\n");
   }
 }

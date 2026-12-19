@@ -102,7 +102,9 @@ it("brands the Velo CLI and browser setup hints without changing package identif
     "`Pair with the matching CLI instead: \\`${this.pairCommand}\\`.`,";
   const brandedPair = applyBrandToText(pair, "apps/server/src/cli/pair.ts");
   expect(brandedPair).toContain("pairCommand: `velo pair${baseDirArgs}`");
-  expect(brandedPair).toContain("Use the Velo CLI from Velo ${this.serverVersion}");
+  expect(brandedPair).toContain(
+    "Update or restart Velo so this CLI and the server run the same version, then run",
+  );
   expect(applyBrandToText(brandedPair, "apps/server/src/cli/pair.ts")).toBe(brandedPair);
 
   expect(
@@ -128,30 +130,32 @@ it("brands the Velo CLI and browser setup hints without changing package identif
   expect(applyBrandToText(widget, "apps/mobile/src/widgets/SubscriptionUsage.tsx")).toBe(widget);
 });
 
-it("brands the separate headless browser warning", () => {
-  const source =
-    "The desktop app did not take this tab. It runs in T3's separate headless browser.";
-  const branded = applyBrandToText(source, "apps/server/src/preview/ServerBrowser.ts");
-  expect(branded).toBe(
-    "The desktop app did not take this tab. It runs in Velo's separate headless browser.",
-  );
-  expect(applyBrandToText(branded, "apps/server/src/preview/ServerBrowser.ts")).toBe(branded);
-});
-
-it("brands managed policy command help", () => {
+it("brands send and wait status copy while preserving tool keys and feedback", () => {
+  const key = '"Send\\nSending\\nSent\\nto a T3 thread"';
+  const feedback = 'other: "Writing T3 feedback"';
+  const source = [
+    key,
+    'inProgress: "Sending to a T3 thread"',
+    'completed: "Waited for a T3 thread"',
+    feedback,
+  ];
   expect(
-    applyBrandToText(
-      'Run "t3 policy check" on a policy file.',
-      "apps/server/src/policy/policyTemplates.ts",
-    ),
-  ).toBe('Run "velo policy check" on a policy file.');
+    applyBrandToText(source.join("\n"), "packages/client-runtime/src/work-log/t3ToolSentences.ts"),
+  ).toBe(
+    [
+      key,
+      'inProgress: "Sending to a Velo thread"',
+      'completed: "Waited for a Velo thread"',
+      feedback,
+    ].join("\n"),
+  );
 });
 
 it("removes the unavailable Connect example from Velo up help", () => {
   const source = [
     'description: "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",',
     'description: "Ask nothing. Keep the access settings; a new machine gets T3 Connect. A restart stops running agent turns.",',
-    '{ command: "t3 up --connect", description: "Turn on T3 Connect. Keep other settings." },',
+    '    { command: "t3 up --connect", description: "Turn on T3 Connect. Keep other settings." },',
     'userMessage: "T3 Connect is unavailable in this build.",',
   ].join("\n");
   const branded = applyBrandToText(source, "apps/server/src/cli/up.ts");

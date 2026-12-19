@@ -61,7 +61,7 @@ export const BRAND_MAP = {
       replacements: [
         {
           from: "`Pair with the matching CLI instead: \\`${this.pairCommand}\\`.`,",
-          to: "`Use the Velo CLI from Velo ${this.serverVersion}: \\`${this.pairCommand}\\`.`,",
+          to: "`Update or restart Velo so this CLI and the server run the same version, then run \\`${this.pairCommand}\\`.`,",
         },
         {
           from: "This URL works only from this machine's local network. From elsewhere, re-run with --tailscale or use T3 Connect.",
@@ -99,12 +99,12 @@ export const BRAND_MAP = {
           to: "Ask nothing. Keep the access settings. A restart stops running agent turns.",
         },
         {
-          from: '{ command: "velo up --connect", description: "Turn on T3 Connect. Keep other settings." },',
+          from: '\n    { command: "velo up --connect", description: "Turn on T3 Connect. Keep other settings." },',
           to: "",
         },
         {
           from: 'userMessage: "T3 Connect is unavailable in this build.",',
-          to: 'userMessage: "Velo has no cloud relay, so --connect is unavailable. Use --lan for local access, or Tailscale or SSH for remote access.",',
+          to: 'userMessage:\n        "Velo has no cloud relay, so --connect is unavailable. Use --lan for local access, or Tailscale or SSH for remote access.",',
         },
       ],
     },
@@ -118,21 +118,18 @@ export const BRAND_MAP = {
         { from: "T3's home directory", to: "Velo's home directory" },
         { from: "T3 server", to: "Velo server" },
         { from: "Run T3 as", to: "Run Velo as" },
-        { from: "T3 could not install", to: "Velo could not install" },
         { from: "T3 is installing", to: "Velo is installing" },
-        { from: "sudo npx t3 browser setup", to: "sudo velo browser setup" },
         { from: "`t3 browser setup`", to: "`velo browser setup`" },
         { from: "\\`t3 browser setup\\`", to: "\\`velo browser setup\\`" },
         {
           from: "T3CODE_SERVER_BROWSER_SANDBOX=0 t3 serve",
           to: "T3CODE_SERVER_BROWSER_SANDBOX=0 velo serve",
         },
-        { from: "T3's browser runs", to: "Velo's browser runs" },
         { from: "T3 could not", to: "Velo could not" },
       ],
     },
     {
-      path: /^packages\/client-runtime\/src\/preview\/serverBrowserStream\.ts$/,
+      path: /^(?:apps\/server\/src\/preview\/ServerBrowserStream|packages\/client-runtime\/src\/preview\/serverBrowserStream)\.ts$/,
       replacements: [{ from: "sudo npx t3 browser setup", to: "sudo velo browser setup" }],
     },
     {
@@ -143,18 +140,10 @@ export const BRAND_MAP = {
       path: /^apps\/web\/src\/components\/onboarding\/WelcomePage\.tsx$/,
       replacements: [
         {
-          from: "The desktop app links `t3` on a fresh install",
-          to: "The desktop app links `velo` on a fresh install",
-        },
-        {
           from: '<code className="font-mono">t3</code>',
           to: '<code className="font-mono">velo</code>',
         },
       ],
-    },
-    {
-      path: /^apps\/web\/src\/components\/onboarding\/FirstRunGate\.tsx$/,
-      replacements: [{ from: "npx t3 users see onboarding", to: "Velo users see onboarding" }],
     },
     {
       path: /^packages\/client-runtime\/src\/state\/device\.ts$/,
@@ -171,9 +160,7 @@ export const BRAND_MAP = {
     {
       path: /^apps\/web\/src\/(?:connection\/platform\.ts|components\/settings\/(?:DiagnosticsSettings|AcpSessionManagementSection|ResourceTelemetryDiagnostics|CodexSetupSection)\.tsx)$/,
       replacements: [
-        { from: "Restart the T3 server", to: "Restart the Velo server" },
         { from: "the T3 Server", to: "the Velo server" },
-        { from: "the T3 server", to: "the Velo server" },
         { from: "T3 server", to: "Velo server" },
         { from: "T3 process", to: "Velo process" },
         { from: "T3 system footprint", to: "Velo system footprint" },
@@ -198,6 +185,10 @@ export const BRAND_MAP = {
     {
       path: /^packages\/shared\/src\/t3McpToolPresentationCopy\.ts$/,
       replacements: [
+        {
+          from: /(const DISPLAY_NAMES[^\n]*new Map\(\[\n)(?![\s\S]*"Search T3 tools")/g,
+          to: '$1  ["Search T3 tools", msg("Search Velo tools")],\n',
+        },
         { from: 'msg("Create T3 threads")', to: 'msg("Create Velo threads")' },
         { from: 'msg("Start a T3 thread")', to: 'msg("Start a Velo thread")' },
         { from: 'msg("List T3 threads")', to: 'msg("List Velo threads")' },
@@ -212,24 +203,8 @@ export const BRAND_MAP = {
       path: /^packages\/client-runtime\/src\/work-log\/t3ToolSentences\.ts$/,
       replacements: [
         {
-          from: /("(?:Creating|Created|Failed to create|Declined to create|Stopped creating) )T3 threads/g,
-          to: "$1Velo threads",
-        },
-        {
-          from: /("(?:Listing|Listed|Failed to list|Declined to list|Stopped listing) )T3 threads/g,
-          to: "$1Velo threads",
-        },
-        {
-          from: /("(?:Starting|Started|Failed to start|Declined to start|Stopped starting|Reading|Read|Failed to read|Declined to read|Stopped reading|Sending|Sent|Failed to send|Declined to send|Stopped sending|Waiting|Waited|Failed to wait|Declined to wait|Stopped waiting|Interrupting|Requested an interrupt of|Failed to interrupt|Declined to interrupt|Stopped interrupting) )a T3 thread/g,
-          to: "$1a Velo thread",
-        },
-        {
-          from: /("(?:Updating|Updated|Failed to update|Declined to update|Stopped updating) )T3 thread metadata/g,
-          to: "$1Velo thread metadata",
-        },
-        {
-          from: /("(?:Searching|Searched|Failed to search|Declined to search|Stopped searching) )T3 tools/g,
-          to: "$1Velo tools",
+          from: /(\b(?:inProgress|completed|failed|declined|stopped|other): "[^"\n]*?)\bT3 (?=threads?\b|tools\b)/g,
+          to: "$1Velo ",
         },
       ],
     },
@@ -273,14 +248,36 @@ export const BRAND_MAP = {
       replacements: [{ from: '"T3 environment"', to: '"Velo environment"' }],
     },
     {
-      path: /^packages\/client-runtime\/src\/errors\/transport\.ts$/,
-      replacements: [
-        {
-          from: "Unable to connect to the T3 server WebSocket.",
-          to: "Unable to connect to the Velo server WebSocket.",
-        },
-        { from: "T3 server WebSocket", to: "Velo server WebSocket" },
-      ],
+      path: /^apps\/server\/src\/provider\/CodexAuthCallbackPage\.ts$/,
+      replacements: [{ from: "<strong>T3</strong> Code", to: "<strong>Velo</strong>" }],
+    },
+    {
+      path: /^apps\/server\/src\/orchestration-v2\/Adapters\/ClaudeAdapter\.ts$/,
+      replacements: [{ from: "T3 could not confirm Claude", to: "Velo could not confirm Claude" }],
+    },
+    {
+      path: /^apps\/server\/src\/provider\/CodexManagedRuntime\.ts$/,
+      replacements: [{ from: "Restart T3 and retry.", to: "Restart Velo and retry." }],
+    },
+    {
+      path: /^apps\/server\/src\/(?:workflows\/Workflows|serviceLauncher)\.ts$/,
+      replacements: [{ from: "T3 home", to: "Velo home" }],
+    },
+    {
+      path: /^apps\/server\/src\/mcpApps\/McpSignIn\.ts$/,
+      replacements: [{ from: "T3's MCP gateway", to: "Velo's MCP gateway" }],
+    },
+    {
+      path: /^apps\/server\/src\/provider\/antigravityAuthSupport\.ts$/,
+      replacements: [{ from: "The T3 runtime path", to: "The Velo runtime path" }],
+    },
+    {
+      path: /^apps\/server\/src\/persistence\/Sqlite\.ts$/,
+      replacements: [{ from: "Use the \\`t3\\`", to: "Use the \\`velo\\`" }],
+    },
+    {
+      path: /^apps\/web\/src\/components\/chat\/ThreadDetailsMachineLoad\.tsx$/,
+      replacements: [{ from: ">T3</span>", to: ">Velo</span>" }],
     },
     {
       path: /^apps\/web\/src\/components\/chat\/McpAppFrame\.tsx$/,
@@ -292,12 +289,21 @@ export const BRAND_MAP = {
       ],
     },
     {
-      path: /^apps\/mobile\/src\/features\/settings\/SettingsThreadRowsRouteScreen\.tsx$/,
+      path: /^(?:apps\/mobile\/src\/features\/settings\/SettingsThreadRowsRouteScreen\.tsx|packages\/client-runtime\/src\/threadRowPreviewThreads\.ts)$/,
       beforeProtection: true,
       replacements: [
-        { from: 'title: "t3code"', to: 'title: "velo"' },
-        { from: 'text: "T3"', to: 'text: "V"' },
-        { from: 'branch: "t3/mobile-workflows"', to: 'branch: "velo/mobile-workflows"' },
+        { from: '"t3code"', to: '"velo"' },
+        { from: '"T3"', to: '"V"' },
+        { from: '"t3/mobile-workflows"', to: '"velo/mobile-workflows"' },
+        { from: "pingdotgg/t3code", to: "markwai/mTalk" },
+      ],
+    },
+    {
+      path: /^apps\/mobile\/src\/features\/settings\/components\/BranchNamingSettings\.tsx$/,
+      replacements: [
+        { from: 'short: "t3"', to: 'short: "velo"' },
+        { from: 'slash: "t3/"', to: 'slash: "velo/"' },
+        { from: 'example: "t3/add-search"', to: 'example: "velo/add-search"' },
       ],
     },
     {

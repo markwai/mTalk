@@ -8591,31 +8591,31 @@
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "Envoyé vers un fil T3",
-        "declined": "Refus d’envoyer vers un fil T3",
-        "failed": "Impossible d’envoyer vers un fil T3",
-        "inProgress": "Envoi vers un fil T3",
-        "other": "Envoi vers un fil T3",
-        "stopped": "Arrêt de l’envoi vers un fil T3"
+        "completed": "Envoyé vers un fil Velo",
+        "declined": "Refus d’envoyer vers un fil Velo",
+        "failed": "Impossible d’envoyer vers un fil Velo",
+        "inProgress": "Envoi vers un fil Velo",
+        "other": "Envoi vers un fil Velo",
+        "stopped": "Arrêt de l’envoi vers un fil Velo"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "Fil T3 attendu",
-        "declined": "Refus d’attendre un fil T3",
-        "failed": "Impossible d’attendre un fil T3",
-        "inProgress": "Attente d’un fil T3",
-        "other": "Attente d’un fil T3",
-        "stopped": "Arrêt de l’attente d’un fil T3"
+        "completed": "Fil Velo attendu",
+        "declined": "Refus d’attendre un fil Velo",
+        "failed": "Impossible d’attendre un fil Velo",
+        "inProgress": "Attente d’un fil Velo",
+        "other": "Attente d’un fil Velo",
+        "stopped": "Arrêt de l’attente d’un fil Velo"
       }
     ]
   ],
@@ -9810,6 +9810,7 @@
     ["provider"],
     "."
   ],
+  "45048ce9e3a70d21": "Rechercher des outils Velo",
   "dd12e4956281f080": "Associer une pull request",
   "ed7f90b692b42cde": "Associer des pull requests",
   "766eecc1c2a407e8": "Dissocier une pull request",

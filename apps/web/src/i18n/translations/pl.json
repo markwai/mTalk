@@ -5242,31 +5242,31 @@
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "Wysłano do wątku T3",
-        "declined": "Odrzucono wysyłanie do wątku T3",
-        "failed": "Nie udało się wysłać do wątku T3",
-        "inProgress": "Wysyłanie do wątku T3",
-        "other": "Wysyłanie do wątku T3",
-        "stopped": "Zatrzymano wysyłanie do wątku T3"
+        "completed": "Wysłano do wątku Velo",
+        "declined": "Odrzucono wysyłanie do wątku Velo",
+        "failed": "Nie udało się wysłać do wątku Velo",
+        "inProgress": "Wysyłanie do wątku Velo",
+        "other": "Wysyłanie do wątku Velo",
+        "stopped": "Zatrzymano wysyłanie do wątku Velo"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "Oczekiwano na wątek T3",
-        "declined": "Odrzucono oczekiwanie na wątek T3",
-        "failed": "Nie udało się doczekać na wątek T3",
-        "inProgress": "Oczekiwanie na wątek T3",
-        "other": "Oczekiwanie na wątek T3",
-        "stopped": "Zatrzymano oczekiwanie na wątek T3"
+        "completed": "Oczekiwano na wątek Velo",
+        "declined": "Odrzucono oczekiwanie na wątek Velo",
+        "failed": "Nie udało się doczekać na wątek Velo",
+        "inProgress": "Oczekiwanie na wątek Velo",
+        "other": "Oczekiwanie na wątek Velo",
+        "stopped": "Zatrzymano oczekiwanie na wątek Velo"
       }
     ]
   ],
@@ -6482,6 +6482,7 @@
     ["provider"],
     "."
   ],
+  "45048ce9e3a70d21": "Przeszukaj narzędzia Velo",
   "dd12e4956281f080": "Powiąż pull request",
   "ed7f90b692b42cde": "Powiąż pull requesty",
   "766eecc1c2a407e8": "Odwiąż pull request",
@@ -8618,10 +8619,10 @@
     ["command"],
     "` na ",
     ["serverLabel"],
-    ", a następnie uruchom ponownie velo z Twoimi zwykłymi opcjami."
+    ", a następnie uruchom ponownie Velo z Twoimi zwykłymi opcjami."
   ],
   "b338b317f334eee5": [
-    "Zatrzymaj velo na ",
+    "Zatrzymaj Velo na ",
     ["serverLabel"],
     ", a następnie uruchom ponownie z `",
     ["command"],

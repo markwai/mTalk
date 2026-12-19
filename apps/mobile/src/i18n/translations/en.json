@@ -8400,31 +8400,31 @@
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "Sent to a T3 thread",
-        "declined": "Declined to send to a T3 thread",
-        "failed": "Failed to send to a T3 thread",
-        "inProgress": "Sending to a T3 thread",
-        "other": "Sending to a T3 thread",
-        "stopped": "Stopped sending to a T3 thread"
+        "completed": "Sent to a Velo thread",
+        "declined": "Declined to send to a Velo thread",
+        "failed": "Failed to send to a Velo thread",
+        "inProgress": "Sending to a Velo thread",
+        "other": "Sending to a Velo thread",
+        "stopped": "Stopped sending to a Velo thread"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "Waited for a T3 thread",
-        "declined": "Declined to wait for a T3 thread",
-        "failed": "Failed to wait for a T3 thread",
-        "inProgress": "Waiting for a T3 thread",
-        "other": "Waiting for a T3 thread",
-        "stopped": "Stopped waiting for a T3 thread"
+        "completed": "Waited for a Velo thread",
+        "declined": "Declined to wait for a Velo thread",
+        "failed": "Failed to wait for a Velo thread",
+        "inProgress": "Waiting for a Velo thread",
+        "other": "Waiting for a Velo thread",
+        "stopped": "Stopped waiting for a Velo thread"
       }
     ]
   ],
@@ -9619,6 +9619,7 @@
     ["provider"],
     "."
   ],
+  "45048ce9e3a70d21": "Search Velo tools",
   "dd12e4956281f080": "Link a pull request",
   "ed7f90b692b42cde": "Link pull requests",
   "766eecc1c2a407e8": "Unlink a pull request",

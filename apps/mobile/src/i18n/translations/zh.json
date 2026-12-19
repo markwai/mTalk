@@ -7810,31 +7810,31 @@
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "已发送到 T3 会话",
-        "declined": "已拒绝发送到 T3 会话",
-        "failed": "发送到 T3 会话失败",
-        "inProgress": "正在发送到 T3 会话",
-        "other": "正在发送到 T3 会话",
-        "stopped": "已停止发送到 T3 会话"
+        "completed": "已发送到 Velo 会话",
+        "declined": "已拒绝发送到 Velo 会话",
+        "failed": "发送到 Velo 会话失败",
+        "inProgress": "正在发送到 Velo 会话",
+        "other": "正在发送到 Velo 会话",
+        "stopped": "已停止发送到 Velo 会话"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "已等待 T3 会话",
-        "declined": "已拒绝等待 T3 会话",
-        "failed": "等待 T3 会话失败",
-        "inProgress": "正在等待 T3 会话",
-        "other": "正在等待 T3 会话",
-        "stopped": "已停止等待 T3 会话"
+        "completed": "已等待 Velo 会话",
+        "declined": "已拒绝等待 Velo 会话",
+        "failed": "等待 Velo 会话失败",
+        "inProgress": "正在等待 Velo 会话",
+        "other": "正在等待 Velo 会话",
+        "stopped": "已停止等待 Velo 会话"
       }
     ]
   ],
@@ -9025,6 +9025,7 @@
     ["provider"],
     "。"
   ],
+  "45048ce9e3a70d21": "搜索 Velo 工具",
   "dd12e4956281f080": "关联 PR",
   "ed7f90b692b42cde": "关联 PR",
   "766eecc1c2a407e8": "取消关联 PR",

@@ -5,6 +5,7 @@ import { resolveT3McpToolDefinition, type T3McpToolPresentation } from "./t3McpT
 
 // Same English as each tool's displayName; a name missing here shows as authored.
 const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
+  ["Search T3 tools", msg("Search Velo tools")],
   ["Link a pull request", msg("Link a pull request")],
   ["Link pull requests", msg("Link pull requests")],
   ["Unlink a pull request", msg("Unlink a pull request")],

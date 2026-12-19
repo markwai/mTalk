@@ -483,7 +483,6 @@ it.effect.each([
       setupCommand: "sudo velo browser setup",
     }),
     need: "sandbox",
-    command: undefined,
   },
   {
     error: new PreviewBrowserHost.PreviewBrowserLibrariesError({
@@ -491,7 +490,6 @@ it.effect.each([
       libraries: ["libnss3.so"],
     }),
     need: "libraries",
-    command: undefined,
   },
   {
     error: new PreviewBrowserHost.PreviewBrowserLibrariesError({
@@ -501,7 +499,7 @@ it.effect.each([
     }),
     need: "libraries",
   },
-])("tells viewers the command that sets up the host ($need)", ({ error, need, command }) =>
+])("tells viewers the command that sets up the host ($need)", ({ error, need }) =>
   Effect.gen(function* () {
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
@@ -542,7 +540,7 @@ it.effect.each([
     expect(code).toBe(PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE);
     expect(yield* decodeHostSetup(reason)).toEqual({
       need,
-      command: command ?? "sudo velo browser setup",
+      command: "sudo velo browser setup",
     });
     expect(messages.map((message) => JSON.parse(message))).toEqual([
       { type: "hostSetup", need, command: error.setupCommand },
