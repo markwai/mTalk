@@ -112,7 +112,7 @@ const readStdinText = () =>
     ),
   );
 
-const call = Effect.fn("cli.mtalk.settings")(function* (
+const call = Effect.fn("cli.velo.settings")(function* (
   baseDir: Option.Option<string>,
   operation: string,
   payload: unknown,

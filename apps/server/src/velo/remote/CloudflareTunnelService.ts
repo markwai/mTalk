@@ -421,6 +421,24 @@ function writeTunnelConfigSync(configPath: string, config: PersistedVeloTunnelCo
   NodeFS.writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
 }
 
+/** Picks the legacy secret name when it already exists and the canonical secret does not, matching `pickStateFilename`. */
+export function resolveSecretWriteName(
+  secretStore: ServerSecretStore.ServerSecretStore["Service"],
+  currentName: string,
+  legacyName: string,
+): Effect.Effect<string> {
+  return secretStore.get(currentName).pipe(
+    Effect.flatMap((current) =>
+      Option.isSome(current)
+        ? Effect.succeed(currentName)
+        : secretStore
+            .get(legacyName)
+            .pipe(Effect.map((legacy) => (Option.isSome(legacy) ? legacyName : currentName))),
+    ),
+    Effect.orElseSucceed(() => currentName),
+  );
+}
+
 export interface CloudflareTunnelServiceShape {
   readonly status: () => Effect.Effect<VeloTunnelStatus, VeloRemoteError>;
   readonly configure: (
@@ -692,21 +710,10 @@ const make = Effect.fn("CloudflareTunnelService.make")(function* () {
       tunnelId,
       tunnelName,
     };
-    const targetSecretName = yield* secretStore.get(VELO_TUNNEL_TOKEN_SECRET_NAME).pipe(
-      Effect.flatMap((current) =>
-        Option.isSome(current)
-          ? Effect.succeed(VELO_TUNNEL_TOKEN_SECRET_NAME)
-          : secretStore
-              .get(LEGACY_TUNNEL_TOKEN_SECRET_NAME)
-              .pipe(
-                Effect.map((legacy) =>
-                  Option.isSome(legacy)
-                    ? LEGACY_TUNNEL_TOKEN_SECRET_NAME
-                    : VELO_TUNNEL_TOKEN_SECRET_NAME,
-                ),
-              ),
-      ),
-      Effect.orElseSucceed(() => VELO_TUNNEL_TOKEN_SECRET_NAME),
+    const targetSecretName = yield* resolveSecretWriteName(
+      secretStore,
+      VELO_TUNNEL_TOKEN_SECRET_NAME,
+      LEGACY_TUNNEL_TOKEN_SECRET_NAME,
     );
     yield* secretStore
       .set(targetSecretName, Buffer.from(tunnelToken, "utf8"))

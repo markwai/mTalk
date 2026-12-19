@@ -26,7 +26,7 @@ export const fleetClonePreviewsAtom = Atom.family((key: string) =>
         }),
       ),
     );
-  }).pipe(Atom.withLabel(`mtalk:fleet:clone-previews:${key}`)),
+  }).pipe(Atom.withLabel(`velo:fleet:clone-previews:${key}`)),
 );
 
 /** A connected Mac that can save the fleet's search host for this device. */

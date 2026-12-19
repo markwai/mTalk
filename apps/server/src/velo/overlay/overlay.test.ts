@@ -10,7 +10,7 @@ import {
   computeShellBuildId,
   hasOverlayDatabaseBackupsSync,
   isLaunchdServiceManagedHome,
-  MTALK_LAUNCHD_SERVICE_LABEL,
+  VELO_LAUNCHD_SERVICE_LABEL,
   VELO_OVERLAY_META_FILE,
   VELO_OVERLAY_SUPERVISED_ENV,
   VELO_OVERLAY_SUPERVISOR_PID_ENV,
@@ -213,7 +213,7 @@ describe("Velo split-updater overlay core", () => {
         homeDir,
         "Library",
         "LaunchAgents",
-        `${MTALK_LAUNCHD_SERVICE_LABEL}.plist`,
+        `${VELO_LAUNCHD_SERVICE_LABEL}.plist`,
       );
       NodeFS.mkdirSync(NodePath.dirname(plistPath), { recursive: true });
       NodeFS.writeFileSync(
@@ -238,7 +238,7 @@ describe("Velo split-updater overlay core", () => {
       homeDir,
       "Library",
       "LaunchAgents",
-      `${MTALK_LAUNCHD_SERVICE_LABEL}.plist`,
+      `${VELO_LAUNCHD_SERVICE_LABEL}.plist`,
     );
     NodeFS.mkdirSync(NodePath.dirname(plistPath), { recursive: true });
     try {

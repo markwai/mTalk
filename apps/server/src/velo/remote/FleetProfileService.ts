@@ -487,26 +487,12 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       Effect.orElseSucceed(() => null),
     );
 
-  const resolveSecretNameForWrite = () =>
-    secretStore.get(VELO_GITHUB_AUTH_SECRET_NAME).pipe(
-      Effect.flatMap((current) =>
-        Option.isSome(current)
-          ? Effect.succeed(VELO_GITHUB_AUTH_SECRET_NAME)
-          : secretStore
-              .get(LEGACY_GITHUB_AUTH_SECRET_NAME)
-              .pipe(
-                Effect.map((legacy) =>
-                  Option.isSome(legacy)
-                    ? LEGACY_GITHUB_AUTH_SECRET_NAME
-                    : VELO_GITHUB_AUTH_SECRET_NAME,
-                ),
-              ),
-      ),
-      Effect.orElseSucceed(() => VELO_GITHUB_AUTH_SECRET_NAME),
-    );
-
   const saveStoredTokens = (tokens: GitHubAuthTokens) =>
-    resolveSecretNameForWrite().pipe(
+    CloudflareTunnelService.resolveSecretWriteName(
+      secretStore,
+      VELO_GITHUB_AUTH_SECRET_NAME,
+      LEGACY_GITHUB_AUTH_SECRET_NAME,
+    ).pipe(
       Effect.flatMap((secretName) => secretStore.set(secretName, encodeStoredTokensBytes(tokens))),
       Effect.tap(() =>
         Effect.sync(() => {

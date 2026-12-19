@@ -493,16 +493,17 @@ const make = Effect.gen(function* () {
           code: "conflict",
           message: "Confirmation expired or was consumed. Request a fresh diff.",
         });
-      const current = yield* backend.read(pending.diff.scope);
-      const redactedCurrent = redactScopeRoot(pending.diff.scope, current);
-      const currentValue = pending.diff.path
-        ? at(redactedCurrent, pending.diff.path)
-        : redactedCurrent;
-      const currentSecret = yield* backend.secretState(pending.diff.scope, pending.diff.path);
+      const confirmPath = normalizeScopePath(pending.diff.scope, pending.diff.path);
+      const confirmDiff =
+        confirmPath === pending.diff.path ? pending.diff : { ...pending.diff, path: confirmPath };
+      const current = yield* backend.read(confirmDiff.scope);
+      const redactedCurrent = redactScopeRoot(confirmDiff.scope, current);
+      const currentValue = confirmPath ? at(redactedCurrent, confirmPath) : redactedCurrent;
+      const currentSecret = yield* backend.secretState(confirmDiff.scope, confirmPath);
       if (
         currentSecret.hasSecret ||
-        containsStoredMarker(pending.diff.before) ||
-        containsStoredMarker(pending.diff.after)
+        containsStoredMarker(confirmDiff.before) ||
+        containsStoredMarker(confirmDiff.after)
       ) {
         return yield* new VeloConfigError({
           code: "conflict",
@@ -511,26 +512,23 @@ const make = Effect.gen(function* () {
         });
       }
       if (
-        !same(
-          currentValue,
-          redactPathValue(pending.diff.before, pending.diff.path, pending.diff.scope),
-        ) ||
-        hasPath(current, pending.diff.path) !== pending.diff.beforeExists
+        !same(currentValue, redactPathValue(confirmDiff.before, confirmPath, confirmDiff.scope)) ||
+        hasPath(current, confirmPath) !== confirmDiff.beforeExists
       )
         return yield* new VeloConfigError({
           code: "conflict",
           message: "Config changed after the preview. Request a fresh diff.",
         });
-      const writeValue = pending.diff.afterExists ? pending.diff.after : undefined;
-      yield* backend.validate(pending.diff.scope, pending.diff.path, writeValue, {
+      const writeValue = confirmDiff.afterExists ? confirmDiff.after : undefined;
+      yield* backend.validate(confirmDiff.scope, confirmPath, writeValue, {
         canReadFiles: caller.canReadFiles !== false,
       });
       yield* attempt(() => db.consume(pending.pendingId));
-      return yield* apply(pending.diff, writeValue, "tier1", caller.actor, undefined, {
+      return yield* apply(confirmDiff, writeValue, "tier1", caller.actor, undefined, {
         expectedEntry: {
-          path: pending.diff.path,
-          value: redactPathValue(pending.diff.before, pending.diff.path, pending.diff.scope),
-          exists: pending.diff.beforeExists,
+          path: confirmPath,
+          value: redactPathValue(confirmDiff.before, confirmPath, confirmDiff.scope),
+          exists: confirmDiff.beforeExists,
           rejectSecretPresent: true,
           conflictMessage: "Config changed after the preview. Request a fresh diff.",
         },
@@ -658,24 +656,27 @@ const make = Effect.gen(function* () {
   );
   for (const intent of pendingIntents) {
     yield* Effect.gen(function* () {
-      const current = yield* backend.read(intent.diff.scope);
-      const redactedCurrent = redactScopeRoot(intent.diff.scope, current);
-      const currentValue = intent.diff.path
-        ? at(redactedCurrent, intent.diff.path)
-        : redactedCurrent;
-      const meta = yield* attempt(() => db.meta(intent.changeId));
-      const currentSecret = yield* backend.secretState(intent.diff.scope, intent.diff.path);
+      const intentPath = normalizeScopePath(intent.diff.scope, intent.diff.path);
+      const normalizedIntent =
+        intentPath === intent.diff.path
+          ? intent
+          : { ...intent, diff: { ...intent.diff, path: intentPath } };
+      const current = yield* backend.read(normalizedIntent.diff.scope);
+      const redactedCurrent = redactScopeRoot(normalizedIntent.diff.scope, current);
+      const currentValue = intentPath ? at(redactedCurrent, intentPath) : redactedCurrent;
+      const meta = yield* attempt(() => db.meta(normalizedIntent.changeId));
+      const currentSecret = yield* backend.secretState(normalizedIntent.diff.scope, intentPath);
       const nonSecretMatches =
         same(
           currentValue,
-          redactPathValue(intent.diff.after, intent.diff.path, intent.diff.scope),
-        ) && hasPath(current, intent.diff.path) === intent.diff.afterExists;
+          redactPathValue(normalizedIntent.diff.after, intentPath, normalizedIntent.diff.scope),
+        ) && hasPath(current, intentPath) === normalizedIntent.diff.afterExists;
       // When before/after redacted shapes are identical (e.g. secret rotation), confirm the secret hash actually moved.
       const redactedUnchanged =
         same(
-          redactPathValue(intent.diff.before, intent.diff.path, intent.diff.scope),
-          redactPathValue(intent.diff.after, intent.diff.path, intent.diff.scope),
-        ) && intent.diff.beforeExists === intent.diff.afterExists;
+          redactPathValue(normalizedIntent.diff.before, intentPath, normalizedIntent.diff.scope),
+          redactPathValue(normalizedIntent.diff.after, intentPath, normalizedIntent.diff.scope),
+        ) && normalizedIntent.diff.beforeExists === normalizedIntent.diff.afterExists;
       const appliedMatch =
         nonSecretMatches &&
         (!redactedUnchanged || (meta !== undefined && currentSecret.hash !== meta.beforeHash));
@@ -684,8 +685,8 @@ const make = Effect.gen(function* () {
         // so refuse credential Undo on recovered secret-bearing intents rather than erasing a newer key.
         const involvesSecret =
           currentSecret.hasSecret ||
-          containsStoredMarker(intent.diff.before) ||
-          containsStoredMarker(intent.diff.after) ||
+          containsStoredMarker(normalizedIntent.diff.before) ||
+          containsStoredMarker(normalizedIntent.diff.after) ||
           (meta !== undefined && (meta.hadSecretBefore || meta.beforeHash !== currentSecret.hash));
         const recoveredMeta: JournalSecretMeta | undefined =
           meta === undefined
@@ -702,9 +703,9 @@ const make = Effect.gen(function* () {
                   afterHash: currentSecret.hash,
                   secretChanged: false,
                 };
-        yield* attempt(() => db.finish(intent, recoveredMeta));
+        yield* attempt(() => db.finish(normalizedIntent, recoveredMeta));
       } else {
-        yield* attempt(() => db.discardIntent(intent.changeId));
+        yield* attempt(() => db.discardIntent(normalizedIntent.changeId));
       }
     }).pipe(
       Effect.catch((error) =>

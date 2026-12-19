@@ -28,7 +28,7 @@ export const fleetClonePreviewsAtom = Atom.family((key: string) =>
         }),
       ),
     );
-  }).pipe(Atom.withLabel(`mtalk:fleet:clone-previews:${key}`)),
+  }).pipe(Atom.withLabel(`velo:fleet:clone-previews:${key}`)),
 );
 
 export const fleetSearchRouteAtom = Atom.make((get) =>

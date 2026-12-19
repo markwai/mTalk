@@ -126,4 +126,79 @@ it.layer(appTestLayer)("journal crash recovery", (it) => {
         expect(revertErr.code).toBe("conflict");
       }),
   );
+
+  it.effect(
+    "normalizes legacy mtalk* journal paths during startup intent recovery and pending confirmation",
+    () =>
+      Effect.gen(function* () {
+        const { stateDir } = yield* ServerConfig.ServerConfig;
+        const backend = yield* ConfigBackend;
+        const journal = yield* Effect.acquireRelease(
+          Effect.sync(() => new AppJournal(`${stateDir}/velo-app.sqlite`)),
+          (db) => Effect.sync(() => db.close()),
+        );
+        const now = DateTime.formatIso(yield* DateTime.now);
+        const legacyIntent: VeloConfigChange = {
+          changeId: "legacy-intent",
+          actor: "test",
+          tier: "tier1",
+          appliedAt: now,
+          revertedAt: null,
+          diff: {
+            scope: "serverSettings",
+            path: "mtalkHubRoutingPaused",
+            before: false,
+            after: true,
+            beforeExists: true,
+            afterExists: true,
+          },
+        };
+        yield* Effect.sync(() => {
+          journal.intent(legacyIntent);
+          journal.stage({
+            pendingId: "legacy-pending",
+            confirmationToken: "tok-legacy",
+            actor: "test",
+            expiresAt: "2099-01-01T00:00:00.000Z",
+            diff: {
+              scope: "serverSettings",
+              path: "mtalkReviewGateRepository",
+              before: null,
+              after: "acme/confirmed-repo",
+              beforeExists: true,
+              afterExists: true,
+            },
+          });
+        });
+        yield* backend.write("serverSettings", "veloHubRoutingPaused", true);
+        const result = yield* Config.VeloConfigService.pipe(
+          Effect.flatMap((service) =>
+            Effect.gen(function* () {
+              const recovered = yield* service.changes();
+              const confirmed = yield* service.confirm(
+                { pendingId: "legacy-pending", confirmationToken: "tok-legacy" },
+                {
+                  actor: "test",
+                  live: true,
+                  runtimeMode: "full-access",
+                  interactionMode: "default",
+                },
+              );
+              const readRepo = yield* service.read({
+                scope: "serverSettings",
+                path: "veloReviewGateRepository",
+              });
+              return { recovered, confirmed, readRepo };
+            }),
+          ),
+          Effect.provide(Layer.fresh(Config.layer)),
+        );
+        expect(result.recovered.changes).toContainEqual({
+          ...legacyIntent,
+          diff: { ...legacyIntent.diff, path: "veloHubRoutingPaused" },
+        });
+        expect(result.confirmed.status).toBe("applied");
+        expect(result.readRepo.value).toBe("acme/confirmed-repo");
+      }),
+  );
 });

@@ -176,7 +176,7 @@ function unescapeXmlEntities(value: string): string {
     .replaceAll("&amp;", "&");
 }
 
-export const MTALK_LAUNCHD_SERVICE_LABEL = LAUNCHD_LABEL;
+export const VELO_LAUNCHD_SERVICE_LABEL = LAUNCHD_LABEL;
 
 const servicePlistBaseDirMatches = (plistPath: string, baseDir: string): boolean => {
   if (!NodeFS.existsSync(plistPath)) return false;
@@ -208,7 +208,7 @@ export function isLaunchdServiceManagedHome(
 ): boolean {
   if (process.env.T3_BOOT_SERVICE_UNIT?.trim()) return true;
   // A launch agent still registered under the former label owns its home until it is re-registered.
-  return [MTALK_LAUNCHD_SERVICE_LABEL, LEGACY_LAUNCHD_LABEL].some((label) =>
+  return [VELO_LAUNCHD_SERVICE_LABEL, LEGACY_LAUNCHD_LABEL].some((label) =>
     servicePlistBaseDirMatches(
       NodePath.join(homeDir, "Library", "LaunchAgents", `${label}.plist`),
       baseDir,

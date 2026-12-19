@@ -1426,6 +1426,9 @@ export function withLegacyVeloRpcAliases(
         return write(clientId, message);
       }),
     send: (clientId, response, transferables) => {
+      if (legacyErrorRequests.size === 0 && legacySettingsRequests.size === 0) {
+        return protocol.send(clientId, response, transferables);
+      }
       let outbound = response;
       if (response._tag === "Exit") {
         const key = requestKey(clientId, response.requestId);
@@ -1530,6 +1533,7 @@ function readSettingsClient(url: URL) {
   return {
     secretReferences: capabilities.includes(SETTINGS_SECRET_REFERENCES_CAPABILITY),
     httpUsageLimitSources: capabilities.includes(HTTP_USAGE_LIMIT_SOURCES_CAPABILITY),
+    veloRpcMethods: capabilities.includes(VELO_RPC_METHODS_CAPABILITY),
   };
 }
 
@@ -5513,10 +5517,11 @@ export const makeWsRoute = <E, R>(
           surface: clientAnalyticsProps.surface,
         }),
       );
+      const settingsClient = readSettingsClient(url.value);
       const connection: WsConnectionContext = {
         session,
         clientAnalyticsProps,
-        settingsClient: readSettingsClient(url.value),
+        settingsClient,
         directFileAttachments: isDirectRouteRequest(request)
           ? {
               maxUploadBytes: PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
@@ -5525,19 +5530,13 @@ export const makeWsRoute = <E, R>(
           : undefined,
         middleware,
       };
-      const legacyVeloClient = !(
-        url.value.searchParams
-          .get(CLIENT_CAPABILITIES_QUERY_PARAM)
-          ?.split(",")
-          .includes(VELO_RPC_METHODS_CAPABILITY) ?? false
-      );
       const rpcWebSocketHttpEffect = yield* Effect.gen(function* () {
         const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
         yield* startRpcServer(connection).pipe(
           Effect.provideService(
             RpcServer.Protocol,
             withLegacyVeloRpcAliases(withOutputWindow(protocol, { ackWindow }), {
-              legacyClient: legacyVeloClient,
+              legacyClient: !settingsClient.veloRpcMethods,
             }),
           ),
           Effect.forkScoped,

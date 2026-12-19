@@ -74,7 +74,7 @@ export interface SettingsSearchItem {
   readonly localEnvironmentOnly?: boolean;
   readonly primaryEnvironmentOnly?: boolean;
   readonly localAppOnly?: boolean;
-  readonly mtalkAppOnly?: boolean;
+  readonly veloAppOnly?: boolean;
   readonly wslAvailableOnly?: boolean;
   readonly managedTunnelOnly?: boolean;
   readonly peerLinksOnly?: boolean;
@@ -568,7 +568,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "recent-changes",
     title: msg("Recent changes"),
     to: "/settings/general",
-    mtalkAppOnly: true,
+    veloAppOnly: true,
     searchTerms: [msg("Undo"), msg("Approve"), "velo CLI"],
   },
   {
@@ -1995,7 +1995,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.localEnvironmentOnly || !availability.localEnvironmentDisabled) &&
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
       (!item.localAppOnly || availability.hasLocalApp === true) &&
-      (!item.mtalkAppOnly || availability.hasVeloApp === true) &&
+      (!item.veloAppOnly || availability.hasVeloApp === true) &&
       (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
       (!item.managedTunnelOnly || availability.managedTunnelActive === true) &&

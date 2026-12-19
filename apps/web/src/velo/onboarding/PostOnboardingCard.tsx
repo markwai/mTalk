@@ -36,7 +36,7 @@ const hasInstalledImportSourceAtom = Atom.family((environmentId: EnvironmentId) 
     return providers.some(
       (provider) => provider.installed && provider.enabled && isImportSource(provider.driver),
     );
-  }).pipe(Atom.withLabel(`mtalk-post-onboarding-import-source:${environmentId}`)),
+  }).pipe(Atom.withLabel(`velo-post-onboarding-import-source:${environmentId}`)),
 );
 
 function readPostOnboardingActive(): boolean {

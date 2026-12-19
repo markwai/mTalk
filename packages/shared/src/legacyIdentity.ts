@@ -149,8 +149,16 @@ export function toLegacyServerSettingsPatch<T>(input: T): T {
   return (next ?? input) as T;
 }
 
-/** Projects canonical `velo*` settings keys onto legacy `mtalk*` wire keys for older clients. */
-function projectLegacyServerSettingsRecord(record: unknown): unknown {
+/** Returns true when a persisted settings object contains any legacy `mtalk*` settings key. */
+export function hasLegacyVeloSettingsKey(record: unknown): boolean {
+  if (!isPlainRecord(record)) return false;
+  return Object.values(LEGACY_SERVER_SETTINGS_KEYS).some((legacyKey) =>
+    Object.hasOwn(record, legacyKey),
+  );
+}
+
+/** Projects canonical `velo*` settings keys onto legacy `mtalk*` keys for older clients or rollback-safe disk writes. */
+export function projectLegacyServerSettingsRecord(record: unknown): unknown {
   if (!isPlainRecord(record)) return record;
   let next: Record<string, unknown> | undefined;
   for (const [currentKey, legacyKey] of Object.entries(LEGACY_SERVER_SETTINGS_KEYS)) {
@@ -163,31 +171,10 @@ function projectLegacyServerSettingsRecord(record: unknown): unknown {
   return next ?? record;
 }
 
-function rewriteSettingsResetKeys(reset: unknown, direction: "to-legacy" | "to-current"): unknown {
-  if (!Array.isArray(reset)) return reset;
-  if (direction === "to-legacy") {
-    const extras: Array<string> = [];
-    for (const key of reset) {
-      if (typeof key === "string" && Object.hasOwn(LEGACY_SERVER_SETTINGS_KEYS, key)) {
-        const legacy = LEGACY_SERVER_SETTINGS_KEYS[key as keyof typeof LEGACY_SERVER_SETTINGS_KEYS];
-        if (!reset.includes(legacy)) extras.push(legacy);
-      }
-    }
-    return extras.length > 0 ? [...reset, ...extras] : reset;
-  }
-  let changed = false;
-  const next = reset.map((key) => {
-    const current = typeof key === "string" ? legacyToCurrentSettingsKey.get(key) : undefined;
-    if (current === undefined) return key;
-    changed = true;
-    return current;
-  });
-  return changed ? next : reset;
-}
-
 /**
  * Projects or normalizes the four renamed settings keys inside wire `ServerConfig`,
- * `ServerConfigStreamEvent`, and `ServerSettingsUpdateResult` payloads.
+ * `ServerConfigStreamEvent`, and `ServerSettings` replies. (Sparse settings and `settingsPatched`
+ * are never exchanged across the rename boundary because `SERVER_SETTINGS_DEFAULTS_DIGEST` differs.)
  */
 export function rewriteServerConfigWireSettings(
   value: unknown,
@@ -196,11 +183,6 @@ export function rewriteServerConfigWireSettings(
   if (!isPlainRecord(value)) return value;
   const transformRecord =
     direction === "to-legacy" ? projectLegacyServerSettingsRecord : migrateLegacyVeloSettingsKeys;
-  // Sparse settings update envelope (`server.updateSettings`).
-  if (value._tag === "SparseServerSettings" && isPlainRecord(value.settings)) {
-    const nextSettings = transformRecord(value.settings);
-    return nextSettings === value.settings ? value : { ...value, settings: nextSettings };
-  }
   // ServerConfigStreamEvent variants.
   if (
     (value.type === "snapshot" || value.type === "compactSnapshot") &&
@@ -209,41 +191,22 @@ export function rewriteServerConfigWireSettings(
     const nextConfig = rewriteServerConfigWireSettings(value.config, direction);
     return nextConfig === value.config ? value : { ...value, config: nextConfig };
   }
-  if (value.type === "settingsUpdated" && isPlainRecord(value.payload)) {
-    const payload = value.payload;
-    const key = isPlainRecord(payload.sparseSettings)
-      ? "sparseSettings"
-      : isPlainRecord(payload.settings)
-        ? "settings"
-        : null;
-    if (key === null) return value;
-    const nextSettings = transformRecord(payload[key]);
-    return nextSettings === payload[key]
+  if (
+    value.type === "settingsUpdated" &&
+    isPlainRecord(value.payload) &&
+    isPlainRecord(value.payload.settings)
+  ) {
+    const nextSettings = transformRecord(value.payload.settings);
+    return nextSettings === value.payload.settings
       ? value
-      : { ...value, payload: { ...payload, [key]: nextSettings } };
-  }
-  if (value.type === "settingsPatched" && isPlainRecord(value.payload)) {
-    const patch = value.payload;
-    const nextSet = isPlainRecord(patch.set) ? transformRecord(patch.set) : patch.set;
-    const nextReset = rewriteSettingsResetKeys(patch.reset, direction);
-    if (nextSet === patch.set && nextReset === patch.reset) return value;
-    return {
-      ...value,
-      payload: { ...patch, set: nextSet, reset: nextReset },
-    };
+      : { ...value, payload: { ...value.payload, settings: nextSettings } };
   }
   // Direct `ServerConfig` / `CompactServerConfig` (`server.getConfig` or unwrapped snapshot config).
-  if (isPlainRecord(value.sparseSettings)) {
-    const nextSettings = transformRecord(value.sparseSettings);
-    return nextSettings === value.sparseSettings
-      ? value
-      : { ...value, sparseSettings: nextSettings };
-  }
   if (isPlainRecord(value.settings)) {
     const nextSettings = transformRecord(value.settings);
     return nextSettings === value.settings ? value : { ...value, settings: nextSettings };
   }
-  // Full `ServerSettings` object (`server.updateSettings` non-sparse reply).
+  // Full `ServerSettings` object (`server.getSettings` / `server.updateSettings`).
   return transformRecord(value);
 }
 

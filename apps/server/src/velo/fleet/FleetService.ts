@@ -403,7 +403,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     });
     if (stats.threadsUpserted > 0 || stats.itemsUpserted > 0) {
       yield* Effect.logInfo(
-        `[mtalk:fleet] indexed ${stats.threadsUpserted} threads, ${stats.itemsUpserted} items, ${delta.repos.length} repos`,
+        `[velo:fleet] indexed ${stats.threadsUpserted} threads, ${stats.itemsUpserted} items, ${delta.repos.length} repos`,
       );
     }
     return stats;

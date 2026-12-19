@@ -404,7 +404,7 @@ describe("withLegacyVeloClientProtocol", () => {
           },
         });
 
-        // 3. Old server: subscribeServerConfig chunks normalize legacy settings and settingsPatched.
+        // 3. Old server: subscribeServerConfig chunks normalize legacy settingsUpdated payloads.
         yield* wrapped.send(0, {
           _tag: "Request",
           id: "3",
@@ -418,10 +418,9 @@ describe("withLegacyVeloClientProtocol", () => {
           values: [
             {
               version: 1,
-              type: "settingsPatched",
+              type: "settingsUpdated",
               payload: {
-                set: { mtalkReviewGateRepository: "org/repo" },
-                reset: ["mtalkHubRoutingPaused"],
+                settings: { mtalkReviewGateRepository: "org/repo", mtalkHubRoutingPaused: true },
               },
             },
           ],
@@ -432,10 +431,9 @@ describe("withLegacyVeloClientProtocol", () => {
           values: [
             {
               version: 1,
-              type: "settingsPatched",
+              type: "settingsUpdated",
               payload: {
-                set: { veloReviewGateRepository: "org/repo" },
-                reset: ["veloHubRoutingPaused"],
+                settings: { veloReviewGateRepository: "org/repo", veloHubRoutingPaused: true },
               },
             },
           ],
