@@ -24071,8 +24071,8 @@
   "c404674ac931b4cd": "Verbinde…",
   "3a374723d809ce08": "Protokoll anzeigen",
   "7ec0b13f9ec978d0": "Agenten senden kein Feedback.",
-  "0071c13173e73b5b": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Wenn die Zustellung konfiguriert ist, verlässt nichts dieses Gerät, bis du „An den Velo-Maintainer senden“ auswählst. Andernfalls bleiben Berichte lokal. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
-  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "b3487584811493fc": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Nichts verlässt dieses Gerät, bis du „An den Velo-Maintainer senden“ auswählst. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
+  "75b9afe0eac22420": "Sendet kurze, bereinigte Velo-Problemberichte automatisch an den privaten Beta-Posteingang des Velo-Maintainers. Sie enthalten Kategorie, Betreff, Fehlercode und Anbieter/Modell, jedoch keine Nachrichten, keinen Gesprächsverlauf und keinen Berichtstext. Berichte, um die du bittest, zeigen weiterhin eine Bestätigungskarte.",
   "28192f6efe135731": "Wiederholungen bei Anbieterüberlastung",
   "a7c73e2d7141807e": [
     "Suchhost wechseln? ",
@@ -24485,7 +24485,7 @@
   "95ffed6a289d0928": "Konfig",
   "01fc9b053ea83a67": "Nutzungshost",
   "c85c68e8c84c1572": "Diesen Feedback-Bericht prüfen?",
-  "ac09ac9cd33254d3": "Dieser bereinigte Bericht wird an den privaten Beta-Posteingang des Velo-Maintainers gesendet, wenn die Zustellung konfiguriert ist. Andernfalls bleibt er auf diesem Gerät. Gesprächstext ist deaktiviert, sofern du „Gespräch einbeziehen“ nicht aktivierst.",
+  "69d25ec32f0d6bdf": "Dieser bereinigte Bericht geht an den privaten Beta-Posteingang des Velo-Maintainers. Gesprächstext ist deaktiviert, sofern du „Gespräch einbeziehen“ nicht aktivierst.",
   "94029ca38f69e196": "Sign in in terminal",
   "0a81a5575e7d097c": "Bei knappem Speicher nach 5 Minuten Inaktivität stoppen, bei kritischem Speicherdruck sofort nach Ende der Nutzung.",
   "fb5ee977586e11e4": ["Festplatte ", ["free"], " frei von ", ["total"]],
@@ -24534,7 +24534,7 @@
   "82a19875e7a87a72": "Database compaction",
   "27fc97477b4bfe07": "Noch keine Codex-Konten.",
   "20a8b2334440245d": [["machine"], " ersetzen"],
-  "361101d3e17e336c": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht genehmigen oder ablehnen.",
+  "ae9fa250306473eb": "Nur jemand, der auf diesem Gerät Agenten ausführen kann, kann auswählen, ob der Bericht gesendet wird.",
   "c9df937c6c6accdd": "An den Velo-Maintainer senden",
   "03c1eb603c112f47": "Nicht senden",
   "db9e8fb24ef23c0c": "Ordner (optional)",
@@ -24948,5 +24948,9 @@
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
   "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
-  "306fb262b8700014": "Unter „Freigabe & Zugriff“ dort oder mit velo pair"
+  "306fb262b8700014": "Unter „Freigabe & Zugriff“ dort oder mit velo pair",
+  "91d178671f83ee03": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Berichte bleiben auf diesem Gerät. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
+  "2a9fdcbb0351d91a": "Speichert kurze, bereinigte Velo-Problemberichte automatisch auf diesem Gerät. Sie enthalten Kategorie, Betreff, Fehlercode und Anbieter/Modell, ohne Nachrichten, Gesprächsverlauf oder Berichtstext. Berichte, um die du bittest, zeigen weiterhin eine Bestätigungskarte.",
+  "1f56c1e099952ab1": "Dieser Bericht bleibt auf diesem Gerät. Gesprächstext ist deaktiviert, sofern du „Gespräch einbeziehen“ nicht aktivierst.",
+  "f0a959a6492cee56": "Bericht speichern"
 }

@@ -2237,13 +2237,15 @@ const OrchestrationV2HandoffRequestFields = {
 } as const;
 
 /**
- * A report the user asked the agent to send to the T3 team, shown for approval. Send stores and
+ * A report the user asked the agent to send to the Velo maintainer, shown for approval. Send stores and
  * sends exactly `preview`, with `conversationTrace` as its trace if the user included the
  * conversation. Once answered, the card keeps only what was sent.
  */
 const OrchestrationV2FeedbackRequestFields = {
   type: Schema.Literal("feedback_request"),
   preview: AgentFeedbackPreview,
+  /** Whether this server build has an owner inbox configured for delivery. */
+  deliveryConfigured: Schema.optionalKey(Schema.Boolean),
   /** The preview's trace with message text, sent instead if the user includes the conversation. */
   conversationTrace: Schema.optionalKey(AgentFeedbackTrace),
   feedbackStatus: AgentFeedbackRequestStatus,
@@ -4445,6 +4447,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     nodeId: NodeId,
     turnItemId: TurnItemId,
     preview: AgentFeedbackPreview,
+    deliveryConfigured: Schema.optionalKey(Schema.Boolean),
     conversationTrace: Schema.optionalKey(AgentFeedbackTrace),
     feedbackStatus: AgentFeedbackRequestStatus,
   }),

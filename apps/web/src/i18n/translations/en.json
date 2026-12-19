@@ -23697,8 +23697,8 @@
   "c404674ac931b4cd": "Connecting…",
   "3a374723d809ce08": "View log",
   "7ec0b13f9ec978d0": "Agents send no feedback.",
-  "0071c13173e73b5b": "When you ask, Velo shows you a scrubbed report for your approval. If delivery is configured, nothing leaves this machine until you choose Send to the Velo maintainer. Otherwise reports stay local. Conversation text is off unless you enable it.",
-  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "b3487584811493fc": "When you ask, Velo shows you a scrubbed report for your approval. Nothing leaves this machine until you choose Send to the Velo maintainer. Conversation text is off unless you enable it.",
+  "75b9afe0eac22420": "Automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
   "28192f6efe135731": "Retry provider overloads",
   "a7c73e2d7141807e": [
     "Change the search host? ",
@@ -24098,7 +24098,7 @@
   "95ffed6a289d0928": "Config",
   "01fc9b053ea83a67": "Usage host",
   "c85c68e8c84c1572": "Review this feedback report?",
-  "ac09ac9cd33254d3": "This scrubbed report goes to the Velo maintainer's private beta inbox when delivery is configured. Otherwise it stays on this machine. Conversation text is off unless you enable Include the conversation.",
+  "69d25ec32f0d6bdf": "This scrubbed report goes to the Velo maintainer's private beta inbox. Conversation text is off unless you enable Include the conversation.",
   "94029ca38f69e196": "Sign in in terminal",
   "0a81a5575e7d097c": "Stop after 5 idle minutes when memory is low, or as soon as idle when it’s critical.",
   "fb5ee977586e11e4": ["Disk ", ["free"], " free of ", ["total"]],
@@ -24147,7 +24147,7 @@
   "82a19875e7a87a72": "Database compaction",
   "27fc97477b4bfe07": "No Codex accounts yet.",
   "20a8b2334440245d": ["Replace ", ["machine"]],
-  "361101d3e17e336c": "Only someone who can run agents on this machine can approve or decline it.",
+  "ae9fa250306473eb": "Only someone who can run agents on this machine can choose whether to send it.",
   "c9df937c6c6accdd": "Send to the Velo maintainer",
   "03c1eb603c112f47": "Don't send",
   "db9e8fb24ef23c0c": "Folder (optional)",
@@ -24540,5 +24540,9 @@
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",
   "3f03e263cdc77407": "Send again once they appear in the draft.",
-  "306fb262b8700014": "From Sharing & access there, or velo pair"
+  "306fb262b8700014": "From Sharing & access there, or velo pair",
+  "91d178671f83ee03": "When you ask, Velo shows you a scrubbed report for your approval. Reports stay on this machine. Conversation text is off unless you enable it.",
+  "2a9fdcbb0351d91a": "Automatically saves short, scrubbed Velo problem reports on this machine. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "1f56c1e099952ab1": "This report stays on this machine. Conversation text is off unless you enable Include the conversation.",
+  "f0a959a6492cee56": "Save report"
 }

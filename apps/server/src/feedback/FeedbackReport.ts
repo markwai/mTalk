@@ -40,6 +40,7 @@ const storedFields = {
   createdAt: Schema.String,
   source: Schema.Literals(["mcp", "cli"]),
   sent: Schema.Boolean,
+  note: Schema.optionalKey(Schema.String),
 };
 
 export const FeedbackReport = Schema.Struct({
@@ -48,10 +49,20 @@ export const FeedbackReport = Schema.Struct({
   trace: Schema.NullOr(FeedbackTrace),
 });
 
-export const automaticFeedbackNote = (sent: boolean) =>
-  sent
-    ? "Sent a scrubbed report to the Velo maintainer's beta inbox. Report text and conversation stayed local."
-    : "Saved locally. Nothing was sent because the beta inbox was unavailable.";
+export type FeedbackDeliveryReason = "not_configured" | "duplicate" | "unavailable" | "sent";
+
+export const automaticFeedbackNote = (reason: FeedbackDeliveryReason) => {
+  switch (reason) {
+    case "sent":
+      return "Sent the category, subject, failure code, source, and provider/model to the Velo maintainer's beta inbox. threadId and report text stayed local.";
+    case "duplicate":
+      return "Saved locally. This report was already sent recently.";
+    case "not_configured":
+      return "Saved locally. Delivery is not configured in this build.";
+    case "unavailable":
+      return "Saved locally. Nothing was sent because the beta inbox was unavailable.";
+  }
+};
 
 /** The local report and delivery status for automatic feedback. */
 export const FeedbackSubmitResult = Schema.Struct({
@@ -62,7 +73,7 @@ export const FeedbackSubmitResult = Schema.Struct({
 });
 
 export const FEEDBACK_AWAITING_APPROVAL_NOTE =
-  "The user sees this report in a card and chooses there whether to send it to the Velo maintainer when delivery is configured, and whether to include the conversation of the turns you set. Nothing is sent until they do, and you will not learn their choice. Do not wait for it or send it another way. Call this when asked without asking first, and never paste the conversation into it.";
+  "The user sees this report in a card and chooses there whether to send it to the Velo maintainer, and whether to include the conversation of the turns you set. Nothing is sent until they do, and you will not learn their choice. Do not wait for it or send it another way. Call again only if the user asks to change it; that shows a new card. Never paste the conversation into it.";
 
 /** What `t3_feedback` answers for a requested report: shown to the user, not yet sent. */
 export const FeedbackAwaitingApproval = Schema.Struct({

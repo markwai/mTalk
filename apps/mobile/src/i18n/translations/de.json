@@ -2175,8 +2175,8 @@
   "8a8ff278f0e01f14": "Cloud-Umgebungen aktualisieren",
   "30744965b7824336": "Aus",
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
-  "0071c13173e73b5b": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Wenn die Zustellung konfiguriert ist, verlässt nichts dieses Gerät, bis du „An den Velo-Maintainer senden“ auswählst. Andernfalls bleiben Berichte lokal. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
-  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "b3487584811493fc": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Nichts verlässt dieses Gerät, bis du „An den Velo-Maintainer senden“ auswählst. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
+  "75b9afe0eac22420": "Sendet kurze, bereinigte Velo-Problemberichte automatisch an den privaten Beta-Posteingang des Velo-Maintainers. Sie enthalten Kategorie, Betreff, Fehlercode und Anbieter/Modell, jedoch keine Nachrichten, keinen Gesprächsverlauf und keinen Berichtstext. Berichte, um die du bittest, zeigen weiterhin eine Bestätigungskarte.",
   "7649181bd2173f19": "Automatisch",
   "9d05421baf6e6d4b": "Local",
   "efc2eb36edee473b": "Inherit",
@@ -14287,7 +14287,7 @@
     "“ lesen kann. Entferne ihn, um zu senden."
   ],
   "c85c68e8c84c1572": "Diesen Feedback-Bericht prüfen?",
-  "ac09ac9cd33254d3": "Dieser bereinigte Bericht wird an den privaten Beta-Posteingang des Velo-Maintainers gesendet, wenn die Zustellung konfiguriert ist. Andernfalls bleibt er auf diesem Gerät. Gesprächstext ist deaktiviert, sofern du „Gespräch einbeziehen“ nicht aktivierst.",
+  "69d25ec32f0d6bdf": "Dieser bereinigte Bericht geht an den privaten Beta-Posteingang des Velo-Maintainers. Gesprächstext ist deaktiviert, sofern du „Gespräch einbeziehen“ nicht aktivierst.",
   "419309f8a00fca56": ["Synchronisiert ", ["synced"]],
   "6e1e547426706487": "Thread-Karten",
   "d5841ca951e154b3": [
@@ -14405,7 +14405,7 @@
   "20a8b2334440245d": [["machine"], " ersetzen"],
   "023a426959e8afde": "Entfernen",
   "45cb3e35e8555473": ["Aktivieren: ", ["name"]],
-  "361101d3e17e336c": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht genehmigen oder ablehnen.",
+  "ae9fa250306473eb": "Nur jemand, der auf diesem Gerät Agenten ausführen kann, kann auswählen, ob der Bericht gesendet wird.",
   "196f10d90dcf0729": "Werkzeuge",
   "f922ff76358c424b": "Dieses Gerät kann diese Rechner nicht verknüpfen.",
   "713e62905a105d79": "Schnell",
@@ -15047,5 +15047,10 @@
   "c9dfe145a351c5d0": "Home-Bildschirm-Widget",
   "2c8c9a369371dbc7": "Home-Bildschirm-Widgets werden in dieser App nicht unterstützt.",
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill."
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
+  "91d178671f83ee03": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Berichte bleiben auf diesem Gerät. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
+  "2a9fdcbb0351d91a": "Speichert kurze, bereinigte Velo-Problemberichte automatisch auf diesem Gerät. Sie enthalten Kategorie, Betreff, Fehlercode und Anbieter/Modell, ohne Nachrichten, Gesprächsverlauf oder Berichtstext. Berichte, um die du bittest, zeigen weiterhin eine Bestätigungskarte.",
+  "1f56c1e099952ab1": "Dieser Bericht bleibt auf diesem Gerät. Gesprächstext ist deaktiviert, sofern du „Gespräch einbeziehen“ nicht aktivierst.",
+  "f28325b11e5a600a": "Bericht speichern",
+  "98516e7b275d2211": "Der Bericht, um den du bittest, wird auf diesem Gerät gespeichert. Aktiviere „Gespräch einbeziehen“ in der Karte, um die Nachrichten der betreffenden Turns hinzuzufügen."
 }

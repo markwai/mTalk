@@ -31,7 +31,8 @@ const hasOnly = (value, keys) =>
   !Array.isArray(value) &&
   Object.keys(value).every((key) => keys.has(key));
 
-const stringField = (value, max = 300) => typeof value === "string" && value.length <= max;
+const stringField = (value, max = 300) =>
+  typeof value === "string" && Array.from(value).length <= max;
 
 function validTrace(trace) {
   if (!hasOnly(trace, new Set(["turns", "textTurns", "truncated", "entries"]))) return false;
@@ -129,23 +130,42 @@ const parseLimit = (env, key, fallback) => {
 
 const issueMarker = (id) => `<!-- velo-report:${id} -->`;
 
+const markdownFence = (value) => {
+  const runs = String(value).match(/`+/g) ?? [];
+  return "`".repeat(Math.max(3, ...runs.map((run) => run.length)) + 1);
+};
+
+const safeText = (value) => String(value).replaceAll("<!--", "<\\!--");
+
+const fenced = (label, value) => {
+  const text = safeText(value);
+  const fence = markdownFence(text);
+  return `${label}:\n${fence}\n${text}\n${fence}`;
+};
+
+const issueTitle = (value) =>
+  `[${value.kind}] ${value.subject
+    .replace(/[\r\n]+/gu, " ")
+    .replaceAll("<!--", "<\\!--")
+    .replace(/[@#`]/gu, "")}`
+    .replace(/[\u0000-\u001f\u007f]/gu, " ")
+    .slice(0, 200);
+
 function issueBody(payload) {
   const lines = [
     issueMarker(payload.reportId),
     `Source: ${payload.source}`,
     `Requested by user: ${payload.userRequested ? "yes" : "no"}`,
-    `Kind: ${payload.kind}`,
-    `Subject: ${payload.subject}`,
-    payload.provider === undefined ? undefined : `Provider: ${payload.provider}`,
-    payload.model === undefined ? undefined : `Model: ${payload.model}`,
-    payload.errorCode === undefined ? undefined : `Failure code: ${payload.errorCode}`,
+    fenced("Kind", payload.kind),
+    fenced("Subject", payload.subject),
+    payload.provider === undefined ? undefined : fenced("Provider", payload.provider),
+    payload.model === undefined ? undefined : fenced("Model", payload.model),
+    payload.errorCode === undefined ? undefined : fenced("Failure code", payload.errorCode),
     "",
-    payload.expected === undefined ? undefined : `Expected: ${payload.expected}`,
-    payload.actual === undefined ? undefined : `Happened: ${payload.actual}`,
-    payload.workaround === undefined ? undefined : `Workaround: ${payload.workaround}`,
-    payload.trace === undefined
-      ? undefined
-      : `Trace:\n\`\`\`json\n${JSON.stringify(payload.trace)}\n\`\`\``,
+    payload.expected === undefined ? undefined : fenced("Expected", payload.expected),
+    payload.actual === undefined ? undefined : fenced("Happened", payload.actual),
+    payload.workaround === undefined ? undefined : fenced("Workaround", payload.workaround),
+    payload.trace === undefined ? undefined : fenced("Trace", JSON.stringify(payload.trace)),
   ].filter((line) => line !== undefined);
   return lines.join("\n");
 }
@@ -171,12 +191,19 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
   };
   const limited = (ip, now) => {
     prune(globalBucket, now);
+    for (const [key, bucket] of ipBuckets) {
+      prune(bucket, now);
+      if (bucket.length === 0) ipBuckets.delete(key);
+    }
     const bucket = ipBuckets.get(ip) ?? [];
     prune(bucket, now);
-    ipBuckets.set(ip, bucket);
-    if (globalBucket.length >= globalLimit || bucket.length >= ipLimit) return true;
+    if (bucket.length === 0) ipBuckets.delete(ip);
+    else ipBuckets.set(ip, bucket);
+    const currentBucket = ipBuckets.get(ip) ?? [];
+    if (globalBucket.length >= globalLimit || currentBucket.length >= ipLimit) return true;
     globalBucket.push(now);
-    bucket.push(now);
+    currentBucket.push(now);
+    ipBuckets.set(ip, currentBucket);
     return false;
   };
   const remember = (id, result) => {
@@ -194,13 +221,17 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
   const findExisting = async (payload) => {
     const query = encodeURIComponent(`repo:${repo} in:body "${issueMarker(payload.reportId)}"`);
     const response = await fetchImpl(`https://api.github.com/search/issues?q=${query}`, {
+      signal: AbortSignal.timeout(10_000),
       headers: {
         authorization: `Bearer ${githubToken}`,
         accept: "application/vnd.github+json",
         "user-agent": "velo-feedback-inbox",
       },
     });
-    if (!response.ok) return false;
+    if (!response.ok) {
+      console.error("github search failed", { status: response.status, kind: "search" });
+      throw new Error("GitHub search failed");
+    }
     const body = await response.json().catch(() => ({}));
     return Array.isArray(body.items) && body.items.length > 0;
   };
@@ -209,6 +240,7 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
     if (!repo || !githubToken) throw new Error("GitHub sink is not configured");
     if (await findExisting(payload)) return { duplicate: true };
     const response = await fetchImpl(`https://api.github.com/repos/${repo}/issues`, {
+      signal: AbortSignal.timeout(10_000),
       method: "POST",
       headers: {
         authorization: `Bearer ${githubToken}`,
@@ -217,12 +249,15 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
         "user-agent": "velo-feedback-inbox",
       },
       body: JSON.stringify({
-        title: `[${payload.kind}] ${payload.subject}`.slice(0, 200),
+        title: issueTitle(payload),
         body: issueBody(payload),
         labels: [`feedback:${payload.kind}`, `source:${payload.source}`],
       }),
     });
-    if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
+    if (!response.ok) {
+      console.error("github issue creation failed", { status: response.status, kind: "create" });
+      throw new Error("GitHub issue creation failed");
+    }
     return { duplicate: false };
   };
 
@@ -231,25 +266,36 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
     if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
     const chunks = [];
     let size = 0;
-    for await (const chunk of request) {
-      size += Buffer.byteLength(chunk);
-      if (size > MAX_BODY_BYTES) return null;
-      chunks.push(chunk);
+    try {
+      for await (const chunk of request) {
+        size += Buffer.byteLength(chunk);
+        if (size > MAX_BODY_BYTES) return null;
+        chunks.push(chunk);
+      }
+    } catch {
+      throw new Error("request_stream_failed");
     }
     return Buffer.concat(chunks).toString("utf8");
   };
 
-  const handler = async (request, response) => {
+  const handle = async (request, response) => {
     if (request.method === "GET" && request.url === "/healthz") {
-      return json(response, disabled() ? 503 : 200, { ok: !disabled() });
+      return json(response, 200, { ok: true, disabled: disabled() });
     }
     if (request.method !== "POST" || request.url !== "/v1/reports")
       return json(response, 404, { error: "not_found" });
     if (disabled()) return json(response, 503, { error: "disabled" });
     if (!authorizationValid(request)) return json(response, 401, { error: "unauthorized" });
-    const ip = request.socket.remoteAddress ?? "unknown";
+    const ip = env.FLY_APP_NAME
+      ? (request.headers["fly-client-ip"] ?? request.socket.remoteAddress ?? "unknown")
+      : (request.socket.remoteAddress ?? "unknown");
     if (limited(ip, Date.now())) return json(response, 429, { error: "rate_limited" });
-    const text = await readBody(request);
+    let text;
+    try {
+      text = await readBody(request);
+    } catch {
+      return json(response, 400, { error: "request_stream_failed" });
+    }
     if (text === null) return json(response, 413, { error: "body_too_large" });
     let payload;
     try {
@@ -283,6 +329,14 @@ export function createFeedbackInbox({ env = process.env, fetchImpl = fetch } = {
       return json(response, 502, { error: "sink_unavailable" });
     } finally {
       inFlight.delete(payload.reportId);
+    }
+  };
+  const handler = async (request, response) => {
+    try {
+      return await handle(request, response);
+    } catch {
+      if (!response.headersSent) return json(response, 502, { error: "sink_unavailable" });
+      response.destroy();
     }
   };
   return { handler, server: () => NodeHttp.createServer(handler) };

@@ -24,7 +24,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as Providers from "../provider/ProviderRegistry.ts";
 import * as Settings from "../serverSettings.ts";
-import * as Analytics from "../telemetry/AnalyticsService.ts";
 import { type ProviderDimensions, providerDimensions } from "../telemetry/ProviderDimensions.ts";
 import * as Delivery from "./FeedbackDeliveryService.ts";
 import {
@@ -50,6 +49,7 @@ export interface FeedbackCard {
   readonly nodeId: NodeId;
   readonly preview: AgentFeedbackPreview;
   readonly conversationTrace: AgentFeedbackTrace | null;
+  readonly deliveryConfigured?: boolean;
 }
 
 export interface UnpromptedReport {
@@ -105,7 +105,6 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const threads = yield* Threads.ThreadManagementService;
   const settings = yield* Settings.ServerSettingsService;
-  const analytics = yield* Analytics.AnalyticsService;
   const delivery = yield* Delivery.FeedbackDeliveryService;
   const providers = yield* Providers.ProviderRegistry;
   // Serializes the limit checks with their writes. Held only after any settings wait, so an answer
@@ -130,6 +129,7 @@ const make = Effect.gen(function* () {
         turnItemId: TurnItemId.make(`${CARD_PREFIX}${card.reportId}`),
         preview: card.preview,
         ...(conversationTrace === undefined ? {} : { conversationTrace }),
+        deliveryConfigured: delivery.configured,
         feedbackStatus,
       })
       .pipe(Effect.mapError(storageError));
@@ -160,7 +160,7 @@ const make = Effect.gen(function* () {
     const [row] = yield* sql<{ readonly found: number }>`
       SELECT 1 AS found FROM agent_feedback
       WHERE subject = ${subject} AND error_code IS ${errorCode}
-        AND user_requested = 0 AND sent = 1 AND created_at > ${since}
+        AND user_requested = 0 AND sent IN (1, 2) AND created_at > ${since}
       LIMIT 1`;
     return row !== undefined;
   });
@@ -186,7 +186,9 @@ const make = Effect.gen(function* () {
           }
           // Last before the insert: the mode can change while a card waits.
           yield* allowedBy(mode, report.userRequested, report.source);
-          const send = report.userRequested || !(yield* alreadySent(report.subject, errorCode));
+          const duplicate =
+            !report.userRequested && (yield* alreadySent(report.subject, errorCode));
+          const send = !duplicate;
           yield* sql`INSERT INTO agent_feedback ${sql.insert({
             id: report.id,
             thread_id: report.threadId,
@@ -203,9 +205,11 @@ const make = Effect.gen(function* () {
             error_code: errorCode,
             // Delivery is performed after the transaction. A failed hand-off remains local and
             // requested cards stay pending so the user can retry or decline them.
-            sent: 0,
+            // Automatic rows reserve the dedupe slot before the HTTP hand-off. A concurrent
+            // identical report therefore observes this row and skips delivery.
+            sent: report.userRequested ? 0 : send ? 2 : 0,
           })}`;
-          return send;
+          return { send, duplicate };
         }),
       );
     return yield* settings
@@ -223,44 +227,18 @@ const make = Effect.gen(function* () {
       );
   });
 
-  /** Sends a report to the configured inbox, with the disabled analytics path kept as a local-only
-   * compatibility fallback for existing test and development layers. */
+  /** Sends a report to the configured inbox and records exactly the trace delivered. */
   const deliver = Effect.fn("FeedbackStore.deliver")(function* (
     report: Omit<FeedbackReport, "sent">,
     dimensions: Partial<ProviderDimensions>,
     errorCode?: string,
   ) {
-    const { kind, subject, expected, actual, workaround, trace, userRequested, source } = report;
-    // A report links to no install. One that left without the user seeing it carries only its
-    // categories and the failed call's code; the agent's text stays in the local copy.
-    const analyticsProperties = [
-      "agent.feedback",
-      {
-        kind,
-        subject,
-        ...(userRequested ? { expected, actual, workaround } : {}),
-        ...(errorCode === undefined ? {} : { errorCode }),
-        trace,
-        userRequested,
-        source,
-        ...dimensions,
-      },
-      { anonymous: true },
-    ] as const;
     const result = yield* delivery.deliver(report, dimensions, errorCode);
-    // AnalyticsService is a permanent no-op in Velo. Keeping this fallback preserves old test
-    // layers while a build without inbox configuration remains exactly local-only in production.
-    const sent = result.configured
-      ? result.sent
-      : yield* analytics.record(
-          analyticsProperties[0],
-          analyticsProperties[1],
-          analyticsProperties[2],
-        );
-    yield* sql`UPDATE agent_feedback SET sent = ${sent ? 1 : 0} WHERE id = ${report.id}`.pipe(
+    const traceJson = yield* encodeTrace(report.trace).pipe(Effect.mapError(storageError));
+    yield* sql`UPDATE agent_feedback SET sent = ${result.sent ? 1 : 0}, trace = ${traceJson} WHERE id = ${report.id}`.pipe(
       Effect.mapError(storageError),
     );
-    return { configured: result.configured, sent };
+    return result;
   });
 
   const store = Effect.fn("FeedbackStore.store")(function* ({
@@ -280,11 +258,15 @@ const make = Effect.gen(function* () {
       threadId,
       createdAt: DateTime.formatIso(yield* DateTime.now),
     };
-    const send = yield* insert(report, runId, errorCode ?? null);
-    const delivery = send
+    const { send, duplicate } = yield* insert(report, runId, errorCode ?? null);
+    const result = send
       ? yield* deliver(report, dimensions, errorCode)
-      : { configured: false, sent: false };
-    return { ...report, sent: delivery.sent };
+      : {
+          configured: delivery.configured,
+          sent: false,
+          reason: duplicate ? ("duplicate" as const) : ("not_configured" as const),
+        };
+    return { ...report, sent: result.sent, note: result.reason };
   });
 
   const showCard = Effect.fn("FeedbackStore.showCard")(function* (card: FeedbackCard) {
@@ -377,7 +359,27 @@ const make = Effect.gen(function* () {
             FROM agent_feedback WHERE id = ${card.reportId}`;
           if (stored !== undefined) {
             if (stored.sent === 1) return yield* settle("sent", yield* decodeTrace(stored.trace));
-            if (input.answer === "decline") return yield* settle("declined");
+            if (input.answer === "decline") {
+              yield* sql`DELETE FROM agent_feedback WHERE id = ${stored.id}`.pipe(
+                Effect.mapError(storageError),
+              );
+              return yield* settle("declined");
+            }
+            const off = yield* settings
+              .withSettingsSnapshot(({ agentFeedback: { mode } }) =>
+                allowedBy(mode, stored.userRequested === 1, stored.source),
+              )
+              .pipe(
+                Effect.as(false),
+                Effect.catchTags({
+                  FeedbackOffError: () => Effect.succeed(true),
+                  ServerSettingsError: (error) => Effect.fail(storageError(error)),
+                }),
+              );
+            if (off) {
+              yield* settle("cancelled");
+              return yield* fail("feedback_off");
+            }
             const trace =
               input.includeConversation === true && item.conversationTrace !== undefined
                 ? item.conversationTrace

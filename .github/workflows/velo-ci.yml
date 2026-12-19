@@ -16,3 +16,5 @@ jobs:
           node-version: "24"
       - name: Verify Velo fork invariants
         run: node scripts/velo/invariants.ts
+      - name: Test feedback inbox
+        run: node --test services/feedback-inbox/server.test.mjs

@@ -2187,8 +2187,8 @@
   "8a8ff278f0e01f14": "Refresh cloud environments",
   "30744965b7824336": "Off",
   "67b629d0f2dcabdb": "When I ask",
-  "0071c13173e73b5b": "When you ask, Velo shows you a scrubbed report for your approval. If delivery is configured, nothing leaves this machine until you choose Send to the Velo maintainer. Otherwise reports stay local. Conversation text is off unless you enable it.",
-  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "b3487584811493fc": "When you ask, Velo shows you a scrubbed report for your approval. Nothing leaves this machine until you choose Send to the Velo maintainer. Conversation text is off unless you enable it.",
+  "75b9afe0eac22420": "Automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
   "7649181bd2173f19": "Automatic",
   "9d05421baf6e6d4b": "Local",
   "efc2eb36edee473b": "Inherit",
@@ -14044,7 +14044,7 @@
     "\". Remove it to send."
   ],
   "c85c68e8c84c1572": "Review this feedback report?",
-  "ac09ac9cd33254d3": "This scrubbed report goes to the Velo maintainer's private beta inbox when delivery is configured. Otherwise it stays on this machine. Conversation text is off unless you enable Include the conversation.",
+  "69d25ec32f0d6bdf": "This scrubbed report goes to the Velo maintainer's private beta inbox. Conversation text is off unless you enable Include the conversation.",
   "419309f8a00fca56": ["Synced ", ["synced"]],
   "6e1e547426706487": "Thread cards",
   "d5841ca951e154b3": [
@@ -14155,7 +14155,7 @@
   "20a8b2334440245d": ["Replace ", ["machine"]],
   "023a426959e8afde": "Remove",
   "45cb3e35e8555473": ["Turn on ", ["name"]],
-  "361101d3e17e336c": "Only someone who can run agents on this machine can approve or decline it.",
+  "ae9fa250306473eb": "Only someone who can run agents on this machine can choose whether to send it.",
   "196f10d90dcf0729": "Tools",
   "f922ff76358c424b": "This device cannot link these machines.",
   "713e62905a105d79": "Fast",
@@ -14765,5 +14765,10 @@
   "c9dfe145a351c5d0": "Home Screen widget",
   "2c8c9a369371dbc7": "Home Screen widgets aren't supported in this app.",
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
-  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill."
+  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.",
+  "91d178671f83ee03": "When you ask, Velo shows you a scrubbed report for your approval. Reports stay on this machine. Conversation text is off unless you enable it.",
+  "2a9fdcbb0351d91a": "Automatically saves short, scrubbed Velo problem reports on this machine. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "1f56c1e099952ab1": "This report stays on this machine. Conversation text is off unless you enable Include the conversation.",
+  "f28325b11e5a600a": "Save report",
+  "98516e7b275d2211": "A report you ask for is saved on this machine. Turn on Include the conversation in the card to add the messages of the turns the report is about."
 }

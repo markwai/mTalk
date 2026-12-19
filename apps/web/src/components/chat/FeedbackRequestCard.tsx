@@ -88,6 +88,7 @@ function PendingFeedbackRequest(props: {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [includeConversation, setIncludeConversation] = useState(false);
+  const configured = props.item.deliveryConfigured === true;
   // Two clicks can land before a render.
   const inFlight = useRef(false);
 
@@ -131,11 +132,17 @@ function PendingFeedbackRequest(props: {
       </div>
       <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background px-2.5 pt-2 pb-2.5">
         <p className="min-w-0 px-1 text-xs text-muted-foreground">
-          <T>
-            This scrubbed report goes to the Velo maintainer&apos;s private beta inbox when delivery
-            is configured. Otherwise it stays on this machine. Conversation text is off unless you
-            enable Include the conversation.
-          </T>
+          {configured ? (
+            <T>
+              This scrubbed report goes to the Velo maintainer&apos;s private beta inbox.
+              Conversation text is off unless you enable Include the conversation.
+            </T>
+          ) : (
+            <T>
+              This report stays on this machine. Conversation text is off unless you enable Include
+              the conversation.
+            </T>
+          )}
         </p>
         {props.item.conversationTrace !== undefined ? (
           <label className="flex min-w-0 items-center justify-between gap-3 px-1">
@@ -164,12 +171,12 @@ function PendingFeedbackRequest(props: {
           </p>
         ) : !canAnswer ? (
           <p className="px-1 text-xs text-muted-foreground">
-            <T>Only someone who can run agents on this machine can approve or decline it.</T>
+            <T>Only someone who can run agents on this machine can choose whether to send it.</T>
           </p>
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-1">
           <Button type="button" disabled={disabled} onClick={() => void send("send")}>
-            <T>Send to the Velo maintainer</T>
+            {configured ? <T>Send to the Velo maintainer</T> : <T>Save report</T>}
           </Button>
           <Button
             type="button"

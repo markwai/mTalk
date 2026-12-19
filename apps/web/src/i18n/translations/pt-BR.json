@@ -24016,8 +24016,8 @@
   "c404674ac931b4cd": "Conectando…",
   "3a374723d809ce08": "Ver registro",
   "7ec0b13f9ec978d0": "Os agentes não enviam feedback.",
-  "0071c13173e73b5b": "Quando você pedir, o Velo mostrará um relatório resumido para sua aprovação. Se a entrega estiver configurada, nada sairá deste dispositivo até você escolher Enviar para o responsável pelo Velo. Caso contrário, os relatórios ficarão neste dispositivo. O texto da conversa fica desativado até você ativá-lo.",
-  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "b3487584811493fc": "Quando você pedir, o Velo mostrará um relatório sanitizado para sua aprovação. Nada sairá deste dispositivo até você escolher Enviar para o responsável pelo Velo. O texto da conversa fica desativado até você ativá-lo.",
+  "75b9afe0eac22420": "Envia automaticamente relatórios curtos e sanitizados de problemas do Velo para a caixa beta privada do responsável pelo Velo. Eles contêm a categoria, o assunto, o código de falha e o provedor/modelo, sem mensagens, conversa ou texto do relatório. Os relatórios solicitados continuam mostrando um cartão de aprovação.",
   "28192f6efe135731": "Tentar novamente sobrecargas do provedor",
   "a7c73e2d7141807e": [
     "Trocar o host de pesquisa? ",
@@ -24417,7 +24417,7 @@
   "95ffed6a289d0928": "Config",
   "01fc9b053ea83a67": "Host de uso",
   "c85c68e8c84c1572": "Revisar este relatório de feedback?",
-  "ac09ac9cd33254d3": "Este relatório resumido é enviado para a caixa beta privada do responsável pelo Velo quando a entrega está configurada. Caso contrário, ele fica neste dispositivo. O texto da conversa fica desativado até você ativar Incluir a conversa.",
+  "69d25ec32f0d6bdf": "Este relatório sanitizado é enviado para a caixa beta privada do responsável pelo Velo. O texto da conversa fica desativado até você ativar Incluir a conversa.",
   "94029ca38f69e196": "Sign in in terminal",
   "0a81a5575e7d097c": "Parar após 5 minutos de inatividade com pouca memória ou assim que o uso terminar se o nível for crítico.",
   "fb5ee977586e11e4": ["Disco ", ["free"], " livres de ", ["total"]],
@@ -24472,7 +24472,7 @@
   "82a19875e7a87a72": "Database compaction",
   "27fc97477b4bfe07": "Ainda não há contas do Codex.",
   "20a8b2334440245d": ["Substituir ", ["machine"]],
-  "361101d3e17e336c": "Somente quem pode executar agentes nesta máquina pode aprovar ou recusar o relatório.",
+  "ae9fa250306473eb": "Somente alguém que pode executar agentes neste dispositivo pode escolher se ele será enviado.",
   "c9df937c6c6accdd": "Enviar para o responsável pelo Velo",
   "03c1eb603c112f47": "Não enviar",
   "db9e8fb24ef23c0c": "Pasta (opcional)",
@@ -24881,5 +24881,9 @@
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",
   "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
-  "306fb262b8700014": "Em Compartilhamento e acesso de lá, ou velo pair"
+  "306fb262b8700014": "Em Compartilhamento e acesso de lá, ou velo pair",
+  "91d178671f83ee03": "Quando você pedir, o Velo mostrará um relatório sanitizado para sua aprovação. Os relatórios ficam neste dispositivo. O texto da conversa fica desativado, a menos que você o ative.",
+  "2a9fdcbb0351d91a": "Salva automaticamente neste dispositivo relatórios curtos e sanitizados de problemas do Velo. Eles contêm a categoria, o assunto, o código de falha e o provedor/modelo, sem mensagens, conversa ou texto do relatório. Os relatórios solicitados continuam mostrando um cartão de aprovação.",
+  "1f56c1e099952ab1": "Este relatório fica neste dispositivo. O texto da conversa fica desativado, a menos que você ative Incluir a conversa.",
+  "f0a959a6492cee56": "Salvar relatório"
 }

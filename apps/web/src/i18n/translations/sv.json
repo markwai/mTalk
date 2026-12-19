@@ -23844,8 +23844,8 @@
   "c404674ac931b4cd": "Ansluter…",
   "3a374723d809ce08": "Visa logg",
   "7ec0b13f9ec978d0": "Agenter skickar ingen återkoppling.",
-  "0071c13173e73b5b": "När du ber om det visar Velo en rensad rapport som du får godkänna. Om leverans är konfigurerad lämnar inget den här enheten förrän du väljer Skicka till Velo-underhållaren. Annars stannar rapporterna här. Samtalstext är avstängd tills du aktiverar den.",
-  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "b3487584811493fc": "När du ber om det visar Velo en rensad rapport som du får godkänna. Inget lämnar den här enheten förrän du väljer Skicka till Velo-underhållaren. Samtalstext är avstängd tills du aktiverar den.",
+  "75b9afe0eac22420": "Skickar automatiskt korta, rensade Velo-problemrapporter till Velo-underhållarens privata betainkorg. De innehåller kategori, ämne, felkod och leverantör/modell, utan meddelanden, samtalsspår eller rapporttext. Rapporter du ber om visar fortfarande ett godkännandekort.",
   "28192f6efe135731": "Försök igen vid överbelastad leverantör",
   "a7c73e2d7141807e": [
     "Byta sökvärd? ",
@@ -24245,7 +24245,7 @@
   "95ffed6a289d0928": "Konfig",
   "01fc9b053ea83a67": "Användningsvärd",
   "c85c68e8c84c1572": "Granska den här återkopplingsrapporten?",
-  "ac09ac9cd33254d3": "Den här rensade rapporten skickas till Velo-underhållarens privata betainkorg när leverans är konfigurerad. Annars stannar den på den här enheten. Samtalstext är avstängd tills du aktiverar Inkludera samtalet.",
+  "69d25ec32f0d6bdf": "Den här rensade rapporten skickas till Velo-underhållarens privata betainkorg. Samtalstext är avstängd tills du aktiverar Inkludera samtalet.",
   "94029ca38f69e196": "Sign in in terminal",
   "0a81a5575e7d097c": "Stoppa efter 5 minuters inaktivitet vid minnesbrist eller direkt efter användning vid kritisk minnesbrist.",
   "fb5ee977586e11e4": ["Disk ", ["free"], " ledigt av ", ["total"]],
@@ -24294,7 +24294,7 @@
   "82a19875e7a87a72": "Database compaction",
   "27fc97477b4bfe07": "Inga Codex-konton ännu.",
   "20a8b2334440245d": ["Ersätt ", ["machine"]],
-  "361101d3e17e336c": "Bara den som kan köra agenter på den här datorn kan godkänna eller avböja rapporten.",
+  "ae9fa250306473eb": "Bara någon som kan köra agenter på den här enheten kan välja att skicka den.",
   "c9df937c6c6accdd": "Skicka till Velo-underhållaren",
   "03c1eb603c112f47": "Skicka inte",
   "db9e8fb24ef23c0c": "Mapp (valfritt)",
@@ -24693,5 +24693,9 @@
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",
   "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
-  "306fb262b8700014": "Från Delning och åtkomst där, eller velo pair"
+  "306fb262b8700014": "Från Delning och åtkomst där, eller velo pair",
+  "91d178671f83ee03": "När du ber om det visar Velo en rensad rapport för ditt godkännande. Rapporterna stannar på den här enheten. Samtalstext är avstängd tills du aktiverar den.",
+  "2a9fdcbb0351d91a": "Sparar automatiskt korta, rensade Velo-problemrapporter på den här enheten. De innehåller kategori, ämne, felkod och leverantör/modell, utan meddelanden, samtalsspår eller rapporttext. Rapporter du ber om visar fortfarande ett godkännandekort.",
+  "1f56c1e099952ab1": "Den här rapporten stannar på den här enheten. Samtalstext är avstängd tills du aktiverar Inkludera samtalet.",
+  "f0a959a6492cee56": "Spara rapport"
 }

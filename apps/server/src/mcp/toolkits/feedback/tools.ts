@@ -25,7 +25,7 @@ export const FeedbackToolkit = Toolkit.make(
   Tool.make("t3_feedback", {
     ...shared,
     description:
-      "Send feedback to the Velo maintainer: a Velo tool or `velo` command that misbehaved, a confusing instruction, a missing capability, or anything about Velo the user asks you to send. Not the user's own code. Use your own words; never quote the user's messages, code, files, or names. A report the user asks for opens a card where they choose whether to send it and whether to include the conversation of the `turns` you set, so call this when asked without asking first, and never paste the conversation into it.",
+      "Send feedback about Velo: a Velo tool or `velo` command that misbehaved, a confusing instruction, a missing capability, or anything about Velo the user asks you to send. Configured builds deliver approved or Automatic reports to the Velo maintainer's beta inbox; unconfigured builds save them locally. Not the user's own code. Use your own words; never quote the user's messages, code, files, or names. A report the user asks for opens a card where they choose whether to send it and whether to include the conversation of the `turns` you set, so call this when asked without asking first, and never paste the conversation into it.",
     parameters: FeedbackInput,
     success: Schema.Union([FeedbackSubmitResult, FeedbackAwaitingApproval]),
   })

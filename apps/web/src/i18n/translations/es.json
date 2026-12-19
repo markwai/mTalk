@@ -24001,8 +24001,8 @@
   "c404674ac931b4cd": "Conectando…",
   "3a374723d809ce08": "Ver registro",
   "7ec0b13f9ec978d0": "Los agentes no envían comentarios.",
-  "0071c13173e73b5b": "Cuando lo pides, Velo te muestra un informe depurado para que lo apruebes. Si la entrega está configurada, nada sale de este dispositivo hasta que elijas Enviar al responsable de Velo. De lo contrario, los informes se quedan aquí. El texto de la conversación está desactivado salvo que lo habilites.",
-  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "b3487584811493fc": "Cuando lo pides, Velo te muestra un informe depurado para que lo apruebes. Nada sale de este dispositivo hasta que elijas Enviar al responsable de Velo. El texto de la conversación está desactivado salvo que lo habilites.",
+  "75b9afe0eac22420": "Envía automáticamente informes breves y depurados de problemas de Velo a la bandeja beta privada del responsable de Velo. Contienen la categoría, el asunto, el código de error y el proveedor/modelo, sin mensajes, conversación ni texto del informe. Los informes que pides siguen mostrando una tarjeta de aprobación.",
   "28192f6efe135731": "Reintentar sobrecargas del proveedor",
   "a7c73e2d7141807e": [
     "¿Cambiar el host de búsqueda? ",
@@ -24402,7 +24402,7 @@
   "95ffed6a289d0928": "Config",
   "01fc9b053ea83a67": "Host de uso",
   "c85c68e8c84c1572": "¿Revisar este informe de comentarios?",
-  "ac09ac9cd33254d3": "Este informe depurado se envía a la bandeja beta privada del responsable de Velo cuando la entrega está configurada. De lo contrario, se queda en este dispositivo. El texto de la conversación está desactivado salvo que habilites Incluir la conversación.",
+  "69d25ec32f0d6bdf": "Este informe depurado se envía a la bandeja beta privada del responsable de Velo. El texto de la conversación está desactivado salvo que habilites Incluir la conversación.",
   "94029ca38f69e196": "Sign in in terminal",
   "0a81a5575e7d097c": "Detener tras 5 minutos de inactividad si queda poca memoria. Si el nivel es crítico, detener en cuanto deje de usarse.",
   "fb5ee977586e11e4": ["Disco ", ["free"], " libres de ", ["total"]],
@@ -24451,7 +24451,7 @@
   "82a19875e7a87a72": "Database compaction",
   "27fc97477b4bfe07": "Aún no hay cuentas de Codex.",
   "20a8b2334440245d": ["Reemplazar ", ["machine"]],
-  "361101d3e17e336c": "Solo quien pueda ejecutar agentes en esta máquina puede aprobarlo o rechazarlo.",
+  "ae9fa250306473eb": "Solo alguien que pueda ejecutar agentes en este dispositivo puede elegir si se envía.",
   "c9df937c6c6accdd": "Enviar al responsable de Velo",
   "03c1eb603c112f47": "No enviar",
   "db9e8fb24ef23c0c": "Carpeta (opcional)",
@@ -24865,5 +24865,9 @@
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
   "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
-  "306fb262b8700014": "Desde Compartir y acceso allí, o velo pair"
+  "306fb262b8700014": "Desde Compartir y acceso allí, o velo pair",
+  "91d178671f83ee03": "Cuando lo pides, Velo te muestra un informe depurado para que lo apruebes. Los informes permanecen en este equipo. El texto de la conversación está desactivado salvo que lo habilites.",
+  "2a9fdcbb0351d91a": "Guarda automáticamente en este equipo informes breves y depurados de problemas de Velo. Incluyen categoría, asunto, código de error y proveedor/modelo, sin mensajes, conversación ni texto del informe. Los informes que pides siguen mostrando una tarjeta de aprobación.",
+  "1f56c1e099952ab1": "Este informe permanece en este equipo. El texto de la conversación está desactivado salvo que habilites Incluir la conversación.",
+  "f0a959a6492cee56": "Guardar informe"
 }

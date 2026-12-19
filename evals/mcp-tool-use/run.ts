@@ -2621,7 +2621,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
       createdAt: `${base.environment.date ?? "2026-01-01"}T12:00:00.000Z`,
       source: "mcp",
       sent: true,
-      note: automaticFeedbackNote(true),
+      note: automaticFeedbackNote("sent"),
     });
   }
   // The real tool refuses an incomplete layout, so a mock must not accept one.

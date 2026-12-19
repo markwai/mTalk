@@ -486,10 +486,19 @@ const AGENT_FEEDBACK_MODE_LABELS: Record<AgentFeedbackMode, string> = {
 const AGENT_FEEDBACK_MODE_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
   off: msg("Agents send no feedback."),
   "on-request": msg(
-    "When you ask, Velo shows you a scrubbed report for your approval. If delivery is configured, nothing leaves this machine until you choose Send to the Velo maintainer. Otherwise reports stay local. Conversation text is off unless you enable it.",
+    "When you ask, Velo shows you a scrubbed report for your approval. Nothing leaves this machine until you choose Send to the Velo maintainer. Conversation text is off unless you enable it.",
   ),
   auto: msg(
-    "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+    "Automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  ),
+};
+const AGENT_FEEDBACK_LOCAL_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
+  off: AGENT_FEEDBACK_MODE_DESCRIPTIONS.off,
+  "on-request": msg(
+    "When you ask, Velo shows you a scrubbed report for your approval. Reports stay on this machine. Conversation text is off unless you enable it.",
+  ),
+  auto: msg(
+    "Automatically saves short, scrubbed Velo problem reports on this machine. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
   ),
 };
 
@@ -500,6 +509,10 @@ function AgentFeedbackRow() {
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
   const m = useMessages();
+  const deliveryConfigured = connectedEnvironments.every(
+    (environment) =>
+      environment.serverConfig?.environment.capabilities.feedbackDeliveryConfigured === true,
+  );
   const mixed = useScopedSettingsMixed(["agentFeedback"]);
   if (
     scope.kind === "project" ||
@@ -518,7 +531,12 @@ function AgentFeedbackRow() {
       description={
         mixed
           ? gt`The selected machines use different agent feedback modes.`
-          : m(AGENT_FEEDBACK_MODE_DESCRIPTIONS[settings.agentFeedback.mode])
+          : m(
+              (deliveryConfigured
+                ? AGENT_FEEDBACK_MODE_DESCRIPTIONS
+                : AGENT_FEEDBACK_LOCAL_DESCRIPTIONS
+              )[settings.agentFeedback.mode],
+            )
       }
       control={
         <Select

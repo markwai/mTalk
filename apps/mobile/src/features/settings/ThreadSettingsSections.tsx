@@ -416,17 +416,26 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
     mode: "on-request",
     label: msg("When I ask"),
     description: msg(
-      "When you ask, Velo shows you a scrubbed report for your approval. If delivery is configured, nothing leaves this machine until you choose Send to the Velo maintainer. Otherwise reports stay local. Conversation text is off unless you enable it.",
+      "When you ask, Velo shows you a scrubbed report for your approval. Nothing leaves this machine until you choose Send to the Velo maintainer. Conversation text is off unless you enable it.",
     ),
   },
   {
     mode: "auto",
     label: msg("Automatic"),
     description: msg(
-      "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+      "Automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
     ),
   },
 ];
+const AGENT_FEEDBACK_LOCAL_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
+  off: msg("Agents send no feedback."),
+  "on-request": msg(
+    "When you ask, Velo shows you a scrubbed report for your approval. Reports stay on this machine. Conversation text is off unless you enable it.",
+  ),
+  auto: msg(
+    "Automatically saves short, scrubbed Velo problem reports on this machine. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  ),
+};
 
 /** One choice list per connected machine that offers it, since each machine's own setting decides. */
 function AgentFeedbackSection() {
@@ -450,6 +459,8 @@ function AgentFeedbackSection() {
         const policy = environment.serverConfig?.managedPolicy;
         const managed = isManagedSettingPath(policy, "agentFeedback");
         const mode = environment.serverConfig?.settings.agentFeedback.mode;
+        const deliveryConfigured =
+          environment.serverConfig?.environment.capabilities.feedbackDeliveryConfigured === true;
         return (
           <SettingsSection
             key={environment.environmentId}
@@ -466,7 +477,11 @@ function AgentFeedbackSection() {
               <SettingsChoiceRow
                 key={choice.mode}
                 label={m(choice.label)}
-                description={m(choice.description)}
+                description={m(
+                  deliveryConfigured
+                    ? choice.description
+                    : AGENT_FEEDBACK_LOCAL_DESCRIPTIONS[choice.mode],
+                )}
                 selected={mode === choice.mode}
                 separated={index > 0}
                 disabled={managed || !writable.has(environment.environmentId)}
@@ -482,11 +497,21 @@ function AgentFeedbackSection() {
         );
       })}
       <Text className="px-2 text-sm text-foreground-muted">
-        <T>
-          A report you ask for is shown to you first in a card. Choose Send to the Velo maintainer
-          to deliver it. Turn on Include the conversation there to add the messages of the turns the
-          report is about.
-        </T>
+        {supported.every(
+          (environment) =>
+            environment.serverConfig?.environment.capabilities.feedbackDeliveryConfigured === true,
+        ) ? (
+          <T>
+            A report you ask for is shown to you first in a card. Choose Send to the Velo maintainer
+            to deliver it. Turn on Include the conversation there to add the messages of the turns
+            the report is about.
+          </T>
+        ) : (
+          <T>
+            A report you ask for is saved on this machine. Turn on Include the conversation in the
+            card to add the messages of the turns the report is about.
+          </T>
+        )}
       </Text>
     </View>
   );

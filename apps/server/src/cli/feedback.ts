@@ -138,7 +138,7 @@ export const feedbackCommand = Command.make("feedback", {
   ),
 }).pipe(
   Command.withDescription(
-    "Send feedback about Velo to the Velo maintainer's beta inbox. Needs Agent feedback set to Automatic in Settings > Labs; to send a report on request, ask your agent in a thread and choose Send on the card.",
+    "Send feedback about Velo. Configured builds deliver reports to the Velo maintainer's beta inbox; unconfigured builds save them locally. Needs Agent feedback set to Automatic in Settings > Labs; to send a report on request, ask your agent in a thread and choose Send on the card.",
   ),
   Command.withHandler(({ baseDir, kind, subject, expected, actual, workaround }) =>
     withThreadTools(

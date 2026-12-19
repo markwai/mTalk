@@ -52,7 +52,7 @@ it.effect("posts the scrubbed payload with an idempotency key", () =>
     const result = yield* service
       .deliver(report, { provider: "codex", model: "gpt-5.5" }, "tool_failed")
       .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream));
-    expect(result).toEqual({ configured: true, sent: true });
+    expect(result).toEqual({ configured: true, sent: true, reason: "sent" });
     expect(upstream).toHaveBeenCalledTimes(1);
   }),
 );
@@ -83,7 +83,7 @@ it.effect("keeps automatic reports metadata-only and treats non-2xx as a failed 
         "tool_failed",
       )
       .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream));
-    expect(result).toEqual({ configured: true, sent: false });
+    expect(result).toEqual({ configured: true, sent: false, reason: "unavailable" });
   }),
 );
 
@@ -96,7 +96,27 @@ it.effect("does not call HTTP when the build has no inbox configuration", () =>
     const result = yield* service
       .deliver(report, {})
       .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream));
-    expect(result).toEqual({ configured: false, sent: false });
+    expect(result).toEqual({ configured: false, sent: false, reason: "not_configured" });
+    expect(upstream).not.toHaveBeenCalled();
+  }),
+);
+
+it.effect("requires HTTPS except for localhost test inboxes", () =>
+  Effect.gen(function* () {
+    const upstream = vi.fn<typeof fetch>();
+    const remoteHttp = yield* Delivery.FeedbackDeliveryService.pipe(
+      Effect.provide(Delivery.layerWithConfig("http://inbox.test", "inbox-token")),
+    );
+    const localhost = yield* Delivery.FeedbackDeliveryService.pipe(
+      Effect.provide(Delivery.layerWithConfig("http://127.0.0.1:8080", "inbox-token")),
+    );
+    expect(remoteHttp.configured).toBe(false);
+    expect(localhost.configured).toBe(true);
+    expect(
+      yield* remoteHttp
+        .deliver(report, {})
+        .pipe(Effect.provideService(FetchHttpClient.Fetch, upstream)),
+    ).toEqual({ configured: false, sent: false, reason: "not_configured" });
     expect(upstream).not.toHaveBeenCalled();
   }),
 );
@@ -111,6 +131,10 @@ it.effect("treats an inbox timeout as a failed delivery", () =>
       service.deliver(report, {}).pipe(Effect.provideService(FetchHttpClient.Fetch, upstream)),
     );
     yield* TestClock.adjust("10 seconds");
-    expect(yield* Fiber.join(fiber)).toEqual({ configured: true, sent: false });
+    expect(yield* Fiber.join(fiber)).toEqual({
+      configured: true,
+      sent: false,
+      reason: "unavailable",
+    });
   }),
 );

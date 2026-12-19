@@ -240,6 +240,7 @@ const withHarness = <A, E>(
     readonly shownCards: Effect.Effect<
       ReadonlyArray<Extract<OrchestrationV2TurnItem, { readonly type: "feedback_request" }>>
     >;
+    readonly deliveryLayer: Layer.Layer<Delivery.FeedbackDeliveryService>;
   }) => Effect.Effect<
     A,
     E,
@@ -353,6 +354,48 @@ const withHarness = <A, E>(
         recordOwners: () => Effect.void,
       }),
     );
+    const layerDelivery =
+      options.deliveryLayer ??
+      Layer.succeed(
+        Delivery.FeedbackDeliveryService,
+        Delivery.FeedbackDeliveryService.of({
+          configured: true,
+          deliver: (report, dimensions, errorCode) =>
+            Ref.get(telemetry).pipe(
+              Effect.tap((on) =>
+                on
+                  ? Ref.update(events, (rows) => [
+                      ...rows,
+                      [
+                        "agent.feedback",
+                        {
+                          kind: report.kind,
+                          subject: report.subject,
+                          ...(report.userRequested
+                            ? {
+                                expected: report.expected,
+                                actual: report.actual,
+                                workaround: report.workaround,
+                              }
+                            : {}),
+                          ...(errorCode === undefined ? {} : { errorCode }),
+                          trace: report.trace,
+                          userRequested: report.userRequested,
+                          source: report.source,
+                          ...dimensions,
+                        },
+                      ] as const,
+                    ])
+                  : Effect.void,
+              ),
+              Effect.map((on) => ({
+                configured: on,
+                sent: on,
+                reason: on ? ("sent" as const) : ("not_configured" as const),
+              })),
+            ),
+        }),
+      );
     const layerBase = Layer.mergeAll(
       layerCore,
       layerDb,
@@ -364,11 +407,9 @@ const withHarness = <A, E>(
       NodeCrypto.layerSecureRandom,
       ToolFailures.layer,
     );
-    const layerStore = Layer.fresh(
-      options.deliveryLayer === undefined
-        ? Store.layer
-        : Store.layerWithDelivery(options.deliveryLayer),
-    ).pipe(Layer.provideMerge(layerBase));
+    const layerStore = Layer.fresh(Store.layerWithDelivery(layerDelivery)).pipe(
+      Layer.provideMerge(layerBase),
+    );
     const layerFeedback = Feedback.layer(() => ["t3_thread_read", "t3_feedback"]).pipe(
       Layer.provideMerge(layerStore),
     );
@@ -534,6 +575,7 @@ const withHarness = <A, E>(
         events,
         cards,
         shownCards,
+        deliveryLayer: layerDelivery,
       });
     }).pipe(Effect.provide(layerFeedback));
   });
@@ -1028,9 +1070,14 @@ it.effect("keeps failed deliveries pending, retries them, and lets the user decl
     const deliveryLayer = Layer.succeed(
       Delivery.FeedbackDeliveryService,
       Delivery.FeedbackDeliveryService.of({
+        configured: true,
         deliver: () =>
           Ref.updateAndGet(attempts, (count) => count + 1).pipe(
-            Effect.map((count) => ({ configured: true, sent: count === 2 })),
+            Effect.map((count) => ({
+              configured: true,
+              sent: count === 2,
+              reason: count === 2 ? ("sent" as const) : ("unavailable" as const),
+            })),
           ),
       }),
     );
@@ -1057,8 +1104,65 @@ it.effect("keeps failed deliveries pending, retries them, and lets the user decl
   }),
 );
 
+it.effect("does not retry a stored report after Agent feedback switches Off", () =>
+  Effect.gen(function* () {
+    const attempts = yield* Ref.make(0);
+    const deliveryLayer = Layer.succeed(
+      Delivery.FeedbackDeliveryService,
+      Delivery.FeedbackDeliveryService.of({
+        configured: true,
+        deliver: () =>
+          Ref.updateAndGet(attempts, (count) => count + 1).pipe(
+            Effect.map(() => ({ configured: true, sent: false, reason: "unavailable" as const })),
+          ),
+      }),
+    );
+    yield* withHarness(
+      ({ cards, setMode }) =>
+        Effect.gen(function* () {
+          const card = yield* show(cards, requested);
+          expect((yield* Effect.flip(answer(card, "send"))).reason).toBe("delivery_failed");
+          yield* setMode("off");
+          expect((yield* Effect.flip(answer(card, "send"))).reason).toBe("feedback_off");
+          expect((yield* Queue.take(cards)).feedbackStatus).toBe("cancelled");
+          expect(yield* Ref.get(attempts)).toBe(1);
+        }),
+      { deliveryLayer },
+    );
+  }),
+);
+
+it.effect("reserves the Automatic dedupe slot before concurrent delivery", () =>
+  Effect.gen(function* () {
+    const deliveries = yield* Ref.make(0);
+    const deliveryLayer = Layer.succeed(
+      Delivery.FeedbackDeliveryService,
+      Delivery.FeedbackDeliveryService.of({
+        configured: true,
+        deliver: () =>
+          Ref.updateAndGet(deliveries, (count) => count + 1).pipe(
+            Effect.map(() => ({ configured: true, sent: true, reason: "sent" as const })),
+          ),
+      }),
+    );
+    yield* withHarness(
+      () =>
+        Effect.gen(function* () {
+          const feedback = yield* Feedback.FeedbackService;
+          const results = yield* Effect.all(
+            [feedback.submit(input, fromThread), feedback.submit(input, fromThread)],
+            { concurrency: "unbounded" },
+          );
+          expect(results.filter((result) => "sent" in result && result.sent)).toHaveLength(1);
+          expect(yield* Ref.get(deliveries)).toBe(1);
+        }),
+      { deliveryLayer },
+    );
+  }),
+);
+
 it.effect("Send works after the turn stopped, while a later turn runs, and after a restart", () =>
-  withHarness(({ setActiveRun, events, cards }) =>
+  withHarness(({ setActiveRun, events, cards, deliveryLayer }) =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const card = yield* show(cards, requested);
@@ -1099,7 +1203,9 @@ it.effect("Send works after the turn stopped, while a later turn runs, and after
         },
       });
       // A store started after the card was shown, as after a restart, answers from the card.
-      yield* answer(card, "send", true).pipe(Effect.provide(Layer.fresh(Store.layer)));
+      yield* answer(card, "send", true).pipe(
+        Effect.provide(Layer.fresh(Store.layerWithDelivery(deliveryLayer))),
+      );
       expect((yield* Queue.take(cards)).feedbackStatus).toBe("sent");
       const [stored] = yield* listFeedbackReports;
       expect(stored).toMatchObject({ trace: card.conversationTrace, sent: true });

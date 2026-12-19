@@ -86,6 +86,7 @@ function PendingFeedbackRequest(props: {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [includeConversation, setIncludeConversation] = useState(false);
+  const configured = props.item.deliveryConfigured === true;
   // Two taps can land before a re-render; this guard is synchronous.
   const inFlight = useRef(false);
 
@@ -121,11 +122,17 @@ function PendingFeedbackRequest(props: {
           <T>Review this feedback report?</T>
         </Text>
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>
-            This scrubbed report goes to the Velo maintainer&apos;s private beta inbox when delivery
-            is configured. Otherwise it stays on this machine. Conversation text is off unless you
-            enable Include the conversation.
-          </T>
+          {configured ? (
+            <T>
+              This scrubbed report goes to the Velo maintainer&apos;s private beta inbox.
+              Conversation text is off unless you enable Include the conversation.
+            </T>
+          ) : (
+            <T>
+              This report stays on this machine. Conversation text is off unless you enable Include
+              the conversation.
+            </T>
+          )}
         </Text>
       </View>
       {props.item.conversationTrace !== undefined ? (
@@ -153,11 +160,11 @@ function PendingFeedbackRequest(props: {
         </Text>
       ) : !canAnswer ? (
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>Only someone who can run agents on this machine can approve or decline it.</T>
+          <T>Only someone who can run agents on this machine can choose whether to send it.</T>
         </Text>
       ) : null}
       <Button
-        label={gt`Send to the Velo maintainer`}
+        label={configured ? gt`Send to the Velo maintainer` : gt`Save report`}
         tone="primary"
         fullWidth
         disabled={submitting || !canAnswer}

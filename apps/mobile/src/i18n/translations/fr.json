@@ -2218,8 +2218,8 @@
   "8a8ff278f0e01f14": "Actualiser les environnements cloud",
   "30744965b7824336": "Désactivé",
   "67b629d0f2dcabdb": "À ma demande",
-  "0071c13173e73b5b": "Lorsque vous le demandez, Velo affiche un rapport nettoyé à approuver. Si la livraison est configurée, rien ne quitte cet appareil avant que vous choisissiez Envoyer au responsable de Velo. Sinon, les rapports restent sur cet appareil. Le texte de la conversation est désactivé sauf si vous l’activez.",
-  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "b3487584811493fc": "Lorsque vous le demandez, Velo affiche un rapport nettoyé à approuver. Rien ne quitte cet appareil avant que vous choisissiez Envoyer au responsable de Velo. Le texte de la conversation est désactivé sauf si vous l’activez.",
+  "75b9afe0eac22420": "Envoie automatiquement de courts rapports de problèmes Velo nettoyés dans la boîte bêta privée du responsable de Velo. Ils contiennent la catégorie, le sujet, le code d’erreur et le fournisseur/modèle, sans messages, conversation ni texte du rapport. Les rapports que vous demandez affichent toujours une carte d’approbation.",
   "7649181bd2173f19": "Automatique",
   "9d05421baf6e6d4b": "Local",
   "efc2eb36edee473b": "Inherit",
@@ -5413,8 +5413,8 @@
       "count",
       "plural",
       {
-        "one": [" ", ["count"], " rapport de feedback Velo écrit"],
-        "other": [" ", ["count"], " rapports de feedback Velo écrits"]
+        "one": ["", ["count"], " rapport de feedback Velo écrit"],
+        "other": ["", ["count"], " rapports de feedback Velo écrits"]
       }
     ]
   ],
@@ -14298,7 +14298,7 @@
     " ». Retirez-le pour envoyer."
   ],
   "c85c68e8c84c1572": "Examiner ce rapport de retour ?",
-  "ac09ac9cd33254d3": "Ce rapport nettoyé est envoyé dans la boîte bêta privée du responsable de Velo lorsque la livraison est configurée. Sinon, il reste sur cet appareil. Le texte de la conversation est désactivé sauf si vous activez Inclure la conversation.",
+  "69d25ec32f0d6bdf": "Ce rapport nettoyé est envoyé dans la boîte bêta privée du responsable de Velo. Le texte de la conversation est désactivé sauf si vous activez Inclure la conversation.",
   "419309f8a00fca56": ["Synchronisé ", ["synced"]],
   "6e1e547426706487": "Cartes des fils",
   "d5841ca951e154b3": [
@@ -14422,7 +14422,7 @@
   "20a8b2334440245d": ["Remplacer ", ["machine"]],
   "023a426959e8afde": "Supprimer",
   "45cb3e35e8555473": ["Activer ", ["name"]],
-  "361101d3e17e336c": "Seule une personne autorisée à exécuter des agents sur cette machine peut l'approuver ou le refuser.",
+  "ae9fa250306473eb": "Seule une personne pouvant exécuter des agents sur cet appareil peut choisir de l’envoyer.",
   "196f10d90dcf0729": "Outils",
   "f922ff76358c424b": "Cet appareil ne peut pas relier ces machines.",
   "713e62905a105d79": "Rapide",
@@ -15062,5 +15062,10 @@
   "c9dfe145a351c5d0": "Widget de l’écran d’accueil",
   "2c8c9a369371dbc7": "Les widgets de l’écran d’accueil ne sont pas pris en charge dans cette app.",
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
-  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte."
+  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte.",
+  "91d178671f83ee03": "Lorsque vous le demandez, Velo vous montre un rapport nettoyé à approuver. Les rapports restent sur cette machine. Le texte de la conversation est désactivé, sauf si vous l’activez.",
+  "2a9fdcbb0351d91a": "Enregistre automatiquement sur cette machine de courts rapports de problèmes Velo nettoyés. Ils contiennent la catégorie, le sujet, le code d’erreur et le fournisseur/modèle, sans messages, conversation ni texte du rapport. Les rapports que vous demandez affichent toujours une carte d’approbation.",
+  "1f56c1e099952ab1": "Ce rapport reste sur cette machine. Le texte de la conversation est désactivé, sauf si vous activez Inclure la conversation.",
+  "f28325b11e5a600a": "Enregistrer le rapport",
+  "98516e7b275d2211": "Le rapport que vous demandez est enregistré sur cette machine. Activez Inclure la conversation dans la carte pour ajouter les messages des tours concernés."
 }

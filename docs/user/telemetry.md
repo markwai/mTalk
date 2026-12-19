@@ -15,8 +15,8 @@ There is no product analytics setting to disable. Velo's server analytics servic
 Agent feedback is separate from analytics and is off by default. Configure it in **Settings → Labs → Agent feedback**:
 
 - **Off** (default): Feedback tools and `velo feedback` are disabled.
-- **When I ask**: When you ask, Velo shows a scrubbed report for your approval. If delivery is configured, nothing leaves this machine until you choose **Send to the Velo maintainer**. Otherwise reports stay local. Conversation text is off unless you enable it on the card.
-- **Automatic**: When delivery is configured, sends short, scrubbed problem reports to the Velo maintainer's private beta inbox. Otherwise automatic reports stay local. Reports contain the category, normalized subject, failure code, source, and provider/model. They contain no messages, replies, conversation trace, or report prose. Reports you ask for still show an approval card.
+- **When I ask**: When you ask, Velo shows a scrubbed report for your approval. In configured builds, nothing leaves this machine until you choose **Send to the Velo maintainer**. In unconfigured builds, reports stay local. Conversation text is off unless you enable it on the card.
+- **Automatic**: Configured builds send short, scrubbed problem reports to the Velo maintainer's private beta inbox. Unconfigured builds save them locally. Reports contain the category, normalized subject, failure code, source, and provider/model. They contain no messages, replies, conversation trace, or report prose. Reports you ask for still show an approval card.
 
 Approval cards show the exact scrubbed report that will be sent. They include expected, actual, workaround, and a turn outline. Enable **Include the conversation** to add scrubbed message text, capped at 16 KB. File paths, usernames, hostnames, git remotes, and secret-like strings are scrubbed before saving. If the beta inbox is unavailable, the report stays local and the card remains pending until you retry or choose **Don't send**. Existing saved reports are never uploaded automatically. Inspect local reports with `velo feedback list [--json]`.
 

@@ -30,11 +30,13 @@ export interface FeedbackDeliveryResult {
   /** False when this build has no configured inbox and must remain local-only. */
   readonly configured: boolean;
   readonly sent: boolean;
+  readonly reason: "not_configured" | "unavailable" | "sent";
 }
 
 export class FeedbackDeliveryService extends Context.Service<
   FeedbackDeliveryService,
   {
+    readonly configured: boolean;
     readonly deliver: (
       report: FeedbackDeliveryReport,
       dimensions: Partial<ProviderDimensions>,
@@ -42,6 +44,19 @@ export class FeedbackDeliveryService extends Context.Service<
     ) => Effect.Effect<FeedbackDeliveryResult>;
   }
 >()("t3/feedback/FeedbackDeliveryService") {}
+
+const isValidInboxUrl = (url: string) => {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:" ||
+      (parsed.protocol === "http:" &&
+        (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1"))
+    );
+  } catch {
+    return false;
+  }
+};
 
 const configuredUrl = buildValue(
   typeof __VELO_BUILD_FEEDBACK_INBOX_URL__ === "undefined" ? "" : __VELO_BUILD_FEEDBACK_INBOX_URL__,
@@ -52,16 +67,30 @@ const configuredToken = buildValue(
     : __VELO_BUILD_FEEDBACK_INBOX_TOKEN__,
 );
 
+export const feedbackDeliveryConfigured = (() => {
+  try {
+    const parsed = new URL(configuredUrl);
+    return (
+      configuredToken !== "" &&
+      (parsed.protocol === "https:" ||
+        (parsed.protocol === "http:" &&
+          (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")))
+    );
+  } catch {
+    return false;
+  }
+})();
+
 const make = Effect.fn("FeedbackDeliveryService.make")(function* (url: string, token: string) {
   const http = yield* HttpClient.HttpClient;
-  const configured = url !== "" && token !== "";
+  const configured = isValidInboxUrl(url) && token !== "";
 
   const deliver = Effect.fn("FeedbackDeliveryService.deliver")(function* (
     report: FeedbackDeliveryReport,
     dimensions: Partial<ProviderDimensions>,
     errorCode?: string,
   ) {
-    if (!configured) return { configured: false, sent: false } as const;
+    if (!configured) return { configured: false, sent: false, reason: "not_configured" } as const;
 
     // The report id is carried as an idempotency key. It is the only identifier sent by Velo.
     const payload = {
@@ -91,14 +120,15 @@ const make = Effect.fn("FeedbackDeliveryService.make")(function* (url: string, t
       HttpClientRequest.bodyJsonUnsafe(payload),
     );
     const sent = yield* http.execute(request).pipe(
+      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.map((response) => response.status >= 200 && response.status < 300),
       Effect.timeout("10 seconds"),
       Effect.orElseSucceed(() => false),
     );
-    return { configured: true, sent } as const;
+    return { configured: true, sent, reason: sent ? ("sent" as const) : ("unavailable" as const) };
   });
 
-  return FeedbackDeliveryService.of({ deliver });
+  return FeedbackDeliveryService.of({ configured, deliver });
 });
 
 export const layerWithConfig = (url: string, token: string) =>

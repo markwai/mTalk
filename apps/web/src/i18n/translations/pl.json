@@ -25685,8 +25685,8 @@
   "c404674ac931b4cd": "Łączenie…",
   "3a374723d809ce08": "Pokaż dziennik",
   "7ec0b13f9ec978d0": "Agenci nie wysyłają żadnych informacji zwrotnych.",
-  "0071c13173e73b5b": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Jeśli dostarczanie jest skonfigurowane, nic nie opuści tego urządzenia, dopóki nie wybierzesz Wyślij do opiekuna Velo. W przeciwnym razie raporty pozostaną na tym urządzeniu. Tekst rozmowy jest wyłączony, dopóki go nie włączysz.",
-  "2e5f0f1dd2f5d93a": "When delivery is configured, automatically sends short, scrubbed Velo problem reports to the Velo maintainer's beta inbox. Otherwise automatic reports stay local. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
+  "b3487584811493fc": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Nic nie opuści tego urządzenia, dopóki nie wybierzesz Wyślij do opiekuna Velo. Tekst rozmowy jest wyłączony, dopóki go nie włączysz.",
+  "75b9afe0eac22420": "Automatycznie wysyła krótkie, oczyszczone raporty problemów Velo do prywatnej skrzynki beta opiekuna Velo. Zawierają kategorię, temat, kod błędu i dostawcę/model, bez wiadomości, śladu rozmowy ani treści raportu. Raporty, o które poprosisz, nadal pokazują kartę zatwierdzenia.",
   "28192f6efe135731": "Ponawiaj próby po przeciążeniu dostawcy",
   "a7c73e2d7141807e": [
     "Zmienić host wyszukiwania? ",
@@ -26095,7 +26095,7 @@
   "95ffed6a289d0928": "Konfig",
   "01fc9b053ea83a67": "Host użycia",
   "c85c68e8c84c1572": "Przejrzeć ten raport z informacjami zwrotnymi?",
-  "ac09ac9cd33254d3": "Ten oczyszczony raport jest wysyłany do prywatnej skrzynki beta opiekuna Velo, gdy dostarczanie jest skonfigurowane. W przeciwnym razie pozostaje na tym urządzeniu. Tekst rozmowy jest wyłączony, dopóki nie włączysz Dołącz rozmowę.",
+  "69d25ec32f0d6bdf": "Ten oczyszczony raport jest wysyłany do prywatnej skrzynki beta opiekuna Velo. Tekst rozmowy jest wyłączony, dopóki nie włączysz Dołącz rozmowę.",
   "94029ca38f69e196": "Sign in in terminal",
   "0a81a5575e7d097c": "Gdy brakuje pamięci, zatrzymaj po 5 minutach bezczynności. Przy krytycznym poziomie pamięci zatrzymaj po zakończeniu używania.",
   "fb5ee977586e11e4": ["Dysk ", ["free"], " wolnego z ", ["total"]],
@@ -26144,7 +26144,7 @@
   "82a19875e7a87a72": "Database compaction",
   "27fc97477b4bfe07": "Nie ma jeszcze kont Codex.",
   "20a8b2334440245d": ["Zastąp ", ["machine"]],
-  "361101d3e17e336c": "Tylko ktoś, kto może uruchamiać agentów na tym komputerze, może go zatwierdzić lub odrzucić.",
+  "ae9fa250306473eb": "Tylko osoba, która może uruchamiać agentów na tym urządzeniu, może wybrać wysyłkę.",
   "c9df937c6c6accdd": "Wyślij do opiekuna Velo",
   "03c1eb603c112f47": "Nie wysyłaj",
   "db9e8fb24ef23c0c": "Folder (opcjonalnie)",
@@ -26564,5 +26564,9 @@
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
   "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
-  "306fb262b8700014": "Tam w sekcji Udostępnianie i dostęp, albo velo pair"
+  "306fb262b8700014": "Tam w sekcji Udostępnianie i dostęp, albo velo pair",
+  "91d178671f83ee03": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Raporty pozostają na tym urządzeniu. Tekst rozmowy jest wyłączony, chyba że go włączysz.",
+  "2a9fdcbb0351d91a": "Automatycznie zapisuje na tym urządzeniu krótkie, oczyszczone raporty problemów Velo. Zawierają kategorię, temat, kod błędu i dostawcę/model, bez wiadomości, śladu rozmowy ani treści raportu. Raporty, o które poprosisz, nadal pokazują kartę zatwierdzenia.",
+  "1f56c1e099952ab1": "Ten raport pozostaje na tym urządzeniu. Tekst rozmowy jest wyłączony, chyba że włączysz opcję Dołącz rozmowę.",
+  "f0a959a6492cee56": "Zapisz raport"
 }

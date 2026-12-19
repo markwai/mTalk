@@ -28,7 +28,11 @@ export const layer = McpToolAccess.toLayer(FeedbackToolkit, {
                 : {
                     ...outcome,
                     ...(outcome.source === "mcp"
-                      ? { note: automaticFeedbackNote(outcome.sent) }
+                      ? {
+                          note: automaticFeedbackNote(
+                            outcome.note as "not_configured" | "duplicate" | "unavailable" | "sent",
+                          ),
+                        }
                       : {}),
                     trace:
                       outcome.trace === null

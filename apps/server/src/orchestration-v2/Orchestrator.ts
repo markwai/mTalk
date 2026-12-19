@@ -12982,6 +12982,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           updatedAt: now,
           type: "feedback_request",
           preview: command.preview,
+          ...(command.deliveryConfigured === undefined
+            ? {}
+            : { deliveryConfigured: command.deliveryConfigured }),
           // An answered card keeps only what was sent, so its answer drops the unsent text.
           ...(command.conversationTrace === undefined
             ? {}
