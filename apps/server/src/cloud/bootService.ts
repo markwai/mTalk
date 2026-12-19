@@ -19,7 +19,7 @@ import * as Schema from "effect/Schema";
 
 import { isServerOwnershipHeld } from "../serverOwnership.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
-import { ensureAppRuntime } from "../mtalk/service/appRuntime.ts";
+import { ensureAppRuntime } from "../velo/service/appRuntime.ts";
 
 import { LAUNCHD_LABEL } from "@t3tools/shared/productIdentity";
 
@@ -747,7 +747,7 @@ export class BootServiceDowngradeRefusedError extends Schema.TaggedError<BootSer
   },
 ) {
   override get message(): string {
-    return `Refusing to replace t3@${this.installedVersion} with older t3@${this.targetVersion}. Run the command again with --allow-downgrade to continue.`;
+    return `Refusing to replace velo@${this.installedVersion} with older velo@${this.targetVersion}. Run the command again with --allow-downgrade to continue.`;
   }
 }
 

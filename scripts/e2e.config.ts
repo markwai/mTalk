@@ -12,7 +12,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schedule from "effect/Schedule";
 
 import { run, ScenarioError } from "./scenarios/shell.ts";
-import { DEV_CLIENT } from "./mtalk/mobile-identity.ts";
+import { DEV_CLIENT } from "./velo/mobile-identity.ts";
 
 // e2e loads this module for its values, so the paths and the host are resolved once, here.
 const resolved = await Effect.gen(function* () {

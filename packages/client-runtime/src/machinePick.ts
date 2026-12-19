@@ -9,7 +9,7 @@ import {
   type FleetPreviewCloneResult,
   linkOriginIsFenced,
   type MessageId,
-  MTALK_APP_PROJECT_ID,
+  VELO_APP_PROJECT_ID,
   type OrchestrationV2LinkOrigin,
   type ThreadContextRecord,
   type OrchestrationV2ThreadHandoff,
@@ -270,7 +270,7 @@ export function countTargetRepoMatches(
   for (const candidate of projects) {
     if (
       candidate.environmentId !== environmentId ||
-      candidate.id === MTALK_APP_PROJECT_ID ||
+      candidate.id === VELO_APP_PROJECT_ID ||
       unfinishedClones?.has(candidate.id) === true ||
       candidate.repositoryIdentity == null ||
       repositoryGroupingKeyOf(candidate.repositoryIdentity) !== sourceGroupKey

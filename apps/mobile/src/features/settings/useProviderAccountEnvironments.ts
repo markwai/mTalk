@@ -4,7 +4,7 @@ import {
   ProviderDriverKind,
   isManagedDriverAllowed,
 } from "@t3tools/contracts";
-import { codexFleetPanelsAtom } from "../../mtalk/usage/state";
+import { codexFleetPanelsAtom } from "../../velo/usage/state";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 

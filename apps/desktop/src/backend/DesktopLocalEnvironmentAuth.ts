@@ -1,4 +1,4 @@
-import * as DesktopServiceAttach from "../mtalk/DesktopServiceAttach.ts";
+import * as DesktopServiceAttach from "../velo/DesktopServiceAttach.ts";
 import { bootstrapRemoteBearerSession } from "@t3tools/client-runtime/authorization";
 import type { RemoteEnvironmentRequestError } from "@t3tools/client-runtime/rpc";
 import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts";

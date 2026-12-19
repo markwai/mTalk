@@ -1,6 +1,6 @@
 /**
  * The Velo mark: a three-toed raptor track, the flat silhouette of the painted app icon. It is a
- * copy of `assets/prod/mark.svg` (see docs/mtalk/brand), cropped to the track so it fills a small
+ * copy of `assets/prod/mark.svg` (see docs/velo/brand), cropped to the track so it fills a small
  * icon box. Draw it with `fill="currentColor"`.
  */
 export const BRAND_MARK_VIEW_BOX = "192 153 640 719";

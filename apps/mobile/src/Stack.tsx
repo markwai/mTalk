@@ -1,6 +1,6 @@
-import { HubAccountsScreen } from "./mtalk/usage/HubAccounts";
-import { PodOrchestratorDraftScreen } from "./mtalk/pods/PodOrchestratorDraftScreen";
-import { SettingsPodsRouteScreen } from "./mtalk/pods/SettingsPodsRouteScreen";
+import { HubAccountsScreen } from "./velo/usage/HubAccounts";
+import { PodOrchestratorDraftScreen } from "./velo/pods/PodOrchestratorDraftScreen";
+import { SettingsPodsRouteScreen } from "./velo/pods/SettingsPodsRouteScreen";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -162,7 +162,7 @@ import { WorkflowStepSheet } from "./features/workflows/WorkflowStepSheet";
 import { SettingsAboutRouteScreen } from "./features/settings/SettingsAboutRouteScreen";
 import { SettingsNotificationsRouteScreen } from "./features/settings/SettingsNotificationsRouteScreen";
 import { SettingsRouteScreen } from "./features/settings/SettingsRouteScreen";
-import { MtalkRecentChangesRouteScreen } from "./mtalk/app/RecentChangesScreen";
+import { VeloRecentChangesRouteScreen } from "./velo/app/RecentChangesScreen";
 import { SettingsLabsRouteScreen } from "./features/settings/ThreadSettingsSections";
 import { SettingsEnvironmentFilterProvider } from "./features/settings/settings-environment-filter";
 import { openSettings, settingsOpenIn } from "./features/settings/settings-navigation";
@@ -228,7 +228,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsOpenSourceLicenses: msg("Open source licenses"),
   SettingsOpenSourceLicense: msg("License notice"),
   SettingsUsage: msg("Usage"),
-  SettingsMtalkAppChanges: msg("Recent changes"),
+  SettingsVeloAppChanges: msg("Recent changes"),
   ComponentCatalog: msg("UI components"),
   NewTaskProject: msg("Choose project"),
   NewTaskEnvironment: msg("Environment"),
@@ -477,9 +477,9 @@ const SETTINGS_SCREENS = {
     linking: "settings/usage",
     options: settingsPage(),
   }),
-  SettingsMtalkAppChanges: createNativeStackScreen({
-    screen: MtalkRecentChangesRouteScreen,
-    linking: "settings/mtalk-app/changes",
+  SettingsVeloAppChanges: createNativeStackScreen({
+    screen: VeloRecentChangesRouteScreen,
+    linking: "settings/velo-app/changes",
     options: settingsPage(),
   }),
   SettingsAuth: createNativeStackScreen({

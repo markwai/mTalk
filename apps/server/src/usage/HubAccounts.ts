@@ -16,7 +16,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Settings from "../serverSettings.ts";
-import { cooldownEnd, hubAccountState } from "../mtalk/usage/hubAccountState.ts";
+import { cooldownEnd, hubAccountState } from "../velo/usage/hubAccountState.ts";
 import { makeCliproxyApi, normalizedHubUrl, safeHubAccountError } from "./cliproxyApi.ts";
 
 const credentialKey = (value: unknown) => JSON.stringify(value);

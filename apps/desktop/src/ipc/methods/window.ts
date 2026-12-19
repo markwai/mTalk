@@ -1,4 +1,4 @@
-import * as DesktopServiceAttach from "../../mtalk/DesktopServiceAttach.ts";
+import * as DesktopServiceAttach from "../../velo/DesktopServiceAttach.ts";
 import {
   ContextMenuItemSchema,
   ContextMenuSource,

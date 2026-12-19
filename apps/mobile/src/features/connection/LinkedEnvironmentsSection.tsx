@@ -9,7 +9,7 @@ import { useCallback, useContext, useState } from "react";
 import { AppState, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { useFleetEnvironmentIds } from "../../mtalk/useFleetEnvironmentIds";
+import { useFleetEnvironmentIds } from "../../velo/useFleetEnvironmentIds";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { peerLinkEnvironment } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";

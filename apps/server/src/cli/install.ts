@@ -61,7 +61,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   if (Option.isNone(runtime)) {
     const installHint =
       platform === "darwin"
-        ? "curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh"
+        ? "curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/velo/install-mac-release.sh | sh"
         : "https://github.com/markwai/mTalk/releases";
     return yield* new CliInstallError({
       reason: `Only the standalone velo CLI can install itself. Use \`${installHint}\`, or Settings in the desktop app.`,
@@ -71,7 +71,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   // cmd.exe expands `%` and reads the shim in the OEM code page, so such a path would not run.
   if (windows && /[%\u0080-\uffff]/.test(executable)) {
     return yield* new CliInstallError({
-      reason: `A t3.cmd cannot run ${executable}, because the path has % or non-ASCII characters. Keep using npx t3.`,
+      reason: `A velo.cmd cannot run ${executable}, because the path has % or non-ASCII characters. Keep using the velo command that came with the app.`,
     });
   }
   // Absolute, so the PATH hint never adds a folder that changes with the working directory.

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { PodOrchestratorDraft } from "../mtalk/pods/PodOrchestratorDraft";
+import { PodOrchestratorDraft } from "../velo/pods/PodOrchestratorDraft";
 
 function PodRouteView() {
   const { groupId } = Route.useParams();

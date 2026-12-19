@@ -8,7 +8,7 @@ import { Platform, ScrollView, type ScrollViewInstance, View } from "react-nativ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { MachineLoadBadgeContent, useMobileMachineLoad } from "../../mtalk/MachineLoadSummary";
+import { MachineLoadBadgeContent, useMobileMachineLoad } from "../../velo/MachineLoadSummary";
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";

@@ -6230,6 +6230,7 @@
     ["host"],
     " 上查看“设置 > 共享与访问”，或运行 `t3 connect status`。"
   ],
+  "2759929d296e7771": ["在 ", ["host"], "上，检查设置 > 共享与访问，或运行 `velo status`。"],
   "923d1510d92f8493": "请将此设备连接到互联网。Velo 会自动重新连接。",
   "d87f9f4dd7cb2a47": "请稍等。Velo 会自动重试。",
   "d07e9f82c3830fa3": "如果一直没有进展，请在此设备上重新加载或重启 Velo。",
@@ -6530,7 +6531,7 @@
   "805d4132c9755233": "尚未检查版本。请重新连接主机并检查版本。",
   "ee8f10f9673d9aa2": "有待处理的更新。所需工具将在下次使用时自动安装。主机需要网络访问；不会回退使用旧版安装。",
   "97ecf466ac79272d": "所需工具会在需要时自动安装。检查版本不会安装或启动任何内容。",
-  "6f99299bcc321604": "此环境的 T3 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
+  "d15f316099783b65": "此环境的 Velo 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
   "eb6ece736b73c30b": "没有可用于授权环境请求的 DPoP 签名器。",
   "1cc3606699b32265": "无法创建环境请求授权证明。",
   "b99d23b1147d1483": "没有可用于此环境请求的中继授权服务。",
@@ -6874,9 +6875,42 @@
     ]
   ],
   "f5655e9e3559a718": "工作中",
+  "8e4718c779c60cce": "Settled",
+  "1f90c1f2a2c1f766": "Caught up",
+  "52a27885ac3b3fd5": ["Running: ", ["task"]],
+  "d0f792a5cecf1dd4": "Working on the current turn…",
+  "7bab1acd3bc88a5a": "Marked settled.",
+  "d9383c93019903de": "Ready for follow-up.",
+  "a615293bc7b76d4e": "Approve or deny the pending tool request to resume this thread.",
+  "3db122709813dd3a": "Answer the pending prompt so the agent can continue.",
+  "728e0d09169a9178": "Inspect the error and reply or retry.",
+  "6223c3aab59818b2": "Wait for usage limit reset or switch model to continue.",
+  "3b7113656d728f82": "Review the finished update and reply here or mark read.",
+  "aa1cf147ea8bf7d4": ["Waiting on ", ["count"], " running subagents."],
+  "5f56fb2e8503da4e": "Agent is actively working. Steer here anytime.",
+  "190c616eab8486cd": "Settled. Stays quiet unless you reply.",
+  "f748a41bad271899": "Caught up. Reply here anytime to continue this thread.",
+  "97c737892fa4c3e4": [
+    ["pod"],
+    " has no active threads yet. Send a message below to launch the first one."
+  ],
+  "0176eaa86061e806": [
+    ["total"],
+    " threads in ",
+    ["pod"],
+    ": ",
+    ["near"],
+    " need you, ",
+    ["mid"],
+    " working, ",
+    ["far"],
+    " quiet."
+  ],
   "8f87dd57633cf866": "待批准",
   "775c4a4f12684201": "需要你的输入",
   "7648cd8201317d85": "失败",
+  "1f01d6c6c8e2bcd9": "Usage limited",
+  "151b08f27324699b": "Done · unread",
   "cfc3f175863ddf0f": "已停止",
   "914c456caa0095e0": ["正在加载 ", ["provider"], " 插件"],
   "51922e4821d3a5fd": ["正在启动 ", ["provider"], " MCP 服务器"],
@@ -7742,87 +7776,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "已创建 T3 会话",
-        "declined": "已拒绝创建 T3 会话",
-        "failed": "创建 T3 会话失败",
-        "inProgress": "正在创建 T3 会话",
-        "other": "正在创建 T3 会话",
-        "stopped": "已停止创建 T3 会话"
+        "completed": "已创建 Velo 会话",
+        "declined": "已拒绝创建 Velo 会话",
+        "failed": "创建 Velo 会话失败",
+        "inProgress": "正在创建 Velo 会话",
+        "other": "正在创建 Velo 会话",
+        "stopped": "已停止创建 Velo 会话"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "已启动 T3 会话",
-        "declined": "已拒绝启动 T3 会话",
-        "failed": "启动 T3 会话失败",
-        "inProgress": "正在启动 T3 会话",
-        "other": "正在启动 T3 会话",
-        "stopped": "已停止启动 T3 会话"
+        "completed": "已启动 Velo 会话",
+        "declined": "已拒绝启动 Velo 会话",
+        "failed": "启动 Velo 会话失败",
+        "inProgress": "正在启动 Velo 会话",
+        "other": "正在启动 Velo 会话",
+        "stopped": "已停止启动 Velo 会话"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "已列出 T3 会话",
-        "declined": "已拒绝列出 T3 会话",
-        "failed": "列出 T3 会话失败",
-        "inProgress": "正在列出 T3 会话",
-        "other": "正在列出 T3 会话",
-        "stopped": "已停止列出 T3 会话"
+        "completed": "已列出 Velo 线程",
+        "declined": "已拒绝列出 Velo 线程",
+        "failed": "无法列出 Velo 线程",
+        "inProgress": "正在列出 Velo 线程",
+        "other": "正在列出 Velo 线程",
+        "stopped": "停止列出 Velo 线程"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "已读取 T3 会话",
-        "declined": "已拒绝读取 T3 会话",
-        "failed": "读取 T3 会话失败",
-        "inProgress": "正在读取 T3 会话",
-        "other": "正在读取 T3 会话",
-        "stopped": "已停止读取 T3 会话"
+        "completed": "已读取 Velo 会话",
+        "declined": "已拒绝读取 Velo 会话",
+        "failed": "读取 Velo 会话失败",
+        "inProgress": "正在读取 Velo 会话",
+        "other": "正在读取 Velo 会话",
+        "stopped": "已停止读取 Velo 会话"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "已发送到 T3 会话",
-        "declined": "已拒绝发送到 T3 会话",
-        "failed": "发送到 T3 会话失败",
-        "inProgress": "正在发送到 T3 会话",
-        "other": "正在发送到 T3 会话",
-        "stopped": "已停止发送到 T3 会话"
+        "completed": "已发送到 Velo 会话",
+        "declined": "已拒绝发送到 Velo 会话",
+        "failed": "发送到 Velo 会话失败",
+        "inProgress": "正在发送到 Velo 会话",
+        "other": "正在发送到 Velo 会话",
+        "stopped": "已停止发送到 Velo 会话"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "已等待 T3 会话",
-        "declined": "已拒绝等待 T3 会话",
-        "failed": "等待 T3 会话失败",
-        "inProgress": "正在等待 T3 会话",
-        "other": "正在等待 T3 会话",
-        "stopped": "已停止等待 T3 会话"
+        "completed": "已等待 Velo 会话",
+        "declined": "已拒绝等待 Velo 会话",
+        "failed": "等待 Velo 会话失败",
+        "inProgress": "正在等待 Velo 会话",
+        "other": "正在等待 Velo 会话",
+        "stopped": "已停止等待 Velo 会话"
       }
     ]
   ],
@@ -7854,17 +7888,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "已请求中断 T3 会话",
-        "declined": "已拒绝中断 T3 会话",
-        "failed": "中断 T3 会话失败",
-        "inProgress": "正在中断 T3 会话",
-        "other": "正在中断 T3 会话",
-        "stopped": "已停止中断 T3 会话"
+        "completed": "已请求中断 Velo 会话",
+        "declined": "已拒绝中断 Velo 会话",
+        "failed": "中断 Velo 会话失败",
+        "inProgress": "正在中断 Velo 会话",
+        "other": "正在中断 Velo 会话",
+        "stopped": "已停止中断 Velo 会话"
       }
     ]
   ],
@@ -8512,17 +8546,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "已更新 T3 会话元数据",
-        "declined": "已拒绝更新 T3 会话元数据",
-        "failed": "更新 T3 会话元数据失败",
-        "inProgress": "正在更新 T3 会话元数据",
-        "other": "正在更新 T3 会话元数据",
-        "stopped": "已停止更新 T3 会话元数据"
+        "completed": "已更新 Velo 会话元数据",
+        "declined": "已拒绝更新 Velo 会话元数据",
+        "failed": "更新 Velo 会话元数据失败",
+        "inProgress": "正在更新 Velo 会话元数据",
+        "other": "正在更新 Velo 会话元数据",
+        "stopped": "已停止更新 Velo 会话元数据"
       }
     ]
   ],
@@ -9016,10 +9050,10 @@
   "5d28a90fd4f7bb3b": "此链接指向 Velo 无法读取的 pull request。",
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
   "99fe557dad01a701": "此链接指向 Velo 无法读取的仓库。",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "停止录音后，",
     ["environment"],
-    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。T3 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
+    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。Velo 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
   ],
   "3dddfb8a85fbfab9": [
     "停止后，",
@@ -9028,6 +9062,7 @@
     ["provider"],
     "。"
   ],
+  "45048ce9e3a70d21": "搜索 Velo 工具",
   "dd12e4956281f080": "关联 PR",
   "ed7f90b692b42cde": "关联 PR",
   "766eecc1c2a407e8": "取消关联 PR",
@@ -9064,15 +9099,15 @@
   "40c8e225eed10ca7": "更新定时任务",
   "0e50139ae52e8574": "删除定时任务",
   "426e688beafeafb5": "请求凭据",
-  "65c6ae1b8c479bd9": "创建 T3 会话",
-  "0bf893cf81f4d690": "启动 T3 会话",
-  "991645bf3b64de7e": "列出 T3 会话",
-  "fd3ad10da61be23e": "读取 T3 会话",
-  "a4ec28193a956093": "发送到 T3 会话",
-  "aff5dac41c1f2c66": "等待 T3 会话",
+  "58c95ae5f73c4180": "创建 Velo 会话",
+  "26ea3f53a446df5e": "启动 Velo 会话",
+  "0ddecff3e992191b": "列出 Velo 会话",
+  "f1f570746bed45db": "读取 Velo 会话",
+  "45b6b09b698a7990": "发送到 Velo 会话",
+  "ed1717c6d7386606": "等待 Velo 会话",
   "6c0f36e93d8e8707": "停止工作流",
   "ad9eee7524568002": "更新后台等待",
-  "19b48fcc52328f1a": "中断 T3 会话",
+  "4e4d41c6fa249c01": "中断 Velo 会话",
   "c2df5bdda884d8bc": "将会话移交给 Git 工作树",
   "d27ed5407327d529": "获取会话工作树状态",
   "fc504215ae399b8d": "获取预览浏览器状态",
@@ -9119,7 +9154,7 @@
   "b8f026420851a65e": "搜索会话内容",
   "5f92fd5ae0997594": "读取会话传输",
   "51dba0dc3fafe4af": "整理会话",
-  "aabc7679b1936396": "更新 T3 会话元数据",
+  "7299ee78747fccaf": "更新 Velo 会话元数据",
   "bfe15d7f26aa7012": "列出工作区分支",
   "509b376752a0aaac": "列出预览标签页",
   "289a225a6b746ff3": "关闭预览标签页",
@@ -12705,35 +12740,35 @@
   "025dcc42eb22e58a": "在你的最后一条消息处打开线程",
   "3b2d9ef9d4799c03": "打开线程",
   "a4b4399b75cd2179": "将你最后发送的消息显示在顶部、回复显示在其下方，而不是跳到末尾。",
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "other": ["已搜索 T3 工具 ", ["count"], " 次"]
+        "other": ["已搜索 Velo 工具 ", ["count"], " 次"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "other": ["尝试搜索 T3 工具 ", ["count"], " 次"]
+        "other": ["尝试搜索 Velo 工具 ", ["count"], " 次"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "已搜索 T3 工具",
-        "declined": "已拒绝搜索 T3 工具",
-        "failed": "搜索 T3 工具失败",
-        "inProgress": "正在搜索 T3 工具",
-        "other": "正在搜索 T3 工具",
-        "stopped": "已停止搜索 T3 工具"
+        "completed": "已搜索 Velo 工具",
+        "declined": "已拒绝搜索 Velo 工具",
+        "failed": "搜索 Velo 工具失败",
+        "inProgress": "正在搜索 Velo 工具",
+        "other": "正在搜索 Velo 工具",
+        "stopped": "已停止搜索 Velo 工具"
       }
     ]
   ],
@@ -12885,6 +12920,7 @@
     " 尚无收集的快照。正在显示直接读取的数据。"
   ],
   "d46302eae0e76514": "平稳",
+  "641b628eee739c41": "Approval needed",
   "a49c674cb3929708": "键盘",
   "c08c18635fb77cf6": [["machine"], " · 休眠（", ["syncedAgo"], "）"],
   "069652bc1fe584b3": ["Last run ", ["time"]],
@@ -13293,15 +13329,48 @@
   ],
   "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
   "5ce496b0ac3b18c0": "设置聊天",
+  "5b402197088b9b81": "Clear thread selection",
+  "8dcb6743dc763353": "Latest",
+  "5eb8c8980296dbfb": "Next",
+  "2a8a775041a05483": "Mark read",
+  "51794ea74bcfd9c3": "Reply here ↓",
+  "1d14a82c822f98ec": "Open ↗",
+  "0a743e9f696efb4b": "Pod not found",
+  "e61cf7f0a9a4d94e": "Connect an operable machine to open this Pod.",
+  "8047e6433e4019fd": "This Pod has no active threads right now.",
+  "0fd0dca781ebd3af": [
+    "No model is available on ",
+    ["label"],
+    " yet. Configure a provider in Settings first."
+  ],
+  "188b7096ddb4ef91": "Could not mark thread read",
+  "59cf09b9b14904b3": ["Marked read: ", ["title"]],
+  "d49f4b0a85aa3b74": "Cannot send",
+  "2ea25446220d7be4": "You do not have operate access on that machine.",
+  "68e0659cf15860dd": "Could not send message",
   "4ff07d330fc3cdc3": "Could not start Pod chat",
   "1673e9b2e1a470ed": "Unable to open scratch workspace.",
-  "96ae6672e460e753": "No model available",
-  "8a1a5068d164c836": "Configure a provider in Settings first.",
+  "cd2373978b6cd470": "⇢ + New thread in Pod",
+  "9ed8fb50fa4c61bb": "⇢ Pod orchestrator",
+  "b2249a0aa194fb34": "⇢ Auto-route",
+  "4d0c95067ebeaa1d": "Pod Brief",
+  "5964ddfb1e610ff0": "Pod chat ↗",
+  "0eeb2af7e2e7e8da": "What's Latest",
+  "bdf54f9bb9cd7c2e": "What's Next",
+  "4e59cacdcb8f80af": "Near · Needs you",
+  "ba37bd23bd4a2a27": "Mid · Working",
+  "166f7f7e38287814": "Far · Quiet",
+  "fee4889c63fcc6f6": ["More threads (", ["count"], ")"],
   "3c7bc43755f39b53": "Check your connection and try again.",
-  "75fab368e1ca5065": "Top-level orchestrator for this Pod. Ask for status, steer member threads, or launch new threads in this Pod.",
-  "8bb7121ec55b0ef5": "Member threads",
-  "5915e22582ce5d39": "Coordinate this Pod…",
-  "9342bf8921670244": "Start Pod chat",
+  "4aa21a5ca1af5b03": ["Sent to ", ["title"]],
+  "969d2d07b5acdb40": "Cannot start thread",
+  "09920546426286d0": "No operable machine is connected.",
+  "170a65c89426fe11": "Could not start thread",
+  "42893af8162f8c55": "Unable to open workspace.",
+  "e59fe9111727fbbe": ["Started new thread in ", ["pod"]],
+  "0dc6c754576e5b3a": "Machine unavailable",
+  "0959e26046100455": "Connect the Pod chat's machine with operate access to send a message.",
+  "c70d2975a88f7d38": "Could not send to Pod chat",
   "62c20c441832a96e": "Could not auto-group Pods",
   "440b3cc8c3bdae96": "Pods updated",
   "76aeea7863db6cc1": ["Grouped ", ["count"], " threads into Pods."],

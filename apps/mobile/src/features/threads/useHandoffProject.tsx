@@ -8,7 +8,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   type EnvironmentId,
-  MTALK_APP_PROJECT_ID,
+  VELO_APP_PROJECT_ID,
   repositoryGroupingKeyOf,
   type ScopedThreadRef,
   type ThreadHandoffProjectChoice,
@@ -74,7 +74,7 @@ export function useHandoffProject(
       ? projects.filter(
           (project) =>
             project.environmentId === targetId &&
-            project.id !== MTALK_APP_PROJECT_ID &&
+            project.id !== VELO_APP_PROJECT_ID &&
             project.archivedAt == null &&
             !unfinishedCloneIds?.has(project.id),
         )

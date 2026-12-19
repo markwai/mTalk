@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ConnectionsSettings } from "../components/settings/ConnectionsSettings";
-import { FleetSettingsPanel } from "../mtalk/FleetSettingsPanel";
-import { RemoteFleetPanel } from "../mtalk/RemoteFleetPanel";
+import { FleetSettingsPanel } from "../velo/FleetSettingsPanel";
+import { RemoteFleetPanel } from "../velo/RemoteFleetPanel";
 
 function SettingsConnectionsRoute() {
   return (

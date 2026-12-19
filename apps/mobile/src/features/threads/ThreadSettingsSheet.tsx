@@ -315,6 +315,12 @@ export type ExistingThreadSettingsRouteParams = {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly draftKey: string;
+  readonly draftFallback?: {
+    readonly projectId: ProjectId | null;
+    readonly cwd: string | null;
+    readonly modelSelection: ModelSelection;
+    readonly runtimeMode: RuntimeMode;
+  };
 };
 
 type ThreadSettingsSessionValue = {
@@ -1322,11 +1328,57 @@ export function ExistingThreadSettingsRouteScreen({
   const reportedModelSelection = useThreadReportedModelSelection(selectedThreadDetailRef);
   const threadKey = scopedThreadKey(route.params.environmentId, route.params.threadId);
   const queuedRunEdit = useQueuedRunEdit(threadKey);
-  // A queued edit can end while the sheet is open; the prompt then belongs to the thread's draft.
-  const draftKey = activeComposerDraftKey(threadKey, route.params.draftKey, queuedRunEdit);
+  const draftFallback = route.params.draftFallback ?? null;
+  // Draft-backed screens (e.g. Pod Home) own a custom draftKey outside threadKey/queued-edit remapping.
+  const draftKey = draftFallback
+    ? route.params.draftKey
+    : activeComposerDraftKey(threadKey, route.params.draftKey, queuedRunEdit);
   const draftSettings = useComposerDraftSettings(draftKey);
   const threadDraftSettings = useComposerDraftSettings(threadKey);
   const prompt = useComposerDraft(draftKey).text;
+  const serverConfigs = useAtomValue(environmentServerConfigsAtom);
+
+  if (draftFallback) {
+    const rawConfig = serverConfigs.get(route.params.environmentId) ?? null;
+    const serverConfig = serverConfigForCwd(rawConfig, draftFallback.cwd);
+    const modelSelection = draftSettings.modelSelection ?? draftFallback.modelSelection;
+    const modelOptions = buildModelOptions(
+      serverConfig,
+      modelSelection,
+      undefined,
+      draftFallback.projectId,
+    );
+
+    return (
+      <ThreadSettingsPickerScreen
+        key={draftKey}
+        environmentId={route.params.environmentId}
+        projectId={draftFallback.projectId}
+        cwd={draftFallback.cwd}
+        providerGroups={groupByProvider(modelOptions)}
+        selectedModel={modelSelection}
+        prompt={prompt}
+        onPromptChange={(text) => setComposerDraftText(draftKey, text)}
+        onSelectModel={(option) => {
+          const selection = withStoredThreadModelOptions(option, modelSelection);
+          rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
+          updateComposerDraftSettings(draftKey, { modelSelection: selection });
+        }}
+        restoreSelection={withRememberedModelOptions}
+        onUpdateOptionSelections={(options) => {
+          rememberModelOptions(modelSelection.instanceId, modelSelection.model, options ?? []);
+          updateComposerDraftSettings(draftKey, {
+            modelSelection: { ...modelSelection, options },
+          });
+        }}
+        runtimeMode={draftSettings.runtimeMode ?? draftFallback.runtimeMode}
+        onUpdateRuntimeMode={(runtimeMode) =>
+          updateComposerDraftSettings(draftKey, { runtimeMode })
+        }
+        onClose={() => navigation.goBack()}
+      />
+    );
+  }
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;

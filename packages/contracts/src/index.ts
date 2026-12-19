@@ -81,18 +81,18 @@ export * from "./agentFeedback.ts";
 export * from "./secretReference.ts";
 export * from "./settingsSecretValue.ts";
 export * from "./clientRpcPermissions.ts";
-export * from "./mtalk/fleet.ts";
-export * from "./mtalk/remote.ts";
+export * from "./velo/fleet.ts";
+export * from "./velo/remote.ts";
 
-export * from "./mtalk/usage/contracts.ts";
-export * from "./mtalk/usage/host.ts";
-export * from "./mtalk/usage/gathering.ts";
+export * from "./velo/usage/contracts.ts";
+export * from "./velo/usage/host.ts";
+export * from "./velo/usage/gathering.ts";
 
 export * from "./readAloud.ts";
-export * from "./mtalk/appConfig.ts";
-export * from "./mtalk/pods.ts";
+export * from "./velo/appConfig.ts";
+export * from "./velo/pods.ts";
 
-export * from "./mtalk/usage/hubAccounts.ts";
-export * from "./mtalk/usage/hubRouting.ts";
-export * from "./mtalk/usage/codexAccounts.ts";
-export * from "./mtalk/fleetSettings.ts";
+export * from "./velo/usage/hubAccounts.ts";
+export * from "./velo/usage/hubRouting.ts";
+export * from "./velo/usage/codexAccounts.ts";
+export * from "./velo/fleetSettings.ts";

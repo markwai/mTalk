@@ -19,7 +19,7 @@ import { Argument, Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { ScenarioError } from "./shell.ts";
-import { DEV_CLIENT } from "../mtalk/mobile-identity.ts";
+import { DEV_CLIENT } from "../velo/mobile-identity.ts";
 
 // The dev runner's web port is 5733 plus an offset. Mirror of BASE_WEB_PORT in dev-runner.ts.
 const BASE_WEB_PORT = 5733;

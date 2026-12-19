@@ -8,8 +8,8 @@ import { Atom } from "effect/reactivity";
 import { APP_VERSION } from "~/branding";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isElectron } from "~/env";
-import { isMtalkAppUpdateBusy, showMtalkAppUpdateBusy } from "~/mtalk/appUpdateRuntime";
-import { useMtalkAppUpdates } from "~/mtalk/useMtalkAppUpdates";
+import { isVeloAppUpdateBusy, showVeloAppUpdateBusy } from "~/velo/appUpdateRuntime";
+import { useVeloAppUpdates } from "~/velo/useVeloAppUpdates";
 import { useEnvironments } from "~/state/environments";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { npmReleaseAtom } from "~/state/npmRelease";
@@ -69,7 +69,7 @@ export function useUpdateEverything(
   lookUpNewest = false,
 ) {
   const { environments } = useEnvironments();
-  const appUpdates = useMtalkAppUpdates(!channelSwitch, lookUpNewest);
+  const appUpdates = useVeloAppUpdates(!channelSwitch, lookUpNewest);
   const resolve = useMessages();
   const environmentIds = environmentIdsKey(environments.map(({ environmentId }) => environmentId));
   const sessionStates = useAtomValue(environmentSessionStatesAtom(environmentIds));
@@ -165,8 +165,8 @@ export function useUpdateEverything(
       resolveInstallVersion?: (reportError: ReportLocalUpdateError) => Promise<string | null>;
       installLocal?: (reportError: ReportLocalUpdateError, version: string) => Promise<boolean>;
     }) => {
-      if (isMtalkAppUpdateBusy()) {
-        showMtalkAppUpdateBusy(resolve);
+      if (isVeloAppUpdateBusy()) {
+        showVeloAppUpdateBusy(resolve);
         return;
       }
       if (!channelSwitch && appUpdates.targets.length > 0) {

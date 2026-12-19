@@ -137,9 +137,9 @@ import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
-import * as FleetProfileService from "./mtalk/remote/FleetProfileService.ts";
-import type { UsageHostReport } from "./mtalk/usage/hostConfigStream.ts";
-import * as UsageGathering from "./mtalk/usage/UsageGathering.ts";
+import * as FleetProfileService from "./velo/remote/FleetProfileService.ts";
+import type { UsageHostReport } from "./velo/usage/hostConfigStream.ts";
+import * as UsageGathering from "./velo/usage/UsageGathering.ts";
 import { makeMcpTestBaseLayer } from "../testkit/McpToolkitSupport.ts";
 import {
   sameProvidersIgnoringCheckedAt,

@@ -1,6 +1,6 @@
-import { isUsageCardDriver } from "@t3tools/client-runtime/mtalk/usage/rows";
-import { UsageCardControls } from "../../mtalk/usage/UsageCardControls";
-import { UsageAccountRows } from "../../mtalk/usage/AccountRows";
+import { isUsageCardDriver } from "@t3tools/client-runtime/velo/usage/rows";
+import { UsageCardControls } from "../../velo/usage/UsageCardControls";
+import { UsageAccountRows } from "../../velo/usage/AccountRows";
 import {
   CHATGPT_USAGE_URL,
   collectHttpQuotaSources,

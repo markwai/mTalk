@@ -445,7 +445,7 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
         ];
       };
       const service = yield* makeService({
-        settings: { ...DEFAULT_SERVER_SETTINGS, mtalkReviewGateRepository: repo },
+        settings: { ...DEFAULT_SERVER_SETTINGS, veloReviewGateRepository: repo },
         projects: [
           project({ id: "target", title: "Target", workspaceRoot: "/a", repository: repo }),
           project({
@@ -527,7 +527,7 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
         false,
       );
 
-      // Toggling mtalkReviewGateRepository off must not reuse or poison the disabled cache key.
+      // Toggling veloReviewGateRepository off must not reuse or poison the disabled cache key.
       const seenGateRepos: Array<string | null | undefined> = [];
       let enableGate: Effect.Effect<void> = Effect.void;
       const toggling = yield* makePullRequestServiceHarness({
@@ -550,7 +550,7 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
         ],
       });
       enableGate = toggling.serverSettings
-        .updateSettings({ mtalkReviewGateRepository: repo })
+        .updateSettings({ veloReviewGateRepository: repo })
         .pipe(Effect.asVoid, Effect.orDie);
       const firstDisabled = yield* withFleetState(toggling.service.list({ state: "open" }));
       assert.deepStrictEqual(seenGateRepos, [null]);

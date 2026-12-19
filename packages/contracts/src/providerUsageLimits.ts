@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { UsageHubAccountState } from "./mtalk/usage/contracts.ts";
+import { UsageHubAccountState } from "./velo/usage/contracts.ts";
 
 import {
   ForwardCompatibleArray,

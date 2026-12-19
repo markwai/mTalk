@@ -1,5 +1,5 @@
-import { UsageHostNotice } from "../../mtalk/usage/UsageHostNotice";
-import { selectUsageLimits } from "@t3tools/client-runtime/mtalk/usage/filterLimits";
+import { UsageHostNotice } from "../../velo/usage/UsageHostNotice";
+import { selectUsageLimits } from "@t3tools/client-runtime/velo/usage/filterLimits";
 import {
   AuthProvidersManageScope,
   type EnvironmentId,

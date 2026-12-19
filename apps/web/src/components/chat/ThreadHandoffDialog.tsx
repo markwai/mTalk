@@ -17,7 +17,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { DialogWindow } from "../DialogWindow";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { EnvironmentName } from "../EnvironmentName";
-import { MachineLoadPill } from "../../mtalk/machines/MachineLoadIndicator";
+import { MachineLoadPill } from "../../velo/machines/MachineLoadIndicator";
 import { Button } from "../ui/button";
 import {
   Dialog,

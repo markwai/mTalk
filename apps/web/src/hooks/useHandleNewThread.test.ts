@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
-  MTALK_APP_PROJECT_ID,
+  VELO_APP_PROJECT_ID,
   type EnvironmentId,
   type ProjectId,
   type RuntimeMode,
@@ -189,10 +189,10 @@ vi.mock("@t3tools/client-runtime/environment", () => ({
 vi.mock("@t3tools/contracts", () => ({
   DEFAULT_RUNTIME_MODE: "default",
   DEFAULT_SERVER_SETTINGS: {},
-  MTALK_APP_PROJECT_ID: "mtalk:your-app",
+  VELO_APP_PROJECT_ID: "mtalk:your-app",
 }));
-vi.mock("@t3tools/client-runtime/mtalk/app", () => ({
-  isMtalkAppProject: (project: { id: string }) => project.id === "mtalk:your-app",
+vi.mock("@t3tools/client-runtime/velo/app", () => ({
+  isVeloAppProject: (project: { id: string }) => project.id === "mtalk:your-app",
 }));
 vi.mock("@t3tools/shared/projectSettings", () => ({
   resolveProjectSettings: (
@@ -420,9 +420,9 @@ describe("default project selection", () => {
       ),
     ).toEqual({ environmentId: "first", projectId: "project" });
     // Your Velo App is never the default, even when last used or first in order.
-    const reserved = { ...projects[1]!, id: MTALK_APP_PROJECT_ID };
+    const reserved = { ...projects[1]!, id: VELO_APP_PROJECT_ID };
     expect(
-      resolveDefaultProjectRef([reserved, projects[0]!], [], `last-used:${MTALK_APP_PROJECT_ID}`),
+      resolveDefaultProjectRef([reserved, projects[0]!], [], `last-used:${VELO_APP_PROJECT_ID}`),
     ).toEqual({ environmentId: "first", projectId: "project" });
   });
 });

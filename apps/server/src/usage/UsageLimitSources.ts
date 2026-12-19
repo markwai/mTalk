@@ -1,6 +1,6 @@
 import { makeHubAccounts } from "./HubAccounts.ts";
-import { makeHubRouting } from "../mtalk/usage/hubRouting.ts";
-import { readOwnAgyUsage } from "../mtalk/usage/ownAgyUsage.ts";
+import { makeHubRouting } from "../velo/usage/hubRouting.ts";
+import { readOwnAgyUsage } from "../velo/usage/ownAgyUsage.ts";
 import {
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   HttpQuotaResponse,
@@ -25,13 +25,13 @@ import {
 } from "@t3tools/contracts";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import { hubModelIds, hubRoutes } from "@t3tools/shared/usageLimits";
-import { makeUsageKeyReader } from "../mtalk/usage/keyFile.ts";
+import { makeUsageKeyReader } from "../velo/usage/keyFile.ts";
 import {
   hubEndpoint,
   publicUsageEndpoint,
   usageHubOriginsMatch,
   validUsageAddress,
-} from "@t3tools/shared/mtalk/usage/sources";
+} from "@t3tools/shared/velo/usage/sources";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -202,17 +202,14 @@ function samePlainValue(left: unknown, right: unknown): boolean {
 }
 
 function watchedUsageLimitSettings(
-  settings: Pick<
-    ServerSettings,
-    "usageLimitSources" | "secretProviders" | "mtalkUsageOwnAgySignIn"
-  >,
+  settings: Pick<ServerSettings, "usageLimitSources" | "secretProviders" | "veloUsageOwnAgySignIn">,
 ) {
   const hasEnabledSecretSource = Object.values(settings.usageLimitSources).some(
     (config) => config.enabled && typeof config.managementKey !== "string",
   );
   return {
     usageLimitSources: settings.usageLimitSources,
-    mtalkUsageOwnAgySignIn: settings.mtalkUsageOwnAgySignIn,
+    veloUsageOwnAgySignIn: settings.veloUsageOwnAgySignIn,
     ...(hasEnabledSecretSource ? { secretProviders: settings.secretProviders } : {}),
   };
 }
@@ -376,7 +373,7 @@ export const make = Effect.gen(function* () {
     const snapshots = yield* Effect.all(
       [
         ...entries.map(([id, config]) => readSource(id as UsageLimitSourceId, config)),
-        ...(settings?.mtalkUsageOwnAgySignIn
+        ...(settings?.veloUsageOwnAgySignIn
           ? [readOwnAgyUsage().pipe(Effect.provideService(Digest.Digest, digest))]
           : []),
       ],

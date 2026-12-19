@@ -513,7 +513,7 @@ const runRequestedReclaim = Effect.fn("DatabaseMaintenance.runRequestedReclaim")
             .writeFileString(
               failure,
               error._tag === "DatabaseInUseError"
-                ? "Another program kept the database open. Close other Velo apps and t3 commands on this machine, then try again."
+                ? "Another program kept the database open. Close other Velo apps and velo commands on this machine, then try again."
                 : error.message,
             )
             .pipe(

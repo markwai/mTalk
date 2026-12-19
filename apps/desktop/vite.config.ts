@@ -151,7 +151,7 @@ export default defineConfig({
         "src/boot.ts",
         "src/compileCache.ts",
         "src/serverCompileCache.ts",
-        "src/mtalk/overlayHook.ts",
+        "src/velo/overlayHook.ts",
       ],
       clean: false,
       deps: {

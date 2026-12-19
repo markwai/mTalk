@@ -1,6 +1,6 @@
 import { LEGACY_URL_SCHEME } from "@t3tools/shared/legacyIdentity";
 import { URL_SCHEME } from "@t3tools/shared/productIdentity";
-import { UsageGatherer } from "./mtalk/usage/UsageGatherer";
+import { UsageGatherer } from "./velo/usage/UsageGatherer";
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
@@ -71,7 +71,7 @@ import {
   recordAppWindowPath,
   useAppWindowPath,
   type AppWindowLaunch,
-} from "./mtalk/windows/appWindowRoutes";
+} from "./velo/windows/appWindowRoutes";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { DEFAULT_LOCALE } from "./i18n/locales";
 import { appAtomRegistry } from "./state/atom-registry";

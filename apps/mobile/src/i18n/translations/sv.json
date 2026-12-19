@@ -6764,6 +6764,11 @@
     ["host"],
     " eller kör `t3 connect status`."
   ],
+  "2759929d296e7771": [
+    "På ",
+    ["host"],
+    ", kontrollera Inställningar > Delning och åtkomst eller kör `velo status`."
+  ],
   "923d1510d92f8493": "Anslut den här enheten till internet. Velo återansluter av sig själv.",
   "d87f9f4dd7cb2a47": "Vänta en stund. Velo försöker igen av sig själv.",
   "d07e9f82c3830fa3": "Om den fortsätter att vänta, läs in igen eller starta om Velo på den här enheten.",
@@ -7143,7 +7148,7 @@
   "805d4132c9755233": "Versionerna har inte kontrollerats. Återanslut värden och kontrollera versionerna.",
   "ee8f10f9673d9aa2": "Uppdatering väntar. Nödvändiga verktyg installeras automatiskt nästa gång de används. Värden behöver nätverksåtkomst; en äldre installation används inte som reserv.",
   "97ecf466ac79272d": "Nödvändiga verktyg installeras automatiskt när de behövs. Att kontrollera versioner installerar eller startar ingenting.",
-  "6f99299bcc321604": "Den här miljöns T3-server väljer versioner av enhetsverktygen för sig själv och sina SSH-värdar. Uppdatera den servern för att få nyare verktygsversioner; att bara uppdatera webbläsaren eller mobilappen uppdaterar inte en fjärrserver.",
+  "d15f316099783b65": "Den här miljöns Velo-server väljer versioner av enhetsverktygen för sig själv och sina SSH-värdar. Uppdatera den servern för att få nyare verktygsversioner; att bara uppdatera webbläsaren eller mobilappen uppdaterar inte en fjärrserver.",
   "eb6ece736b73c30b": "Ingen DPoP-signerare finns för att auktorisera miljöbegäran.",
   "1cc3606699b32265": "Kunde inte skapa auktoriseringsbeviset för miljöbegäran.",
   "b99d23b1147d1483": "Ingen auktoriseringstjänst för reläet finns för miljöbegäran.",
@@ -7509,9 +7514,42 @@
     ]
   ],
   "f5655e9e3559a718": "Arbetar",
+  "8e4718c779c60cce": "Settled",
+  "1f90c1f2a2c1f766": "Caught up",
+  "52a27885ac3b3fd5": ["Running: ", ["task"]],
+  "d0f792a5cecf1dd4": "Working on the current turn…",
+  "7bab1acd3bc88a5a": "Marked settled.",
+  "d9383c93019903de": "Ready for follow-up.",
+  "a615293bc7b76d4e": "Approve or deny the pending tool request to resume this thread.",
+  "3db122709813dd3a": "Answer the pending prompt so the agent can continue.",
+  "728e0d09169a9178": "Inspect the error and reply or retry.",
+  "6223c3aab59818b2": "Wait for usage limit reset or switch model to continue.",
+  "3b7113656d728f82": "Review the finished update and reply here or mark read.",
+  "aa1cf147ea8bf7d4": ["Waiting on ", ["count"], " running subagents."],
+  "5f56fb2e8503da4e": "Agent is actively working. Steer here anytime.",
+  "190c616eab8486cd": "Settled. Stays quiet unless you reply.",
+  "f748a41bad271899": "Caught up. Reply here anytime to continue this thread.",
+  "97c737892fa4c3e4": [
+    ["pod"],
+    " has no active threads yet. Send a message below to launch the first one."
+  ],
+  "0176eaa86061e806": [
+    ["total"],
+    " threads in ",
+    ["pod"],
+    ": ",
+    ["near"],
+    " need you, ",
+    ["mid"],
+    " working, ",
+    ["far"],
+    " quiet."
+  ],
   "8f87dd57633cf866": "Behöver godkännande",
   "775c4a4f12684201": "Behöver din input",
   "7648cd8201317d85": "Misslyckades",
+  "1f01d6c6c8e2bcd9": "Usage limited",
+  "151b08f27324699b": "Done · unread",
   "cfc3f175863ddf0f": "Stoppad",
   "914c456caa0095e0": ["Läser in plugins för ", ["provider"]],
   "51922e4821d3a5fd": ["Startar MCP-servrar för ", ["provider"]],
@@ -8418,87 +8456,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "Skapade T3-trådar",
-        "declined": "Avböjde att skapa T3-trådar",
-        "failed": "Kunde inte skapa T3-trådar",
-        "inProgress": "Skapar T3-trådar",
-        "other": "Skapar T3-trådar",
-        "stopped": "Slutade skapa T3-trådar"
+        "completed": "Skapade Velo-trådar",
+        "declined": "Avböjde att skapa Velo-trådar",
+        "failed": "Kunde inte skapa Velo-trådar",
+        "inProgress": "Skapar Velo-trådar",
+        "other": "Skapar Velo-trådar",
+        "stopped": "Slutade skapa Velo-trådar"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "Startade en T3-tråd",
-        "declined": "Avböjde att starta en T3-tråd",
-        "failed": "Kunde inte starta en T3-tråd",
-        "inProgress": "Startar en T3-tråd",
-        "other": "Startar en T3-tråd",
-        "stopped": "Slutade starta en T3-tråd"
+        "completed": "Startade en Velo-tråd",
+        "declined": "Avböjde att starta en Velo-tråd",
+        "failed": "Kunde inte starta en Velo-tråd",
+        "inProgress": "Startar en Velo-tråd",
+        "other": "Startar en Velo-tråd",
+        "stopped": "Slutade starta en Velo-tråd"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "Listade T3-trådar",
-        "declined": "Avböjde att lista T3-trådar",
-        "failed": "Kunde inte lista T3-trådar",
-        "inProgress": "Listar T3-trådar",
-        "other": "Listar T3-trådar",
-        "stopped": "Slutade lista T3-trådar"
+        "completed": "Velo-trådar listade",
+        "declined": "Listning av Velo-trådar nekades",
+        "failed": "Det gick inte att lista Velo-trådar",
+        "inProgress": "Listar Velo-trådar",
+        "other": "Listar Velo-trådar",
+        "stopped": "Listning av Velo-trådar stoppad"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "Läste en T3-tråd",
-        "declined": "Avböjde att läsa en T3-tråd",
-        "failed": "Kunde inte läsa en T3-tråd",
-        "inProgress": "Läser en T3-tråd",
-        "other": "Läser en T3-tråd",
-        "stopped": "Slutade läsa en T3-tråd"
+        "completed": "Läste en Velo-tråd",
+        "declined": "Avböjde att läsa en Velo-tråd",
+        "failed": "Kunde inte läsa en Velo-tråd",
+        "inProgress": "Läser en Velo-tråd",
+        "other": "Läser en Velo-tråd",
+        "stopped": "Slutade läsa en Velo-tråd"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "Skickade till en T3-tråd",
-        "declined": "Avböjde att skicka till en T3-tråd",
-        "failed": "Kunde inte skicka till en T3-tråd",
-        "inProgress": "Skickar till en T3-tråd",
-        "other": "Skickar till en T3-tråd",
-        "stopped": "Slutade skicka till en T3-tråd"
+        "completed": "Skickade till en Velo-tråd",
+        "declined": "Avböjde att skicka till en Velo-tråd",
+        "failed": "Kunde inte skicka till en Velo-tråd",
+        "inProgress": "Skickar till en Velo-tråd",
+        "other": "Skickar till en Velo-tråd",
+        "stopped": "Slutade skicka till en Velo-tråd"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "Väntade på en T3-tråd",
-        "declined": "Avböjde att vänta på en T3-tråd",
-        "failed": "Kunde inte vänta på en T3-tråd",
-        "inProgress": "Väntar på en T3-tråd",
-        "other": "Väntar på en T3-tråd",
-        "stopped": "Slutade vänta på en T3-tråd"
+        "completed": "Väntade på en Velo-tråd",
+        "declined": "Avböjde att vänta på en Velo-tråd",
+        "failed": "Kunde inte vänta på en Velo-tråd",
+        "inProgress": "Väntar på en Velo-tråd",
+        "other": "Väntar på en Velo-tråd",
+        "stopped": "Slutade vänta på en Velo-tråd"
       }
     ]
   ],
@@ -8530,17 +8568,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "Begärde avbrott av en T3-tråd",
-        "declined": "Avböjde att avbryta en T3-tråd",
-        "failed": "Kunde inte avbryta en T3-tråd",
-        "inProgress": "Avbryter en T3-tråd",
-        "other": "Avbryter en T3-tråd",
-        "stopped": "Slutade försöka avbryta en T3-tråd"
+        "completed": "Begärde avbrott av en Velo-tråd",
+        "declined": "Avböjde att avbryta en Velo-tråd",
+        "failed": "Kunde inte avbryta en Velo-tråd",
+        "inProgress": "Avbryter en Velo-tråd",
+        "other": "Avbryter en Velo-tråd",
+        "stopped": "Slutade försöka avbryta en Velo-tråd"
       }
     ]
   ],
@@ -9188,17 +9226,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "Uppdaterade T3-trådens metadata",
-        "declined": "Avböjde att uppdatera T3-trådens metadata",
-        "failed": "Kunde inte uppdatera T3-trådens metadata",
-        "inProgress": "Uppdaterar T3-trådens metadata",
-        "other": "Uppdaterar T3-trådens metadata",
-        "stopped": "Slutade uppdatera T3-trådens metadata"
+        "completed": "Uppdaterade Velo-trådens metadata",
+        "declined": "Avböjde att uppdatera Velo-trådens metadata",
+        "failed": "Kunde inte uppdatera Velo-trådens metadata",
+        "inProgress": "Uppdaterar Velo-trådens metadata",
+        "other": "Uppdaterar Velo-trådens metadata",
+        "stopped": "Slutade uppdatera Velo-trådens metadata"
       }
     ]
   ],
@@ -9696,10 +9734,10 @@
   "5d28a90fd4f7bb3b": "Den här länken pekar på en pull request som Velo inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
   "99fe557dad01a701": "Den här länken pekar på ett repo som Velo inte kan läsa.",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "När du stoppar skickar ",
     ["environment"],
-    " inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. T3 begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl."
+    " inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. Velo begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl."
   ],
   "3dddfb8a85fbfab9": [
     "När du stoppar skickar ",
@@ -9708,6 +9746,7 @@
     ["provider"],
     "."
   ],
+  "45048ce9e3a70d21": "Sök bland Velo-verktyg",
   "dd12e4956281f080": "Länka en pull request",
   "ed7f90b692b42cde": "Länka pull requests",
   "766eecc1c2a407e8": "Ta bort länk till en pull request",
@@ -9744,15 +9783,15 @@
   "40c8e225eed10ca7": "Uppdatera en schemalagd uppgift",
   "0e50139ae52e8574": "Ta bort en schemalagd uppgift",
   "426e688beafeafb5": "Be om en hemlighet",
-  "65c6ae1b8c479bd9": "Skapa T3-trådar",
-  "0bf893cf81f4d690": "Starta en T3-tråd",
-  "991645bf3b64de7e": "Lista T3-trådar",
-  "fd3ad10da61be23e": "Läs en T3-tråd",
-  "a4ec28193a956093": "Skicka till en T3-tråd",
-  "aff5dac41c1f2c66": "Vänta på en T3-tråd",
+  "58c95ae5f73c4180": "Skapa Velo-trådar",
+  "26ea3f53a446df5e": "Starta en Velo-tråd",
+  "0ddecff3e992191b": "Lista Velo-trådar",
+  "f1f570746bed45db": "Läs en Velo-tråd",
+  "45b6b09b698a7990": "Skicka till en Velo-tråd",
+  "ed1717c6d7386606": "Vänta på en Velo-tråd",
   "6c0f36e93d8e8707": "Stoppa ett arbetsflöde",
   "ad9eee7524568002": "Uppdatera bakgrundsväntan",
-  "19b48fcc52328f1a": "Avbryt en T3-tråd",
+  "4e4d41c6fa249c01": "Avbryt en Velo-tråd",
   "c2df5bdda884d8bc": "Lämna över tråden till en git-worktree",
   "d27ed5407327d529": "Hämta trådens worktree-status",
   "fc504215ae399b8d": "Hämta förhandsvisningswebbläsarens status",
@@ -9799,7 +9838,7 @@
   "b8f026420851a65e": "Sök i trådinnehåll",
   "5f92fd5ae0997594": "Läs trådöverföringar",
   "51dba0dc3fafe4af": "Organisera en tråd",
-  "aabc7679b1936396": "Uppdatera T3-trådens metadata",
+  "7299ee78747fccaf": "Uppdatera Velo-trådens metadata",
   "bfe15d7f26aa7012": "Lista arbetsytans grenar",
   "509b376752a0aaac": "Lista förhandsvisningsflikar",
   "289a225a6b746ff3": "Stäng en förhandsvisningsflik",
@@ -13654,37 +13693,37 @@
   "025dcc42eb22e58a": "Öppna trådar vid ditt senaste meddelande",
   "3b2d9ef9d4799c03": "Öppna trådar",
   "a4b4399b75cd2179": "Visar ditt senaste meddelande överst med svaret under, i stället för att hoppa till slutet.",
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "one": ["Sökte bland T3-verktyg ", ["count"], " gång"],
-        "other": ["Sökte bland T3-verktyg ", ["count"], " gånger"]
+        "one": ["Sökte bland Velo-verktyg ", ["count"], " gång"],
+        "other": ["Sökte bland Velo-verktyg ", ["count"], " gånger"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "one": ["Försökte söka bland T3-verktyg ", ["count"], " gång"],
-        "other": ["Försökte söka bland T3-verktyg ", ["count"], " gånger"]
+        "one": ["Försökte söka bland Velo-verktyg ", ["count"], " gång"],
+        "other": ["Försökte söka bland Velo-verktyg ", ["count"], " gånger"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "Sökte bland T3-verktyg",
-        "declined": "Avböjde att söka bland T3-verktyg",
-        "failed": "Kunde inte söka bland T3-verktyg",
-        "inProgress": "Söker bland T3-verktyg",
-        "other": "Söker bland T3-verktyg",
-        "stopped": "Slutade söka bland T3-verktyg"
+        "completed": "Sökte bland Velo-verktyg",
+        "declined": "Avböjde att söka bland Velo-verktyg",
+        "failed": "Kunde inte söka bland Velo-verktyg",
+        "inProgress": "Söker bland Velo-verktyg",
+        "other": "Söker bland Velo-verktyg",
+        "stopped": "Slutade söka bland Velo-verktyg"
       }
     ]
   ],
@@ -13845,6 +13884,7 @@
     " har ännu ingen insamlad ögonblicksbild. Direkta avläsningar visas."
   ],
   "d46302eae0e76514": "Lugn",
+  "641b628eee739c41": "Approval needed",
   "a49c674cb3929708": "Tangentbord",
   "c08c18635fb77cf6": [["machine"], " · viloläge (", ["syncedAgo"], ")"],
   "069652bc1fe584b3": ["Last run ", ["time"]],
@@ -14278,15 +14318,48 @@
   ],
   "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
   "5ce496b0ac3b18c0": "Inställningschatt",
+  "5b402197088b9b81": "Clear thread selection",
+  "8dcb6743dc763353": "Latest",
+  "5eb8c8980296dbfb": "Next",
+  "2a8a775041a05483": "Mark read",
+  "51794ea74bcfd9c3": "Reply here ↓",
+  "1d14a82c822f98ec": "Open ↗",
+  "0a743e9f696efb4b": "Pod not found",
+  "e61cf7f0a9a4d94e": "Connect an operable machine to open this Pod.",
+  "8047e6433e4019fd": "This Pod has no active threads right now.",
+  "0fd0dca781ebd3af": [
+    "No model is available on ",
+    ["label"],
+    " yet. Configure a provider in Settings first."
+  ],
+  "188b7096ddb4ef91": "Could not mark thread read",
+  "59cf09b9b14904b3": ["Marked read: ", ["title"]],
+  "d49f4b0a85aa3b74": "Cannot send",
+  "2ea25446220d7be4": "You do not have operate access on that machine.",
+  "68e0659cf15860dd": "Could not send message",
   "4ff07d330fc3cdc3": "Could not start Pod chat",
   "1673e9b2e1a470ed": "Unable to open scratch workspace.",
-  "96ae6672e460e753": "No model available",
-  "8a1a5068d164c836": "Configure a provider in Settings first.",
+  "cd2373978b6cd470": "⇢ + New thread in Pod",
+  "9ed8fb50fa4c61bb": "⇢ Pod orchestrator",
+  "b2249a0aa194fb34": "⇢ Auto-route",
+  "4d0c95067ebeaa1d": "Pod Brief",
+  "5964ddfb1e610ff0": "Pod chat ↗",
+  "0eeb2af7e2e7e8da": "What's Latest",
+  "bdf54f9bb9cd7c2e": "What's Next",
+  "4e59cacdcb8f80af": "Near · Needs you",
+  "ba37bd23bd4a2a27": "Mid · Working",
+  "166f7f7e38287814": "Far · Quiet",
+  "fee4889c63fcc6f6": ["More threads (", ["count"], ")"],
   "3c7bc43755f39b53": "Check your connection and try again.",
-  "75fab368e1ca5065": "Top-level orchestrator for this Pod. Ask for status, steer member threads, or launch new threads in this Pod.",
-  "8bb7121ec55b0ef5": "Member threads",
-  "5915e22582ce5d39": "Coordinate this Pod…",
-  "9342bf8921670244": "Start Pod chat",
+  "4aa21a5ca1af5b03": ["Sent to ", ["title"]],
+  "969d2d07b5acdb40": "Cannot start thread",
+  "09920546426286d0": "No operable machine is connected.",
+  "170a65c89426fe11": "Could not start thread",
+  "42893af8162f8c55": "Unable to open workspace.",
+  "e59fe9111727fbbe": ["Started new thread in ", ["pod"]],
+  "0dc6c754576e5b3a": "Machine unavailable",
+  "0959e26046100455": "Connect the Pod chat's machine with operate access to send a message.",
+  "c70d2975a88f7d38": "Could not send to Pod chat",
   "62c20c441832a96e": "Could not auto-group Pods",
   "440b3cc8c3bdae96": "Pods updated",
   "76aeea7863db6cc1": ["Grouped ", ["count"], " threads into Pods."],

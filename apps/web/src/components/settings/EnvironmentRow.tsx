@@ -21,7 +21,7 @@ import { usePreparedConnection } from "~/state/session";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { EnvironmentName } from "../EnvironmentName";
-import { MachineLoadPill } from "../../mtalk/machines/MachineLoadIndicator";
+import { MachineLoadPill } from "../../velo/machines/MachineLoadIndicator";
 import type { MessageResolver } from "../../i18n/messages";
 import { textDirection } from "~/textDirection";
 

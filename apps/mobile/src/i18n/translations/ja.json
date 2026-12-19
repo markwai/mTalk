@@ -6376,6 +6376,11 @@
     ["host"],
     " で [設定] > [共有とアクセス] を確認するか、`t3 connect status` を実行してください。"
   ],
+  "2759929d296e7771": [
+    "",
+    ["host"],
+    "で「設定」>「共有とアクセス」を確認するか、`velo status` を実行してください。"
+  ],
   "923d1510d92f8493": "このデバイスをインターネットに接続してください。Velo は自動的に再接続します。",
   "d87f9f4dd7cb2a47": "しばらくお待ちください。Velo は自動的に再試行します。",
   "d07e9f82c3830fa3": "待機が続く場合は、このデバイスで Velo を再読み込みまたは再起動してください。",
@@ -6765,7 +6770,7 @@
   "805d4132c9755233": "バージョンはまだ確認されていません。ホストに再接続してバージョンを確認してください。",
   "ee8f10f9673d9aa2": "更新を保留中です。必要なツールは次回使用時に自動的にインストールされます。ホストにはネットワーク接続が必要です。古いインストールはフォールバックとして使用されません。",
   "97ecf466ac79272d": "必要なツールは必要に応じて自動的にインストールされます。バージョンの確認では何もインストールや起動はしません。",
-  "6f99299bcc321604": "この環境の T3 サーバーは、自身とその SSH ホストのデバイスツールのバージョンを決定します。新しいツールのバージョンを受け取るには、そのサーバーを更新してください。ブラウザーやモバイルアプリだけを更新しても、リモートサーバーは更新されません。",
+  "d15f316099783b65": "この環境の Velo サーバーは、自身とその SSH ホストのデバイスツールのバージョンを決定します。新しいツールのバージョンを受け取るには、そのサーバーを更新してください。ブラウザーやモバイルアプリだけを更新しても、リモートサーバーは更新されません。",
   "eb6ece736b73c30b": "環境リクエストを認可するための DPoP 署名者がありません。",
   "1cc3606699b32265": "環境リクエストの認可証明を作成できませんでした。",
   "b99d23b1147d1483": "環境リクエストに使えるリレーの認可サービスがありません。",
@@ -7143,9 +7148,42 @@
     ]
   ],
   "f5655e9e3559a718": "作業中",
+  "8e4718c779c60cce": "Settled",
+  "1f90c1f2a2c1f766": "Caught up",
+  "52a27885ac3b3fd5": ["Running: ", ["task"]],
+  "d0f792a5cecf1dd4": "Working on the current turn…",
+  "7bab1acd3bc88a5a": "Marked settled.",
+  "d9383c93019903de": "Ready for follow-up.",
+  "a615293bc7b76d4e": "Approve or deny the pending tool request to resume this thread.",
+  "3db122709813dd3a": "Answer the pending prompt so the agent can continue.",
+  "728e0d09169a9178": "Inspect the error and reply or retry.",
+  "6223c3aab59818b2": "Wait for usage limit reset or switch model to continue.",
+  "3b7113656d728f82": "Review the finished update and reply here or mark read.",
+  "aa1cf147ea8bf7d4": ["Waiting on ", ["count"], " running subagents."],
+  "5f56fb2e8503da4e": "Agent is actively working. Steer here anytime.",
+  "190c616eab8486cd": "Settled. Stays quiet unless you reply.",
+  "f748a41bad271899": "Caught up. Reply here anytime to continue this thread.",
+  "97c737892fa4c3e4": [
+    ["pod"],
+    " has no active threads yet. Send a message below to launch the first one."
+  ],
+  "0176eaa86061e806": [
+    ["total"],
+    " threads in ",
+    ["pod"],
+    ": ",
+    ["near"],
+    " need you, ",
+    ["mid"],
+    " working, ",
+    ["far"],
+    " quiet."
+  ],
   "8f87dd57633cf866": "承認が必要",
   "775c4a4f12684201": "入力が必要",
   "7648cd8201317d85": "失敗",
+  "1f01d6c6c8e2bcd9": "Usage limited",
+  "151b08f27324699b": "Done · unread",
   "cfc3f175863ddf0f": "停止",
   "914c456caa0095e0": [["provider"], " のプラグインを読み込み中"],
   "51922e4821d3a5fd": [["provider"], " の MCP サーバーを起動中"],
@@ -8025,87 +8063,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "T3 スレッドを作成しました",
-        "declined": "T3 スレッドの作成は拒否されました",
-        "failed": "T3 スレッドを作成できませんでした",
-        "inProgress": "T3 スレッドを作成しています",
-        "other": "T3 スレッドを作成しています",
-        "stopped": "T3 スレッドの作成を中止しました"
+        "completed": "Velo スレッドを作成しました",
+        "declined": "Velo スレッドの作成は拒否されました",
+        "failed": "Velo スレッドを作成できませんでした",
+        "inProgress": "Velo スレッドを作成しています",
+        "other": "Velo スレッドを作成しています",
+        "stopped": "Velo スレッドの作成を中止しました"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "T3 スレッドを開始しました",
-        "declined": "T3 スレッドの開始は拒否されました",
-        "failed": "T3 スレッドを開始できませんでした",
-        "inProgress": "T3 スレッドを開始しています",
-        "other": "T3 スレッドを開始しています",
-        "stopped": "T3 スレッドの開始を中止しました"
+        "completed": "Velo スレッドを開始しました",
+        "declined": "Velo スレッドの開始は拒否されました",
+        "failed": "Velo スレッドを開始できませんでした",
+        "inProgress": "Velo スレッドを開始しています",
+        "other": "Velo スレッドを開始しています",
+        "stopped": "Velo スレッドの開始を中止しました"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "T3 スレッドを一覧表示しました",
-        "declined": "T3 スレッドの一覧表示は拒否されました",
-        "failed": "T3 スレッドを一覧表示できませんでした",
-        "inProgress": "T3 スレッドを一覧表示しています",
-        "other": "T3 スレッドを一覧表示しています",
-        "stopped": "T3 スレッドの一覧表示を中止しました"
+        "completed": "Velo スレッドを一覧表示しました",
+        "declined": "Velo スレッドの一覧表示が拒否されました",
+        "failed": "Velo スレッドを一覧表示できませんでした",
+        "inProgress": "Velo スレッドを一覧表示中",
+        "other": "Velo スレッドを一覧表示中",
+        "stopped": "Velo スレッドの一覧表示を停止しました"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "T3 スレッドを読み取りました",
-        "declined": "T3 スレッドの読み取りは拒否されました",
-        "failed": "T3 スレッドを読み取れませんでした",
-        "inProgress": "T3 スレッドを読み取っています",
-        "other": "T3 スレッドを読み取っています",
-        "stopped": "T3 スレッドの読み取りを中止しました"
+        "completed": "Velo スレッドを読み取りました",
+        "declined": "Velo スレッドの読み取りは拒否されました",
+        "failed": "Velo スレッドを読み取れませんでした",
+        "inProgress": "Velo スレッドを読み取っています",
+        "other": "Velo スレッドを読み取っています",
+        "stopped": "Velo スレッドの読み取りを中止しました"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "T3 スレッドに送信しました",
-        "declined": "T3 スレッドへの送信は拒否されました",
-        "failed": "T3 スレッドに送信できませんでした",
-        "inProgress": "T3 スレッドに送信しています",
-        "other": "T3 スレッドに送信しています",
-        "stopped": "T3 スレッドへの送信を中止しました"
+        "completed": "Velo スレッドに送信しました",
+        "declined": "Velo スレッドへの送信は拒否されました",
+        "failed": "Velo スレッドに送信できませんでした",
+        "inProgress": "Velo スレッドに送信しています",
+        "other": "Velo スレッドに送信しています",
+        "stopped": "Velo スレッドへの送信を中止しました"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "T3 スレッドを待機しました",
-        "declined": "T3 スレッドの待機は拒否されました",
-        "failed": "T3 スレッドを待機できませんでした",
-        "inProgress": "T3 スレッドを待っています",
-        "other": "T3 スレッドを待っています",
-        "stopped": "T3 スレッドの待機を中止しました"
+        "completed": "Velo スレッドを待機しました",
+        "declined": "Velo スレッドの待機は拒否されました",
+        "failed": "Velo スレッドを待機できませんでした",
+        "inProgress": "Velo スレッドを待っています",
+        "other": "Velo スレッドを待っています",
+        "stopped": "Velo スレッドの待機を中止しました"
       }
     ]
   ],
@@ -8137,17 +8175,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "T3 スレッドの中断をリクエストしました",
-        "declined": "T3 スレッドの中断は拒否されました",
-        "failed": "T3 スレッドを中断できませんでした",
-        "inProgress": "T3 スレッドを中断しています",
-        "other": "T3 スレッドを中断しています",
-        "stopped": "T3 スレッドの中断を中止しました"
+        "completed": "Velo スレッドの中断をリクエストしました",
+        "declined": "Velo スレッドの中断は拒否されました",
+        "failed": "Velo スレッドを中断できませんでした",
+        "inProgress": "Velo スレッドを中断しています",
+        "other": "Velo スレッドを中断しています",
+        "stopped": "Velo スレッドの中断を中止しました"
       }
     ]
   ],
@@ -8795,17 +8833,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "T3 スレッドのメタデータを更新しました",
-        "declined": "T3 スレッドのメタデータの更新は拒否されました",
-        "failed": "T3 スレッドのメタデータを更新できませんでした",
-        "inProgress": "T3 スレッドのメタデータを更新しています",
-        "other": "T3 スレッドのメタデータを更新しています",
-        "stopped": "T3 スレッドのメタデータの更新を中止しました"
+        "completed": "Velo スレッドのメタデータを更新しました",
+        "declined": "Velo スレッドのメタデータの更新は拒否されました",
+        "failed": "Velo スレッドのメタデータを更新できませんでした",
+        "inProgress": "Velo スレッドのメタデータを更新しています",
+        "other": "Velo スレッドのメタデータを更新しています",
+        "stopped": "Velo スレッドのメタデータの更新を中止しました"
       }
     ]
   ],
@@ -9303,10 +9341,10 @@
   "5d28a90fd4f7bb3b": "このリンクは Velo が読み取れないプルリクエストを指しています。",
   "7e2a2a42f64ae9aa": "このリンクにはプロンプトがありません。",
   "99fe557dad01a701": "このリンクは Velo が読み取れないリポジトリを指しています。",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "停止すると、",
     ["environment"],
-    " が録音を OpenRouter に送信します。モデルを実行する事業者は OpenRouter が選びます。T3 はデータを保持しないよう求めていますが、OpenRouter アカウントの設定によっては安全のための保持が許可されている場合があります。"
+    " が録音を OpenRouter に送信します。モデルを実行する事業者は OpenRouter が選びます。Velo はデータを保持しないよう求めていますが、OpenRouter アカウントの設定によっては安全のための保持が許可されている場合があります。"
   ],
   "3dddfb8a85fbfab9": [
     "停止すると、",
@@ -9315,6 +9353,7 @@
     ["provider"],
     " に送信します。"
   ],
+  "45048ce9e3a70d21": "Velo ツールを検索",
   "dd12e4956281f080": "プルリクエストをリンク",
   "ed7f90b692b42cde": "プルリクエストをリンク",
   "766eecc1c2a407e8": "プルリクエストのリンクを解除",
@@ -9351,15 +9390,15 @@
   "40c8e225eed10ca7": "スケジュールタスクを更新",
   "0e50139ae52e8574": "スケジュールタスクを削除",
   "426e688beafeafb5": "シークレットを求める",
-  "65c6ae1b8c479bd9": "T3 スレッドを作成",
-  "0bf893cf81f4d690": "T3 スレッドを開始",
-  "991645bf3b64de7e": "T3 スレッドを一覧表示",
-  "fd3ad10da61be23e": "T3 スレッドを読み取る",
-  "a4ec28193a956093": "T3 スレッドに送信",
-  "aff5dac41c1f2c66": "T3 スレッドを待機",
+  "58c95ae5f73c4180": "Velo スレッドを作成",
+  "26ea3f53a446df5e": "Velo スレッドを開始",
+  "0ddecff3e992191b": "Velo スレッドを一覧表示",
+  "f1f570746bed45db": "Velo スレッドを読み取る",
+  "45b6b09b698a7990": "Velo スレッドに送信",
+  "ed1717c6d7386606": "Velo スレッドを待機",
   "6c0f36e93d8e8707": "ワークフローを停止",
   "ad9eee7524568002": "バックグラウンドの待機を更新",
-  "19b48fcc52328f1a": "T3 スレッドを中断",
+  "4e4d41c6fa249c01": "Velo スレッドを中断",
   "c2df5bdda884d8bc": "スレッドを Git ワークツリーに引き継ぐ",
   "d27ed5407327d529": "スレッドのワークツリーの状態を取得",
   "fc504215ae399b8d": "プレビューブラウザーの状態を取得",
@@ -9406,7 +9445,7 @@
   "b8f026420851a65e": "スレッドの内容を検索",
   "5f92fd5ae0997594": "スレッドの移動を読み取る",
   "51dba0dc3fafe4af": "スレッドを整理",
-  "aabc7679b1936396": "T3 スレッドのメタデータを更新",
+  "7299ee78747fccaf": "Velo スレッドのメタデータを更新",
   "bfe15d7f26aa7012": "ワークスペースのブランチを一覧表示",
   "509b376752a0aaac": "プレビュータブを一覧表示",
   "289a225a6b746ff3": "プレビュータブを閉じる",
@@ -13042,35 +13081,35 @@
   "025dcc42eb22e58a": "スレッドを最後のメッセージから開く",
   "3b2d9ef9d4799c03": "スレッドを開くとき",
   "a4b4399b75cd2179": "末尾に移動する代わりに、最後に送ったメッセージを上部に表示し、その下に返信を表示します。",
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "other": ["T3 ツールを ", ["count"], " 回検索しました"]
+        "other": ["Velo ツールを ", ["count"], " 回検索しました"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "other": ["T3 ツールの検索を ", ["count"], " 回試みました"]
+        "other": ["Velo ツールの検索を ", ["count"], " 回試みました"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "T3 ツールを検索しました",
-        "declined": "T3 ツールの検索は拒否されました",
-        "failed": "T3 ツールを検索できませんでした",
-        "inProgress": "T3 ツールを検索しています",
-        "other": "T3 ツールを検索しています",
-        "stopped": "T3 ツールの検索を中止しました"
+        "completed": "Velo ツールを検索しました",
+        "declined": "Velo ツールの検索は拒否されました",
+        "failed": "Velo ツールを検索できませんでした",
+        "inProgress": "Velo ツールを検索しています",
+        "other": "Velo ツールを検索しています",
+        "stopped": "Velo ツールの検索を中止しました"
       }
     ]
   ],
@@ -13228,6 +13267,7 @@
     " には収集済みのスナップショットがまだありません。直接取得した値を表示しています。"
   ],
   "d46302eae0e76514": "安定",
+  "641b628eee739c41": "Approval needed",
   "a49c674cb3929708": "キーボード",
   "c08c18635fb77cf6": [["machine"], " · スリープ中（", ["syncedAgo"], "）"],
   "069652bc1fe584b3": ["Last run ", ["time"]],
@@ -13667,15 +13707,48 @@
   ],
   "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
   "5ce496b0ac3b18c0": "設定チャット",
+  "5b402197088b9b81": "Clear thread selection",
+  "8dcb6743dc763353": "Latest",
+  "5eb8c8980296dbfb": "Next",
+  "2a8a775041a05483": "Mark read",
+  "51794ea74bcfd9c3": "Reply here ↓",
+  "1d14a82c822f98ec": "Open ↗",
+  "0a743e9f696efb4b": "Pod not found",
+  "e61cf7f0a9a4d94e": "Connect an operable machine to open this Pod.",
+  "8047e6433e4019fd": "This Pod has no active threads right now.",
+  "0fd0dca781ebd3af": [
+    "No model is available on ",
+    ["label"],
+    " yet. Configure a provider in Settings first."
+  ],
+  "188b7096ddb4ef91": "Could not mark thread read",
+  "59cf09b9b14904b3": ["Marked read: ", ["title"]],
+  "d49f4b0a85aa3b74": "Cannot send",
+  "2ea25446220d7be4": "You do not have operate access on that machine.",
+  "68e0659cf15860dd": "Could not send message",
   "4ff07d330fc3cdc3": "Could not start Pod chat",
   "1673e9b2e1a470ed": "Unable to open scratch workspace.",
-  "96ae6672e460e753": "No model available",
-  "8a1a5068d164c836": "Configure a provider in Settings first.",
+  "cd2373978b6cd470": "⇢ + New thread in Pod",
+  "9ed8fb50fa4c61bb": "⇢ Pod orchestrator",
+  "b2249a0aa194fb34": "⇢ Auto-route",
+  "4d0c95067ebeaa1d": "Pod Brief",
+  "5964ddfb1e610ff0": "Pod chat ↗",
+  "0eeb2af7e2e7e8da": "What's Latest",
+  "bdf54f9bb9cd7c2e": "What's Next",
+  "4e59cacdcb8f80af": "Near · Needs you",
+  "ba37bd23bd4a2a27": "Mid · Working",
+  "166f7f7e38287814": "Far · Quiet",
+  "fee4889c63fcc6f6": ["More threads (", ["count"], ")"],
   "3c7bc43755f39b53": "Check your connection and try again.",
-  "75fab368e1ca5065": "Top-level orchestrator for this Pod. Ask for status, steer member threads, or launch new threads in this Pod.",
-  "8bb7121ec55b0ef5": "Member threads",
-  "5915e22582ce5d39": "Coordinate this Pod…",
-  "9342bf8921670244": "Start Pod chat",
+  "4aa21a5ca1af5b03": ["Sent to ", ["title"]],
+  "969d2d07b5acdb40": "Cannot start thread",
+  "09920546426286d0": "No operable machine is connected.",
+  "170a65c89426fe11": "Could not start thread",
+  "42893af8162f8c55": "Unable to open workspace.",
+  "e59fe9111727fbbe": ["Started new thread in ", ["pod"]],
+  "0dc6c754576e5b3a": "Machine unavailable",
+  "0959e26046100455": "Connect the Pod chat's machine with operate access to send a message.",
+  "c70d2975a88f7d38": "Could not send to Pod chat",
   "62c20c441832a96e": "Could not auto-group Pods",
   "440b3cc8c3bdae96": "Pods updated",
   "76aeea7863db6cc1": ["Grouped ", ["count"], " threads into Pods."],

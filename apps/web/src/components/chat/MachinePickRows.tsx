@@ -4,7 +4,7 @@ import { T, useGT } from "gt-react";
 import type { EnvironmentOption } from "../BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { EnvironmentName } from "../EnvironmentName";
-import { MachineLoadPill } from "../../mtalk/machines/MachineLoadIndicator";
+import { MachineLoadPill } from "../../velo/machines/MachineLoadIndicator";
 import type { MachinePickControl } from "./useComposerMachinePick";
 
 /** A machine in the picker: its name, and why it cannot take the thread or that it links on send. */

@@ -47,7 +47,7 @@ import {
   MachineLoadDot,
   MachineLoadPill,
   useMachineLoadSummary,
-} from "../mtalk/machines/MachineLoadIndicator";
+} from "../velo/machines/MachineLoadIndicator";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useProject } from "../state/entities";
 import { environmentThreadShells } from "../state/threads";

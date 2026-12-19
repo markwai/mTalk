@@ -25,7 +25,7 @@ import {
   pickableProjectGroups,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
+import { withoutIdleVeloAppProjects } from "@t3tools/client-runtime/velo/app";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
@@ -110,7 +110,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
   const readProjectGroups = () =>
     buildSidebarProjectSnapshots(
       {
-        projects: withoutIdleMtalkAppProjects(
+        projects: withoutIdleVeloAppProjects(
           readProjects(),
           appAtomRegistry.get(environmentThreadShells.quietThreadShellsAtom),
         ),

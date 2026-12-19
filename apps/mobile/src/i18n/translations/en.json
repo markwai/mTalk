@@ -6707,6 +6707,11 @@
     ["host"],
     ", check Settings > Sharing & access or run `t3 connect status`."
   ],
+  "2759929d296e7771": [
+    "On ",
+    ["host"],
+    ", check Settings > Sharing & access or run `velo status`."
+  ],
   "923d1510d92f8493": "Connect this device to the internet. Velo reconnects on its own.",
   "d87f9f4dd7cb2a47": "Wait a moment. Velo retries on its own.",
   "d07e9f82c3830fa3": "If it keeps waiting, reload or restart Velo on this device.",
@@ -7071,7 +7076,7 @@
   "805d4132c9755233": "Versions have not been checked. Reconnect the host and check versions.",
   "ee8f10f9673d9aa2": "Update pending. Required tools will install automatically when next used. The host needs network access; an older install is not used as a fallback.",
   "97ecf466ac79272d": "Required tools are installed automatically when needed. Checking versions does not install or start anything.",
-  "6f99299bcc321604": "This environment's T3 server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
+  "d15f316099783b65": "This environment's Velo server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
   "eb6ece736b73c30b": "No DPoP signer is available to authorize the environment request.",
   "1cc3606699b32265": "Could not create the environment request authorization proof.",
   "b99d23b1147d1483": "No relay authorization service is available for the environment request.",
@@ -7433,9 +7438,42 @@
     ]
   ],
   "f5655e9e3559a718": "Working",
+  "8e4718c779c60cce": "Settled",
+  "1f90c1f2a2c1f766": "Caught up",
+  "52a27885ac3b3fd5": ["Running: ", ["task"]],
+  "d0f792a5cecf1dd4": "Working on the current turn…",
+  "7bab1acd3bc88a5a": "Marked settled.",
+  "d9383c93019903de": "Ready for follow-up.",
+  "a615293bc7b76d4e": "Approve or deny the pending tool request to resume this thread.",
+  "3db122709813dd3a": "Answer the pending prompt so the agent can continue.",
+  "728e0d09169a9178": "Inspect the error and reply or retry.",
+  "6223c3aab59818b2": "Wait for usage limit reset or switch model to continue.",
+  "3b7113656d728f82": "Review the finished update and reply here or mark read.",
+  "aa1cf147ea8bf7d4": ["Waiting on ", ["count"], " running subagents."],
+  "5f56fb2e8503da4e": "Agent is actively working. Steer here anytime.",
+  "190c616eab8486cd": "Settled. Stays quiet unless you reply.",
+  "f748a41bad271899": "Caught up. Reply here anytime to continue this thread.",
+  "97c737892fa4c3e4": [
+    ["pod"],
+    " has no active threads yet. Send a message below to launch the first one."
+  ],
+  "0176eaa86061e806": [
+    ["total"],
+    " threads in ",
+    ["pod"],
+    ": ",
+    ["near"],
+    " need you, ",
+    ["mid"],
+    " working, ",
+    ["far"],
+    " quiet."
+  ],
   "8f87dd57633cf866": "Needs approval",
   "775c4a4f12684201": "Needs your input",
   "7648cd8201317d85": "Failed",
+  "1f01d6c6c8e2bcd9": "Usage limited",
+  "151b08f27324699b": "Done · unread",
   "cfc3f175863ddf0f": "Stopped",
   "914c456caa0095e0": ["Loading ", ["provider"], " plugins"],
   "51922e4821d3a5fd": ["Starting ", ["provider"], " MCP servers"],
@@ -8328,87 +8366,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "Created T3 threads",
-        "declined": "Declined to create T3 threads",
-        "failed": "Failed to create T3 threads",
-        "inProgress": "Creating T3 threads",
-        "other": "Creating T3 threads",
-        "stopped": "Stopped creating T3 threads"
+        "completed": "Created Velo threads",
+        "declined": "Declined to create Velo threads",
+        "failed": "Failed to create Velo threads",
+        "inProgress": "Creating Velo threads",
+        "other": "Creating Velo threads",
+        "stopped": "Stopped creating Velo threads"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "Started a T3 thread",
-        "declined": "Declined to start a T3 thread",
-        "failed": "Failed to start a T3 thread",
-        "inProgress": "Starting a T3 thread",
-        "other": "Starting a T3 thread",
-        "stopped": "Stopped starting a T3 thread"
+        "completed": "Started a Velo thread",
+        "declined": "Declined to start a Velo thread",
+        "failed": "Failed to start a Velo thread",
+        "inProgress": "Starting a Velo thread",
+        "other": "Starting a Velo thread",
+        "stopped": "Stopped starting a Velo thread"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "Listed T3 threads",
-        "declined": "Declined to list T3 threads",
-        "failed": "Failed to list T3 threads",
-        "inProgress": "Listing T3 threads",
-        "other": "Listing T3 threads",
-        "stopped": "Stopped listing T3 threads"
+        "completed": "Listed Velo threads",
+        "declined": "Declined to list Velo threads",
+        "failed": "Failed to list Velo threads",
+        "inProgress": "Listing Velo threads",
+        "other": "Listing Velo threads",
+        "stopped": "Stopped listing Velo threads"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "Read a T3 thread",
-        "declined": "Declined to read a T3 thread",
-        "failed": "Failed to read a T3 thread",
-        "inProgress": "Reading a T3 thread",
-        "other": "Reading a T3 thread",
-        "stopped": "Stopped reading a T3 thread"
+        "completed": "Read a Velo thread",
+        "declined": "Declined to read a Velo thread",
+        "failed": "Failed to read a Velo thread",
+        "inProgress": "Reading a Velo thread",
+        "other": "Reading a Velo thread",
+        "stopped": "Stopped reading a Velo thread"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "Sent to a T3 thread",
-        "declined": "Declined to send to a T3 thread",
-        "failed": "Failed to send to a T3 thread",
-        "inProgress": "Sending to a T3 thread",
-        "other": "Sending to a T3 thread",
-        "stopped": "Stopped sending to a T3 thread"
+        "completed": "Sent to a Velo thread",
+        "declined": "Declined to send to a Velo thread",
+        "failed": "Failed to send to a Velo thread",
+        "inProgress": "Sending to a Velo thread",
+        "other": "Sending to a Velo thread",
+        "stopped": "Stopped sending to a Velo thread"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "Waited for a T3 thread",
-        "declined": "Declined to wait for a T3 thread",
-        "failed": "Failed to wait for a T3 thread",
-        "inProgress": "Waiting for a T3 thread",
-        "other": "Waiting for a T3 thread",
-        "stopped": "Stopped waiting for a T3 thread"
+        "completed": "Waited for a Velo thread",
+        "declined": "Declined to wait for a Velo thread",
+        "failed": "Failed to wait for a Velo thread",
+        "inProgress": "Waiting for a Velo thread",
+        "other": "Waiting for a Velo thread",
+        "stopped": "Stopped waiting for a Velo thread"
       }
     ]
   ],
@@ -8440,17 +8478,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "Requested an interrupt of a T3 thread",
-        "declined": "Declined to interrupt a T3 thread",
-        "failed": "Failed to interrupt a T3 thread",
-        "inProgress": "Interrupting a T3 thread",
-        "other": "Interrupting a T3 thread",
-        "stopped": "Stopped interrupting a T3 thread"
+        "completed": "Requested an interrupt of a Velo thread",
+        "declined": "Declined to interrupt a Velo thread",
+        "failed": "Failed to interrupt a Velo thread",
+        "inProgress": "Interrupting a Velo thread",
+        "other": "Interrupting a Velo thread",
+        "stopped": "Stopped interrupting a Velo thread"
       }
     ]
   ],
@@ -9098,17 +9136,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "Updated T3 thread metadata",
-        "declined": "Declined to update T3 thread metadata",
-        "failed": "Failed to update T3 thread metadata",
-        "inProgress": "Updating T3 thread metadata",
-        "other": "Updating T3 thread metadata",
-        "stopped": "Stopped updating T3 thread metadata"
+        "completed": "Updated Velo thread metadata",
+        "declined": "Declined to update Velo thread metadata",
+        "failed": "Failed to update Velo thread metadata",
+        "inProgress": "Updating Velo thread metadata",
+        "other": "Updating Velo thread metadata",
+        "stopped": "Stopped updating Velo thread metadata"
       }
     ]
   ],
@@ -9606,10 +9644,10 @@
   "5d28a90fd4f7bb3b": "This link names a pull request Velo cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
   "99fe557dad01a701": "This link names a repository Velo cannot read.",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "After you stop, ",
     ["environment"],
-    " sends the recording to OpenRouter. OpenRouter chooses who runs your model. T3 requests zero data retention; your OpenRouter account may allow safety retention."
+    " sends the recording to OpenRouter. OpenRouter chooses who runs your model. Velo requests zero data retention; your OpenRouter account may allow safety retention."
   ],
   "3dddfb8a85fbfab9": [
     "After you stop, ",
@@ -9618,6 +9656,7 @@
     ["provider"],
     "."
   ],
+  "45048ce9e3a70d21": "Search Velo tools",
   "dd12e4956281f080": "Link a pull request",
   "ed7f90b692b42cde": "Link pull requests",
   "766eecc1c2a407e8": "Unlink a pull request",
@@ -9654,15 +9693,15 @@
   "40c8e225eed10ca7": "Update a scheduled task",
   "0e50139ae52e8574": "Delete a scheduled task",
   "426e688beafeafb5": "Ask for a secret",
-  "65c6ae1b8c479bd9": "Create T3 threads",
-  "0bf893cf81f4d690": "Start a T3 thread",
-  "991645bf3b64de7e": "List T3 threads",
-  "fd3ad10da61be23e": "Read a T3 thread",
-  "a4ec28193a956093": "Send to a T3 thread",
-  "aff5dac41c1f2c66": "Wait for a T3 thread",
+  "58c95ae5f73c4180": "Create Velo threads",
+  "26ea3f53a446df5e": "Start a Velo thread",
+  "0ddecff3e992191b": "List Velo threads",
+  "f1f570746bed45db": "Read a Velo thread",
+  "45b6b09b698a7990": "Send to a Velo thread",
+  "ed1717c6d7386606": "Wait for a Velo thread",
   "6c0f36e93d8e8707": "Stop a workflow",
   "ad9eee7524568002": "Update background waits",
-  "19b48fcc52328f1a": "Interrupt a T3 thread",
+  "4e4d41c6fa249c01": "Interrupt a Velo thread",
   "c2df5bdda884d8bc": "Hand off thread to a git worktree",
   "d27ed5407327d529": "Get thread worktree status",
   "fc504215ae399b8d": "Get preview browser status",
@@ -9709,7 +9748,7 @@
   "b8f026420851a65e": "Search thread content",
   "5f92fd5ae0997594": "Read thread transfers",
   "51dba0dc3fafe4af": "Organize a thread",
-  "aabc7679b1936396": "Update T3 thread metadata",
+  "7299ee78747fccaf": "Update Velo thread metadata",
   "bfe15d7f26aa7012": "List workspace branches",
   "509b376752a0aaac": "List preview tabs",
   "289a225a6b746ff3": "Close a preview tab",
@@ -13572,37 +13611,37 @@
   "025dcc42eb22e58a": "Open threads at your last message",
   "3b2d9ef9d4799c03": "Opening threads",
   "a4b4399b75cd2179": "Show your last message at the top with the reply below it, instead of jumping to the end.",
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "one": ["Searched T3 tools ", ["count"], " time"],
-        "other": ["Searched T3 tools ", ["count"], " times"]
+        "one": ["Searched Velo tools ", ["count"], " time"],
+        "other": ["Searched Velo tools ", ["count"], " times"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "one": ["Tried to search T3 tools ", ["count"], " time"],
-        "other": ["Tried to search T3 tools ", ["count"], " times"]
+        "one": ["Tried to search Velo tools ", ["count"], " time"],
+        "other": ["Tried to search Velo tools ", ["count"], " times"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "Searched T3 tools",
-        "declined": "Declined to search T3 tools",
-        "failed": "Failed to search T3 tools",
-        "inProgress": "Searching T3 tools",
-        "other": "Searching T3 tools",
-        "stopped": "Stopped searching T3 tools"
+        "completed": "Searched Velo tools",
+        "declined": "Declined to search Velo tools",
+        "failed": "Failed to search Velo tools",
+        "inProgress": "Searching Velo tools",
+        "other": "Searching Velo tools",
+        "stopped": "Stopped searching Velo tools"
       }
     ]
   ],
@@ -13763,6 +13802,7 @@
     " has no gathered snapshot yet. Direct readings are shown."
   ],
   "d46302eae0e76514": "Calm",
+  "641b628eee739c41": "Approval needed",
   "a49c674cb3929708": "Keyboard",
   "c08c18635fb77cf6": [["machine"], " · asleep (", ["syncedAgo"], ")"],
   "069652bc1fe584b3": ["Last run ", ["time"]],
@@ -14192,15 +14232,48 @@
   ],
   "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
   "5ce496b0ac3b18c0": "Settings chat",
+  "5b402197088b9b81": "Clear thread selection",
+  "8dcb6743dc763353": "Latest",
+  "5eb8c8980296dbfb": "Next",
+  "2a8a775041a05483": "Mark read",
+  "51794ea74bcfd9c3": "Reply here ↓",
+  "1d14a82c822f98ec": "Open ↗",
+  "0a743e9f696efb4b": "Pod not found",
+  "e61cf7f0a9a4d94e": "Connect an operable machine to open this Pod.",
+  "8047e6433e4019fd": "This Pod has no active threads right now.",
+  "0fd0dca781ebd3af": [
+    "No model is available on ",
+    ["label"],
+    " yet. Configure a provider in Settings first."
+  ],
+  "188b7096ddb4ef91": "Could not mark thread read",
+  "59cf09b9b14904b3": ["Marked read: ", ["title"]],
+  "d49f4b0a85aa3b74": "Cannot send",
+  "2ea25446220d7be4": "You do not have operate access on that machine.",
+  "68e0659cf15860dd": "Could not send message",
   "4ff07d330fc3cdc3": "Could not start Pod chat",
   "1673e9b2e1a470ed": "Unable to open scratch workspace.",
-  "96ae6672e460e753": "No model available",
-  "8a1a5068d164c836": "Configure a provider in Settings first.",
+  "cd2373978b6cd470": "⇢ + New thread in Pod",
+  "9ed8fb50fa4c61bb": "⇢ Pod orchestrator",
+  "b2249a0aa194fb34": "⇢ Auto-route",
+  "4d0c95067ebeaa1d": "Pod Brief",
+  "5964ddfb1e610ff0": "Pod chat ↗",
+  "0eeb2af7e2e7e8da": "What's Latest",
+  "bdf54f9bb9cd7c2e": "What's Next",
+  "4e59cacdcb8f80af": "Near · Needs you",
+  "ba37bd23bd4a2a27": "Mid · Working",
+  "166f7f7e38287814": "Far · Quiet",
+  "fee4889c63fcc6f6": ["More threads (", ["count"], ")"],
   "3c7bc43755f39b53": "Check your connection and try again.",
-  "75fab368e1ca5065": "Top-level orchestrator for this Pod. Ask for status, steer member threads, or launch new threads in this Pod.",
-  "8bb7121ec55b0ef5": "Member threads",
-  "5915e22582ce5d39": "Coordinate this Pod…",
-  "9342bf8921670244": "Start Pod chat",
+  "4aa21a5ca1af5b03": ["Sent to ", ["title"]],
+  "969d2d07b5acdb40": "Cannot start thread",
+  "09920546426286d0": "No operable machine is connected.",
+  "170a65c89426fe11": "Could not start thread",
+  "42893af8162f8c55": "Unable to open workspace.",
+  "e59fe9111727fbbe": ["Started new thread in ", ["pod"]],
+  "0dc6c754576e5b3a": "Machine unavailable",
+  "0959e26046100455": "Connect the Pod chat's machine with operate access to send a message.",
+  "c70d2975a88f7d38": "Could not send to Pod chat",
   "62c20c441832a96e": "Could not auto-group Pods",
   "440b3cc8c3bdae96": "Pods updated",
   "76aeea7863db6cc1": ["Grouped ", ["count"], " threads into Pods."],

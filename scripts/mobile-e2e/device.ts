@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 
 import type { Snapshot } from "./checks.ts";
 import type { Pose } from "./poses.ts";
-import { DEV_CLIENT } from "../mtalk/mobile-identity.ts";
+import { DEV_CLIENT } from "../velo/mobile-identity.ts";
 
 export const BUNDLE_ID = DEV_CLIENT.bundleId;
 

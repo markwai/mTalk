@@ -1,7 +1,7 @@
 import {
   AuthOrchestrationOperateScope,
   EnvironmentId,
-  MTALK_APP_PROJECT_ID,
+  VELO_APP_PROJECT_ID,
   ProjectId,
   ThreadId,
 } from "@t3tools/contracts";
@@ -234,7 +234,7 @@ describe("CommandPalette open intents", () => {
 });
 
 describe("Your Velo App", () => {
-  const reserved = { ...makeProject("Your Velo App"), id: MTALK_APP_PROJECT_ID };
+  const reserved = { ...makeProject("Your Velo App"), id: VELO_APP_PROJECT_ID };
 
   it("keeps Ask Velo in actions-only mode and matches every word", async () => {
     setup({ projects: [makeProject("server"), reserved], canOperate: true });

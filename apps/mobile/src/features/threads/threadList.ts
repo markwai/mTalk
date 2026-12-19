@@ -61,7 +61,7 @@ import {
   resolveThreadActivityTimestamp,
   sortPinnedThreadsByOrderKey,
 } from "@t3tools/client-runtime/state/thread-sort";
-import { sortPodsActiveThreads } from "@t3tools/client-runtime/mtalk/pods";
+import { sortPodsActiveThreads } from "@t3tools/client-runtime/velo/pods";
 import type { EnvironmentId, PodSortOrder, ProjectId } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 

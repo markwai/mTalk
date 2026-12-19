@@ -1,4 +1,4 @@
-import { ProjectParityCheckouts } from "../../mtalk/projects/ProjectParityCheckouts";
+import { ProjectParityCheckouts } from "../../velo/projects/ProjectParityCheckouts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useComposerMenuState } from "../chat/useComposerMenuState";
 
@@ -8,7 +8,7 @@ import { useEnvironmentsWithScope } from "../../state/session";
 import { mapAtomCommandResult, settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
-import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
+import { isVeloAppProject } from "@t3tools/client-runtime/velo/app";
 import { type EnvironmentId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
 import {
   checkProjectAccess,
@@ -295,7 +295,7 @@ function ProjectDetail({
     editableIds.has(member.environmentId),
   );
   // Your Velo App is reserved: no rename, archive or removal (A12).
-  const reserved = group.memberProjects.some(isMtalkAppProject);
+  const reserved = group.memberProjects.some(isVeloAppProject);
   const filePickerProject =
     group.memberProjects.find(
       (member) => environmentById.get(member.environmentId)?.serverConfig != null,

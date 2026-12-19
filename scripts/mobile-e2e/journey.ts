@@ -16,7 +16,7 @@ import {
 } from "./checks.ts";
 import { BUNDLE_ID, delay, type Device } from "./device.ts";
 import { lagCheck } from "./video.ts";
-import { DEV_CLIENT } from "../mtalk/mobile-identity.ts";
+import { DEV_CLIENT } from "../velo/mobile-identity.ts";
 
 export interface StepResult {
   readonly name: string;

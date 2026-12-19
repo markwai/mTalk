@@ -14,7 +14,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { readEnvironmentScope } from "../../state/session";
-import { recordMobilePodOptOut } from "../../mtalk/pods/state";
+import { recordMobilePodOptOut } from "../../velo/pods/state";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 
 // Native menus and prompts call these outside React, as the web dialog's actions do.

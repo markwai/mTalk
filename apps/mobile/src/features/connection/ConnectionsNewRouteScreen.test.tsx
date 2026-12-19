@@ -45,7 +45,7 @@ vi.mock("@react-navigation/native", () => ({
   useRoute: () => ({ name: "ConnectionsNew" }),
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
-vi.mock("../../mtalk/GitHubFleetSection", () => ({ GitHubFleetSection: () => null }));
+vi.mock("../../velo/GitHubFleetSection", () => ({ GitHubFleetSection: () => null }));
 vi.mock("expo-camera", () => ({
   CameraView: () => null,
   useCameraPermissions: () => [null, vi.fn()],

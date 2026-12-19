@@ -1,6 +1,6 @@
-import { UsageGatherer } from "./mtalk/usage/UsageGatherer";
-import { UiUpdateBanner } from "./mtalk/UiUpdateBanner";
-import { PodAutoEngine } from "./mtalk/pods/PodAutoEngine";
+import { UsageGatherer } from "./velo/usage/UsageGatherer";
+import { UiUpdateBanner } from "./velo/UiUpdateBanner";
+import { PodAutoEngine } from "./velo/pods/PodAutoEngine";
 import { RouterProvider } from "@tanstack/react-router";
 import { isElectron } from "./env";
 import { startDesktopUpdateLaunchNotice } from "./components/sidebar/updateEverythingRun";

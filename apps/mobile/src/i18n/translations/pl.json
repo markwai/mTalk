@@ -7505,6 +7505,11 @@
     ["host"],
     " sprawdź Ustawienia > Udostępnianie i dostęp lub uruchom `t3 connect status`."
   ],
+  "2759929d296e7771": [
+    "Na ",
+    ["host"],
+    " sprawdź Ustawienia > Udostępnianie i dostęp lub uruchom `velo status`."
+  ],
   "923d1510d92f8493": "Połącz to urządzenie z internetem. Velo połączy się ponownie sam.",
   "d87f9f4dd7cb2a47": "Odczekaj chwilę. Velo ponowi próbę sam.",
   "d07e9f82c3830fa3": "Jeśli będzie dalej czekać, odśwież lub zrestartuj Velo na tym urządzeniu.",
@@ -7913,7 +7918,7 @@
   "805d4132c9755233": "Wersje nie zostały sprawdzone. Połącz hosta ponownie i sprawdź wersje.",
   "ee8f10f9673d9aa2": "Aktualizacja oczekuje. Wymagane narzędzia zainstalują się automatycznie przy następnym użyciu. Host potrzebuje dostępu do sieci; starsza instalacja nie jest używana jako zapas.",
   "97ecf466ac79272d": "Wymagane narzędzia instalują się automatycznie w razie potrzeby. Sprawdzanie wersji niczego nie instaluje ani nie uruchamia.",
-  "6f99299bcc321604": "Serwer T3 tego środowiska wybiera wersje narzędzi urządzeń dla siebie i swoich hostów SSH. Zaktualizuj ten serwer, aby otrzymać nowsze wersje narzędzi; aktualizacja samej przeglądarki lub aplikacji mobilnej nie aktualizuje zdalnego serwera.",
+  "d15f316099783b65": "Serwer Velo tego środowiska wybiera wersje narzędzi urządzeń dla siebie i swoich hostów SSH. Zaktualizuj ten serwer, aby otrzymać nowsze wersje narzędzi; aktualizacja samej przeglądarki lub aplikacji mobilnej nie aktualizuje zdalnego serwera.",
   "eb6ece736b73c30b": "Brak podpisującego DPoP do autoryzacji żądania środowiska.",
   "1cc3606699b32265": "Nie udało się utworzyć dowodu autoryzacji żądania środowiska.",
   "b99d23b1147d1483": "Brak usługi autoryzacji relaya dla żądania środowiska.",
@@ -8293,9 +8298,42 @@
     ]
   ],
   "f5655e9e3559a718": "Pracuje",
+  "8e4718c779c60cce": "Settled",
+  "1f90c1f2a2c1f766": "Caught up",
+  "52a27885ac3b3fd5": ["Running: ", ["task"]],
+  "d0f792a5cecf1dd4": "Working on the current turn…",
+  "7bab1acd3bc88a5a": "Marked settled.",
+  "d9383c93019903de": "Ready for follow-up.",
+  "a615293bc7b76d4e": "Approve or deny the pending tool request to resume this thread.",
+  "3db122709813dd3a": "Answer the pending prompt so the agent can continue.",
+  "728e0d09169a9178": "Inspect the error and reply or retry.",
+  "6223c3aab59818b2": "Wait for usage limit reset or switch model to continue.",
+  "3b7113656d728f82": "Review the finished update and reply here or mark read.",
+  "aa1cf147ea8bf7d4": ["Waiting on ", ["count"], " running subagents."],
+  "5f56fb2e8503da4e": "Agent is actively working. Steer here anytime.",
+  "190c616eab8486cd": "Settled. Stays quiet unless you reply.",
+  "f748a41bad271899": "Caught up. Reply here anytime to continue this thread.",
+  "97c737892fa4c3e4": [
+    ["pod"],
+    " has no active threads yet. Send a message below to launch the first one."
+  ],
+  "0176eaa86061e806": [
+    ["total"],
+    " threads in ",
+    ["pod"],
+    ": ",
+    ["near"],
+    " need you, ",
+    ["mid"],
+    " working, ",
+    ["far"],
+    " quiet."
+  ],
   "8f87dd57633cf866": "Wymaga zatwierdzenia",
   "775c4a4f12684201": "Wymaga Twojego wkładu",
   "7648cd8201317d85": "Nieudane",
+  "1f01d6c6c8e2bcd9": "Usage limited",
+  "151b08f27324699b": "Done · unread",
   "cfc3f175863ddf0f": "Zatrzymane",
   "914c456caa0095e0": ["Wczytywanie wtyczek ", ["provider"]],
   "51922e4821d3a5fd": ["Uruchamianie serwerów MCP ", ["provider"]],
@@ -9242,87 +9280,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "Utworzono wątki T3",
-        "declined": "Odmówiono utworzenia wątków T3",
-        "failed": "Nie udało się utworzyć wątków T3",
-        "inProgress": "Tworzenie wątków T3",
-        "other": "Tworzenie wątków T3",
-        "stopped": "Zatrzymano tworzenie wątków T3"
+        "completed": "Utworzono wątki Velo",
+        "declined": "Odmówiono utworzenia wątków Velo",
+        "failed": "Nie udało się utworzyć wątków Velo",
+        "inProgress": "Tworzenie wątków Velo",
+        "other": "Tworzenie wątków Velo",
+        "stopped": "Zatrzymano tworzenie wątków Velo"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "Uruchomiono wątek T3",
-        "declined": "Odmówiono uruchomienia wątku T3",
-        "failed": "Nie udało się uruchomić wątku T3",
-        "inProgress": "Uruchamianie wątku T3",
-        "other": "Uruchamianie wątku T3",
-        "stopped": "Zatrzymano uruchamianie wątku T3"
+        "completed": "Uruchomiono wątek Velo",
+        "declined": "Odmówiono uruchomienia wątku Velo",
+        "failed": "Nie udało się uruchomić wątku Velo",
+        "inProgress": "Uruchamianie wątku Velo",
+        "other": "Uruchamianie wątku Velo",
+        "stopped": "Zatrzymano uruchamianie wątku Velo"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "Wyświetlono listę wątków T3",
-        "declined": "Odmówiono wyświetlenia listy wątków T3",
-        "failed": "Nie udało się wyświetlić listy wątków T3",
-        "inProgress": "Wyświetlanie listy wątków T3",
-        "other": "Wyświetlanie listy wątków T3",
-        "stopped": "Zatrzymano wyświetlanie listy wątków T3"
+        "completed": "Wyświetlono wątki Velo",
+        "declined": "Odrzucono wyświetlanie wątków Velo",
+        "failed": "Nie udało się wyświetlić wątków Velo",
+        "inProgress": "Wyświetlanie wątków Velo",
+        "other": "Wyświetlanie wątków Velo",
+        "stopped": "Zatrzymano wyświetlanie wątków Velo"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "Przeczytano wątek T3",
-        "declined": "Odmówiono przeczytania wątku T3",
-        "failed": "Nie udało się przeczytać wątku T3",
-        "inProgress": "Czytanie wątku T3",
-        "other": "Czytanie wątku T3",
-        "stopped": "Zatrzymano czytanie wątku T3"
+        "completed": "Przeczytano wątek Velo",
+        "declined": "Odmówiono przeczytania wątku Velo",
+        "failed": "Nie udało się przeczytać wątku Velo",
+        "inProgress": "Czytanie wątku Velo",
+        "other": "Czytanie wątku Velo",
+        "stopped": "Zatrzymano czytanie wątku Velo"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "Wysłano do wątku T3",
-        "declined": "Odmówiono wysłania do wątku T3",
-        "failed": "Nie udało się wysłać do wątku T3",
-        "inProgress": "Wysyłanie do wątku T3",
-        "other": "Wysyłanie do wątku T3",
-        "stopped": "Zatrzymano wysyłanie do wątku T3"
+        "completed": "Wysłano do wątku Velo",
+        "declined": "Odmówiono wysłania do wątku Velo",
+        "failed": "Nie udało się wysłać do wątku Velo",
+        "inProgress": "Wysyłanie do wątku Velo",
+        "other": "Wysyłanie do wątku Velo",
+        "stopped": "Zatrzymano wysyłanie do wątku Velo"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "Oczekiwano na wątek T3",
-        "declined": "Odmówiono oczekiwania na wątek T3",
-        "failed": "Nie udało się doczekać na wątek T3",
-        "inProgress": "Oczekiwanie na wątek T3",
-        "other": "Oczekiwanie na wątek T3",
-        "stopped": "Zatrzymano oczekiwanie na wątek T3"
+        "completed": "Oczekiwano na wątek Velo",
+        "declined": "Odmówiono oczekiwania na wątek Velo",
+        "failed": "Nie udało się doczekać na wątek Velo",
+        "inProgress": "Oczekiwanie na wątek Velo",
+        "other": "Oczekiwanie na wątek Velo",
+        "stopped": "Zatrzymano oczekiwanie na wątek Velo"
       }
     ]
   ],
@@ -9354,17 +9392,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "Zażądano przerwania wątku T3",
-        "declined": "Odmówiono przerwania wątku T3",
-        "failed": "Nie udało się przerwać wątku T3",
-        "inProgress": "Przerywanie wątku T3",
-        "other": "Przerywanie wątku T3",
-        "stopped": "Zatrzymano przerywanie wątku T3"
+        "completed": "Zażądano przerwania wątku Velo",
+        "declined": "Odmówiono przerwania wątku Velo",
+        "failed": "Nie udało się przerwać wątku Velo",
+        "inProgress": "Przerywanie wątku Velo",
+        "other": "Przerywanie wątku Velo",
+        "stopped": "Zatrzymano przerywanie wątku Velo"
       }
     ]
   ],
@@ -10012,17 +10050,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "Zaktualizowano metadane wątku T3",
-        "declined": "Odmówiono zaktualizowania metadanych wątku T3",
-        "failed": "Nie udało się zaktualizować metadanych wątku T3",
-        "inProgress": "Aktualizowanie metadanych wątku T3",
-        "other": "Aktualizowanie metadanych wątku T3",
-        "stopped": "Zatrzymano aktualizowanie metadanych wątku T3"
+        "completed": "Zaktualizowano metadane wątku Velo",
+        "declined": "Odmówiono zaktualizowania metadanych wątku Velo",
+        "failed": "Nie udało się zaktualizować metadanych wątku Velo",
+        "inProgress": "Aktualizowanie metadanych wątku Velo",
+        "other": "Aktualizowanie metadanych wątku Velo",
+        "stopped": "Zatrzymano aktualizowanie metadanych wątku Velo"
       }
     ]
   ],
@@ -10520,10 +10558,10 @@
   "5d28a90fd4f7bb3b": "Ten link wskazuje pull request, którego Velo nie może odczytać.",
   "7e2a2a42f64ae9aa": "Ten link nie ma promptu.",
   "99fe557dad01a701": "Ten link wskazuje repozytorium, którego Velo nie może odczytać.",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "Po zatrzymaniu ",
     ["environment"],
-    " wysyła nagranie do OpenRouter. OpenRouter wybiera, kto uruchamia Twój model. T3 żąda zerowego przechowywania danych; Twoje konto OpenRouter może zezwalać na przechowywanie ze względów bezpieczeństwa."
+    " wysyła nagranie do OpenRouter. OpenRouter wybiera, kto uruchamia Twój model. Velo żąda zerowego przechowywania danych; Twoje konto OpenRouter może zezwalać na przechowywanie ze względów bezpieczeństwa."
   ],
   "3dddfb8a85fbfab9": [
     "Po zatrzymaniu ",
@@ -10532,6 +10570,7 @@
     ["provider"],
     "."
   ],
+  "45048ce9e3a70d21": "Przeszukaj narzędzia Velo",
   "dd12e4956281f080": "Podłącz pull requesta",
   "ed7f90b692b42cde": "Podłącz pull requesty",
   "766eecc1c2a407e8": "Odłącz pull requesta",
@@ -10568,15 +10607,15 @@
   "40c8e225eed10ca7": "Zaktualizuj zaplanowane zadanie",
   "0e50139ae52e8574": "Usuń zaplanowane zadanie",
   "426e688beafeafb5": "Poproś o sekret",
-  "65c6ae1b8c479bd9": "Utwórz wątki T3",
-  "0bf893cf81f4d690": "Uruchom wątek T3",
-  "991645bf3b64de7e": "Wyświetl listę wątków T3",
-  "fd3ad10da61be23e": "Przeczytaj wątek T3",
-  "a4ec28193a956093": "Wyślij do wątku T3",
-  "aff5dac41c1f2c66": "Czekaj na wątek T3",
+  "58c95ae5f73c4180": "Utwórz wątki Velo",
+  "26ea3f53a446df5e": "Uruchom wątek Velo",
+  "0ddecff3e992191b": "Wyświetl listę wątków Velo",
+  "f1f570746bed45db": "Przeczytaj wątek Velo",
+  "45b6b09b698a7990": "Wyślij do wątku Velo",
+  "ed1717c6d7386606": "Czekaj na wątek Velo",
   "6c0f36e93d8e8707": "Zatrzymaj workflowa",
   "ad9eee7524568002": "Zaktualizuj oczekiwania w tle",
-  "19b48fcc52328f1a": "Przerwij wątek T3",
+  "4e4d41c6fa249c01": "Przerwij wątek Velo",
   "c2df5bdda884d8bc": "Przekaż wątek do worktree gita",
   "d27ed5407327d529": "Pobierz status worktree wątku",
   "fc504215ae399b8d": "Pobierz status przeglądarki podglądu",
@@ -10623,7 +10662,7 @@
   "b8f026420851a65e": "Przeszukaj treść wątku",
   "5f92fd5ae0997594": "Przeczytaj transfery wątku",
   "51dba0dc3fafe4af": "Zorganizuj wątek",
-  "aabc7679b1936396": "Zaktualizuj metadane wątku T3",
+  "7299ee78747fccaf": "Zaktualizuj metadane wątku Velo",
   "bfe15d7f26aa7012": "Wyświetl listę gałęzi obszaru roboczego",
   "509b376752a0aaac": "Wyświetl listę kart podglądu",
   "289a225a6b746ff3": "Zamknij kartę podglądu",
@@ -14866,41 +14905,41 @@
   "025dcc42eb22e58a": "Otwieraj wątki od ostatniej wiadomości",
   "3b2d9ef9d4799c03": "Otwieranie wątków",
   "a4b4399b75cd2179": "Pokazuje Twoją ostatnią wiadomość u góry, a odpowiedź pod nią, zamiast przewijać na koniec.",
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "one": ["Przeszukano narzędzia T3 ", ["count"], " raz"],
-        "few": ["Przeszukano narzędzia T3 ", ["count"], " razy"],
-        "many": ["Przeszukano narzędzia T3 ", ["count"], " razy"],
-        "other": ["Przeszukano narzędzia T3 ", ["count"], " razy"]
+        "one": ["Przeszukano narzędzia Velo ", ["count"], " raz"],
+        "few": ["Przeszukano narzędzia Velo ", ["count"], " razy"],
+        "many": ["Przeszukano narzędzia Velo ", ["count"], " razy"],
+        "other": ["Przeszukano narzędzia Velo ", ["count"], " razy"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "one": ["Próbowano przeszukać narzędzia T3 ", ["count"], " raz"],
-        "few": ["Próbowano przeszukać narzędzia T3 ", ["count"], " razy"],
-        "many": ["Próbowano przeszukać narzędzia T3 ", ["count"], " razy"],
-        "other": ["Próbowano przeszukać narzędzia T3 ", ["count"], " razy"]
+        "one": ["Próbowano przeszukać narzędzia Velo ", ["count"], " raz"],
+        "few": ["Próbowano przeszukać narzędzia Velo ", ["count"], " razy"],
+        "many": ["Próbowano przeszukać narzędzia Velo ", ["count"], " razy"],
+        "other": ["Próbowano przeszukać narzędzia Velo ", ["count"], " razy"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "Przeszukano narzędzia T3",
-        "declined": "Odrzucono przeszukiwanie narzędzi T3",
-        "failed": "Nie udało się przeszukać narzędzi T3",
-        "inProgress": "Przeszukiwanie narzędzi T3",
-        "other": "Przeszukiwanie narzędzi T3",
-        "stopped": "Zatrzymano przeszukiwanie narzędzi T3"
+        "completed": "Przeszukano narzędzia Velo",
+        "declined": "Odrzucono przeszukiwanie narzędzi Velo",
+        "failed": "Nie udało się przeszukać narzędzi Velo",
+        "inProgress": "Przeszukiwanie narzędzi Velo",
+        "other": "Przeszukiwanie narzędzi Velo",
+        "stopped": "Zatrzymano przeszukiwanie narzędzi Velo"
       }
     ]
   ],
@@ -15066,6 +15105,7 @@
     " nie ma jeszcze zebranej migawki. Wyświetlane są bezpośrednie odczyty."
   ],
   "d46302eae0e76514": "Spokojny",
+  "641b628eee739c41": "Approval needed",
   "a49c674cb3929708": "Klawiatura",
   "c08c18635fb77cf6": [["machine"], " · uśpiony (", ["syncedAgo"], ")"],
   "069652bc1fe584b3": ["Last run ", ["time"]],
@@ -15510,15 +15550,48 @@
   ],
   "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
   "5ce496b0ac3b18c0": "Czat ustawień",
+  "5b402197088b9b81": "Clear thread selection",
+  "8dcb6743dc763353": "Latest",
+  "5eb8c8980296dbfb": "Next",
+  "2a8a775041a05483": "Mark read",
+  "51794ea74bcfd9c3": "Reply here ↓",
+  "1d14a82c822f98ec": "Open ↗",
+  "0a743e9f696efb4b": "Pod not found",
+  "e61cf7f0a9a4d94e": "Connect an operable machine to open this Pod.",
+  "8047e6433e4019fd": "This Pod has no active threads right now.",
+  "0fd0dca781ebd3af": [
+    "No model is available on ",
+    ["label"],
+    " yet. Configure a provider in Settings first."
+  ],
+  "188b7096ddb4ef91": "Could not mark thread read",
+  "59cf09b9b14904b3": ["Marked read: ", ["title"]],
+  "d49f4b0a85aa3b74": "Cannot send",
+  "2ea25446220d7be4": "You do not have operate access on that machine.",
+  "68e0659cf15860dd": "Could not send message",
   "4ff07d330fc3cdc3": "Could not start Pod chat",
   "1673e9b2e1a470ed": "Unable to open scratch workspace.",
-  "96ae6672e460e753": "No model available",
-  "8a1a5068d164c836": "Configure a provider in Settings first.",
+  "cd2373978b6cd470": "⇢ + New thread in Pod",
+  "9ed8fb50fa4c61bb": "⇢ Pod orchestrator",
+  "b2249a0aa194fb34": "⇢ Auto-route",
+  "4d0c95067ebeaa1d": "Pod Brief",
+  "5964ddfb1e610ff0": "Pod chat ↗",
+  "0eeb2af7e2e7e8da": "What's Latest",
+  "bdf54f9bb9cd7c2e": "What's Next",
+  "4e59cacdcb8f80af": "Near · Needs you",
+  "ba37bd23bd4a2a27": "Mid · Working",
+  "166f7f7e38287814": "Far · Quiet",
+  "fee4889c63fcc6f6": ["More threads (", ["count"], ")"],
   "3c7bc43755f39b53": "Check your connection and try again.",
-  "75fab368e1ca5065": "Top-level orchestrator for this Pod. Ask for status, steer member threads, or launch new threads in this Pod.",
-  "8bb7121ec55b0ef5": "Member threads",
-  "5915e22582ce5d39": "Coordinate this Pod…",
-  "9342bf8921670244": "Start Pod chat",
+  "4aa21a5ca1af5b03": ["Sent to ", ["title"]],
+  "969d2d07b5acdb40": "Cannot start thread",
+  "09920546426286d0": "No operable machine is connected.",
+  "170a65c89426fe11": "Could not start thread",
+  "42893af8162f8c55": "Unable to open workspace.",
+  "e59fe9111727fbbe": ["Started new thread in ", ["pod"]],
+  "0dc6c754576e5b3a": "Machine unavailable",
+  "0959e26046100455": "Connect the Pod chat's machine with operate access to send a message.",
+  "c70d2975a88f7d38": "Could not send to Pod chat",
   "62c20c441832a96e": "Could not auto-group Pods",
   "440b3cc8c3bdae96": "Pods updated",
   "76aeea7863db6cc1": ["Grouped ", ["count"], " threads into Pods."],

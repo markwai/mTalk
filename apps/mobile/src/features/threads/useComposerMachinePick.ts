@@ -66,7 +66,7 @@ import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
-import { fleetClonePreviewsAtom } from "../../mtalk/fleetState";
+import { fleetClonePreviewsAtom } from "../../velo/fleetState";
 import { unfinishedProjectClonesByEnvironmentAtom } from "../../state/projectClones";
 
 /** Linking on send makes full-access links both ways, so this app needs these on each machine. */

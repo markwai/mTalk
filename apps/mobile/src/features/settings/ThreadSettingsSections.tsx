@@ -31,8 +31,8 @@ import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { planAutoSettleSettingsSync, type AutoSettleSettings } from "./autoSettleSettingsSync";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
-import { FleetSettingBadge } from "../../mtalk/settings/FleetSettingBadge";
-import { getMobileFleetSettingsSnapshot } from "../../mtalk/settings/fleetSettingsStore";
+import { FleetSettingBadge } from "../../velo/settings/FleetSettingBadge";
+import { getMobileFleetSettingsSnapshot } from "../../velo/settings/fleetSettingsStore";
 import {
   managedSettingReason,
   resolveMobileSettingsTargets,

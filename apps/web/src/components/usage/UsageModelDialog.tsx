@@ -6,7 +6,7 @@ import {
   mergeAnsweredUsage,
   cacheHitRate,
   costPerMillionTokens,
-} from "@t3tools/client-runtime/mtalk/usage/breakdown";
+} from "@t3tools/client-runtime/velo/usage/breakdown";
 import { type EnvironmentUsageStatus } from "../../state/usage";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";

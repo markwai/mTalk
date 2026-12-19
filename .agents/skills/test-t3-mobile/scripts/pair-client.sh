@@ -35,8 +35,8 @@ if [[ -z "$pairing_url" ]]; then
   exit 1
 fi
 
-app_id="$(node -e 'import("./scripts/mtalk/mobile-identity.ts").then((m) => process.stdout.write(m.DEV_CLIENT.bundleId))')"
-app_scheme="$(node -e 'import("./scripts/mtalk/mobile-identity.ts").then((m) => process.stdout.write(m.DEV_CLIENT.scheme))')"
+app_id="$(node -e 'import("./scripts/velo/mobile-identity.ts").then((m) => process.stdout.write(m.DEV_CLIENT.bundleId))')"
+app_scheme="$(node -e 'import("./scripts/velo/mobile-identity.ts").then((m) => process.stdout.write(m.DEV_CLIENT.scheme))')"
 
 deep_link="$(PAIRING_URL="$pairing_url" APP_SCHEME="$app_scheme" node - <<'NODE'
 const query = new URLSearchParams({

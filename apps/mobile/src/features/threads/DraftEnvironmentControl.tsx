@@ -5,7 +5,7 @@ import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connect
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { MachineLoadDot, useMobileMachineLoad } from "../../mtalk/MachineLoadSummary";
+import { MachineLoadDot, useMobileMachineLoad } from "../../velo/MachineLoadSummary";
 
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 

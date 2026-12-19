@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   type EnvironmentId,
-  MTALK_APP_PROJECT_ID,
+  VELO_APP_PROJECT_ID,
   type ProjectId,
   repositoryGroupingKeyOf,
   type ScopedThreadRef,
@@ -62,7 +62,7 @@ export function useHandoffProject(
       ? projects.filter(
           (project) =>
             project.environmentId === targetId &&
-            project.id !== MTALK_APP_PROJECT_ID &&
+            project.id !== VELO_APP_PROJECT_ID &&
             project.archivedAt == null &&
             !unfinishedCloneIds?.has(project.id),
         )

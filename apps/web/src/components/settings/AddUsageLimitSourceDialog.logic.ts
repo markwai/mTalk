@@ -1,1 +1,1 @@
-export { sourceIdFromUrl } from "@t3tools/client-runtime/mtalk/usage/sources";
+export { sourceIdFromUrl } from "@t3tools/client-runtime/velo/usage/sources";

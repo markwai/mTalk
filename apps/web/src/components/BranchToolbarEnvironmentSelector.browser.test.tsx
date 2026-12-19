@@ -4,7 +4,7 @@ import {
   PrimaryConnectionTarget,
   type ConnectionTarget,
 } from "@t3tools/client-runtime/connection";
-import { deriveMachineLoad, type MachineLoad } from "@t3tools/client-runtime/mtalk/fleetMachines";
+import { deriveMachineLoad, type MachineLoad } from "@t3tools/client-runtime/velo/fleetMachines";
 import { CALM_HOST_PRESSURE, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { useState } from "react";
@@ -51,9 +51,9 @@ vi.mock(import("~/connection/catalog"), async () => {
   } as never;
 });
 
-vi.mock(import("~/mtalk/machines/machineLoadAtom"), async () => {
+vi.mock(import("~/velo/machines/machineLoadAtom"), async () => {
   const { Atom } = await import("effect/reactivity");
-  const { OFFLINE_MACHINE_LOAD } = await import("@t3tools/client-runtime/mtalk/fleetMachines");
+  const { OFFLINE_MACHINE_LOAD } = await import("@t3tools/client-runtime/velo/fleetMachines");
   mocks.machineLoads = Atom.make<ReadonlyMap<EnvironmentId, MachineLoad>>(new Map());
   const emptyLoadAtom = Atom.make<MachineLoad>(OFFLINE_MACHINE_LOAD);
   const loadById = Atom.family((environmentId: EnvironmentId) =>

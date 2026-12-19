@@ -19,7 +19,7 @@ import type { BackendStartupFailure } from "../backend/DesktopBackendManager.ts"
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
 import * as DesktopState from "./DesktopState.ts";
-import * as DesktopOverlay from "../mtalk/DesktopOverlay.ts";
+import * as DesktopOverlay from "../velo/DesktopOverlay.ts";
 
 const RELEASES_URL = "https://github.com/markwai/mTalk/releases";
 // Buttons are plain links to this host; will-navigate cancels them and runs the action.

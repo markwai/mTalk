@@ -54,8 +54,7 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
-import { findPodOrchestrator } from "@t3tools/shared/mtalk/pods";
-import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
+import { withoutIdleVeloAppProjects } from "@t3tools/client-runtime/velo/app";
 
 export function HomeRouteScreen() {
   const gt = useGT();
@@ -108,14 +107,6 @@ export function HomeRouteScreen() {
   const handleSelectThread = (thread: EnvironmentThreadShell) =>
     selectThreadRoute({ environmentId: String(thread.environmentId), threadId: String(thread.id) });
   const handleOpenPodOrchestrator = (groupId: string) => {
-    const existing = findPodOrchestrator(allThreads, groupId);
-    if (existing) {
-      selectThreadRoute({
-        environmentId: String(existing.environmentId),
-        threadId: String(existing.id),
-      });
-      return;
-    }
     selectDetail({ name: "PodOrchestratorDraft", params: { groupId } });
   };
   const handleNewThreadOnBranch = (thread: EnvironmentThreadShell) => {
@@ -163,7 +154,7 @@ export function HomeRouteScreen() {
     setSelectedProjectKey,
   } = useHomeListOptions(availableEnvironmentIds);
   const selectedEnvironmentId = listOptions.selectedEnvironmentId;
-  const listedProjects = withoutIdleMtalkAppProjects(projects, threads);
+  const listedProjects = withoutIdleVeloAppProjects(projects, threads);
   const projectScopes = useMemo(
     () =>
       buildHomeProjectScopes(

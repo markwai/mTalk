@@ -5,7 +5,7 @@ import {
   linkOriginIsFenced,
   MessageId,
   type ModelSelection,
-  MTALK_APP_PROJECT_ID,
+  VELO_APP_PROJECT_ID,
   ThreadId,
   OrchestratorMcpFailure,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
@@ -837,7 +837,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               message: "projectId is required unless scratch is true.",
             });
           }
-          if (input.projectId === MTALK_APP_PROJECT_ID) {
+          if (input.projectId === VELO_APP_PROJECT_ID) {
             return yield* new OrchestratorMcpFailure({
               code: "invalid_request",
               message: "Your Velo App cannot receive moved threads.",

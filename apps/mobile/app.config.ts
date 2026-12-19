@@ -4,8 +4,8 @@ import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
-import { mobileBuildInfo } from "../../scripts/mtalk/mobile-build-info.ts";
-import { MOBILE_IDENTITY } from "../../scripts/mtalk/mobile-identity.ts";
+import { mobileBuildInfo } from "../../scripts/velo/mobile-build-info.ts";
+import { MOBILE_IDENTITY } from "../../scripts/velo/mobile-identity.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -478,7 +478,7 @@ const config: ExpoConfig = {
     // (UIViewControllerHierarchyInconsistency), so dev builds keep one window.
     ...(process.env.T3_SHOWCASE_CAPTURE_BUILD === "1" || APP_VARIANT === "development"
       ? []
-      : ["./plugins/withIosMultipleWindows.cjs", "./plugins/withMtalkSceneDelegate.cjs"]),
+      : ["./plugins/withIosMultipleWindows.cjs", "./plugins/withVeloSceneDelegate.cjs"]),
     // Compile out the unused pedometer to avoid an iOS motion purpose string.
     ["expo-sensors", { motionPermission: false }],
     // Mods run in reverse order; expo-widgets must create and wipe the target before assets are added.

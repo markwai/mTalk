@@ -9,7 +9,7 @@ import {
   AuthSourceControlWriteScope,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
-  MTALK_APP_PROJECT_ID,
+  VELO_APP_PROJECT_ID,
   ProjectId,
   ProviderInstanceId,
   type AuthEnvironmentScope,
@@ -136,7 +136,7 @@ vi.mock(import("../files/projectFilesQueryState"), async (original) => ({
   getProjectFileQueryAtom: () => missingProjectFile,
 }));
 
-import { ProjectParityCell } from "../../mtalk/projects/ProjectParityCell";
+import { ProjectParityCell } from "../../velo/projects/ProjectParityCell";
 import { readEnvironment } from "../../state/environments";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
@@ -364,7 +364,7 @@ describe("Your Velo App", () => {
     state.projects = [
       {
         ...state.projects[0]!,
-        id: MTALK_APP_PROJECT_ID,
+        id: VELO_APP_PROJECT_ID,
         title: "Your Velo App",
         workspaceRoot: "/home/.mtalk/app",
         repositoryIdentity: null,

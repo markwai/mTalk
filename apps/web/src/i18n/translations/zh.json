@@ -2415,6 +2415,7 @@
     ["host"],
     " 上查看“设置 > 共享与访问”，或运行 `t3 connect status`。"
   ],
+  "2759929d296e7771": ["在 ", ["host"], "上，检查设置 > 共享与访问，或运行 `velo status`。"],
   "923d1510d92f8493": "请将此设备连接到互联网。Velo 会自动重新连接。",
   "d87f9f4dd7cb2a47": "请稍等。Velo 会自动重试。",
   "d07e9f82c3830fa3": "如果一直没有进展，请在此设备上重新加载或重启 Velo。",
@@ -2720,7 +2721,7 @@
   "805d4132c9755233": "尚未检查版本。请重新连接主机并检查版本。",
   "ee8f10f9673d9aa2": "有待处理的更新。所需工具将在下次使用时自动安装。主机需要网络访问；不会回退使用旧版安装。",
   "97ecf466ac79272d": "所需工具会在需要时自动安装。检查版本不会安装或启动任何内容。",
-  "6f99299bcc321604": "此环境的 T3 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
+  "d15f316099783b65": "此环境的 Velo 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
   "eb6ece736b73c30b": "没有可用于授权环境请求的 DPoP 签名器。",
   "1cc3606699b32265": "无法创建环境请求授权证明。",
   "80f2e896f90df81a": "环境未连接。",
@@ -3957,87 +3958,87 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "4dc3baa9ae846fc9": [
     [
       "status",
       "select",
       {
-        "completed": "已创建 T3 会话",
-        "declined": "已拒绝创建 T3 会话",
-        "failed": "创建 T3 会话失败",
-        "inProgress": "正在创建 T3 会话",
-        "other": "正在创建 T3 会话",
-        "stopped": "已停止创建 T3 会话"
+        "completed": "已创建 Velo 会话",
+        "declined": "已拒绝创建 Velo 会话",
+        "failed": "创建 Velo 会话失败",
+        "inProgress": "正在创建 Velo 会话",
+        "other": "正在创建 Velo 会话",
+        "stopped": "已停止创建 Velo 会话"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "6e6f66416a19e5a4": [
     [
       "status",
       "select",
       {
-        "completed": "已启动 T3 会话",
-        "declined": "已拒绝启动 T3 会话",
-        "failed": "启动 T3 会话失败",
-        "inProgress": "正在启动 T3 会话",
-        "other": "正在启动 T3 会话",
-        "stopped": "已停止启动 T3 会话"
+        "completed": "已启动 Velo 会话",
+        "declined": "已拒绝启动 Velo 会话",
+        "failed": "启动 Velo 会话失败",
+        "inProgress": "正在启动 Velo 会话",
+        "other": "正在启动 Velo 会话",
+        "stopped": "已停止启动 Velo 会话"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "7d44ee095a82c21f": [
     [
       "status",
       "select",
       {
-        "completed": "已列出 T3 会话",
-        "declined": "已拒绝列出 T3 会话",
-        "failed": "列出 T3 会话失败",
-        "inProgress": "正在列出 T3 会话",
-        "other": "正在列出 T3 会话",
-        "stopped": "已停止列出 T3 会话"
+        "completed": "已列出 Velo 线程",
+        "declined": "已拒绝列出 Velo 线程",
+        "failed": "无法列出 Velo 线程",
+        "inProgress": "正在列出 Velo 线程",
+        "other": "正在列出 Velo 线程",
+        "stopped": "停止列出 Velo 线程"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "55414bcc8b9e8578": [
     [
       "status",
       "select",
       {
-        "completed": "已读取 T3 会话",
-        "declined": "已拒绝读取 T3 会话",
-        "failed": "读取 T3 会话失败",
-        "inProgress": "正在读取 T3 会话",
-        "other": "正在读取 T3 会话",
-        "stopped": "已停止读取 T3 会话"
+        "completed": "已读取 Velo 会话",
+        "declined": "已拒绝读取 Velo 会话",
+        "failed": "读取 Velo 会话失败",
+        "inProgress": "正在读取 Velo 会话",
+        "other": "正在读取 Velo 会话",
+        "stopped": "已停止读取 Velo 会话"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "c37617860f05bab8": [
     [
       "status",
       "select",
       {
-        "completed": "已发送到 T3 会话",
-        "declined": "已拒绝发送到 T3 会话",
-        "failed": "发送到 T3 会话失败",
-        "inProgress": "正在发送到 T3 会话",
-        "other": "正在发送到 T3 会话",
-        "stopped": "已停止发送到 T3 会话"
+        "completed": "已发送到 Velo 会话",
+        "declined": "已拒绝发送到 Velo 会话",
+        "failed": "发送到 Velo 会话失败",
+        "inProgress": "正在发送到 Velo 会话",
+        "other": "正在发送到 Velo 会话",
+        "stopped": "已停止发送到 Velo 会话"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "0bcd366c74043adc": [
     [
       "status",
       "select",
       {
-        "completed": "已等待 T3 会话",
-        "declined": "已拒绝等待 T3 会话",
-        "failed": "等待 T3 会话失败",
-        "inProgress": "正在等待 T3 会话",
-        "other": "正在等待 T3 会话",
-        "stopped": "已停止等待 T3 会话"
+        "completed": "已等待 Velo 会话",
+        "declined": "已拒绝等待 Velo 会话",
+        "failed": "等待 Velo 会话失败",
+        "inProgress": "正在等待 Velo 会话",
+        "other": "正在等待 Velo 会话",
+        "stopped": "已停止等待 Velo 会话"
       }
     ]
   ],
@@ -4069,17 +4070,17 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "33139761b15e7330": [
     [
       "status",
       "select",
       {
-        "completed": "已请求中断 T3 会话",
-        "declined": "已拒绝中断 T3 会话",
-        "failed": "中断 T3 会话失败",
-        "inProgress": "正在中断 T3 会话",
-        "other": "正在中断 T3 会话",
-        "stopped": "已停止中断 T3 会话"
+        "completed": "已请求中断 Velo 会话",
+        "declined": "已拒绝中断 Velo 会话",
+        "failed": "中断 Velo 会话失败",
+        "inProgress": "正在中断 Velo 会话",
+        "other": "正在中断 Velo 会话",
+        "stopped": "已停止中断 Velo 会话"
       }
     ]
   ],
@@ -4727,17 +4728,17 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "994b689f20784500": [
     [
       "status",
       "select",
       {
-        "completed": "已更新 T3 会话元数据",
-        "declined": "已拒绝更新 T3 会话元数据",
-        "failed": "更新 T3 会话元数据失败",
-        "inProgress": "正在更新 T3 会话元数据",
-        "other": "正在更新 T3 会话元数据",
-        "stopped": "已停止更新 T3 会话元数据"
+        "completed": "已更新 Velo 会话元数据",
+        "declined": "已拒绝更新 Velo 会话元数据",
+        "failed": "更新 Velo 会话元数据失败",
+        "inProgress": "正在更新 Velo 会话元数据",
+        "other": "正在更新 Velo 会话元数据",
+        "stopped": "已停止更新 Velo 会话元数据"
       }
     ]
   ],
@@ -5248,10 +5249,10 @@
   "5d28a90fd4f7bb3b": "此链接指向 Velo 无法读取的 pull request。",
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
   "99fe557dad01a701": "此链接指向 Velo 无法读取的仓库。",
-  "f6dd82054d2c8b75": [
+  "b30f76a5738f6326": [
     "停止录音后，",
     ["environment"],
-    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。T3 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
+    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。Velo 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
   ],
   "3dddfb8a85fbfab9": [
     "停止后，",
@@ -5260,6 +5261,7 @@
     ["provider"],
     "。"
   ],
+  "45048ce9e3a70d21": "搜索 Velo 工具",
   "dd12e4956281f080": "关联 PR",
   "ed7f90b692b42cde": "关联 PR",
   "766eecc1c2a407e8": "取消关联 PR",
@@ -5296,15 +5298,15 @@
   "40c8e225eed10ca7": "更新定时任务",
   "0e50139ae52e8574": "删除定时任务",
   "426e688beafeafb5": "请求凭据",
-  "65c6ae1b8c479bd9": "创建 T3 会话",
-  "0bf893cf81f4d690": "启动 T3 会话",
-  "991645bf3b64de7e": "列出 T3 会话",
-  "fd3ad10da61be23e": "读取 T3 会话",
-  "a4ec28193a956093": "发送到 T3 会话",
-  "aff5dac41c1f2c66": "等待 T3 会话",
+  "58c95ae5f73c4180": "创建 Velo 会话",
+  "26ea3f53a446df5e": "启动 Velo 会话",
+  "0ddecff3e992191b": "列出 Velo 会话",
+  "f1f570746bed45db": "读取 Velo 会话",
+  "45b6b09b698a7990": "发送到 Velo 会话",
+  "ed1717c6d7386606": "等待 Velo 会话",
   "6c0f36e93d8e8707": "停止工作流",
   "ad9eee7524568002": "更新后台等待",
-  "19b48fcc52328f1a": "中断 T3 会话",
+  "4e4d41c6fa249c01": "中断 Velo 会话",
   "c2df5bdda884d8bc": "将会话移交给 Git 工作树",
   "d27ed5407327d529": "获取会话工作树状态",
   "fc504215ae399b8d": "获取预览浏览器状态",
@@ -5351,7 +5353,7 @@
   "b8f026420851a65e": "搜索会话内容",
   "5f92fd5ae0997594": "读取会话传输",
   "51dba0dc3fafe4af": "整理会话",
-  "aabc7679b1936396": "更新 T3 会话元数据",
+  "7299ee78747fccaf": "更新 Velo 会话元数据",
   "bfe15d7f26aa7012": "列出工作区分支",
   "509b376752a0aaac": "列出预览标签页",
   "289a225a6b746ff3": "关闭预览标签页",
@@ -7219,19 +7221,19 @@
   "4b615738deb70c94": "全部更新",
   "fcd997c4fbc229c5": "已复制更新命令",
   "8b21f11b7c0996f8": "已复制重启命令",
-  "9aebed060b7e8b35": [
+  "a9262e572191851d": [
     "在 ",
     ["serverLabel"],
     " 上运行 `",
     ["command"],
-    "`，然后使用你常用的选项重启 t3。"
+    "`，然后使用你常用的选项重启 Velo。"
   ],
-  "966bdcf0e0beaf09": [
+  "b338b317f334eee5": [
     "在 ",
     ["serverLabel"],
-    " 上停止 t3，然后使用相同的子命令和选项通过 `",
+    " 上停止 Velo，然后使用相同的子命令和选项通过 `",
     ["command"],
-    "` 重新启动。这不会更新已安装的 t3 命令。"
+    "` 重新启动。这不会更新已安装的 velo 命令。"
   ],
   "bb3c0629dd10fa7b": "无法复制更新命令",
   "58babc5401607298": [
@@ -7975,7 +7977,7 @@
   "5bbacca51fb6de81": ["无法准备 SSH 环境：", ["message"]],
   "7961921fa0027283": "SSH 环境没有签发配对凭据。",
   "5f186df546f1f73c": ["该主机连接到的是另一台机器 ", ["label"], "。请将其作为单独的环境添加。"],
-  "757e5433eeb6b512": [
+  "bfd6adbc802371cb": [
     ["label"],
     " 运行的是 Velo ",
     ["serverVersion"],
@@ -7983,7 +7985,7 @@
     ["appVersion"],
     "，该服务器无法接受其配对。请重启 ",
     ["label"],
-    " 上的 T3 服务器使其运行 ",
+    " 上的 Velo 服务器使其运行 ",
     ["appVersion"],
     "，然后重试。"
   ],
@@ -8425,8 +8427,8 @@
   "1b97c33e42a717f1": "草稿所在环境不可用，无法整理转写内容。",
   "1db011556ef33d67": "已添加原始转写文本。",
   "6efe47ed9a984825": "转写文本整理失败",
-  "148bdf408bc16284": "t3 命令不可用。",
-  "1fd1fd941607f813": "无法加载 t3 命令状态。",
+  "4446fbb1959674eb": "velo 命令不可用。",
+  "83ca2fac7f3f2654": "无法加载 velo 命令状态。",
   "9b0bc9933df21dd0": "桌面网络访问不可用。",
   "cd762e21e23327b2": "无法加载桌面服务器开放状态。",
   "fdc822182cb2f080": "无法加载桌面应用公布的端点。",
@@ -8543,13 +8545,13 @@
   ],
   "c54cc9c75db9dc58": "请只批准你刚刚发起的登录。",
   "e9f4b93c4ec30453": "登录码",
-  "cc60e377786c8073": [
+  "f68b30814d5f39b9": [
     "可从“在其他应用中使用 Velo（MCP）”、“设置 → 共享与访问”获取，或在本机运行",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3 auth pairing create"
+      "c": "velo auth pairing create"
     },
     "。"
   ],
@@ -11938,7 +11940,7 @@
   "9b69b797e414b981": ["无法开始登录 ", ["agent"], "。"],
   "4591b4cd227d043e": "已安装 · 下一个",
   "0275eb1124b6ad4a": "下一个",
-  "d0caa7169b51dbf7": "Installed · Needs sign-in",
+  "d0caa7169b51dbf7": "已安装 · 需要登录",
   "8eacea665a81477b": "未设置",
   "2fd5c6bab62300f4": "更新",
   "c1e424b1544bf550": "详情",
@@ -11967,9 +11969,9 @@
   "32f61b4fa30d9d3e": ["在 ", ["host"], " 登录"],
   "f1163af4ee00a757": ["请在 ", ["host"], " 完成登录。完成后此页面会更新。"],
   "726bb4d8644922a6": [
-    "This opens ",
+    "这会在新标签页中打开 ",
     ["host"],
-    " in a new tab. Sign in, copy the code it shows, then paste it below."
+    "。登录后复制显示的代码，然后粘贴到下方。"
   ],
   "2cf71d200399706e": ["将在新标签页中打开 ", ["host"], "。用你的账号登录，然后回到这里。"],
   "68cefbce5ffdea09": ["打开 ", ["host"]],
@@ -12010,8 +12012,8 @@
   "271368293f28803c": "欢迎",
   "6736fa884520a914": "项目 · 第一个智能体就绪后",
   "20ef7845b99603bb": "正在导入…",
-  "119570f12ec3b44a": "Done",
-  "21eca2c185e98f9f": "Continue",
+  "119570f12ec3b44a": "完成",
+  "21eca2c185e98f9f": "继续",
   "e15b25bd53fb80a4": [
     [
       "count",
@@ -12033,10 +12035,10 @@
       }
     ]
   ],
-  "777ca557f9f3b046": "Checking your accounts…",
-  "2c15e13ac58de886": "Connect an account.",
-  "ae41795c0fb49c31": ["Connect an account on ", ["computer"], "."],
-  "75f5b2fddf818069": "Sign in with Claude, Codex, or Google.",
+  "777ca557f9f3b046": "正在检查你的帐户…",
+  "2c15e13ac58de886": "连接帐户。",
+  "ae41795c0fb49c31": ["在 ", ["computer"], " 上连接帐户。"],
+  "75f5b2fddf818069": "使用 Claude、Codex 或 Google 登录。",
   "43849f5989514f7f": "设置你的智能体。",
   "5305bbc5e369b63b": ["在 ", ["computer"], " 上设置你的智能体。"],
   "379879dcccc4b8de": "安装、登录、粘贴代码。",
@@ -12047,7 +12049,7 @@
   "c3d8d2c3bec5635f": "设置",
   "5efc72c86adec3f5": "此连接无法控制终端。",
   "441292fac46ad155": "此连接无法管理智能体。",
-  "e332a27f8cc6abde": "Free with a personal Google account",
+  "e332a27f8cc6abde": "个人 Google 帐户免费",
   "ee4d104c54e60bd3": "智能体",
   "179565d65b7426ab": "添加更多智能体",
   "df94c015517e1027": "设置智能体",
@@ -12124,7 +12126,7 @@
   "e91952ce5869d80c": "刚刚",
   "216ab7514aea1d61": "不使用智能体直接开始",
   "3ea437f214bc0c1d": "返回",
-  "63df00e96bb046c8": "Skip for now",
+  "63df00e96bb046c8": "暂时跳过",
   "f77d000c0710f066": "启用",
   "867aad9fa51d58df": "全部设置",
   "d45aa3e45e1f98e3": [
@@ -12180,7 +12182,7 @@
     "。"
   ],
   "9d9b9624c7bd95df": "其他文件夹",
-  "cf0f6af764c149e2": [
+  "f154e8435bf32d9f": [
     "已添加到 ",
     {
       "i": 1,
@@ -12191,16 +12193,16 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "velo"
     },
     "。"
   ],
-  "aa11fcec9c893353": [
+  "e4bf688fc81f1741": [
     "在任意终端中使用 ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "velo"
     },
     "。会向",
     " ",
@@ -14345,7 +14347,7 @@
   "20f3cb39c1f669d7": "无法停用 ACP 提供方",
   "47d6ece51d3ebbb2": "无法退出 ACP 智能体登录",
   "d625821545e3ae43": "原生运行实例",
-  "d92270ccb20ba9fd": "将智能体的原生运行实例导入 T3 会话并继续。",
+  "2213e58a7957bbca": "将智能体的原生运行实例导入 Velo 会话并继续。",
   "e516960215bf709e": "请先添加项目，再导入运行实例。",
   "8b3cdd5bc557db66": "正在退出登录",
   "5271f62a8c9e39ef": "退出登录",
@@ -14698,7 +14700,7 @@
   "7e1e051684894836": "Branch name prefix",
   "a46fffaf5622b6f4": "Branch name instructions",
   "74676ac4a7cd9524": "分支前缀",
-  "19d337d9daa26d6c": "例如，t3 或 t3/ 会生成 t3/add-search。留空则不添加前缀。",
+  "ee475538e0a842ab": "例如，velo 或 velo/ 会生成 velo/add-search。留空则不添加前缀。",
   "d6f4fc131b68cf58": "重置分支前缀为默认值",
   "b61b6fd318d4cd4c": "无前缀",
   "ea59a37d51ad7dd7": "分支命名指令",
@@ -14936,7 +14938,7 @@
     ", which is not on your PATH yet. Add its folder to your PATH to run `velo`."
   ],
   "70e380e227018047": "Remove",
-  "5c5c74384ce09ac7": "Install",
+  "5c5c74384ce09ac7": "安装",
   "73076e4b1abe7154": "OpenRouter 模型",
   "3dd684fce2f7fd48": "搜索转写模型",
   "d6a83a50104ff552": "无法保存此更改，请检查连接后重试。",
@@ -15075,7 +15077,7 @@
   "90f46dbf8782cfde": "连接",
   "2c2103f711ffceb5": "尝试在浏览器中登录",
   "f2400365e53495c3": "其他连接方式",
-  "90ad13e5c4703e22": "使用 T3 桌面版自动返回",
+  "40023ce3beadb869": "使用 Velo 桌面版自动返回",
   "ee07cdc25d1562d0": "更新 Codex",
   "c4e68ca143d1cb28": "切换账户",
   "d356add77d113720": "断开连接",
@@ -15449,7 +15451,7 @@
   "e2ac02a6e1c73828": ["发送 ", ["signal"], " 失败。"],
   "ce6972cd8f367f64": ["无法发送 ", ["signal"]],
   "ffdd21efa04271ce": "进程已退出",
-  "9dc8e988e685158a": "此进程不是 T3 服务器的子进程，可能已经退出。",
+  "9aec34fe16c75cd9": "此进程不是 Velo 服务器的子进程，可能已经退出。",
   "ed33043f6024489c": "连接一个环境以查看诊断。",
   "09dcfad3da6317c4": "正在检查诊断访问权限…",
   "3eb589386105b027": "运行中的进程",
@@ -15464,7 +15466,7 @@
   "d489f6ab9a0ef0cd": "资源历史",
   "2f19f17367b3ab23": "刷新资源历史",
   "cb4cf9fd738f6d4d": "CPU 时间",
-  "4721d7f4ca1f7953": "所选时段内，T3 服务器根进程及其后代进程实际使用 CPU 的估算时长。仅在采样进程使用 CPU 时累加，旧样本会随时段移动而移出。",
+  "2b36ca2fba0220b8": "所选时段内，Velo 服务器根进程及其后代进程实际使用 CPU 的估算时长。仅在采样进程使用 CPU 时累加，旧样本会随时段移动而移出。",
   "683c45c1912cd9de": "样本数",
   "c3b9d0afcb711282": "服务器保存在内存中的进程样本。仅在诊断页面打开时采样，服务器重启后清空。",
   "6fc1033f8bf7f4ed": "间隔",
@@ -17011,7 +17013,7 @@
   "400a0f9306c4cf67": "渲染进程",
   "c087e1da0dc9378b": "Electron 辅助进程",
   "3cbac41eddac50a5": "监测器",
-  "82d18b1120d49c38": "T3 进程",
+  "16e613bfa55f01ea": "Velo 进程",
   "addc78bb457301d6": "存储字节数",
   "dbcb24b060cb8669": "逻辑字节数",
   "002cdca641ce0cb6": "全部 I/O 字节数",
@@ -17126,7 +17128,7 @@
   "cd6fd6913adfa373": "次数",
   "4d05417a58dd4fc2": "尚未记录应用的 I/O 统计。",
   "ca04162de1fbce83": "刷新遥测快照",
-  "2b067fba95e3312b": "T3 系统资源占用",
+  "6f89c209c0df6505": "Velo 系统资源占用",
   "68adbf70a881158a": "服务器、提供方、终端、桌面进程和监测器自身的实时原生统计。",
   "d8aa38c63052c605": "重试监测器",
   "1486685f8451aff4": "主机状态",
@@ -17143,7 +17145,7 @@
     }
   ],
   "e3f32bcf2e8f7f4e": "按操作统计的逻辑字节数",
-  "1f9cf5bf4b81c465": "原生统计显示正在读写的进程。应用层统计标记已知的 T3 操作，帮助你找出进程占用骤增与哪些数据保存和日志写入操作有关。",
+  "f3bd6680498ab30f": "原生统计显示正在读写的进程。应用层统计标记已知的 Velo 操作，帮助你找出进程占用骤增与哪些数据保存和日志写入操作有关。",
   "e3349eb2353ee27c": "新设备审批未开启，因此已撤销但仍登录你的 T3 Connect 账号的设备可以自行重新连接。",
   "080160002915c666": "新设备连接需要审批",
   "73dd0f86f5363431": "设备必须在此获批后才能重新连接。",
@@ -19427,7 +19429,7 @@
   "a836a4f621b15434": "Apple Speech（不可用）",
   "f08f50f15e5fb4d4": "管理密钥",
   "a00f790f49e96b07": "未下载",
-  "5d91deb6e6c5cb88": "Ready",
+  "5d91deb6e6c5cb88": "准备就绪",
   "d659486fcc3a2f0b": ["首次听写将使用 ", ["label"], "，音频会留在这台电脑上。"],
   "d72471303c3d1414": "识别",
   "c24ee4d1a8a1787a": "语音输入会使用此列表中排在最前且已连接的麦克风。",
@@ -21796,35 +21798,35 @@
   "f98a3eced4876b0c": "娱乐与生活",
   "99787fcc8906b220": "表情",
   "9f218771174cc38d": "字母图标",
-  "7691b8f075264bbf": [
+  "a112217f487a8b54": [
     [
       "count",
       "plural",
       {
-        "other": ["已搜索 T3 工具 ", ["count"], " 次"]
+        "other": ["已搜索 Velo 工具 ", ["count"], " 次"]
       }
     ]
   ],
-  "8da6d26f2524bdc3": [
+  "6b2a3cd87b8a516c": [
     [
       "count",
       "plural",
       {
-        "other": ["尝试搜索 T3 工具 ", ["count"], " 次"]
+        "other": ["尝试搜索 Velo 工具 ", ["count"], " 次"]
       }
     ]
   ],
-  "0bbbf11cb77ddc50": [
+  "646c89814ece8491": [
     [
       "status",
       "select",
       {
-        "completed": "已搜索 T3 工具",
-        "declined": "已拒绝搜索 T3 工具",
-        "failed": "搜索 T3 工具失败",
-        "inProgress": "正在搜索 T3 工具",
-        "other": "正在搜索 T3 工具",
-        "stopped": "已停止搜索 T3 工具"
+        "completed": "已搜索 Velo 工具",
+        "declined": "已拒绝搜索 Velo 工具",
+        "failed": "搜索 Velo 工具失败",
+        "inProgress": "正在搜索 Velo 工具",
+        "other": "正在搜索 Velo 工具",
+        "stopped": "已停止搜索 Velo 工具"
       }
     ]
   ],
@@ -21921,6 +21923,20 @@
   ],
   "362543f67f5f91b8": "Run routing now",
   "aed763efb0a6d555": "新建会话",
+  "4c5accf2306978c1": "Pod Brief",
+  "5a0af79b50715139": "What's Latest",
+  "9006df5f6a49cd7c": "What's Next",
+  "72a5b71137bfe515": "All asks cleared. Everything is running or caught up.",
+  "46346125de84b082": "Far · Quiet",
+  "faf20b25a3ac0997": "Mid · Working",
+  "a26d5d3faa900e3c": "Near · Needs you",
+  "c0582ca2d0d37b32": "Click empty space or Esc to clear",
+  "7e4df79bac4b0020": "No member threads in this Pod yet",
+  "5161039a1df7641d": "Type below to start the first thread in this Pod, or ask a question across your work.",
+  "82b0be7e3b3ff403": "← Back to Gravity Well",
+  "47cbc838754bf348": "Follow-ups send directly to this thread",
+  "cf0eb80184a21a31": "Type to auto-route, ask the Pod, or click any spoke",
+  "a00780d3c3fd586b": "Could not open Pod workspace",
   "62c20c441832a96e": "Could not auto-group Pods",
   "7f883db5b91b66b9": ["Grouped ", ["count"], " threads into Pods"],
   "2f3033799273b227": "No new Pod groupings found",
@@ -22122,13 +22138,59 @@
   "f6c53de1e0657ff1": "Optional setup",
   "1adbd3ca3f408457": "Connect another Mac",
   "23b0e4d9c12c6cc4": "Import past projects",
-  "982ed3edb6d3f210": "Could not start Pod orchestrator",
-  "f9a6f7345c256c2f": ["Coordinate \"", ["_gt_1"], "\"…"],
-  "9342bf8921670244": "Start Pod chat",
+  "9686eb9012f8c019": "live",
+  "2bb7bdedcbc8d3c8": "now",
+  "1f01d6c6c8e2bcd9": "Usage limited",
+  "151b08f27324699b": "Done · unread",
+  "8e4718c779c60cce": "Settled",
+  "1f90c1f2a2c1f766": "Caught up",
+  "52a27885ac3b3fd5": ["Running: ", ["task"]],
+  "d0f792a5cecf1dd4": "Working on the current turn…",
+  "7bab1acd3bc88a5a": "Marked settled.",
+  "d9383c93019903de": "Ready for follow-up.",
+  "a615293bc7b76d4e": "Approve or deny the pending tool request to resume this thread.",
+  "3db122709813dd3a": "Answer the pending prompt so the agent can continue.",
+  "728e0d09169a9178": "Inspect the error and reply or retry.",
+  "6223c3aab59818b2": "Wait for usage limit reset or switch model to continue.",
+  "3b7113656d728f82": "Review the finished update and reply here or mark read.",
+  "aa1cf147ea8bf7d4": ["Waiting on ", ["count"], " running subagents."],
+  "5f56fb2e8503da4e": "Agent is actively working. Steer here anytime.",
+  "190c616eab8486cd": "Settled. Stays quiet unless you reply.",
+  "f748a41bad271899": "Caught up. Reply here anytime to continue this thread.",
+  "97c737892fa4c3e4": [
+    ["pod"],
+    " has no active threads yet. Send a message below to launch the first one."
+  ],
+  "0176eaa86061e806": [
+    ["total"],
+    " threads in ",
+    ["pod"],
+    ": ",
+    ["near"],
+    " need you, ",
+    ["mid"],
+    " working, ",
+    ["far"],
+    " quiet."
+  ],
+  "0b8f13f7c5290036": "Close thread brief",
+  "00eef28b51166705": [["near"], " near · ", ["mid"], " mid · ", ["far"], " far"],
+  "eec93494daff3a4b": ["Pod chat (", ["count"], ")"],
+  "53ae11ac35051433": ["+", ["count"], " more"],
+  "b75ff2d3343a3c50": [["title"], " · working ↑"],
+  "b130f7a1d95e2861": "settled",
+  "cd2373978b6cd470": "⇢ + New thread in Pod",
+  "a246182bef0405f2": "⇢ Pod orchestrator answers",
+  "b2249a0aa194fb34": "⇢ Auto-route",
+  "f7612b6ab4f604d4": "Clear target thread",
+  "7be0c393d34092d8": "About",
+  "661d217e254bf7b9": "Mark read",
+  "961443f9862a6420": "Reply here",
   "e97c7b2de8bb93ae": "Pod not found",
   "a7fdfa97e15c98c8": "This Pod has no active threads right now.",
   "74855b1be943c9f4": "Back to threads",
-  "524efe46f2577664": "Top-level orchestrator for this Pod. Ask for status across member threads, steer existing work, or spin up new threads that join this Pod automatically.",
+  "6d97a2bfcbfbacf7": "Connect an operable machine to open this Pod.",
+  "283548d505b2442e": "Opening Pod…",
   "0f956bf7194daa2f": "Open in right panel (Cmd-click for main view)",
   "f89f73566c048dff": "Pod",
   "0924fa6199f56100": "No member threads yet",
@@ -22365,6 +22427,19 @@
   "16e3b60684cb55cb": "Show the Pods tab in the sidebar with collapsible thread groups, automatic topic grouping, and a top-level orchestrator chat for each Pod. Saved on this device.",
   "51f4586ea1728398": "Connect a machine to choose Auto or Manual topic grouping.",
   "efcf1ad3ba06ef97": "Open Pod orchestrator",
+  "188b7096ddb4ef91": "Could not mark thread read",
+  "59cf09b9b14904b3": ["Marked read: ", ["title"]],
+  "7284760db57dcab7": "No operable machine connected",
+  "147ea26e51434031": ["Cannot send to ", ["title"]],
+  "2ea25446220d7be4": "You do not have operate access on that machine.",
+  "a01efc52fde38f53": ["Could not send to ", ["title"]],
+  "4e042316c7ce9a86": ["Sent to ", ["title"], " [", ["host"], "]"],
+  "4aa21a5ca1af5b03": ["Sent to ", ["title"]],
+  "3ed75a1f066781b4": "Cannot start new thread in Pod",
+  "09920546426286d0": "No operable machine is connected.",
+  "03662544411c948d": "Could not start new Pod thread",
+  "1b1ca3a595504853": "Could not start new thread in Pod",
+  "e59fe9111727fbbe": ["Started new thread in ", ["pod"]],
   "1f51086a482dcd8c": "Repository:",
   "c09939f99b22c1b8": "Hub routing priority",
   "234cfd95901a2462": "按机器上的项目状态筛选",

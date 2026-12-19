@@ -14,6 +14,12 @@ import {
 } from "@t3tools/contracts";
 import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
 import {
+  legacyWsMethodName,
+  rewriteRpcExitErrorTags,
+  rewriteServerConfigWireSettings,
+  toLegacyServerSettingsPatch,
+} from "@t3tools/shared/legacyIdentity";
+import {
   DEFAULT_SOCKET_ACK_WINDOW,
   joinSocketFrameParts,
   SOCKET_ACK_WINDOW_QUERY_PARAM,
@@ -311,6 +317,124 @@ function socketFailureLocation(via: "relay" | "direct") {
   return { hop: via === "relay" ? "tunnel" : "server", via } as const;
 }
 
+const CLIENT_SETTINGS_WIRE_METHODS: ReadonlySet<string> = new Set([
+  WS_METHODS.serverGetConfig,
+  WS_METHODS.serverGetSettings,
+  WS_METHODS.subscribeServerConfig,
+  WS_METHODS.serverUpdateSettings,
+]);
+
+function detectsVeloRpcMethods(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  if (record.veloRpcMethods === true) return true;
+  if (
+    (record.type === "snapshot" || record.type === "compactSnapshot") &&
+    typeof record.config === "object" &&
+    record.config !== null &&
+    !Array.isArray(record.config)
+  ) {
+    return (record.config as Record<string, unknown>).veloRpcMethods === true;
+  }
+  return false;
+}
+
+/**
+ * Translates outgoing `velo.*` RPC tags and `velo*` settings patches for older servers that do not
+ * advertise `ServerConfig.veloRpcMethods`, and normalizes incoming legacy `Mtalk*Error` tags and
+ * `mtalk*` settings keys before RPC schema decoding.
+ */
+export function withLegacyVeloClientProtocol(
+  protocol: RpcClient.Protocol["Service"],
+): RpcClient.Protocol["Service"] {
+  let serverSupportsVeloRpc = false;
+  const legacyRpcRequests = new Set<string>();
+  const settingsWireRequests = new Set<string>();
+  return {
+    ...protocol,
+    run: (clientId, handle) =>
+      protocol.run(clientId, (message) => {
+        let inbound = message;
+        if (message._tag === "Chunk") {
+          const id = String(message.requestId);
+          if (settingsWireRequests.has(id)) {
+            for (const value of message.values) {
+              if (detectsVeloRpcMethods(value)) {
+                serverSupportsVeloRpc = true;
+              }
+            }
+            if (!serverSupportsVeloRpc) {
+              let changed = false;
+              const values = message.values.map((value) => {
+                const normalized = rewriteServerConfigWireSettings(value, "to-current");
+                if (normalized !== value) changed = true;
+                return normalized;
+              });
+              if (changed) {
+                inbound = { ...message, values: values as unknown as typeof message.values };
+              }
+            }
+          }
+        } else if (message._tag === "Exit") {
+          const id = String(message.requestId);
+          const wasLegacyRpc = legacyRpcRequests.delete(id);
+          const wasSettingsWire = settingsWireRequests.delete(id);
+          let nextExit = message.exit;
+          if (wasSettingsWire && nextExit._tag === "Success") {
+            if (detectsVeloRpcMethods(nextExit.value)) {
+              serverSupportsVeloRpc = true;
+            }
+            if (!serverSupportsVeloRpc) {
+              const normalized = rewriteServerConfigWireSettings(nextExit.value, "to-current");
+              if (normalized !== nextExit.value) {
+                nextExit = { ...nextExit, value: normalized };
+              }
+            }
+          }
+          if (wasLegacyRpc && nextExit._tag === "Failure") {
+            nextExit = rewriteRpcExitErrorTags(nextExit, "to-current");
+          }
+          if (nextExit !== message.exit) {
+            inbound = { ...message, exit: nextExit };
+          }
+        } else if (message._tag === "Defect" || message._tag === "ClientProtocolError") {
+          legacyRpcRequests.clear();
+          settingsWireRequests.clear();
+        }
+        return handle(inbound);
+      }),
+    send: (clientId, request, transferables) => {
+      if (request._tag === "Request") {
+        const id = String(request.id);
+        if (CLIENT_SETTINGS_WIRE_METHODS.has(request.tag)) {
+          settingsWireRequests.add(id);
+        }
+        if (!serverSupportsVeloRpc) {
+          if (request.tag.startsWith("velo.")) {
+            legacyRpcRequests.add(id);
+            return protocol.send(
+              clientId,
+              { ...request, tag: legacyWsMethodName(request.tag) },
+              transferables,
+            );
+          }
+          if (request.tag === WS_METHODS.serverUpdateSettings) {
+            const legacyPayload = toLegacyServerSettingsPatch(request.payload);
+            if (legacyPayload !== request.payload) {
+              return protocol.send(clientId, { ...request, payload: legacyPayload }, transferables);
+            }
+          }
+        }
+      } else if (request._tag === "Interrupt") {
+        const id = String(request.requestId);
+        legacyRpcRequests.delete(id);
+        settingsWireRequests.delete(id);
+      }
+      return protocol.send(clientId, request, transferables);
+    },
+  };
+}
+
 /** @public */
 export const make = Effect.fn("RpcSessionFactory.make")(function* (
   options: RpcSessionOptions = {},
@@ -464,77 +588,80 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         // Teardown sends an interrupt per open stream, and a write to a closed
         // socket waits out the client's 1s interrupt timeout before reconnecting.
         // Requests still go through, so they fail with the protocol error.
-        Effect.map((protocol) => ({
-          ...protocol,
-          run: (clientId, handle) =>
-            protocol.run(clientId, (message) =>
-              Effect.suspend(() => {
-                if (message._tag === "Chunk") {
-                  const id = String(message.requestId);
-                  if (!byteWindowedRequests.has(id) && !ackedChunksByRequest.has(id)) {
-                    ackedChunksByRequest.set(id, 0);
+        Effect.map((rawProtocol) => {
+          const protocol = withLegacyVeloClientProtocol(rawProtocol);
+          return {
+            ...protocol,
+            run: (clientId, handle) =>
+              protocol.run(clientId, (message) =>
+                Effect.suspend(() => {
+                  if (message._tag === "Chunk") {
+                    const id = String(message.requestId);
+                    if (!byteWindowedRequests.has(id) && !ackedChunksByRequest.has(id)) {
+                      ackedChunksByRequest.set(id, 0);
+                    }
+                  } else if (message._tag === "Exit") {
+                    const id = String(message.requestId);
+                    byteWindowedRequests.delete(id);
+                    ackedChunksByRequest.delete(id);
+                  } else if (message._tag === "Defect" || message._tag === "ClientProtocolError") {
+                    byteWindowedRequests.clear();
+                    ackedChunksByRequest.clear();
                   }
-                } else if (message._tag === "Exit") {
-                  const id = String(message.requestId);
+                  return handle(message);
+                }),
+              ),
+            send: (clientId, request, transferables) =>
+              Effect.suspend(() => {
+                if (request._tag === "Request") {
+                  awaitingReply.openUnsafe();
+                  const id = String(request.id);
+                  if (SOCKET_BYTE_WINDOWED_STREAMS.has(request.tag)) {
+                    byteWindowedRequests.add(id);
+                  }
+                  return protocol.send(clientId, request, transferables).pipe(
+                    Effect.onError(() =>
+                      Effect.sync(() => {
+                        byteWindowedRequests.delete(id);
+                        ackedChunksByRequest.delete(id);
+                      }),
+                    ),
+                  );
+                }
+                if (request._tag === "Interrupt") {
+                  const id = String(request.requestId);
                   byteWindowedRequests.delete(id);
                   ackedChunksByRequest.delete(id);
-                } else if (message._tag === "Defect" || message._tag === "ClientProtocolError") {
-                  byteWindowedRequests.clear();
-                  ackedChunksByRequest.clear();
                 }
-                return handle(message);
-              }),
-            ),
-          send: (clientId, request, transferables) =>
-            Effect.suspend(() => {
-              if (request._tag === "Request") {
-                awaitingReply.openUnsafe();
-                const id = String(request.id);
-                if (SOCKET_BYTE_WINDOWED_STREAMS.has(request.tag)) {
-                  byteWindowedRequests.add(id);
+                if (Deferred.isDoneUnsafe(disconnected)) {
+                  return Effect.void;
                 }
-                return protocol.send(clientId, request, transferables).pipe(
-                  Effect.onError(() =>
-                    Effect.sync(() => {
-                      byteWindowedRequests.delete(id);
-                      ackedChunksByRequest.delete(id);
-                    }),
-                  ),
-                );
-              }
-              if (request._tag === "Interrupt") {
-                const id = String(request.requestId);
-                byteWindowedRequests.delete(id);
-                ackedChunksByRequest.delete(id);
-              }
-              if (Deferred.isDoneUnsafe(disconnected)) {
-                return Effect.void;
-              }
-              if (request._tag === "Ack") {
-                const id = String(request.requestId);
-                if (byteWindowedRequests.has(id)) {
-                  return protocol.send(clientId, request, transferables);
-                }
-                if (effectiveAckWindow <= 1) {
-                  if (ackedChunksByRequest.has(id)) {
-                    ackedChunksByRequest.set(id, 0);
+                if (request._tag === "Ack") {
+                  const id = String(request.requestId);
+                  if (byteWindowedRequests.has(id)) {
+                    return protocol.send(clientId, request, transferables);
                   }
-                  return protocol.send(clientId, request, transferables);
+                  if (effectiveAckWindow <= 1) {
+                    if (ackedChunksByRequest.has(id)) {
+                      ackedChunksByRequest.set(id, 0);
+                    }
+                    return protocol.send(clientId, request, transferables);
+                  }
+                  const ackedChunks = ackedChunksByRequest.get(id);
+                  if (ackedChunks === undefined) {
+                    return Effect.void;
+                  }
+                  const nextAckedChunks = ackedChunks + 1;
+                  if (nextAckedChunks < effectiveAckWindow) {
+                    ackedChunksByRequest.set(id, nextAckedChunks);
+                    return Effect.void;
+                  }
+                  ackedChunksByRequest.set(id, 0);
                 }
-                const ackedChunks = ackedChunksByRequest.get(id);
-                if (ackedChunks === undefined) {
-                  return Effect.void;
-                }
-                const nextAckedChunks = ackedChunks + 1;
-                if (nextAckedChunks < effectiveAckWindow) {
-                  ackedChunksByRequest.set(id, nextAckedChunks);
-                  return Effect.void;
-                }
-                ackedChunksByRequest.set(id, 0);
-              }
-              return protocol.send(clientId, request, transferables);
-            }),
-        })),
+                return protocol.send(clientId, request, transferables);
+              }),
+          };
+        }),
       ),
     ).pipe(
       Layer.provide(

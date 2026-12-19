@@ -1,7 +1,7 @@
 import {
   DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
-  MTALK_APP_PROJECT_ID,
+  VELO_APP_PROJECT_ID,
   ProjectId,
 } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
@@ -24,7 +24,7 @@ import * as dispatcher from "./dispatcher";
 
 function project(id: string): Project {
   return {
-    id: id === "app" ? MTALK_APP_PROJECT_ID : ProjectId.make(id),
+    id: id === "app" ? VELO_APP_PROJECT_ID : ProjectId.make(id),
     environmentId: EnvironmentId.make("local"),
     title: id,
     workspaceRoot: `/projects/${id}`,

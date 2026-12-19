@@ -24,7 +24,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { CircleArrowUpIcon } from "lucide-react";
+import { CircleArrowUpIcon, InfoIcon } from "lucide-react";
 import { type ComponentProps, useRef, useState } from "react";
 import { type M, mSource, msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
@@ -317,8 +317,8 @@ export function ServerUpdateAction({
         type: "success",
         title: updatesInstall ? gt`Update command copied` : gt`Relaunch command copied`,
         description: updatesInstall
-          ? gt`Run \`${{ command }}\` on ${{ serverLabel }}, then restart t3 with your usual options.`
-          : gt`Stop t3 on ${{ serverLabel }}, then relaunch with \`${{ command }}\` using the same subcommand and options. This does not update an installed t3 command.`,
+          ? gt`Run \`${{ command }}\` on ${{ serverLabel }}, then restart Velo with your usual options.`
+          : gt`Stop Velo on ${{ serverLabel }}, then relaunch with \`${{ command }}\` using the same subcommand and options. This does not update an installed velo command.`,
       });
     },
     onError: (error) => {
@@ -369,11 +369,18 @@ export function ServerUpdateAction({
     );
   }
 
-  if (selfUpdate === "desktop-managed" && !desktopAppUpdate) {
-    return (
-      <span className="text-muted-foreground text-xs">
-        <T>Update the desktop app on that machine to update this server.</T>
-      </span>
+  if ((isDesktopAppUpdate && !desktopAppUpdate) || (selfUpdate === null && !updatesInstall)) {
+    const note = <T>Update the desktop app on that machine to update this server.</T>;
+    return appearance === "icon" ? (
+      <SharedTooltipTrigger
+        render={<span tabIndex={0} className="inline-flex text-muted-foreground" />}
+        label={note}
+      >
+        <InfoIcon className="size-3.5" aria-hidden />
+        <span className="sr-only">{note}</span>
+      </SharedTooltipTrigger>
+    ) : (
+      <span className="text-muted-foreground text-xs">{note}</span>
     );
   }
 

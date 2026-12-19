@@ -5,7 +5,7 @@ import "vite-plus/test/config";
 
 const reactTests = [
   "src/features/threads/NewTaskRouteScreen.test.tsx",
-  "src/mtalk/FleetSearchHost.test.tsx",
+  "src/velo/FleetSearchHost.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/threads/ThreadGuestShareSheet.test.tsx",
@@ -38,7 +38,7 @@ const reactTests = [
   "src/features/files/WorkspaceFileWebPreview.test.tsx",
   "src/features/pull-requests/guide/useReviewGuide.test.tsx",
   "src/features/settings/SettingsServerControlsRouteScreen.test.tsx",
-  "src/mtalk/app/MtalkApp.test.tsx",
+  "src/velo/app/VeloApp.test.tsx",
   "src/features/settings/SettingsScheduledTasksRouteScreen.test.tsx",
   "src/features/settings/components/BranchNamingSettings.test.tsx",
   "src/features/threads/ThreadMarkdownImage.test.tsx",

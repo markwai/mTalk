@@ -21,7 +21,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, mSource, useMessages, useLocale, type M } from "gt-react";
 import { useState } from "react";
 
-import { mergeAnsweredUsage } from "@t3tools/client-runtime/mtalk/usage/breakdown";
+import { mergeAnsweredUsage } from "@t3tools/client-runtime/velo/usage/breakdown";
 import { type MergedUsage } from "@t3tools/shared/usageMerge";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
