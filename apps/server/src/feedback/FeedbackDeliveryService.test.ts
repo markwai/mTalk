@@ -130,7 +130,7 @@ it.effect("treats an inbox timeout as a failed delivery", () =>
     const fiber = yield* Effect.forkChild(
       service.deliver(report, {}).pipe(Effect.provideService(FetchHttpClient.Fetch, upstream)),
     );
-    yield* TestClock.adjust("10 seconds");
+    yield* TestClock.adjust("15 seconds");
     expect(yield* Fiber.join(fiber)).toEqual({
       configured: true,
       sent: false,

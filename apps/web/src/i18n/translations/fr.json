@@ -24115,7 +24115,7 @@
   "c404674ac931b4cd": "Connexion…",
   "3a374723d809ce08": "Voir le journal",
   "7ec0b13f9ec978d0": "Les agents n'envoient aucun retour.",
-  "b3487584811493fc": "Lorsque vous le demandez, Velo affiche un rapport nettoyé à approuver. Rien ne quitte cet appareil avant que vous choisissiez Envoyer au responsable de Velo. Le texte de la conversation est désactivé sauf si vous l’activez.",
+  "b3487584811493fc": "Lorsque vous le demandez, Velo affiche un rapport nettoyé à approuver. Rien ne quitte cette machine avant que vous choisissiez Envoyer au responsable de Velo. Le texte de la conversation est désactivé sauf si vous l’activez.",
   "75b9afe0eac22420": "Envoie automatiquement de courts rapports de problèmes Velo nettoyés dans la boîte bêta privée du responsable de Velo. Ils contiennent la catégorie, le sujet, le code d’erreur et le fournisseur/modèle, sans messages, conversation ni texte du rapport. Les rapports que vous demandez affichent toujours une carte d’approbation.",
   "28192f6efe135731": "Réessayer les surcharges du fournisseur",
   "a7c73e2d7141807e": [
@@ -24571,7 +24571,6 @@
   "82a19875e7a87a72": "Database compaction",
   "27fc97477b4bfe07": "Aucun compte Codex pour le moment.",
   "20a8b2334440245d": ["Remplacer ", ["machine"]],
-  "ae9fa250306473eb": "Seule une personne pouvant exécuter des agents sur cet appareil peut choisir de l’envoyer.",
   "c9df937c6c6accdd": "Envoyer au responsable de Velo",
   "03c1eb603c112f47": "Ne pas envoyer",
   "db9e8fb24ef23c0c": "Dossier (facultatif)",
@@ -24989,5 +24988,8 @@
   "91d178671f83ee03": "Lorsque vous le demandez, Velo vous montre un rapport nettoyé à approuver. Les rapports restent sur cette machine. Le texte de la conversation est désactivé, sauf si vous l’activez.",
   "2a9fdcbb0351d91a": "Enregistre automatiquement sur cette machine de courts rapports de problèmes Velo nettoyés. Ils contiennent la catégorie, le sujet, le code d’erreur et le fournisseur/modèle, sans messages, conversation ni texte du rapport. Les rapports que vous demandez affichent toujours une carte d’approbation.",
   "1f56c1e099952ab1": "Ce rapport reste sur cette machine. Le texte de la conversation est désactivé, sauf si vous activez Inclure la conversation.",
-  "f0a959a6492cee56": "Enregistrer le rapport"
+  "f0a959a6492cee56": "Enregistrer le rapport",
+  "1c8c9e70a08b4a49": "Enregistré sur cette machine",
+  "02126d487e084a1b": "Impossible de confirmer la livraison. Le rapport est enregistré sur cette machine. Réessayez ou choisissez « Ne pas envoyer ».",
+  "d6acaa1d85024e2a": "Seules les personnes qui peuvent exécuter des agents sur cette machine peuvent répondre à cette carte."
 }

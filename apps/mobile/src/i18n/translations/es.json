@@ -2205,7 +2205,7 @@
   "8a8ff278f0e01f14": "Actualizar entornos en la nube",
   "30744965b7824336": "Desactivado",
   "67b629d0f2dcabdb": "Cuando lo pida",
-  "b3487584811493fc": "Cuando lo pides, Velo te muestra un informe depurado para que lo apruebes. Nada sale de este dispositivo hasta que elijas Enviar al responsable de Velo. El texto de la conversación está desactivado salvo que lo habilites.",
+  "b3487584811493fc": "Cuando lo pides, Velo te muestra un informe depurado para que lo apruebes. Nada sale de esta máquina hasta que elijas Enviar al responsable de Velo. El texto de la conversación está desactivado salvo que lo habilites.",
   "75b9afe0eac22420": "Envía automáticamente informes breves y depurados de problemas de Velo a la bandeja beta privada del responsable de Velo. Contienen la categoría, el asunto, el código de error y el proveedor/modelo, sin mensajes, conversación ni texto del informe. Los informes que pides siguen mostrando una tarjeta de aprobación.",
   "7649181bd2173f19": "Automático",
   "9d05421baf6e6d4b": "Local",
@@ -14369,7 +14369,6 @@
   "20a8b2334440245d": ["Reemplazar ", ["machine"]],
   "023a426959e8afde": "Eliminar",
   "45cb3e35e8555473": ["Activar ", ["name"]],
-  "ae9fa250306473eb": "Solo alguien que pueda ejecutar agentes en este dispositivo puede elegir si se envía.",
   "196f10d90dcf0729": "Herramientas",
   "f922ff76358c424b": "Este dispositivo no puede vincular estas máquinas.",
   "713e62905a105d79": "Rápido",
@@ -15010,9 +15009,12 @@
   "2c8c9a369371dbc7": "Los widgets de la pantalla de inicio no son compatibles con esta app.",
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta.",
-  "91d178671f83ee03": "Cuando lo pides, Velo te muestra un informe depurado para que lo apruebes. Los informes permanecen en este equipo. El texto de la conversación está desactivado salvo que lo habilites.",
-  "2a9fdcbb0351d91a": "Guarda automáticamente en este equipo informes breves y depurados de problemas de Velo. Incluyen categoría, asunto, código de error y proveedor/modelo, sin mensajes, conversación ni texto del informe. Los informes que pides siguen mostrando una tarjeta de aprobación.",
-  "1f56c1e099952ab1": "Este informe permanece en este equipo. El texto de la conversación está desactivado salvo que habilites Incluir la conversación.",
+  "91d178671f83ee03": "Cuando lo pides, Velo te muestra un informe depurado para que lo apruebes. Los informes permanecen en esta máquina. El texto de la conversación está desactivado salvo que lo habilites.",
+  "2a9fdcbb0351d91a": "Guarda automáticamente en esta máquina informes breves y depurados de problemas de Velo. Incluyen categoría, asunto, código de error y proveedor/modelo, sin mensajes, conversación ni texto del informe. Los informes que pides siguen mostrando una tarjeta de aprobación.",
+  "1f56c1e099952ab1": "Este informe permanece en esta máquina. El texto de la conversación está desactivado salvo que habilites Incluir la conversación.",
   "f28325b11e5a600a": "Guardar informe",
-  "98516e7b275d2211": "El informe que pides se guarda en este equipo. Activa Incluir la conversación en la tarjeta para añadir los mensajes de los turnos relacionados."
+  "98516e7b275d2211": "El informe que pides se guarda en esta máquina. Activa Incluir la conversación en la tarjeta para añadir los mensajes de los turnos relacionados.",
+  "1c8c9e70a08b4a49": "Guardado en esta máquina",
+  "02126d487e084a1b": "No se pudo confirmar la entrega. El informe está guardado en esta máquina. Inténtalo de nuevo o elige «No enviar».",
+  "d6acaa1d85024e2a": "Solo quien pueda ejecutar agentes en esta máquina puede responder a esta tarjeta."
 }

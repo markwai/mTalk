@@ -462,57 +462,55 @@ function AgentFeedbackSection() {
         const deliveryConfigured =
           environment.serverConfig?.environment.capabilities.feedbackDeliveryConfigured === true;
         return (
-          <SettingsSection
-            key={environment.environmentId}
-            title={
-              supported.length === 1
-                ? gt`Beta: Agent feedback`
-                : gt`Beta: Agent feedback · ${{ label: environment.label }}`
-            }
-            {...(managed
-              ? { footer: gt`Managed by ${{ organization: policy?.organization }}.` }
-              : {})}
-          >
-            {AGENT_FEEDBACK_CHOICES.map((choice, index) => (
-              <SettingsChoiceRow
-                key={choice.mode}
-                label={m(choice.label)}
-                description={m(
-                  deliveryConfigured
-                    ? choice.description
-                    : AGENT_FEEDBACK_LOCAL_DESCRIPTIONS[choice.mode],
-                )}
-                selected={mode === choice.mode}
-                separated={index > 0}
-                disabled={managed || !writable.has(environment.environmentId)}
-                onPress={() =>
-                  void updateSettings({
-                    environmentId: environment.environmentId,
-                    input: { patch: { agentFeedback: { mode: choice.mode } } },
-                  })
-                }
-              />
-            ))}
-          </SettingsSection>
+          <View key={environment.environmentId} className="gap-2">
+            <SettingsSection
+              title={
+                supported.length === 1
+                  ? gt`Beta: Agent feedback`
+                  : gt`Beta: Agent feedback · ${{ label: environment.label }}`
+              }
+              {...(managed
+                ? { footer: gt`Managed by ${{ organization: policy?.organization }}.` }
+                : {})}
+            >
+              {AGENT_FEEDBACK_CHOICES.map((choice, index) => (
+                <SettingsChoiceRow
+                  key={choice.mode}
+                  label={m(choice.label)}
+                  description={m(
+                    deliveryConfigured
+                      ? choice.description
+                      : AGENT_FEEDBACK_LOCAL_DESCRIPTIONS[choice.mode],
+                  )}
+                  selected={mode === choice.mode}
+                  separated={index > 0}
+                  disabled={managed || !writable.has(environment.environmentId)}
+                  onPress={() =>
+                    void updateSettings({
+                      environmentId: environment.environmentId,
+                      input: { patch: { agentFeedback: { mode: choice.mode } } },
+                    })
+                  }
+                />
+              ))}
+            </SettingsSection>
+            <Text className="px-2 text-sm text-foreground-muted">
+              {deliveryConfigured ? (
+                <T>
+                  A report you ask for is shown to you first in a card. Choose Send to the Velo
+                  maintainer to deliver it. Turn on Include the conversation there to add the
+                  messages of the turns the report is about.
+                </T>
+              ) : (
+                <T>
+                  A report you ask for is saved on this machine. Turn on Include the conversation in
+                  the card to add the messages of the turns the report is about.
+                </T>
+              )}
+            </Text>
+          </View>
         );
       })}
-      <Text className="px-2 text-sm text-foreground-muted">
-        {supported.every(
-          (environment) =>
-            environment.serverConfig?.environment.capabilities.feedbackDeliveryConfigured === true,
-        ) ? (
-          <T>
-            A report you ask for is shown to you first in a card. Choose Send to the Velo maintainer
-            to deliver it. Turn on Include the conversation there to add the messages of the turns
-            the report is about.
-          </T>
-        ) : (
-          <T>
-            A report you ask for is saved on this machine. Turn on Include the conversation in the
-            card to add the messages of the turns the report is about.
-          </T>
-        )}
-      </Text>
     </View>
   );
 }

@@ -4,6 +4,9 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
+import type { ProviderDimensions } from "../telemetry/ProviderDimensions.ts";
+import type { FeedbackDeliveryResult } from "./FeedbackDeliveryService.ts";
+
 // Code points, as the scrubber caps them, so a valid input stays a valid report after redaction.
 const FeedbackText = Schema.String.check(Schema.isMaxCodePoints(300));
 
@@ -49,18 +52,25 @@ export const FeedbackReport = Schema.Struct({
   trace: Schema.NullOr(FeedbackTrace),
 });
 
-export type FeedbackDeliveryReason = "not_configured" | "duplicate" | "unavailable" | "sent";
-
-export const automaticFeedbackNote = (reason: FeedbackDeliveryReason) => {
+export const automaticFeedbackNote = (
+  reason: FeedbackDeliveryResult["reason"] | "duplicate",
+  dimensions: Partial<ProviderDimensions> = {},
+  errorCode?: string,
+) => {
   switch (reason) {
-    case "sent":
-      return "Sent the category, subject, failure code, source, and provider/model to the Velo maintainer's beta inbox. threadId and report text stayed local.";
+    case "sent": {
+      const fields = ["category", "subject", "source"];
+      if (errorCode !== undefined) fields.push("failure code");
+      if (dimensions.provider !== undefined) fields.push("provider");
+      if (dimensions.model !== undefined) fields.push("model");
+      return `Sent the ${new Intl.ListFormat("en").format(fields)} to the Velo maintainer's beta inbox. The thread ID, report text and conversation stayed local.`;
+    }
     case "duplicate":
-      return "Saved locally. This report was already sent recently.";
+      return "Saved locally. A matching report was sent recently or is still being sent.";
     case "not_configured":
       return "Saved locally. Delivery is not configured in this build.";
     case "unavailable":
-      return "Saved locally. Nothing was sent because the beta inbox was unavailable.";
+      return "Saved locally. Couldn't confirm delivery to the Velo maintainer's beta inbox.";
   }
 };
 
@@ -68,12 +78,11 @@ export const automaticFeedbackNote = (reason: FeedbackDeliveryReason) => {
 export const FeedbackSubmitResult = Schema.Struct({
   ...reportFields,
   ...storedFields,
-  note: Schema.optionalKey(Schema.String),
   trace: Schema.NullOr(FeedbackTrace.mapFields(Struct.omit(["entries"]))),
 });
 
 export const FEEDBACK_AWAITING_APPROVAL_NOTE =
-  "The user sees this report in a card and chooses there whether to send it to the Velo maintainer, and whether to include the conversation of the turns you set. Nothing is sent until they do, and you will not learn their choice. Do not wait for it or send it another way. Call again only if the user asks to change it; that shows a new card. Never paste the conversation into it.";
+  "The user sees this report in a card and chooses there whether to send or save it, and whether to include the conversation of the turns you set. Nothing is sent until they do, and you will not learn their choice. Do not wait for it or send it another way. Call again only if the user asks to change it; that shows a new card. Never paste the conversation into it.";
 
 /** What `t3_feedback` answers for a requested report: shown to the user, not yet sent. */
 export const FeedbackAwaitingApproval = Schema.Struct({

@@ -9,6 +9,7 @@ import {
   type AgentFeedbackTrace,
   CommandId,
   type NodeId,
+  type OrchestrationV2InternalCommand,
   type RunId,
   type ThreadId,
   TurnItemId,
@@ -27,6 +28,7 @@ import * as Settings from "../serverSettings.ts";
 import { type ProviderDimensions, providerDimensions } from "../telemetry/ProviderDimensions.ts";
 import * as Delivery from "./FeedbackDeliveryService.ts";
 import {
+  automaticFeedbackNote,
   FeedbackLimitError,
   FeedbackNotRequestedError,
   MAX_REPORTS_OUTSIDE_TURNS_PER_HOUR,
@@ -39,6 +41,11 @@ import {
   type FeedbackSource,
 } from "./FeedbackReport.ts";
 
+type CardUpdate = Pick<
+  Extract<OrchestrationV2InternalCommand, { type: "feedback_request.record" }>,
+  "conversationTrace" | "deliveryAttempt" | "savedLocally"
+>;
+
 const CARD_PREFIX = "turn-item:feedback-request:";
 
 /** A requested report waiting for the user's answer, shown in its run. */
@@ -49,7 +56,6 @@ export interface FeedbackCard {
   readonly nodeId: NodeId;
   readonly preview: AgentFeedbackPreview;
   readonly conversationTrace: AgentFeedbackTrace | null;
-  readonly deliveryConfigured?: boolean;
 }
 
 export interface UnpromptedReport {
@@ -77,7 +83,7 @@ export class FeedbackStore extends Context.Service<
     readonly showCard: (
       card: FeedbackCard,
     ) => Effect.Effect<void, FeedbackLimitError | FeedbackStorageError>;
-    /** Send stores and sends what the card shows; either answer closes it, once. */
+    /** An unconfirmed delivery leaves the card open for an explicit retry or decline. */
     readonly answer: (
       input: AgentFeedbackAnswerInput,
     ) => Effect.Effect<void, AgentFeedbackRequestError>;
@@ -117,19 +123,21 @@ const make = Effect.gen(function* () {
   const record = (
     card: Omit<FeedbackCard, "conversationTrace">,
     feedbackStatus: AgentFeedbackRequestStatus,
-    conversationTrace?: AgentFeedbackTrace,
+    update: CardUpdate = {},
   ) =>
     threads
       .dispatch({
         type: "feedback_request.record",
-        commandId: CommandId.make(`feedback-request:${card.reportId}:${feedbackStatus}`),
+        commandId: CommandId.make(
+          `feedback-request:${card.reportId}:${update.deliveryAttempt ? "attempt" : feedbackStatus}`,
+        ),
         threadId: card.threadId,
         runId: card.runId,
         nodeId: card.nodeId,
         turnItemId: TurnItemId.make(`${CARD_PREFIX}${card.reportId}`),
         preview: card.preview,
-        ...(conversationTrace === undefined ? {} : { conversationTrace }),
         deliveryConfigured: delivery.configured,
+        ...update,
         feedbackStatus,
       })
       .pipe(Effect.mapError(storageError));
@@ -154,13 +162,15 @@ const make = Effect.gen(function* () {
     subject: string,
     errorCode: string | null,
   ) {
-    const since = DateTime.formatIso(
-      DateTime.subtract(yield* DateTime.now, { hours: REPEAT_REPORT_WINDOW_HOURS }),
-    );
+    const now = yield* DateTime.now;
+    const since = DateTime.formatIso(DateTime.subtract(now, { hours: REPEAT_REPORT_WINDOW_HOURS }));
+    // A process exit can strand a reservation. Allow four times the HTTP deadline.
+    const reservedSince = DateTime.formatIso(DateTime.subtract(now, { minutes: 1 }));
     const [row] = yield* sql<{ readonly found: number }>`
       SELECT 1 AS found FROM agent_feedback
       WHERE subject = ${subject} AND error_code IS ${errorCode}
-        AND user_requested = 0 AND sent IN (1, 2) AND created_at > ${since}
+        AND user_requested = 0 AND created_at > ${since}
+        AND (sent = 1 OR (sent = 2 AND created_at > ${reservedSince}))
       LIMIT 1`;
     return row !== undefined;
   });
@@ -188,7 +198,6 @@ const make = Effect.gen(function* () {
           yield* allowedBy(mode, report.userRequested, report.source);
           const duplicate =
             !report.userRequested && (yield* alreadySent(report.subject, errorCode));
-          const send = !duplicate;
           yield* sql`INSERT INTO agent_feedback ${sql.insert({
             id: report.id,
             thread_id: report.threadId,
@@ -207,9 +216,9 @@ const make = Effect.gen(function* () {
             // requested cards stay pending so the user can retry or decline them.
             // Automatic rows reserve the dedupe slot before the HTTP hand-off. A concurrent
             // identical report therefore observes this row and skips delivery.
-            sent: report.userRequested ? 0 : send ? 2 : 0,
+            sent: !report.userRequested && !duplicate && delivery.configured ? 2 : 0,
           })}`;
-          return { send, duplicate };
+          return !duplicate;
         }),
       );
     return yield* settings
@@ -227,15 +236,14 @@ const make = Effect.gen(function* () {
       );
   });
 
-  /** Sends a report to the configured inbox and records exactly the trace delivered. */
+  /** The report and its trace are immutable after insertion. */
   const deliver = Effect.fn("FeedbackStore.deliver")(function* (
     report: Omit<FeedbackReport, "sent">,
     dimensions: Partial<ProviderDimensions>,
     errorCode?: string,
   ) {
     const result = yield* delivery.deliver(report, dimensions, errorCode);
-    const traceJson = yield* encodeTrace(report.trace).pipe(Effect.mapError(storageError));
-    yield* sql`UPDATE agent_feedback SET sent = ${result.sent ? 1 : 0}, trace = ${traceJson} WHERE id = ${report.id}`.pipe(
+    yield* sql`UPDATE agent_feedback SET sent = ${result.sent ? 1 : 0} WHERE id = ${report.id}`.pipe(
       Effect.mapError(storageError),
     );
     return result;
@@ -258,15 +266,21 @@ const make = Effect.gen(function* () {
       threadId,
       createdAt: DateTime.formatIso(yield* DateTime.now),
     };
-    const { send, duplicate } = yield* insert(report, runId, errorCode ?? null);
-    const result = send
-      ? yield* deliver(report, dimensions, errorCode)
-      : {
-          configured: delivery.configured,
-          sent: false,
-          reason: duplicate ? ("duplicate" as const) : ("not_configured" as const),
-        };
-    return { ...report, sent: result.sent, note: result.reason };
+    return yield* Effect.gen(function* () {
+      const send = yield* insert(report, runId, errorCode ?? null);
+      const result = send
+        ? yield* deliver(report, dimensions, errorCode)
+        : { sent: false, reason: "duplicate" as const };
+      return {
+        ...report,
+        sent: result.sent,
+        note: automaticFeedbackNote(result.reason, dimensions, errorCode),
+      };
+    }).pipe(
+      Effect.onInterrupt(() =>
+        sql`UPDATE agent_feedback SET sent = 0 WHERE id = ${id} AND sent = 2`.pipe(Effect.ignore),
+      ),
+    );
   });
 
   const showCard = Effect.fn("FeedbackStore.showCard")(function* (card: FeedbackCard) {
@@ -279,7 +293,11 @@ const make = Effect.gen(function* () {
         if ((shown?.count ?? 0) >= MAX_REPORTS_PER_TURN) {
           return yield* new FeedbackLimitError({ scope: "cards" });
         }
-        yield* record(card, "pending", card.conversationTrace ?? undefined);
+        yield* record(
+          card,
+          "pending",
+          card.conversationTrace ? { conversationTrace: card.conversationTrace } : {},
+        );
       }),
     );
   });
@@ -322,140 +340,104 @@ const make = Effect.gen(function* () {
     // Settles the card with the trace it sent. Without one, it keeps only the outline.
     const settle = (status: AgentFeedbackRequestStatus, trace = item.preview.trace) =>
       record({ ...card, preview: { ...item.preview, trace } }, status);
-    const { runs } = yield* threads
-      .getThreadRecords(input.threadId, ["runs"], { runIds: [card.runId] })
-      .pipe(
-        Effect.mapError((cause) => new AgentFeedbackRequestError({ reason: "load_failed", cause })),
+    const saveLocally = () =>
+      record({ ...card, preview: item.preview }, "cancelled", { savedLocally: true });
+    yield* Effect.gen(function* () {
+      // A report already stored by a previous answer can be settled or retried. A failed
+      // delivery intentionally leaves the card waiting until the user chooses again.
+      const [stored] = yield* sql<{
+        readonly id: string;
+        readonly sent: number;
+        readonly trace: string | null;
+        readonly kind: FeedbackReport["kind"];
+        readonly subject: string;
+        readonly expected: string;
+        readonly actual: string;
+        readonly workaround: string;
+        readonly source: FeedbackSource;
+        readonly createdAt: string;
+      }>`
+        SELECT id, sent, trace, kind, subject, expected, actual, workaround,
+          source, created_at AS "createdAt"
+        FROM agent_feedback WHERE id = ${card.reportId}`;
+      if (stored?.sent === 1) return yield* settle("sent", yield* decodeTrace(stored.trace));
+      if (input.answer === "decline") {
+        if (stored) yield* sql`DELETE FROM agent_feedback WHERE id = ${stored.id}`;
+        return yield* settle("declined");
+      }
+      const trace = stored
+        ? yield* decodeTrace(stored.trace)
+        : input.includeConversation === true && item.conversationTrace !== undefined
+          ? item.conversationTrace
+          : item.preview.trace;
+      const report = {
+        kind: stored?.kind ?? item.preview.kind,
+        subject: stored?.subject ?? item.preview.subject,
+        expected: stored?.expected ?? item.preview.expected,
+        actual: stored?.actual ?? item.preview.actual,
+        workaround: stored?.workaround ?? item.preview.workaround,
+        trace,
+        userRequested: true,
+        source: stored?.source ?? ("mcp" as const),
+        id: card.reportId,
+        threadId: input.threadId,
+        createdAt: stored?.createdAt ?? DateTime.formatIso(yield* DateTime.now),
+      };
+      const check = stored
+        ? settings
+            .withSettingsSnapshot(({ agentFeedback: { mode } }) =>
+              allowedBy(mode, true, report.source),
+            )
+            .pipe(
+              Effect.catchTags({
+                ServerSettingsError: (error) => Effect.fail(storageError(error)),
+              }),
+            )
+        : insert(report, card.runId).pipe(Effect.asVoid);
+      const off = yield* check.pipe(
+        Effect.as(false),
+        Effect.catchTags({ FeedbackOffError: () => Effect.succeed(true) }),
       );
-    const run = runs.find((candidate) => candidate.id === card.runId);
-    const providerList = yield* providers.getProviders;
-
-    // One answer at a time, from the claim through settling the card, so no other answer can
-    // settle it differently in between.
-    yield* answering
-      .withPermit(
-        Effect.gen(function* () {
-          const [waiting] = yield* sql<{ readonly waiting: number }>`
-            SELECT 1 AS waiting FROM orchestration_v2_projection_turn_items
-            WHERE turn_item_id = ${item.id} AND status = 'waiting'`;
-          if (waiting === undefined) return yield* fail("already_answered");
-          // A report already stored by a previous answer can be settled or retried. A failed
-          // delivery intentionally leaves the card waiting until the user chooses again.
-          const [stored] = yield* sql<{
-            readonly id: string;
-            readonly sent: number;
-            readonly trace: string | null;
-            readonly kind: FeedbackReport["kind"];
-            readonly subject: string;
-            readonly expected: string;
-            readonly actual: string;
-            readonly workaround: string;
-            readonly userRequested: number;
-            readonly source: FeedbackSource;
-            readonly createdAt: string;
-          }>`
-            SELECT id, sent, trace, kind, subject, expected, actual, workaround,
-              user_requested AS "userRequested", source, created_at AS "createdAt"
-            FROM agent_feedback WHERE id = ${card.reportId}`;
-          if (stored !== undefined) {
-            if (stored.sent === 1) return yield* settle("sent", yield* decodeTrace(stored.trace));
-            if (input.answer === "decline") {
-              yield* sql`DELETE FROM agent_feedback WHERE id = ${stored.id}`.pipe(
-                Effect.mapError(storageError),
-              );
-              return yield* settle("declined");
-            }
-            const off = yield* settings
-              .withSettingsSnapshot(({ agentFeedback: { mode } }) =>
-                allowedBy(mode, stored.userRequested === 1, stored.source),
-              )
-              .pipe(
-                Effect.as(false),
-                Effect.catchTags({
-                  FeedbackOffError: () => Effect.succeed(true),
-                  ServerSettingsError: (error) => Effect.fail(storageError(error)),
-                }),
-              );
-            if (off) {
-              yield* settle("cancelled");
-              return yield* fail("feedback_off");
-            }
-            const trace =
-              input.includeConversation === true && item.conversationTrace !== undefined
-                ? item.conversationTrace
-                : item.preview.trace;
-            const report = {
-              id: stored.id,
-              kind: stored.kind,
-              subject: stored.subject,
-              expected: stored.expected,
-              actual: stored.actual,
-              workaround: stored.workaround,
-              userRequested: stored.userRequested === 1,
-              source: stored.source,
-              trace,
-              threadId: input.threadId,
-              createdAt: stored.createdAt,
-            };
-            const delivery = yield* deliver(
-              report,
-              run === undefined ? {} : providerDimensions(providerList, run.modelSelection),
-            );
-            if (delivery.sent) return yield* settle("sent", report.trace);
-            if (!delivery.configured) return yield* settle("cancelled");
-            return yield* fail("delivery_failed");
-          }
-          if (input.answer === "decline") return yield* settle("declined");
-
-          const trace =
-            input.includeConversation === true && item.conversationTrace !== undefined
-              ? item.conversationTrace
-              : item.preview.trace;
-          const report = {
-            ...item.preview,
-            trace,
-            userRequested: true,
-            source: "mcp" as const,
-            id: card.reportId,
-            threadId: input.threadId,
-            createdAt: DateTime.formatIso(yield* DateTime.now),
-          };
-          const off = yield* insert(report, card.runId).pipe(
-            Effect.as(false),
-            Effect.catchTags({ FeedbackOffError: () => Effect.succeed(true) }),
-          );
-          if (off) {
-            yield* settle("cancelled");
-            return yield* fail("feedback_off");
-          }
-          const delivery = yield* deliver(
-            report,
-            run === undefined ? {} : providerDimensions(providerList, run.modelSelection),
-          );
-          if (delivery.sent) {
-            yield* settle("sent", trace);
-          } else if (!delivery.configured) {
-            // No inbox is the pre-beta local-only build behavior.
-            yield* settle("cancelled");
-          } else {
-            // Keep the pending projection and report row. The next explicit answer can retry or
-            // decline it, and no background retry is scheduled.
-            return yield* fail("delivery_failed");
-          }
-        }),
-      )
-      .pipe(
-        Effect.catchTags({
-          // A failed record leaves the card open; the next answer settles it from the report.
-          FeedbackStorageError: (error) => Effect.fail(recordFailed(error)),
-          SqlError: (error) => Effect.fail(recordFailed(error)),
-          SchemaError: (error) => Effect.fail(recordFailed(error)),
-          // A requested report is never over a limit or refused by When I ask.
-          FeedbackLimitError: Effect.die,
-          FeedbackNotRequestedError: Effect.die,
-        }),
-      );
-  });
+      if (off) {
+        yield* settle("cancelled");
+        return yield* fail("feedback_off");
+      }
+      if (!delivery.configured || item.deliveryConfigured !== true || input.deliver !== true) {
+        return yield* saveLocally();
+      }
+      let attempt = item.deliveryAttempt;
+      if (!attempt) {
+        const { runs } = yield* threads
+          .getThreadRecords(input.threadId, ["runs"], { runIds: [card.runId] })
+          .pipe(Effect.mapError(storageError));
+        const run = runs.find((candidate) => candidate.id === card.runId);
+        attempt = {
+          includeConversation: (trace?.textTurns ?? 0) > 0,
+          ...(run === undefined
+            ? {}
+            : providerDimensions(yield* providers.getProviders, run.modelSelection)),
+        };
+        yield* record({ ...card, preview: item.preview }, "pending", {
+          deliveryAttempt: attempt,
+          ...(item.conversationTrace ? { conversationTrace: item.conversationTrace } : {}),
+        });
+      }
+      const result = yield* deliver(report, attempt);
+      if (result.sent) return yield* settle("sent", trace);
+      if (!result.configured) return yield* saveLocally();
+      return yield* fail("delivery_failed");
+    }).pipe(
+      Effect.catchTags({
+        // A failed record leaves the card open; the next answer settles it from the report.
+        FeedbackStorageError: (error) => Effect.fail(recordFailed(error)),
+        SqlError: (error) => Effect.fail(recordFailed(error)),
+        SchemaError: (error) => Effect.fail(recordFailed(error)),
+        // A requested report is never over a limit or refused by When I ask.
+        FeedbackLimitError: Effect.die,
+        FeedbackNotRequestedError: Effect.die,
+      }),
+    );
+  }, answering.withPermit);
 
   return FeedbackStore.of({ store, showCard, answer });
 });

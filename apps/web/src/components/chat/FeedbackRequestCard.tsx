@@ -87,8 +87,12 @@ function PendingFeedbackRequest(props: {
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [includeConversation, setIncludeConversation] = useState(false);
-  const configured = props.item.deliveryConfigured === true;
+  const [includeText, setIncludeConversation] = useState(false);
+  const includeConversation = props.item.deliveryAttempt?.includeConversation ?? includeText;
+  const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
+  const configured =
+    props.item.deliveryConfigured === true &&
+    config?.environment.capabilities.feedbackDeliveryConfigured === true;
   // Two clicks can land before a render.
   const inFlight = useRef(false);
 
@@ -103,6 +107,7 @@ function PendingFeedbackRequest(props: {
         threadId: props.item.threadId,
         turnItemId: props.item.id,
         answer: reply,
+        ...(reply === "send" && configured ? { deliver: true } : {}),
         includeConversation,
       },
     }).finally(() => {
@@ -158,7 +163,7 @@ function PendingFeedbackRequest(props: {
               size="sm"
               checked={includeConversation}
               onCheckedChange={setIncludeConversation}
-              disabled={disabled}
+              disabled={disabled || props.item.deliveryAttempt !== undefined}
             />
           </label>
         ) : null}
@@ -171,7 +176,7 @@ function PendingFeedbackRequest(props: {
           </p>
         ) : !canAnswer ? (
           <p className="px-1 text-xs text-muted-foreground">
-            <T>Only someone who can run agents on this machine can choose whether to send it.</T>
+            <T>Only someone who can run agents on this machine can answer this card.</T>
           </p>
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-1">

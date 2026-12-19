@@ -85,8 +85,12 @@ function PendingFeedbackRequest(props: {
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [includeConversation, setIncludeConversation] = useState(false);
-  const configured = props.item.deliveryConfigured === true;
+  const [includeText, setIncludeConversation] = useState(false);
+  const includeConversation = props.item.deliveryAttempt?.includeConversation ?? includeText;
+  const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
+  const configured =
+    props.item.deliveryConfigured === true &&
+    config?.environment.capabilities.feedbackDeliveryConfigured === true;
   // Two taps can land before a re-render; this guard is synchronous.
   const inFlight = useRef(false);
 
@@ -101,6 +105,7 @@ function PendingFeedbackRequest(props: {
         threadId: props.item.threadId,
         turnItemId: props.item.id,
         answer: reply,
+        ...(reply === "send" && configured ? { deliver: true } : {}),
         includeConversation,
       },
     }).finally(() => {
@@ -147,7 +152,7 @@ function PendingFeedbackRequest(props: {
           </View>
           <ThemedSwitch
             accessibilityLabel={gt`Include the conversation`}
-            disabled={submitting || !canAnswer}
+            disabled={submitting || !canAnswer || props.item.deliveryAttempt !== undefined}
             onValueChange={setIncludeConversation}
             value={includeConversation}
           />
@@ -160,7 +165,7 @@ function PendingFeedbackRequest(props: {
         </Text>
       ) : !canAnswer ? (
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>Only someone who can run agents on this machine can choose whether to send it.</T>
+          <T>Only someone who can run agents on this machine can answer this card.</T>
         </Text>
       ) : null}
       <Button

@@ -14,7 +14,7 @@ export type FeedbackRequestDisplay =
   | { readonly kind: "answered"; readonly outcome: "sent" | "not-sent"; readonly label: string };
 
 export function feedbackRequestDisplay(
-  item: Pick<FeedbackRequestItem, "feedbackStatus">,
+  item: Pick<FeedbackRequestItem, "feedbackStatus" | "savedLocally">,
   visibility: "local" | "inherited" | "synthetic",
   resolve: M = mSource,
 ): FeedbackRequestDisplay {
@@ -35,7 +35,7 @@ export function feedbackRequestDisplay(
       return {
         kind: "answered",
         outcome: "not-sent",
-        label: resolve(msg("Not sent")),
+        label: resolve(item.savedLocally === true ? msg("Saved on this machine") : msg("Not sent")),
       };
   }
 }
@@ -157,12 +157,20 @@ export function feedbackConversationHint(trace: Trace, resolve: M = mSource): st
 
 /** The server's own message for a failed answer, else a generic one. */
 export function feedbackRequestFailureMessage(failure: unknown, resolve: M = mSource): string {
-  return typeof failure === "object" &&
+  if (
+    typeof failure === "object" &&
     failure !== null &&
     "_tag" in failure &&
-    failure._tag === "AgentFeedbackRequestError" &&
-    "message" in failure &&
-    typeof failure.message === "string"
-    ? failure.message
-    : resolve(msg("Could not send your answer. Try again."));
+    failure._tag === "AgentFeedbackRequestError"
+  ) {
+    if ("reason" in failure && failure.reason === "delivery_failed") {
+      return resolve(
+        msg(
+          "Couldn't confirm delivery. The report is saved on this machine. Try again or choose Don't send.",
+        ),
+      );
+    }
+    if ("message" in failure && typeof failure.message === "string") return failure.message;
+  }
+  return resolve(msg("Could not send your answer. Try again."));
 }

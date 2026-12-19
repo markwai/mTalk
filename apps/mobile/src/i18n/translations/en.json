@@ -14155,7 +14155,6 @@
   "20a8b2334440245d": ["Replace ", ["machine"]],
   "023a426959e8afde": "Remove",
   "45cb3e35e8555473": ["Turn on ", ["name"]],
-  "ae9fa250306473eb": "Only someone who can run agents on this machine can choose whether to send it.",
   "196f10d90dcf0729": "Tools",
   "f922ff76358c424b": "This device cannot link these machines.",
   "713e62905a105d79": "Fast",
@@ -14770,5 +14769,8 @@
   "2a9fdcbb0351d91a": "Automatically saves short, scrubbed Velo problem reports on this machine. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
   "1f56c1e099952ab1": "This report stays on this machine. Conversation text is off unless you enable Include the conversation.",
   "f28325b11e5a600a": "Save report",
-  "98516e7b275d2211": "A report you ask for is saved on this machine. Turn on Include the conversation in the card to add the messages of the turns the report is about."
+  "98516e7b275d2211": "A report you ask for is saved on this machine. Turn on Include the conversation in the card to add the messages of the turns the report is about.",
+  "1c8c9e70a08b4a49": "Saved on this machine",
+  "02126d487e084a1b": "Couldn't confirm delivery. The report is saved on this machine. Try again or choose Don't send.",
+  "d6acaa1d85024e2a": "Only someone who can run agents on this machine can answer this card."
 }

@@ -2,6 +2,8 @@ import { AudioPreview } from "../files/AudioPreview";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { RegistryContext } from "@effect/atom-react";
 import {
+  AgentFeedbackRequestError,
+  type ServerConfig,
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
@@ -30,11 +32,13 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { serverEnvironment } from "../../state/server";
 import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import { observeResize } from "~/lib/observeResize";
@@ -929,6 +933,75 @@ describe("MessagesTimeline work rows", () => {
       expect(details?.textContent).not.toMatch(/L\d+-\d+/);
     },
   );
+
+  it("only requests feedback delivery when both the card and current machine offer it", async () => {
+    setup();
+    const command = serverEnvironment.answerFeedbackRequest;
+    using _permission = vi.spyOn(command, "permissionAtom").mockReturnValue(Atom.make(true));
+    using answer = vi
+      .spyOn(command, "run")
+      .mockImplementation((_, { input }) =>
+        input.deliver
+          ? Effect.fail(new AgentFeedbackRequestError({ reason: "delivery_failed" }))
+          : Effect.void,
+      );
+    for (const [card, live] of [
+      [false, true],
+      [true, false],
+      [true, true],
+    ] as const) {
+      using _config = vi.spyOn(serverEnvironment, "configValueAtom").mockReturnValue(
+        Atom.make({
+          environment: {
+            platform: { os: "linux", arch: "x64" },
+            capabilities: { feedbackDeliveryConfigured: live },
+          },
+        } as ServerConfig),
+      );
+      const configured = card && live;
+      await using screen = await renderTimeline(
+        deriveTimelineEntriesFromVisibleTurnItems({
+          visibleTurnItems: [
+            v2Item("feedback_request", {
+              feedbackStatus: "pending",
+              status: "waiting",
+              updatedAt: DateTime.makeUnsafe(CREATED_AT),
+              ...(card ? { deliveryConfigured: true } : {}),
+              preview: {
+                kind: "bug",
+                subject: "Sample subject",
+                expected: "",
+                actual: "",
+                workaround: "",
+                trace: null,
+              },
+              conversationTrace: {
+                turns: 1,
+                textTurns: 1,
+                truncated: false,
+                entries: [{ type: "user", turn: 1, text: "Hello" }],
+              },
+              ...(configured ? { deliveryAttempt: { includeConversation: false } } : {}),
+            }),
+          ],
+          optimisticMessages: [],
+        }),
+      );
+      if (!configured) await expect.element(screen.getByRole("switch")).toBeEnabled();
+      await screen
+        .getByRole("button", { name: configured ? "Send to the Velo maintainer" : "Save report" })
+        .click();
+      expect(answer).toHaveBeenCalledOnce();
+      expect(answer.mock.lastCall?.[1].input.deliver).toBe(configured ? true : undefined);
+      if (configured) {
+        const alert = screen.getByRole("alert");
+        await expect.element(alert).toBeVisible();
+        expect(alert.element().textContent).toContain("Couldn't confirm delivery");
+        await expect.element(screen.getByRole("switch")).toBeDisabled();
+      }
+      answer.mockClear();
+    }
+  });
 
   it("toggles an answered feedback report from the keyboard", async () => {
     setup();

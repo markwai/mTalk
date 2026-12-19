@@ -24071,7 +24071,7 @@
   "c404674ac931b4cd": "Verbinde…",
   "3a374723d809ce08": "Protokoll anzeigen",
   "7ec0b13f9ec978d0": "Agenten senden kein Feedback.",
-  "b3487584811493fc": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Nichts verlässt dieses Gerät, bis du „An den Velo-Maintainer senden“ auswählst. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
+  "b3487584811493fc": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Nichts verlässt diesen Rechner, bis du „An den Velo-Maintainer senden“ auswählst. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
   "75b9afe0eac22420": "Sendet kurze, bereinigte Velo-Problemberichte automatisch an den privaten Beta-Posteingang des Velo-Maintainers. Sie enthalten Kategorie, Betreff, Fehlercode und Anbieter/Modell, jedoch keine Nachrichten, keinen Gesprächsverlauf und keinen Berichtstext. Berichte, um die du bittest, zeigen weiterhin eine Bestätigungskarte.",
   "28192f6efe135731": "Wiederholungen bei Anbieterüberlastung",
   "a7c73e2d7141807e": [
@@ -24534,7 +24534,6 @@
   "82a19875e7a87a72": "Database compaction",
   "27fc97477b4bfe07": "Noch keine Codex-Konten.",
   "20a8b2334440245d": [["machine"], " ersetzen"],
-  "ae9fa250306473eb": "Nur jemand, der auf diesem Gerät Agenten ausführen kann, kann auswählen, ob der Bericht gesendet wird.",
   "c9df937c6c6accdd": "An den Velo-Maintainer senden",
   "03c1eb603c112f47": "Nicht senden",
   "db9e8fb24ef23c0c": "Ordner (optional)",
@@ -24949,8 +24948,11 @@
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
   "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
   "306fb262b8700014": "Unter „Freigabe & Zugriff“ dort oder mit velo pair",
-  "91d178671f83ee03": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Berichte bleiben auf diesem Gerät. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
-  "2a9fdcbb0351d91a": "Speichert kurze, bereinigte Velo-Problemberichte automatisch auf diesem Gerät. Sie enthalten Kategorie, Betreff, Fehlercode und Anbieter/Modell, ohne Nachrichten, Gesprächsverlauf oder Berichtstext. Berichte, um die du bittest, zeigen weiterhin eine Bestätigungskarte.",
-  "1f56c1e099952ab1": "Dieser Bericht bleibt auf diesem Gerät. Gesprächstext ist deaktiviert, sofern du „Gespräch einbeziehen“ nicht aktivierst.",
-  "f0a959a6492cee56": "Bericht speichern"
+  "91d178671f83ee03": "Wenn du fragst, zeigt Velo dir einen bereinigten Bericht zur Genehmigung. Berichte bleiben auf diesem Rechner. Gesprächstext ist deaktiviert, sofern du ihn nicht aktivierst.",
+  "2a9fdcbb0351d91a": "Speichert kurze, bereinigte Velo-Problemberichte automatisch auf diesem Rechner. Sie enthalten Kategorie, Betreff, Fehlercode und Anbieter/Modell, ohne Nachrichten, Gesprächsverlauf oder Berichtstext. Berichte, um die du bittest, zeigen weiterhin eine Bestätigungskarte.",
+  "1f56c1e099952ab1": "Dieser Bericht bleibt auf diesem Rechner. Gesprächstext ist deaktiviert, sofern du „Gespräch einbeziehen“ nicht aktivierst.",
+  "f0a959a6492cee56": "Bericht speichern",
+  "1c8c9e70a08b4a49": "Auf diesem Rechner gespeichert",
+  "02126d487e084a1b": "Die Zustellung konnte nicht bestätigt werden. Der Bericht ist auf diesem Rechner gespeichert. Versuch es erneut oder wähle „Nicht senden“.",
+  "d6acaa1d85024e2a": "Nur wer auf diesem Rechner Agenten ausführen kann, kann diese Karte beantworten."
 }

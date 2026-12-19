@@ -21,7 +21,9 @@ import {
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -260,7 +262,7 @@ const withHarness = <A, E>(
   Effect.gen(function* () {
     const telemetry = yield* Ref.make(true);
     const events = yield* Ref.make<ReadonlyArray<AnalyticsEvent>>([]);
-    // Every feedback card the service records, in order.
+    // Card creation and settlement, excluding the intermediate delivery snapshot.
     const cards = yield* Queue.unbounded<CardRecord>();
 
     const layerDb = SqlitePersistence.layerMemory;
@@ -287,7 +289,8 @@ const withHarness = <A, E>(
               .dispatch(command)
               .pipe(
                 Effect.tap(() =>
-                  command.type === "feedback_request.record"
+                  command.type === "feedback_request.record" &&
+                  command.deliveryAttempt === undefined
                     ? Queue.offer(cards, command)
                     : Effect.void,
                 ),
@@ -599,6 +602,7 @@ const answer = (card: CardRecord, reply: "send" | "decline", includeConversation
       threadId,
       turnItemId: card.turnItemId,
       answer: reply,
+      deliver: reply === "send",
       includeConversation,
     });
   });
@@ -1064,15 +1068,54 @@ it.effect("returns as the card is shown, and stores and sends it only on Send, o
   ),
 );
 
+it.effect("requires both a delivery card and explicit consent from the answering client", () =>
+  withHarness(({ events, cards }) =>
+    Effect.gen(function* () {
+      const store = yield* Store.FeedbackStore;
+      const card = yield* show(cards, requested);
+      yield* store.answer({ threadId, turnItemId: card.turnItemId, answer: "send" });
+      expect(yield* Queue.take(cards)).toMatchObject({
+        feedbackStatus: "cancelled",
+        savedLocally: true,
+      });
+
+      const threads = yield* Threads.ThreadManagementService;
+      const { deliveryConfigured: _configured, ...legacy } = card;
+      yield* threads.dispatch({
+        ...legacy,
+        commandId: CommandId.make("legacy-card"),
+        turnItemId: TurnItemId.make("turn-item:feedback-request:legacy"),
+      });
+      yield* answer(yield* Queue.take(cards), "send");
+      expect(yield* Queue.take(cards)).toMatchObject({
+        feedbackStatus: "cancelled",
+        savedLocally: true,
+      });
+      expect((yield* listFeedbackReports).map((report) => report.sent)).toEqual([false, false]);
+      expect(yield* Ref.get(events)).toEqual([]);
+
+      const { closed } = yield* approved(cards, requested);
+      expect(closed.feedbackStatus).toBe("sent");
+      expect(yield* Ref.get(events)).toHaveLength(1);
+    }),
+  ),
+);
+
 it.effect("keeps failed deliveries pending, retries them, and lets the user decline", () =>
   Effect.gen(function* () {
     const attempts = yield* Ref.make(0);
+    const payloads: Array<unknown> = [];
     const deliveryLayer = Layer.succeed(
       Delivery.FeedbackDeliveryService,
       Delivery.FeedbackDeliveryService.of({
         configured: true,
-        deliver: () =>
+        deliver: (report, dimensions) =>
           Ref.updateAndGet(attempts, (count) => count + 1).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                payloads.push({ report, dimensions });
+              }),
+            ),
             Effect.map((count) => ({
               configured: true,
               sent: count === 2,
@@ -1083,13 +1126,17 @@ it.effect("keeps failed deliveries pending, retries them, and lets the user decl
     );
 
     yield* withHarness(
-      ({ cards, setActiveRun }) =>
+      ({ cards, setActiveRun, shownCards }) =>
         Effect.gen(function* () {
           const first = yield* show(cards, requested);
           expect((yield* Effect.flip(answer(first, "send"))).reason).toBe("delivery_failed");
           expect(yield* Queue.size(cards)).toBe(0);
 
-          yield* answer(first, "send");
+          expect((yield* shownCards)[0]?.deliveryAttempt?.includeConversation).toBe(false);
+          yield* answer(first, "send", true).pipe(
+            Effect.provide(Layer.fresh(Store.layerWithDelivery(deliveryLayer))),
+          );
+          expect(payloads[1]).toEqual(payloads[0]);
           expect((yield* Queue.take(cards)).feedbackStatus).toBe("sent");
 
           yield* setActiveRun(RunId.make("run:2"));
@@ -1130,6 +1177,69 @@ it.effect("does not retry a stored report after Agent feedback switches Off", ()
       { deliveryLayer },
     );
   }),
+);
+
+it.effect("releases failed and interrupted Automatic reservations immediately", () =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const calls = yield* Ref.make(0);
+    const deliveryLayer = Layer.succeed(Delivery.FeedbackDeliveryService, {
+      configured: true,
+      deliver: () =>
+        Effect.gen(function* () {
+          const call = yield* Ref.updateAndGet(calls, (n) => n + 1);
+          if (call === 2) {
+            yield* Deferred.succeed(started, undefined);
+            return yield* Effect.never;
+          }
+          return {
+            configured: true,
+            sent: call === 3,
+            reason: call === 3 ? ("sent" as const) : ("unavailable" as const),
+          };
+        }),
+    });
+    yield* withHarness(
+      () =>
+        Effect.gen(function* () {
+          const feedback = yield* Feedback.FeedbackService;
+          const submit = feedback.submit(input, { source: "cli" });
+          expect(yield* submit).toMatchObject({
+            sent: false,
+            note: expect.stringContaining("Couldn't confirm delivery"),
+          });
+          const fiber = yield* Effect.forkChild(submit);
+          yield* Deferred.await(started);
+          yield* Fiber.interrupt(fiber);
+          expect(yield* submit).toMatchObject({
+            sent: true,
+            note: expect.stringContaining("category, subject, and source"),
+          });
+        }),
+      { deliveryLayer },
+    );
+  }),
+);
+
+it.effect("expires a stranded Automatic reservation without expiring successful reports", () =>
+  withHarness(({ events }) =>
+    Effect.gen(function* () {
+      const feedback = yield* Feedback.FeedbackService;
+      const sql = yield* SqlClient.SqlClient;
+      const submit = feedback.submit(input, { source: "mcp" });
+      expect(yield* submit).toMatchObject({
+        sent: true,
+        note: "Sent the category, subject, and source to the Velo maintainer's beta inbox. The thread ID, report text and conversation stayed local.",
+      });
+      yield* sql`UPDATE agent_feedback SET sent = 2`;
+      expect(yield* submit).toMatchObject({ sent: false });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* submit).toMatchObject({ sent: true });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* submit).toMatchObject({ sent: false });
+      expect(yield* Ref.get(events)).toHaveLength(2);
+    }),
+  ),
 );
 
 it.effect("reserves the Automatic dedupe slot before concurrent delivery", () =>

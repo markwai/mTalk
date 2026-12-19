@@ -12938,7 +12938,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       // A decided card stays decided, so a late close cannot reopen or relabel it.
       if (existing !== undefined && existing.feedbackStatus !== "pending") return;
-      if (existing !== undefined && command.feedbackStatus === "pending") return;
+      if (
+        existing !== undefined &&
+        command.feedbackStatus === "pending" &&
+        (existing.deliveryAttempt !== undefined || command.deliveryAttempt === undefined)
+      )
+        return;
       if (run === undefined) return yield* fail(`Run ${command.runId} does not exist.`);
       // Only a new card must sit on the run's current root. A steering restart can replace the
       // root before the user answers, and the answer must still close the card.
@@ -12985,6 +12990,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ...(command.deliveryConfigured === undefined
             ? {}
             : { deliveryConfigured: command.deliveryConfigured }),
+          ...(command.savedLocally ? { savedLocally: true } : {}),
+          ...(command.deliveryAttempt === undefined
+            ? {}
+            : { deliveryAttempt: command.deliveryAttempt }),
           // An answered card keeps only what was sent, so its answer drops the unsent text.
           ...(command.conversationTrace === undefined
             ? {}

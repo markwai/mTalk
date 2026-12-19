@@ -2191,7 +2191,7 @@
   "8a8ff278f0e01f14": "Uppdatera molnmiljöer",
   "30744965b7824336": "Av",
   "67b629d0f2dcabdb": "När jag ber om det",
-  "b3487584811493fc": "När du ber om det visar Velo en rensad rapport som du får godkänna. Inget lämnar den här enheten förrän du väljer Skicka till Velo-underhållaren. Samtalstext är avstängd tills du aktiverar den.",
+  "b3487584811493fc": "När du ber om det visar Velo en rensad rapport som du får godkänna. Inget lämnar den här datorn förrän du väljer Skicka till Velo-underhållaren. Samtalstext är avstängd tills du aktiverar den.",
   "75b9afe0eac22420": "Skickar automatiskt korta, rensade Velo-problemrapporter till Velo-underhållarens privata betainkorg. De innehåller kategori, ämne, felkod och leverantör/modell, utan meddelanden, samtalsspår eller rapporttext. Rapporter du ber om visar fortfarande ett godkännandekort.",
   "7649181bd2173f19": "Automatisk",
   "9d05421baf6e6d4b": "Local",
@@ -14241,7 +14241,6 @@
   "20a8b2334440245d": ["Ersätt ", ["machine"]],
   "023a426959e8afde": "Ta bort",
   "45cb3e35e8555473": ["Aktivera ", ["name"]],
-  "ae9fa250306473eb": "Bara någon som kan köra agenter på den här enheten kan välja att skicka den.",
   "196f10d90dcf0729": "Verktyg",
   "f922ff76358c424b": "Den här enheten kan inte länka de här maskinerna.",
   "713e62905a105d79": "Snabb",
@@ -14857,9 +14856,12 @@
   "2c8c9a369371dbc7": "Hemskärmswidgetar stöds inte i den här appen.",
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet.",
-  "91d178671f83ee03": "När du ber om det visar Velo en rensad rapport för ditt godkännande. Rapporterna stannar på den här enheten. Samtalstext är avstängd tills du aktiverar den.",
-  "2a9fdcbb0351d91a": "Sparar automatiskt korta, rensade Velo-problemrapporter på den här enheten. De innehåller kategori, ämne, felkod och leverantör/modell, utan meddelanden, samtalsspår eller rapporttext. Rapporter du ber om visar fortfarande ett godkännandekort.",
-  "1f56c1e099952ab1": "Den här rapporten stannar på den här enheten. Samtalstext är avstängd tills du aktiverar Inkludera samtalet.",
+  "91d178671f83ee03": "När du ber om det visar Velo en rensad rapport för ditt godkännande. Rapporterna stannar på den här datorn. Samtalstext är avstängd tills du aktiverar den.",
+  "2a9fdcbb0351d91a": "Sparar automatiskt korta, rensade Velo-problemrapporter på den här datorn. De innehåller kategori, ämne, felkod och leverantör/modell, utan meddelanden, samtalsspår eller rapporttext. Rapporter du ber om visar fortfarande ett godkännandekort.",
+  "1f56c1e099952ab1": "Den här rapporten stannar på den här datorn. Samtalstext är avstängd tills du aktiverar Inkludera samtalet.",
   "f28325b11e5a600a": "Spara rapport",
-  "98516e7b275d2211": "Rapporten du ber om sparas på den här enheten. Aktivera Inkludera samtalet på kortet för att lägga till meddelanden från berörda turer."
+  "98516e7b275d2211": "Rapporten du ber om sparas på den här datorn. Aktivera Inkludera samtalet på kortet för att lägga till meddelanden från berörda turer.",
+  "1c8c9e70a08b4a49": "Sparad på den här datorn",
+  "02126d487e084a1b": "Det gick inte att bekräfta leveransen. Rapporten är sparad på den här datorn. Försök igen eller välj ”Skicka inte”.",
+  "d6acaa1d85024e2a": "Bara den som kan köra agenter på den här datorn kan svara på det här kortet."
 }

@@ -67,19 +67,7 @@ const configuredToken = buildValue(
     : __VELO_BUILD_FEEDBACK_INBOX_TOKEN__,
 );
 
-export const feedbackDeliveryConfigured = (() => {
-  try {
-    const parsed = new URL(configuredUrl);
-    return (
-      configuredToken !== "" &&
-      (parsed.protocol === "https:" ||
-        (parsed.protocol === "http:" &&
-          (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")))
-    );
-  } catch {
-    return false;
-  }
-})();
+export const feedbackDeliveryConfigured = isValidInboxUrl(configuredUrl) && configuredToken !== "";
 
 const make = Effect.fn("FeedbackDeliveryService.make")(function* (url: string, token: string) {
   const http = yield* HttpClient.HttpClient;
@@ -122,7 +110,7 @@ const make = Effect.fn("FeedbackDeliveryService.make")(function* (url: string, t
     const sent = yield* http.execute(request).pipe(
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.map((response) => response.status >= 200 && response.status < 300),
-      Effect.timeout("10 seconds"),
+      Effect.timeout("15 seconds"),
       Effect.orElseSucceed(() => false),
     );
     return { configured: true, sent, reason: sent ? ("sent" as const) : ("unavailable" as const) };

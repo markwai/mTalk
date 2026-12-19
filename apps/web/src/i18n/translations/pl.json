@@ -25685,7 +25685,7 @@
   "c404674ac931b4cd": "Łączenie…",
   "3a374723d809ce08": "Pokaż dziennik",
   "7ec0b13f9ec978d0": "Agenci nie wysyłają żadnych informacji zwrotnych.",
-  "b3487584811493fc": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Nic nie opuści tego urządzenia, dopóki nie wybierzesz Wyślij do opiekuna Velo. Tekst rozmowy jest wyłączony, dopóki go nie włączysz.",
+  "b3487584811493fc": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Nic nie opuści tej maszyny, dopóki nie wybierzesz Wyślij do opiekuna Velo. Tekst rozmowy jest wyłączony, dopóki go nie włączysz.",
   "75b9afe0eac22420": "Automatycznie wysyła krótkie, oczyszczone raporty problemów Velo do prywatnej skrzynki beta opiekuna Velo. Zawierają kategorię, temat, kod błędu i dostawcę/model, bez wiadomości, śladu rozmowy ani treści raportu. Raporty, o które poprosisz, nadal pokazują kartę zatwierdzenia.",
   "28192f6efe135731": "Ponawiaj próby po przeciążeniu dostawcy",
   "a7c73e2d7141807e": [
@@ -26144,7 +26144,6 @@
   "82a19875e7a87a72": "Database compaction",
   "27fc97477b4bfe07": "Nie ma jeszcze kont Codex.",
   "20a8b2334440245d": ["Zastąp ", ["machine"]],
-  "ae9fa250306473eb": "Tylko osoba, która może uruchamiać agentów na tym urządzeniu, może wybrać wysyłkę.",
   "c9df937c6c6accdd": "Wyślij do opiekuna Velo",
   "03c1eb603c112f47": "Nie wysyłaj",
   "db9e8fb24ef23c0c": "Folder (opcjonalnie)",
@@ -26565,8 +26564,11 @@
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",
   "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
   "306fb262b8700014": "Tam w sekcji Udostępnianie i dostęp, albo velo pair",
-  "91d178671f83ee03": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Raporty pozostają na tym urządzeniu. Tekst rozmowy jest wyłączony, chyba że go włączysz.",
-  "2a9fdcbb0351d91a": "Automatycznie zapisuje na tym urządzeniu krótkie, oczyszczone raporty problemów Velo. Zawierają kategorię, temat, kod błędu i dostawcę/model, bez wiadomości, śladu rozmowy ani treści raportu. Raporty, o które poprosisz, nadal pokazują kartę zatwierdzenia.",
-  "1f56c1e099952ab1": "Ten raport pozostaje na tym urządzeniu. Tekst rozmowy jest wyłączony, chyba że włączysz opcję Dołącz rozmowę.",
-  "f0a959a6492cee56": "Zapisz raport"
+  "91d178671f83ee03": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Raporty pozostają na tej maszynie. Tekst rozmowy jest wyłączony, chyba że go włączysz.",
+  "2a9fdcbb0351d91a": "Automatycznie zapisuje na tej maszynie krótkie, oczyszczone raporty problemów Velo. Zawierają kategorię, temat, kod błędu i dostawcę/model, bez wiadomości, śladu rozmowy ani treści raportu. Raporty, o które poprosisz, nadal pokazują kartę zatwierdzenia.",
+  "1f56c1e099952ab1": "Ten raport pozostaje na tej maszynie. Tekst rozmowy jest wyłączony, chyba że włączysz opcję Dołącz rozmowę.",
+  "f0a959a6492cee56": "Zapisz raport",
+  "1c8c9e70a08b4a49": "Zapisano na tej maszynie",
+  "02126d487e084a1b": "Nie udało się potwierdzić dostarczenia. Raport zapisano na tej maszynie. Spróbuj ponownie lub wybierz „Nie wysyłaj”.",
+  "d6acaa1d85024e2a": "Na tę kartę może odpowiedzieć tylko osoba, która może uruchamiać agentów na tej maszynie."
 }

@@ -2312,7 +2312,7 @@
   "8a8ff278f0e01f14": "Odśwież środowiska chmurowe",
   "30744965b7824336": "Wyłączone",
   "67b629d0f2dcabdb": "Gdy zapytam",
-  "b3487584811493fc": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Nic nie opuści tego urządzenia, dopóki nie wybierzesz Wyślij do opiekuna Velo. Tekst rozmowy jest wyłączony, dopóki go nie włączysz.",
+  "b3487584811493fc": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Nic nie opuści tej maszyny, dopóki nie wybierzesz Wyślij do opiekuna Velo. Tekst rozmowy jest wyłączony, dopóki go nie włączysz.",
   "75b9afe0eac22420": "Automatycznie wysyła krótkie, oczyszczone raporty problemów Velo do prywatnej skrzynki beta opiekuna Velo. Zawierają kategorię, temat, kod błędu i dostawcę/model, bez wiadomości, śladu rozmowy ani treści raportu. Raporty, o które poprosisz, nadal pokazują kartę zatwierdzenia.",
   "7649181bd2173f19": "Automatycznie",
   "9d05421baf6e6d4b": "Local",
@@ -15468,7 +15468,6 @@
   "20a8b2334440245d": ["Zastąp ", ["machine"]],
   "023a426959e8afde": "Usuń",
   "45cb3e35e8555473": ["Włącz ", ["name"]],
-  "ae9fa250306473eb": "Tylko osoba, która może uruchamiać agentów na tym urządzeniu, może wybrać wysyłkę.",
   "196f10d90dcf0729": "Narzędzia",
   "f922ff76358c424b": "To urządzenie nie może połączyć tych maszyn.",
   "713e62905a105d79": "Szybki",
@@ -16112,9 +16111,12 @@
   "2c8c9a369371dbc7": "Widżety ekranu głównego nie są obsługiwane w tej aplikacji.",
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "184a922d82984a2b": "Te instrukcje umiejętności sprawiłyby, że wiadomość byłaby zbyt długa do wysłania. Skróć wersję roboczą lub wybierz krótszą umiejętność.",
-  "91d178671f83ee03": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Raporty pozostają na tym urządzeniu. Tekst rozmowy jest wyłączony, chyba że go włączysz.",
-  "2a9fdcbb0351d91a": "Automatycznie zapisuje na tym urządzeniu krótkie, oczyszczone raporty problemów Velo. Zawierają kategorię, temat, kod błędu i dostawcę/model, bez wiadomości, śladu rozmowy ani treści raportu. Raporty, o które poprosisz, nadal pokazują kartę zatwierdzenia.",
-  "1f56c1e099952ab1": "Ten raport pozostaje na tym urządzeniu. Tekst rozmowy jest wyłączony, chyba że włączysz opcję Dołącz rozmowę.",
+  "91d178671f83ee03": "Gdy poprosisz, Velo pokaże Ci oczyszczony raport do zatwierdzenia. Raporty pozostają na tej maszynie. Tekst rozmowy jest wyłączony, chyba że go włączysz.",
+  "2a9fdcbb0351d91a": "Automatycznie zapisuje na tej maszynie krótkie, oczyszczone raporty problemów Velo. Zawierają kategorię, temat, kod błędu i dostawcę/model, bez wiadomości, śladu rozmowy ani treści raportu. Raporty, o które poprosisz, nadal pokazują kartę zatwierdzenia.",
+  "1f56c1e099952ab1": "Ten raport pozostaje na tej maszynie. Tekst rozmowy jest wyłączony, chyba że włączysz opcję Dołącz rozmowę.",
   "f28325b11e5a600a": "Zapisz raport",
-  "98516e7b275d2211": "Raport, o który poprosisz, zostanie zapisany na tym urządzeniu. Włącz Dołącz rozmowę na karcie, aby dodać wiadomości z odpowiednich tur."
+  "98516e7b275d2211": "Raport, o który poprosisz, zostanie zapisany na tej maszynie. Włącz Dołącz rozmowę na karcie, aby dodać wiadomości z odpowiednich tur.",
+  "1c8c9e70a08b4a49": "Zapisano na tej maszynie",
+  "02126d487e084a1b": "Nie udało się potwierdzić dostarczenia. Raport zapisano na tej maszynie. Spróbuj ponownie lub wybierz „Nie wysyłaj”.",
+  "d6acaa1d85024e2a": "Na tę kartę może odpowiedzieć tylko osoba, która może uruchamiać agentów na tej maszynie."
 }

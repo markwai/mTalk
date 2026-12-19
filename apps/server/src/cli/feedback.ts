@@ -138,7 +138,7 @@ export const feedbackCommand = Command.make("feedback", {
   ),
 }).pipe(
   Command.withDescription(
-    "Send feedback about Velo. Configured builds deliver reports to the Velo maintainer's beta inbox; unconfigured builds save them locally. Needs Agent feedback set to Automatic in Settings > Labs; to send a report on request, ask your agent in a thread and choose Send on the card.",
+    "Report a Velo problem. Requires Automatic in Settings > Labs > Agent feedback. Configured builds send only the category, normalized subject and metadata (source and any model information) to the Velo maintainer's beta inbox. Typed report text stays local. Unconfigured builds save everything locally.",
   ),
   Command.withHandler(({ baseDir, kind, subject, expected, actual, workaround }) =>
     withThreadTools(

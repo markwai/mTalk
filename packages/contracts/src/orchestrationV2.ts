@@ -2236,6 +2236,20 @@ const OrchestrationV2HandoffRequestFields = {
   failure: Schema.optional(Schema.String),
 } as const;
 
+const feedbackDeliveryFields = {
+  deliveryConfigured: Schema.optionalKey(Schema.Boolean),
+  /** Keep the existing cancelled status readable by older clients. */
+  savedLocally: Schema.optionalKey(Schema.Boolean),
+  /** Frozen before the first POST so all clients preview the same retry. */
+  deliveryAttempt: Schema.optionalKey(
+    Schema.Struct({
+      includeConversation: Schema.Boolean,
+      provider: Schema.optionalKey(Schema.String),
+      model: Schema.optionalKey(Schema.String),
+    }),
+  ),
+} as const;
+
 /**
  * A report the user asked the agent to send to the Velo maintainer, shown for approval. Send stores and
  * sends exactly `preview`, with `conversationTrace` as its trace if the user included the
@@ -2244,8 +2258,7 @@ const OrchestrationV2HandoffRequestFields = {
 const OrchestrationV2FeedbackRequestFields = {
   type: Schema.Literal("feedback_request"),
   preview: AgentFeedbackPreview,
-  /** Whether this server build has an owner inbox configured for delivery. */
-  deliveryConfigured: Schema.optionalKey(Schema.Boolean),
+  ...feedbackDeliveryFields,
   /** The preview's trace with message text, sent instead if the user includes the conversation. */
   conversationTrace: Schema.optionalKey(AgentFeedbackTrace),
   feedbackStatus: AgentFeedbackRequestStatus,
@@ -4447,7 +4460,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     nodeId: NodeId,
     turnItemId: TurnItemId,
     preview: AgentFeedbackPreview,
-    deliveryConfigured: Schema.optionalKey(Schema.Boolean),
+    ...feedbackDeliveryFields,
     conversationTrace: Schema.optionalKey(AgentFeedbackTrace),
     feedbackStatus: AgentFeedbackRequestStatus,
   }),

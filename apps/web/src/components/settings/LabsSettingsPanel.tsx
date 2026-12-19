@@ -509,10 +509,6 @@ function AgentFeedbackRow() {
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
   const m = useMessages();
-  const deliveryConfigured = connectedEnvironments.every(
-    (environment) =>
-      environment.serverConfig?.environment.capabilities.feedbackDeliveryConfigured === true,
-  );
   const mixed = useScopedSettingsMixed(["agentFeedback"]);
   if (
     scope.kind === "project" ||
@@ -523,20 +519,31 @@ function AgentFeedbackRow() {
     )
   )
     return null;
+  const machines = connectedEnvironments.map(({ environmentId, label, serverConfig }) => ({
+    environmentId,
+    label,
+    mode: serverConfig?.settings.agentFeedback.mode ?? settings.agentFeedback.mode,
+    descriptions:
+      serverConfig?.environment.capabilities.feedbackDeliveryConfigured === true
+        ? AGENT_FEEDBACK_MODE_DESCRIPTIONS
+        : AGENT_FEEDBACK_LOCAL_DESCRIPTIONS,
+  }));
+  const descriptions = machines[0]!.descriptions;
   return (
     <SettingsRow
       serverScoped
       {...searchableSetting("agent-feedback")}
       settingKeys={["agentFeedback"]}
       description={
-        mixed
-          ? gt`The selected machines use different agent feedback modes.`
-          : m(
-              (deliveryConfigured
-                ? AGENT_FEEDBACK_MODE_DESCRIPTIONS
-                : AGENT_FEEDBACK_LOCAL_DESCRIPTIONS
-              )[settings.agentFeedback.mode],
-            )
+        machines.some((machine) => machine.descriptions !== descriptions)
+          ? machines.map((machine) => (
+              <span key={machine.environmentId} className="block">
+                <strong>{machine.label}</strong> · {m(machine.descriptions[machine.mode])}
+              </span>
+            ))
+          : mixed
+            ? gt`The selected machines use different agent feedback modes.`
+            : m(descriptions[settings.agentFeedback.mode])
       }
       control={
         <Select

@@ -24147,7 +24147,6 @@
   "82a19875e7a87a72": "Database compaction",
   "27fc97477b4bfe07": "No Codex accounts yet.",
   "20a8b2334440245d": ["Replace ", ["machine"]],
-  "ae9fa250306473eb": "Only someone who can run agents on this machine can choose whether to send it.",
   "c9df937c6c6accdd": "Send to the Velo maintainer",
   "03c1eb603c112f47": "Don't send",
   "db9e8fb24ef23c0c": "Folder (optional)",
@@ -24544,5 +24543,8 @@
   "91d178671f83ee03": "When you ask, Velo shows you a scrubbed report for your approval. Reports stay on this machine. Conversation text is off unless you enable it.",
   "2a9fdcbb0351d91a": "Automatically saves short, scrubbed Velo problem reports on this machine. They contain the category, subject, failure code, and provider/model, with no messages, conversation trace, or report prose. Reports you ask for still show an approval card.",
   "1f56c1e099952ab1": "This report stays on this machine. Conversation text is off unless you enable Include the conversation.",
-  "f0a959a6492cee56": "Save report"
+  "f0a959a6492cee56": "Save report",
+  "1c8c9e70a08b4a49": "Saved on this machine",
+  "02126d487e084a1b": "Couldn't confirm delivery. The report is saved on this machine. Try again or choose Don't send.",
+  "d6acaa1d85024e2a": "Only someone who can run agents on this machine can answer this card."
 }

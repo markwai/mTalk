@@ -54,6 +54,8 @@ export const AgentFeedbackAnswerInput = Schema.Struct({
   threadId: ThreadId,
   turnItemId: TurnItemId,
   answer: Schema.Literals(["send", "decline"]),
+  /** Only a client that offered delivery to the maintainer may request it. */
+  deliver: Schema.optionalKey(Schema.Boolean),
   /** Send the card's conversation trace instead of its outline. */
   includeConversation: Schema.optionalKey(Schema.Boolean),
 });
@@ -65,7 +67,7 @@ const AGENT_FEEDBACK_REQUEST_FAILURE_MESSAGES = {
   already_answered: "This feedback report was already answered.",
   feedback_off: "Agent feedback is off, so this report was not sent.",
   delivery_failed:
-    "Could not reach the Velo maintainer's beta inbox. The report is saved here. Try again or choose Don't send.",
+    "Couldn't confirm delivery. The report is saved on this machine. Try again or choose Don't send.",
   record_failed: "Could not record your answer.",
 } as const;
 
