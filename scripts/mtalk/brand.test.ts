@@ -128,6 +128,16 @@ it("brands the Velo CLI and browser setup hints without changing package identif
   expect(applyBrandToText(widget, "apps/mobile/src/widgets/SubscriptionUsage.tsx")).toBe(widget);
 });
 
+it("brands the separate headless browser warning", () => {
+  const source =
+    "The desktop app did not take this tab. It runs in T3's separate headless browser.";
+  const branded = applyBrandToText(source, "apps/server/src/preview/ServerBrowser.ts");
+  expect(branded).toBe(
+    "The desktop app did not take this tab. It runs in Velo's separate headless browser.",
+  );
+  expect(applyBrandToText(branded, "apps/server/src/preview/ServerBrowser.ts")).toBe(branded);
+});
+
 it("removes the unavailable Connect example from Velo up help", () => {
   const source = [
     'description: "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",',

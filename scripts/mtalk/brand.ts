@@ -114,6 +114,7 @@ export const BRAND_MAP = {
       replacements: [
         { from: "T3's browser", to: "Velo's browser" },
         { from: "T3's headless browser", to: "Velo's headless browser" },
+        { from: "T3's separate headless browser", to: "Velo's separate headless browser" },
         { from: "T3's home directory", to: "Velo's home directory" },
         { from: "T3 server", to: "Velo server" },
         { from: "Run T3 as", to: "Run Velo as" },
